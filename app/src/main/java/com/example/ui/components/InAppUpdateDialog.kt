@@ -456,6 +456,33 @@ fun InAppUpdateDialog(
                             text = "Kunci tersalin (SHA-256: $sha). Buka GitHub → Settings → Secrets and variables → Actions → New repository secret → Name: DEBUG_KEYSTORE_BASE64 → Tempel Value → Add secret."
                         )
                     }
+
+                    val installedFingerprints = remember(context) {
+                        InAppApkUpdater.getInstalledSigningFingerprints(context)
+                    }
+                    if (installedFingerprints != null) {
+                        TextButton(
+                            onClick = {
+                                val (sha1, sha256) = installedFingerprints
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val text = "SHA-1: $sha1\nSHA-256: $sha256"
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("D'SAKU GURU SHA Fingerprints", text))
+                                Toast.makeText(
+                                    context,
+                                    "SHA-1 & SHA-256 APK ini disalin ke clipboard.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("admin_copy_sha_fingerprints_button")
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Salin SHA-1 & SHA-256 APK Ini (untuk App Check AI)", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         },

@@ -119,10 +119,11 @@ jobs:
           {
             echo "### Status Tanda Tangan APK D'SAKU GURU"
             echo "- **Sumber Keystore:** ${KEYSTORE_SOURCE}"
-            echo "- **Sidik Kunci (SHA-256):** \`${SIGN_SHA256_SHORT}\`"
+            echo "- **SHA-1 Lengkap:** \`${SIGN_SHA1:-TIDAK TERBACA}\`"
+            echo "- **SHA-256 Lengkap:** \`${SIGN_SHA256:-TIDAK TERBACA}\`"
             if [ "$KEYSTORE_PERMANENT" != "true" ]; then
               echo ""
-              echo "> **PERHATIAN:** Build ini memakai kunci **ACAK SEMENTARA** sehingga akan selalu bentrok saat update di HP. Salin isi file \`debug.keystore.base64\` ke **GitHub → Settings → Secrets and variables → Actions → New repository secret** dengan nama \`DEBUG_KEYSTORE_BASE64\`."
+              echo "> **PERHATIAN:** Build ini memakai kunci **ACAK SEMENTARA** sehingga akan selalu bentrok saat update di HP. Buat kunci permanen di menu Admin aplikasi (**Profil → Cek Pembaruan → Buat & Salin DEBUG_KEYSTORE_BASE64**) lalu tempel ke GitHub Secret \`DEBUG_KEYSTORE_BASE64\`."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

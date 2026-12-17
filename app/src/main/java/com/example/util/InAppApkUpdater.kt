@@ -527,6 +527,39 @@ object InAppApkUpdater {
         return extractSigningSha256Set(info).firstOrNull()?.take(17)
     }
 
+    fun getInstalledSigningFingerprints(context: Context): Pair<String, String>? {
+        val info = readInstalledPackageInfo(context.packageManager, context.packageName) ?: return null
+        val sha1 = extractSigningDigestSet(info, "SHA-1").firstOrNull() ?: return null
+        val sha256 = extractSigningDigestSet(info, "SHA-256").firstOrNull() ?: return null
+        return sha1 to sha256
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSigningDigestSet(info: PackageInfo, algorithm: String): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo
+            if (signingInfo != null) {
+                if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+            } else {
+                null
+            }
+        } else {
+            info.signatures
+        } ?: return emptySet()
+
+        val md = MessageDigest.getInstance(algorithm)
+        return signatures.mapNotNull { sig ->
+            runCatching {
+                val digest = md.digest(sig.toByteArray())
+                digest.joinToString(":") { b -> String.format(Locale.US, "%02X", b) }
+            }.getOrNull()
+        }.toSet()
+    }
+
     fun formatBytesMb(bytes: Long): String {
         if (bytes <= 0L) return "0.0 MB"
         return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
