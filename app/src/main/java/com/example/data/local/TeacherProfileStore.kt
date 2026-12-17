@@ -62,6 +62,13 @@ class TeacherProfileStore(private val context: Context) {
             ?: BuildConfig.GITHUB_UPDATE_REPO
     }
 
+    fun userPhotoPathFlow(userId: String): Flow<String?> {
+        val key = stringPreferencesKey("user_photo_path_$userId")
+        return context.teacherDataStore.data.map { prefs ->
+            prefs[key]?.takeIf { it.isNotBlank() }
+        }
+    }
+
     suspend fun saveProfile(profile: TeacherProfile) {
         context.teacherDataStore.edit { prefs ->
             prefs[Keys.NAMA_GURU] = profile.namaGuru.trim()
@@ -110,6 +117,17 @@ class TeacherProfileStore(private val context: Context) {
                 prefs.remove(Keys.GITHUB_UPDATE_REPO)
             } else {
                 prefs[Keys.GITHUB_UPDATE_REPO] = trimmed
+            }
+        }
+    }
+
+    suspend fun saveUserPhotoPath(userId: String, photoPath: String?) {
+        val key = stringPreferencesKey("user_photo_path_$userId")
+        context.teacherDataStore.edit { prefs ->
+            if (photoPath.isNullOrBlank()) {
+                prefs.remove(key)
+            } else {
+                prefs[key] = photoPath
             }
         }
     }

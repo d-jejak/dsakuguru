@@ -38,8 +38,110 @@ object MarkdownDocumentParser {
     private val numberedRegex = Regex("^(\\d+[.)]|[a-zA-Z][.)])\\s+(.+)$")
     private val tableSeparatorRegex = Regex("^\\|?[\\s:-]+(\\|[\\s:-]+)+\\|?$")
 
+    private val htmlCommentRegex = Regex("<!--[\\s\\S]*?-->")
+    private val htmlScriptStyleRegex = Regex("(?is)<(script|style)\\b[^>]*>[\\s\\S]*?</\\1>")
+    private val htmlBoldOpenRegex = Regex("(?i)<(?:b|strong)\\b[^>]*>")
+    private val htmlBoldCloseRegex = Regex("(?i)</(?:b|strong)>")
+    private val htmlBrRegex = Regex("(?i)<br\\s*/?>")
+    private val htmlHrRegex = Regex("(?i)<hr\\s*/?>")
+    private val htmlHeadingRegex = Regex("(?is)<h([1-6])\\b[^>]*>(.*?)</h\\1>")
+    private val htmlLiOpenRegex = Regex("(?i)<li\\b[^>]*>")
+    private val htmlBlockCloseRegex = Regex("(?i)</(?:p|div|li|ul|ol|tr|section|article|blockquote|thead|tbody|tfoot|table)>")
+    private val htmlBlockOpenRegex = Regex("(?i)<(?:p|div|ul|ol|tr|section|article|blockquote|thead|tbody|tfoot|table)\\b[^>]*>")
+    private val htmlCellCloseRegex = Regex("(?i)</(?:td|th)>")
+    private val htmlCellOpenRegex = Regex("(?i)<(?:td|th)\\b[^>]*>")
+    private val htmlTagStripRegex = Regex("</?[a-zA-Z][a-zA-Z0-9:-]*(?:\\s+[^<>]*)?\\s*/?>")
+    private val numericEntityRegex = Regex("&#(x?[0-9a-fA-F]+);")
+    private val multiBlankLinesRegex = Regex("\n{3,}")
+
+    /**
+     * Strips any raw HTML tags and decodes HTML entities into clean Markdown/plain text
+     * while preserving Markdown tables and mathematical inequality signs (e.g. x < 5).
+     */
+    fun sanitizeHtml(raw: String): String {
+        if (raw.isBlank()) return raw
+        var text = raw.replace("\r\n", "\n").replace("\r", "\n")
+        text = htmlCommentRegex.replace(text, "")
+        text = htmlScriptStyleRegex.replace(text, "")
+        text = htmlBoldOpenRegex.replace(text, "**")
+        text = htmlBoldCloseRegex.replace(text, "**")
+        text = htmlHeadingRegex.replace(text) { m ->
+            val level = m.groupValues[1].toIntOrNull()?.coerceIn(1, 3) ?: 2
+            val inner = m.groupValues[2].trim()
+            "\n${"#".repeat(level)} $inner\n"
+        }
+
+        val cleanedLines = text.lines().map { line ->
+            val trimmed = line.trim()
+            val isMarkdownTableLine = trimmed.startsWith("|") && trimmed.count { it == '|' } >= 2
+            if (isMarkdownTableLine) {
+                var row = htmlBrRegex.replace(line, "; ")
+                row = htmlLiOpenRegex.replace(row, "• ")
+                row = htmlBlockCloseRegex.replace(row, "; ")
+                row = htmlBlockOpenRegex.replace(row, "")
+                row = htmlTagStripRegex.replace(row, "")
+                row = row.replace(Regex("(;\\s*){2,}"), "; ")
+                row.replace(Regex("\\|\\s*;\\s*"), "| ").replace(Regex(";\\s*\\|"), " |")
+            } else {
+                var clean = htmlHrRegex.replace(line, "\n---\n")
+                clean = htmlBrRegex.replace(clean, "\n")
+                clean = htmlLiOpenRegex.replace(clean, "\n- ")
+                clean = htmlCellCloseRegex.replace(clean, " | ")
+                clean = htmlCellOpenRegex.replace(clean, "")
+                clean = htmlBlockCloseRegex.replace(clean, "\n")
+                clean = htmlBlockOpenRegex.replace(clean, "")
+                htmlTagStripRegex.replace(clean, "")
+            }
+        }
+
+        var result = cleanedLines.joinToString("\n")
+        result = decodeHtmlEntities(result)
+        result = result.replace(Regex("\\*{4,}"), "**")
+        result = multiBlankLinesRegex.replace(result, "\n\n")
+        return result.trim()
+    }
+
+    private fun decodeHtmlEntities(input: String): String {
+        if (!input.contains('&')) return input
+        var out = input
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace("&ndash;", "–")
+            .replace("&mdash;", "—")
+            .replace("&times;", "×")
+            .replace("&divide;", "÷")
+            .replace("&le;", "≤")
+            .replace("&ge;", "≥")
+            .replace("&ne;", "≠")
+            .replace("&plusmn;", "±")
+            .replace("&deg;", "°")
+            .replace("&bull;", "•")
+            .replace("&rarr;", "→")
+            .replace("&larr;", "←")
+            .replace("&hellip;", "…")
+        out = numericEntityRegex.replace(out) { m ->
+            val rawCode = m.groupValues[1]
+            val codePoint = if (rawCode.startsWith("x", ignoreCase = true)) {
+                rawCode.drop(1).toIntOrNull(16)
+            } else {
+                rawCode.toIntOrNull(10)
+            }
+            if (codePoint != null && codePoint in 32..0x10FFFF) {
+                runCatching { String(Character.toChars(codePoint)) }.getOrDefault(m.value)
+            } else {
+                m.value
+            }
+        }
+        return out
+    }
+
     fun parse(markdown: String): List<DocBlock> {
-        val lines = markdown.lines()
+        val lines = sanitizeHtml(markdown).lines()
         val blocks = mutableListOf<DocBlock>()
         var i = 0
 
@@ -120,14 +222,16 @@ object DocumentExporter {
 
     fun copyToClipboard(context: Context, label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+        val cleanText = MarkdownDocumentParser.sanitizeHtml(text)
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, cleanText))
     }
 
     fun sharePlainText(context: Context, title: String, content: String) {
+        val cleanContent = MarkdownDocumentParser.sanitizeHtml(content)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, content)
+            putExtra(Intent.EXTRA_TEXT, cleanContent)
         }
         val chooser = Intent.createChooser(intent, "Bagikan Perangkat Pembelajaran")
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

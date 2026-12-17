@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.model.FeatureType
 import com.example.model.GenerationRequest
 import com.example.model.JenjangPendidikan
+import com.example.util.MarkdownDocumentParser
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -46,10 +47,11 @@ class PerangkatAiService {
             Anda adalah pakar kurikulum pendidikan dasar dan menengah pertama Indonesia (Kurikulum Merdeka SD & SMP standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
             Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP) dan Guru SMP (Kelas 7-9, Fase D, 40 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .docx dan PDF A4):
             1. Mulai langsung dari isi dokumen resmi tanpa kata pengantar percakapan (jangan tulis "Halo", "Berikut ini...", atau emoji).
-            2. Gunakan struktur hierarki resmi yang rapi: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin yang sistematis.
-            3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM. Hindari tabel HTML.
-            4. JANGAN menulis ulang kop surat atau blok tanda tangan ASCII di bagian akhir karena sistem ekspor Word dan PDF akan menempelkan Kop Surat Sekolah, Tabel Identitas resmi, dan Blok Pengesahan Kepala Sekolah & Guru 2 kolom secara otomatis.
-            5. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif).
+            2. Gunakan struktur hierarki resmi yang rapi dengan Markdown murni: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin (-) yang sistematis.
+            3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM.
+            4. DILARANG KERAS menggunakan tag atau kode HTML apa pun di seluruh dokumen (JANGAN pernah menulis <br>, <br/>, <p>, <b>, <i>, <u>, <ul>, <li>, <ol>, <table>, <tr>, <td>, <div>, <span>, <hr>, <h1>-<h6>, <sup>, <sub>, maupun entitas HTML seperti &nbsp; atau &amp;). Di dalam sel tabel Markdown, pisahkan poin dengan tanda titik koma (;) atau penomoran biasa dalam satu baris tanpa <br>.
+            5. JANGAN menulis ulang kop surat atau blok tanda tangan ASCII di bagian akhir karena sistem ekspor Word dan PDF akan menempelkan Kop Surat Sekolah, Tabel Identitas resmi, dan Blok Pengesahan Kepala Sekolah & Guru 2 kolom secara otomatis.
+            6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif).
             """.trimIndent()
         )
     }
@@ -128,10 +130,10 @@ class PerangkatAiService {
             val delta = chunk.text
             if (!delta.isNullOrEmpty()) {
                 accumulated.append(delta)
-                onChunk(accumulated.toString())
+                onChunk(MarkdownDocumentParser.sanitizeHtml(accumulated.toString()))
             }
         }
-        return accumulated.toString()
+        return MarkdownDocumentParser.sanitizeHtml(accumulated.toString())
     }
 
     private fun buildPrompt(req: GenerationRequest): String {

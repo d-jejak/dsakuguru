@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
@@ -32,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,10 +44,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -58,9 +63,12 @@ import com.example.ui.theme.GoldSoftTrack
 import com.example.ui.theme.SoftBorderHighlight
 import com.example.ui.theme.SoftShadowPeriwinkle
 import com.example.ui.theme.VioletBright
+import com.example.ui.theme.VioletDeep
 import com.example.ui.theme.VioletGlow
 import com.example.ui.theme.VioletPrimary
-import com.example.ui.theme.VioletSoftContainer
+import com.example.util.ProfilePhotoHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun isDarkSurface(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -474,6 +482,8 @@ fun SoftFloatingBottomBar(
 ) {
     val borderColor = softBorderColor()
     val shadowColor = softShadowColor()
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -485,11 +495,11 @@ fun SoftFloatingBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BottomTabItem(
@@ -497,47 +507,68 @@ fun SoftFloatingBottomBar(
                     label = "Beranda",
                     selected = activeTab == MainTab.DASHBOARD,
                     onClick = { onSelectTab(MainTab.DASHBOARD) },
-                    modifier = Modifier.testTag("nav_tab_dashboard")
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("nav_tab_dashboard")
                 )
 
                 val aiSelected = activeTab == MainTab.HOME
-                Box(
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                     modifier = Modifier
-                        .offset(y = (-5).dp)
-                        .size(56.dp)
-                        .shadow(
-                            elevation = if (aiSelected) 12.dp else 7.dp,
-                            shape = CircleShape,
-                            ambientColor = if (aiSelected) VioletGlow.copy(alpha = 0.55f) else shadowColor,
-                            spotColor = if (aiSelected) VioletGlow.copy(alpha = 0.6f) else shadowColor
-                        )
-                        .clip(CircleShape)
-                        .background(
-                            if (aiSelected) {
-                                Brush.linearGradient(listOf(VioletPrimary, VioletBright))
-                            } else {
-                                Brush.linearGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.surface,
-                                        MaterialTheme.colorScheme.surface
-                                    )
-                                )
-                            }
-                        )
-                        .border(
-                            width = 2.dp,
-                            color = if (aiSelected) Color.White.copy(alpha = 0.35f) else borderColor,
-                            shape = CircleShape
-                        )
+                        .weight(1f)
+                        .heightIn(min = 54.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable(role = Role.Tab) { onSelectTab(MainTab.HOME) }
-                        .testTag("nav_tab_home"),
-                    contentAlignment = Alignment.Center
+                        .padding(vertical = 2.dp)
+                        .testTag("nav_tab_home")
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = "Asisten AI Guru",
-                        tint = if (aiSelected) Color.White else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(25.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .shadow(
+                                elevation = if (aiSelected) 8.dp else 3.dp,
+                                shape = CircleShape,
+                                ambientColor = if (aiSelected) VioletGlow.copy(alpha = 0.5f) else shadowColor,
+                                spotColor = if (aiSelected) VioletGlow.copy(alpha = 0.55f) else shadowColor
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                if (aiSelected) {
+                                    Brush.linearGradient(listOf(VioletPrimary, VioletBright))
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                        )
+                                    )
+                                }
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = if (aiSelected) Color.White.copy(alpha = 0.4f) else borderColor,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = "Asisten AI",
+                            tint = if (aiSelected) Color.White else activeColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Asisten AI",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (aiSelected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (aiSelected) activeColor else inactiveColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -546,7 +577,9 @@ fun SoftFloatingBottomBar(
                     label = "Arsip",
                     selected = activeTab == MainTab.ARCHIVE,
                     onClick = { onSelectTab(MainTab.ARCHIVE) },
-                    modifier = Modifier.testTag("nav_tab_archive")
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("nav_tab_archive")
                 )
 
                 BottomTabItem(
@@ -554,7 +587,9 @@ fun SoftFloatingBottomBar(
                     label = "Profil",
                     selected = activeTab == MainTab.DATABASE,
                     onClick = { onSelectTab(MainTab.DATABASE) },
-                    modifier = Modifier.testTag("nav_tab_database")
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("nav_tab_database")
                 )
             }
         }
@@ -576,9 +611,10 @@ private fun BottomTabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .size(width = 72.dp, height = 50.dp)
+            .heightIn(min = 54.dp)
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Tab, onClick = onClick)
+            .padding(vertical = 4.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -586,11 +622,94 @@ private fun BottomTabItem(
             tint = if (selected) activeColor else inactiveColor,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) activeColor else inactiveColor
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (selected) activeColor else inactiveColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * Circular user profile photo avatar with graceful initials fallback and optional camera edit badge.
+ */
+@Composable
+fun UserAvatarCircle(
+    fullName: String,
+    photoPath: String?,
+    size: Dp = 64.dp,
+    borderColor: Color = Color.White.copy(alpha = 0.7f),
+    showEditBadge: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photoPath) {
+        value = withContext(Dispatchers.IO) {
+            ProfilePhotoHelper.loadAvatarBitmap(photoPath)
+        }
+    }
+    val initials = ProfilePhotoHelper.initialsFromName(fullName)
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .let { mod ->
+                if (onClick != null) mod.clickable(role = Role.Button, onClick = onClick) else mod
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .shadow(elevation = 6.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(VioletBright, VioletDeep)))
+                .border(width = 2.5.dp, color = borderColor, shape = CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            val loaded = bitmap
+            if (loaded != null) {
+                Image(
+                    bitmap = loaded,
+                    contentDescription = "Foto Profil $fullName",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = initials,
+                    style = if (size >= 68.dp) {
+                        MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
+                    } else {
+                        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                    },
+                    color = Color.White
+                )
+            }
+        }
+
+        if (showEditBadge) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(GoldAccent)
+                    .border(2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CameraAlt,
+                    contentDescription = "Ganti Foto Profil",
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        }
     }
 }

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,15 +29,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AdminPanelSettings
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Class
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PersonOutline
@@ -54,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +67,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,6 +84,7 @@ import com.example.model.Classroom
 import com.example.model.DayOfWeekId
 import com.example.model.Student
 import com.example.model.SupabaseConnectionState
+import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
@@ -88,7 +94,12 @@ import com.example.ui.TeacherWorkspaceDestination
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftRingProgress
+import com.example.ui.components.UserAvatarCircle
 import com.example.ui.theme.GoldAccent
+import com.example.util.ProfilePhotoHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.MenuJadwalEnd
 import com.example.ui.theme.MenuJadwalStart
 import com.example.ui.theme.MenuJadwalTintDark
@@ -137,6 +148,8 @@ private data class TeacherMenuCardItem(
 @Composable
 fun WelcomeDashboardScreen(
     currentUser: UserAccount,
+    teacherProfile: TeacherProfile,
+    userPhotoPath: String?,
     isDarkTheme: Boolean,
     isSyncing: Boolean,
     autoSyncEnabled: Boolean,
@@ -153,12 +166,35 @@ fun WelcomeDashboardScreen(
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
+    onUpdateUserPhoto: (String?) -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     onOpenWorkspace: (TeacherWorkspaceDestination) -> Unit,
     onOpenAiAssistant: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val savedPath = withContext(Dispatchers.IO) {
+                    ProfilePhotoHelper.saveProfilePhotoFromUri(context, currentUser.id, uri)
+                }
+                if (savedPath != null) {
+                    onUpdateUserPhoto(savedPath)
+                }
+            }
+        }
+    }
+    val launchPhotoPicker: () -> Unit = {
+        photoPickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
     var pendingReleaseDialog by remember { mutableStateOf<AppReleaseInfo?>(null) }
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -361,42 +397,7 @@ fun WelcomeDashboardScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "$greeting,",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = currentUser.role.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = currentUser.fullName,
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = currentUser.schoolName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
@@ -524,78 +525,103 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Signature Electric Violet Asisten AI Guru Card
+            // User Profile Photo Hero Card (replaces previous AI Generator 1-click banner)
             item(span = { GridItemSpan(columns) }) {
                 val shape = RoundedCornerShape(26.dp)
+                val displaySchool = teacherProfile.namaSekolah.ifBlank { currentUser.schoolName }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .shadow(
                             elevation = 14.dp,
                             shape = shape,
-                            ambientColor = VioletGlow.copy(alpha = 0.5f),
-                            spotColor = VioletGlow.copy(alpha = 0.55f)
+                            ambientColor = VioletGlow.copy(alpha = 0.45f),
+                            spotColor = VioletGlow.copy(alpha = 0.5f)
                         )
                         .clip(shape)
                         .background(Brush.linearGradient(listOf(VioletPrimary, VioletBright, VioletDeep)))
-                        .clickable(onClick = onOpenAiAssistant)
+                        .clickable(onClick = onOpenProfile)
                         .padding(18.dp)
-                        .testTag("dashboard_ai_assistant_card")
+                        .testTag("dashboard_user_profile_card")
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        UserAvatarCircle(
+                            fullName = currentUser.fullName,
+                            photoPath = userPhotoPath,
+                            size = 76.dp,
+                            borderColor = Color.White.copy(alpha = 0.85f),
+                            showEditBadge = true,
+                            onClick = launchPhotoPicker,
+                            modifier = Modifier.testTag("dashboard_user_avatar_button")
+                        )
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = greeting,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.88f)
+                                )
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.2f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = currentUser.role.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = currentUser.fullName,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = displaySchool,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White.copy(alpha = 0.9f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
                             Surface(
                                 color = Color.White.copy(alpha = 0.18f),
-                                shape = RoundedCornerShape(50)
+                                shape = RoundedCornerShape(50),
+                                onClick = launchPhotoPicker,
+                                modifier = Modifier.testTag("dashboard_change_photo_chip")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = null,
+                                        imageVector = Icons.Rounded.CameraAlt,
+                                        contentDescription = "Ganti Foto Profil",
                                         tint = GoldAccent,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "ASISTEN AI GURU",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        text = if (userPhotoPath != null) "Ganti Foto Profil" else "Pasang Foto Profil",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = Color.White
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Generator Perangkat Ajar 1-Klik",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color.White
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "RPP, Silabus, Modul Ajar, LKPD, Soal & Ekspor Word/PDF • $aiDocumentsCount arsip tersimpan",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.88f)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "Buka Asisten AI Guru",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
                         }
                     }
                 }

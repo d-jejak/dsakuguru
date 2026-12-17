@@ -283,6 +283,7 @@ private fun SignedInAppShell(
     val selectedJenjang by viewModel.selectedJenjang.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val teacherProfile by viewModel.teacherProfile.collectAsStateWithLifecycle()
+    val userPhotoPath by viewModel.userPhotoPath.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
     val allDocuments by viewModel.allDocuments.collectAsStateWithLifecycle()
@@ -612,6 +613,8 @@ private fun SignedInAppShell(
                             when (activeTab) {
                                 MainTab.DASHBOARD -> WelcomeDashboardScreen(
                                     currentUser = currentUser,
+                                    teacherProfile = teacherProfile,
+                                    userPhotoPath = userPhotoPath,
                                     isDarkTheme = isDarkTheme,
                                     isSyncing = combinedSyncing,
                                     autoSyncEnabled = autoSyncEnabled,
@@ -628,6 +631,7 @@ private fun SignedInAppShell(
                                     appUpdateState = appUpdateState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { syncEverything(false) },
+                                    onUpdateUserPhoto = { path -> viewModel.updateUserPhotoPath(currentUser.id, path) },
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
@@ -674,7 +678,8 @@ private fun SignedInAppShell(
                                     currentUser = currentUser,
                                     pendingUsersCount = pendingUsersCount,
                                     teacherProfile = teacherProfile,
-                                    themeMode = themeMode,
+                                    userPhotoPath = userPhotoPath,
+                                    isDarkTheme = isDarkTheme,
                                     supabaseState = supabaseState,
                                     isSyncing = combinedSyncing,
                                     autoSyncEnabled = autoSyncEnabled,
@@ -683,10 +688,10 @@ private fun SignedInAppShell(
                                     syncedDocsCount = allDocuments.count { it.syncedToSupabase },
                                     appUpdateState = appUpdateState,
                                     githubUpdateRepo = githubUpdateRepo,
-                                    onSelectThemeMode = viewModel::setThemeMode,
+                                    onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
+                                    onUpdateUserPhoto = { path -> viewModel.updateUserPhotoPath(currentUser.id, path) },
                                     onToggleAutoSync = viewModel::toggleAutoSync,
                                     onSaveProfile = viewModel::saveTeacherProfile,
-                                    onTestConnection = { viewModel.checkSupabaseConnection(autoSync = false) },
                                     onSyncNow = { syncEverything(false) },
                                     onOpenAdminDashboard = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.ADMIN_USERS)
@@ -698,7 +703,6 @@ private fun SignedInAppShell(
                                     onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onChangeOwnPassword = suiteViewModel::changeOwnPassword,
-                                    onAdminResetAllAccounts = suiteViewModel::adminResetAllTeacherAccounts,
                                     onLogout = suiteViewModel::logout,
                                     modifier = Modifier.weight(1f)
                                 )

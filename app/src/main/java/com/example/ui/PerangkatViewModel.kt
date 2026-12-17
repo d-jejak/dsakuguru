@@ -22,6 +22,7 @@ import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -31,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -147,6 +150,26 @@ class PerangkatViewModel(
 
     fun setActiveUser(user: UserAccount?) {
         _activeUser.value = user
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val userPhotoPath: StateFlow<String?> = _activeUser
+        .flatMapLatest { user ->
+            if (user == null) flowOf(null) else profileStore.userPhotoPathFlow(user.id)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = null
+        )
+
+    fun updateUserPhotoPath(userId: String, photoPath: String?) {
+        viewModelScope.launch {
+            profileStore.saveUserPhotoPath(userId, photoPath)
+            showMessage(
+                if (photoPath != null) "Foto profil berhasil diperbarui." else "Foto profil dihapus."
+            )
+        }
     }
 
     val teacherProfile: StateFlow<TeacherProfile> = profileStore.profileFlow
