@@ -25,6 +25,12 @@ private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 var activeAppCheckProviderSummary: String = "Belum diinisialisasi"
     private set
 
+@Volatile
+private var installedRecaptchaSiteKey: String? = null
+
+@Volatile
+private var firstRootAppCheckError: String? = null
+
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
         if (FirebaseApp.getApps(context).isEmpty()) {
@@ -49,12 +55,14 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 if (!harnessPrefs.getBoolean(HARNESS_ACTIVE_KEY, false)) {
                     harnessPrefs.edit().putBoolean(HARNESS_ACTIVE_KEY, true).commit()
                 }
+                installedRecaptchaSiteKey = null
                 FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                     DebugAppCheckProviderFactory.getInstance()
                 )
                 activeAppCheckProviderSummary = "Debug/HarnessToken"
                 Log.d(TAG, "App Check debug secret configured and DebugAppCheckProviderFactory installed.")
             } else if (harnessPrefs.getBoolean(HARNESS_ACTIVE_KEY, false)) {
+                installedRecaptchaSiteKey = null
                 FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                     DebugAppCheckProviderFactory.getInstance()
                 )
@@ -63,6 +71,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             } else if (installRecaptchaProviderIfAvailable(context, isDebugBuild = true)) {
                 Log.d(TAG, "No debug token in Intent; installed RecaptchaAppCheckProviderFactory.")
             } else {
+                installedRecaptchaSiteKey = null
                 FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                     DebugAppCheckProviderFactory.getInstance()
                 )
@@ -90,35 +99,44 @@ private fun installRecaptchaProviderIfAvailable(context: Context, isDebugBuild: 
     if (resId == 0) return false
     val siteKey = context.getString(resId).trim()
     if (siteKey.isBlank()) return false
-    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
-    )
+
+    // Avoid reinstalling the same factory repeatedly on activity recreations
+    if (installedRecaptchaSiteKey != siteKey) {
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            RecaptchaAppCheckProviderFactory.getInstance(siteKey),
+            true
+        )
+        installedRecaptchaSiteKey = siteKey
+    }
     val prefix = siteKey.take(6)
     activeAppCheckProviderSummary = if (isDebugBuild) {
         "Debug/reCAPTCHA($prefix...)"
     } else {
         "Release/reCAPTCHA($prefix...)"
     }
-    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed ($activeAppCheckProviderSummary).")
+    Log.d(TAG, "RecaptchaAppCheckProviderFactory ready ($activeAppCheckProviderSummary).")
     return true
 }
 
 /**
- * Probes Firebase App Check directly when an AI request fails with an App Check error,
- * surfacing the underlying provider exception that Firebase AI SDK otherwise masks as
- * a generic "Firebase App Check token is invalid" error.
+ * Fetches or reuses the cached Firebase App Check token BEFORE invoking Firebase AI.
+ * - On success: the valid token is cached by FirebaseAppCheck and reused immediately by Firebase.ai
+ *   (no extra network request).
+ * - On failure: captures the exact first underlying provider/server exception BEFORE FirebaseAppCheck
+ *   RetryManager masks subsequent retries as "Too many attempts.".
+ *
+ * Returns null if a valid token is ready, or a human-readable diagnostic error if attestation failed.
  */
-suspend fun diagnoseAppCheckFailure(): String {
+suspend fun ensureAppCheckTokenReady(): String? {
     val mode = activeAppCheckProviderSummary
-    val probe = withTimeoutOrNull(6_000L) {
+    val probe = withTimeoutOrNull(12_000L) {
         suspendCancellableCoroutine<Result<String>> { cont ->
             try {
                 FirebaseAppCheck.getInstance()
-                    .getAppCheckToken(true)
+                    .getAppCheckToken(false)
                     .addOnSuccessListener { result ->
                         if (cont.isActive) {
-                            val tokenPresent = result.token.isNotBlank()
-                            cont.resume(Result.success(if (tokenPresent) "token_ok" else "token_blank"))
+                            cont.resume(Result.success(result.token))
                         }
                     }
                     .addOnFailureListener { err ->
@@ -134,13 +152,44 @@ suspend fun diagnoseAppCheckFailure(): String {
         }
     }
 
-    return when {
-        probe == null -> "[$mode] Waktu pengambilan token App Check habis (periksa koneksi internet / Google Play Services)."
-        probe.isFailure -> {
-            val err = probe.exceptionOrNull()
-            val detail = err?.localizedMessage?.take(180) ?: err?.javaClass?.simpleName ?: "Unknown"
-            "[$mode] Gagal verifikasi App Check: $detail"
-        }
-        else -> "[$mode] Token berhasil dibuat (${probe.getOrNull()}), tetapi ditolak server Firebase AI."
+    if (probe == null) {
+        return "[$mode] Waktu pengambilan token App Check habis (>12 detik). Periksa koneksi internet atau Google Play Services."
     }
+
+    if (probe.isFailure) {
+        val err = probe.exceptionOrNull()
+        val fullDetail = formatExceptionChain(err)
+        val isLockout = fullDetail.contains("too many attempts", ignoreCase = true)
+        if (!isLockout && firstRootAppCheckError == null) {
+            firstRootAppCheckError = fullDetail
+        }
+        Log.e(TAG, "App Check token fetch failed ($mode): $fullDetail", err)
+        val rootCause = firstRootAppCheckError
+        return if (isLockout && rootCause != null) {
+            "[$mode] Penyebab awal: $rootCause (Tutup paksa lalu buka ulang aplikasi untuk mencoba ulang)."
+        } else if (isLockout) {
+            "[$mode] App Check terkunci sementara (Too many attempts). Tutup paksa aplikasi lalu buka ulang sekali untuk melihat penyebab aslinya."
+        } else {
+            "[$mode] Detail server: $fullDetail"
+        }
+    }
+
+    // Valid token obtained; clear any earlier failure marker
+    firstRootAppCheckError = null
+    return null
+}
+
+private fun formatExceptionChain(err: Throwable?): String {
+    if (err == null) return "Unknown error"
+    val parts = mutableListOf<String>()
+    var current: Throwable? = err
+    var depth = 0
+    while (current != null && depth < 3) {
+        val msg = current.message?.trim().orEmpty()
+        val label = if (msg.isNotEmpty()) "${current.javaClass.simpleName}: $msg" else current.javaClass.simpleName
+        if (label !in parts) parts.add(label)
+        current = current.cause
+        depth++
+    }
+    return parts.joinToString(" <- ").take(320)
 }
