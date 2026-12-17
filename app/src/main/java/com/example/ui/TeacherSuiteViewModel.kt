@@ -84,6 +84,9 @@ class TeacherSuiteViewModel(
     val allUsers: StateFlow<List<UserAccount>> = repository.usersFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
+    val hasAdminAccount: StateFlow<Boolean> = repository.hasAdminFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
+
     val classrooms: StateFlow<List<Classroom>> = repository.classroomsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
@@ -171,9 +174,14 @@ class TeacherSuiteViewModel(
     }
 
     // --- Authentication ---
-    fun completeGoogleAdminSignIn(email: String, displayName: String) {
+    fun setupInitialAdmin(
+        fullName: String,
+        email: String,
+        password: String,
+        schoolName: String
+    ) {
         viewModelScope.launch {
-            when (val result = repository.signInAuthorizedGoogleAdmin(email, displayName)) {
+            when (val result = repository.setupInitialAdmin(fullName, email, password, schoolName)) {
                 is AuthResult.Success -> {
                     profileStore.saveLoggedInUserId(result.user.id)
                     syncProfileWithUser(result.user)

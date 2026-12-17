@@ -138,11 +138,11 @@ private val GUIDE_TOPICS = listOf(
         gradientStart = MenuKelasStart,
         gradientEnd = MenuKelasEnd,
         steps = listOf(
-            "Guru baru membuka tab Daftar Guru di halaman masuk, lalu mengisi Nama Lengkap, Email, Nama Sekolah, dan Kata Sandi (minimal 6 karakter).",
-            "Setelah mendaftar, status akun guru adalah Menunggu Persetujuan agar akses sekolah tetap aman dan terkontrol.",
-            "Admin sekolah masuk menggunakan tombol Login Admin (Google), lalu membuka kartu Dashboard Admin Pengguna di Beranda atau menu Profil.",
+            "Saat pertama kali memakai aplikasi, ketuk tombol Aktivasi Akun Admin (Pertama Kali) di halaman masuk untuk membuat akun Admin dengan Email dan Kata Sandi pilihan Anda (min. 8 karakter). Setelah aktif, menu aktivasi ini otomatis terkunci.",
+            "Guru baru membuka tab Daftar Guru di halaman masuk, lalu mengisi Nama Lengkap, Email, Nama Sekolah, dan Kata Sandi (minimal 6 karakter). Status awal akun guru adalah Menunggu Persetujuan.",
+            "Admin masuk menggunakan Email dan Kata Sandi Admin di formulir masuk (tanpa perlu akun Google), lalu membuka kartu Dashboard Admin Pengguna di Beranda atau menu Profil.",
             "Di Dashboard Admin, ketuk Setujui agar guru bisa langsung masuk, atau gunakan opsi Nonaktifkan, Ubah Peran, maupun Reset Akun jika dibutuhkan.",
-            "Jika guru lupa kata sandi, gunakan menu Lupa Sandi di halaman masuk atau menu Reset Sandi di halaman Profil."
+            "Admin dapat mengubah kata sandinya kapan saja melalui menu Profil > Ubah Sandi, sedangkan guru yang lupa kata sandi dapat memakai menu Lupa Sandi di halaman masuk."
         ),
         tip = "Akun guru yang sudah disetujui dapat langsung login kapan saja menggunakan email dan kata sandi yang didaftarkan.",
         shortcutLabel = "Buka Dashboard Admin",

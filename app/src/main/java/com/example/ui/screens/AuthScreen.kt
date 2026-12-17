@@ -47,7 +47,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,7 +61,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +69,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,7 +78,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
@@ -94,7 +90,6 @@ import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.VioletDeep
 import com.example.ui.theme.VioletPrimary
-import com.example.util.GoogleAdminAuthHelper
 
 private enum class AuthTab(val label: String) {
     LOGIN("Masuk"),
@@ -104,15 +99,15 @@ private enum class AuthTab(val label: String) {
 @Composable
 fun AuthScreen(
     isDarkTheme: Boolean,
+    hasAdminAccount: Boolean,
     bannerMessage: String?,
     bannerIsError: Boolean,
     onToggleTheme: () -> Unit,
     onOpenGuide: () -> Unit,
     onLogin: (String, String) -> Unit,
     onRegisterTeacher: (String, String, String, String, String) -> Unit,
+    onSetupInitialAdmin: (fullName: String, email: String, password: String, schoolName: String) -> Unit,
     onResetTeacherAccount: (String, String, String) -> Unit,
-    onGoogleAdminVerified: (String, String) -> Unit,
-    onAuthError: (String) -> Unit,
     onClearBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -125,10 +120,7 @@ fun AuthScreen(
     var passwordVisible by remember { mutableStateOf(false) }
 
     var showResetDialog by remember { mutableStateOf(false) }
-    var isGoogleSigningIn by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+    var showSetupAdminDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeTab) {
         onClearBanner()
@@ -431,52 +423,27 @@ fun AuthScreen(
                 ) {
                     HorizontalDivider(modifier = Modifier.weight(1f))
                     Text(
-                        text = "Khusus Admin",
+                        text = "Akses Admin",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider(modifier = Modifier.weight(1f))
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                OutlinedButton(
-                    onClick = {
-                        if (isGoogleSigningIn) return@OutlinedButton
-                        isGoogleSigningIn = true
-                        onClearBanner()
-                        GoogleAdminAuthHelper.signInAdminWithGoogle(
-                            context = context,
-                            credentialManager = CredentialManager.create(context),
-                            scope = coroutineScope,
-                            onAdminVerified = { verifiedEmail, displayName ->
-                                isGoogleSigningIn = false
-                                onGoogleAdminVerified(verifiedEmail, displayName)
-                            },
-                            onError = { err ->
-                                isGoogleSigningIn = false
-                                onAuthError(err)
-                            },
-                            onCancelled = {
-                                isGoogleSigningIn = false
-                            }
-                        )
-                    },
-                    enabled = !isGoogleSigningIn,
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("admin_google_signin_button")
-                ) {
-                    if (isGoogleSigningIn) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Memverifikasi Akun Google Admin...")
-                    } else {
+                if (!hasAdminAccount) {
+                    OutlinedButton(
+                        onClick = {
+                            onClearBanner()
+                            showSetupAdminDialog = true
+                        },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("admin_initial_setup_button")
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.AdminPanelSettings,
                             contentDescription = null,
@@ -484,21 +451,29 @@ fun AuthScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Masuk Admin dengan Google",
+                            text = "Aktivasi Akun Admin (Pertama Kali)",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Belum ada akun Admin. Buat akun Admin menggunakan email & kata sandi Anda (hanya dapat dilakukan sekali).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(
+                        text = "Admin & Guru masuk menggunakan Email dan Kata Sandi pada formulir di atas — tanpa perlu akun Google.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = "Akses Admin khusus akun Google resmi (${GoogleAdminAuthHelper.AUTHORIZED_ADMIN_EMAIL}).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -515,6 +490,138 @@ fun AuthScreen(
             }
         )
     }
+
+    if (showSetupAdminDialog && !hasAdminAccount) {
+        SetupInitialAdminDialog(
+            onDismiss = { showSetupAdminDialog = false },
+            onConfirmSetup = { adminName, adminEmail, adminPass, adminSchool ->
+                showSetupAdminDialog = false
+                onSetupInitialAdmin(adminName, adminEmail, adminPass, adminSchool)
+            }
+        )
+    }
+}
+
+@Composable
+private fun SetupInitialAdminDialog(
+    onDismiss: () -> Unit,
+    onConfirmSetup: (fullName: String, email: String, password: String, schoolName: String) -> Unit
+) {
+    var adminName by remember { mutableStateOf("") }
+    var adminSchool by remember { mutableStateOf("") }
+    var adminEmail by remember { mutableStateOf("") }
+    var adminPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null) },
+        title = { Text("Aktivasi Akun Admin", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Buat akun Admin utama menggunakan email dan kata sandi pilihan Anda. Setelah aktif, menu aktivasi ini otomatis terkunci.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = adminName,
+                    onValueChange = { adminName = it; localError = null },
+                    label = { Text("Nama Lengkap Admin") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("setup_admin_name_input")
+                )
+                OutlinedTextField(
+                    value = adminSchool,
+                    onValueChange = { adminSchool = it; localError = null },
+                    label = { Text("Nama Sekolah / Instansi") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("setup_admin_school_input")
+                )
+                OutlinedTextField(
+                    value = adminEmail,
+                    onValueChange = { adminEmail = it; localError = null },
+                    label = { Text("Email Admin") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("setup_admin_email_input")
+                )
+                OutlinedTextField(
+                    value = adminPassword,
+                    onValueChange = { adminPassword = it; localError = null },
+                    label = { Text("Kata Sandi Admin (min. 8 karakter)") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi"
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("setup_admin_password_input")
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it; localError = null },
+                    label = { Text("Ulangi Kata Sandi Admin") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!localError.isNullOrBlank()) {
+                    Text(
+                        text = localError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StatusErrorFg
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    when {
+                        adminName.trim().length < 3 -> localError = "Nama lengkap minimal 3 karakter."
+                        adminSchool.trim().length < 3 -> localError = "Nama sekolah minimal 3 karakter."
+                        !adminEmail.trim().contains("@") -> localError = "Masukkan format email yang valid."
+                        adminPassword.length < 8 -> localError = "Kata sandi Admin minimal 8 karakter."
+                        adminPassword != confirmPassword -> localError = "Konfirmasi kata sandi tidak cocok."
+                        else -> onConfirmSetup(adminName, adminEmail, adminPassword, adminSchool)
+                    }
+                },
+                modifier = Modifier.testTag("confirm_setup_admin_button")
+            ) {
+                Text("Aktifkan Admin")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal")
+            }
+        }
+    )
 }
 
 @Composable

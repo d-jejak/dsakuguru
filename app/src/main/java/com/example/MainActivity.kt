@@ -87,11 +87,8 @@ import com.example.ui.screens.PenilaianScreen
 import com.example.ui.screens.PresensiScreen
 import com.example.ui.screens.ProfileSupabaseScreen
 import com.example.ui.screens.SiswaScreen
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.credentials.CredentialManager
 import com.example.ui.screens.WelcomeDashboardScreen
 import com.example.ui.theme.PerangkatSdTheme
-import com.example.util.GoogleAdminAuthHelper
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,6 +163,7 @@ private fun PerangkatAppRoot(
     themeMode: AppThemeMode
 ) {
     val sessionState by suiteViewModel.sessionState.collectAsStateWithLifecycle()
+    val hasAdminAccount by suiteViewModel.hasAdminAccount.collectAsStateWithLifecycle()
     val authBannerMessage by suiteViewModel.authBannerMessage.collectAsStateWithLifecycle()
     val authBannerIsError by suiteViewModel.authBannerIsError.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
@@ -216,15 +214,15 @@ private fun PerangkatAppRoot(
                 } else {
                     AuthScreen(
                         isDarkTheme = isDarkTheme,
+                        hasAdminAccount = hasAdminAccount,
                         bannerMessage = authBannerMessage,
                         bannerIsError = authBannerIsError,
                         onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                         onOpenGuide = { showAuthGuide = true },
                         onLogin = suiteViewModel::login,
                         onRegisterTeacher = suiteViewModel::registerTeacher,
+                        onSetupInitialAdmin = suiteViewModel::setupInitialAdmin,
                         onResetTeacherAccount = suiteViewModel::resetTeacherPasswordSelf,
-                        onGoogleAdminVerified = suiteViewModel::completeGoogleAdminSignIn,
-                        onAuthError = { suiteViewModel.setAuthBanner(it, isError = true) },
                         onClearBanner = suiteViewModel::clearAuthBanner
                     )
                 }
@@ -292,7 +290,6 @@ private fun SignedInAppShell(
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentContext = LocalContext.current
     val appContext = currentContext.applicationContext
-    val logoutScope = rememberCoroutineScope()
 
     val openUpdateUrl: (String) -> Unit = remember(currentContext, viewModel) {
         { url ->
@@ -661,13 +658,7 @@ private fun SignedInAppShell(
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onChangeOwnPassword = suiteViewModel::changeOwnPassword,
                                     onAdminResetAllAccounts = suiteViewModel::adminResetAllTeacherAccounts,
-                                    onLogout = {
-                                        GoogleAdminAuthHelper.signOutGoogle(
-                                            credentialManager = CredentialManager.create(currentContext),
-                                            scope = logoutScope,
-                                            onComplete = suiteViewModel::logout
-                                        )
-                                    },
+                                    onLogout = suiteViewModel::logout,
                                     modifier = Modifier.weight(1f)
                                 )
                             }

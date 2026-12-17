@@ -24,7 +24,6 @@ import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
 import com.example.model.UserRole
-import com.example.util.GoogleAdminAuthHelper
 import com.example.util.PasswordHasher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +40,7 @@ sealed interface AuthResult {
 class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
 
     val usersFlow: Flow<List<UserAccount>> = dao.observeAllUsers().map { list -> list.map { it.toDomain() } }
+    val hasAdminFlow: Flow<Boolean> = dao.observeAdminCount().map { it > 0 }
     val classroomsFlow: Flow<List<Classroom>> = dao.observeClassrooms().map { list -> list.map { it.toDomain() } }
     val studentsFlow: Flow<List<Student>> = dao.observeStudents().map { list -> list.map { it.toDomain() } }
     val schedulesFlow: Flow<List<TeachingSchedule>> = dao.observeSchedules().map { list -> list.map { it.toDomain() } }
@@ -56,50 +56,54 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
     }
 
     /**
-     * Completes Admin login strictly for the authorized Google account.
+     * One-time initial Admin setup using email & password (no hardcoded default password).
+     * Automatically locks once an Admin account exists.
      */
-    suspend fun signInAuthorizedGoogleAdmin(
+    suspend fun setupInitialAdmin(
+        fullName: String,
         email: String,
-        displayName: String
+        password: String,
+        schoolName: String
     ): AuthResult = withContext(Dispatchers.IO) {
-        val cleanEmail = email.trim().lowercase()
-        if (!GoogleAdminAuthHelper.isAuthorizedAdminEmail(cleanEmail)) {
+        if (dao.getAdminCount() > 0) {
             return@withContext AuthResult.Error(
-                "Akses Admin ditolak. Login Admin hanya diizinkan untuk akun Google ${GoogleAdminAuthHelper.AUTHORIZED_ADMIN_EMAIL}."
+                "Akun Admin sudah dibuat sebelumnya. Silakan masuk menggunakan email dan kata sandi Admin."
             )
         }
-
-        val cleanName = displayName.trim().ifBlank { "Admin D'Saku Guru" }
-        val existing = dao.findUserByEmail(cleanEmail)
-        val adminEntity = if (existing != null) {
-            val updated = existing.copy(
-                fullName = cleanName,
-                roleCode = UserRole.ADMIN.code,
-                statusCode = AccountStatus.APPROVED.code
-            )
-            dao.upsertUser(updated)
-            updated
-        } else {
-            val sentinelHash = PasswordHasher.hashPassword(
-                ("google-admin-" + UUID.randomUUID().toString() + UUID.randomUUID().toString()).toCharArray()
-            )
-            val created = UserAccountEntity(
-                id = UUID.randomUUID().toString(),
-                fullName = cleanName,
-                email = cleanEmail,
-                passwordHash = sentinelHash,
-                nip = "-",
-                schoolName = "Admin D'Saku Guru",
-                jenjangCode = JenjangPendidikan.SD.code,
-                roleCode = UserRole.ADMIN.code,
-                statusCode = AccountStatus.APPROVED.code,
-                createdAt = System.currentTimeMillis()
-            )
-            dao.upsertUser(created)
-            created
+        val cleanName = fullName.trim()
+        val cleanEmail = email.trim().lowercase()
+        val cleanSchool = schoolName.trim()
+        if (cleanName.length < 3) {
+            return@withContext AuthResult.Error("Nama lengkap Admin minimal 3 karakter.")
+        }
+        if (!isValidEmail(cleanEmail)) {
+            return@withContext AuthResult.Error("Format email Admin tidak valid.")
+        }
+        if (cleanSchool.length < 3) {
+            return@withContext AuthResult.Error("Nama sekolah wajib diisi (minimal 3 karakter).")
+        }
+        if (password.length < 8) {
+            return@withContext AuthResult.Error("Kata sandi Admin minimal 8 karakter agar akun aman.")
+        }
+        if (dao.findUserByEmail(cleanEmail) != null) {
+            return@withContext AuthResult.Error("Email tersebut sudah digunakan akun lain.")
         }
 
-        AuthResult.Success(adminEntity.toDomain(), "Selamat datang, Admin ${adminEntity.fullName}!")
+        val hash = PasswordHasher.hashPassword(password.toCharArray())
+        val created = UserAccountEntity(
+            id = UUID.randomUUID().toString(),
+            fullName = cleanName,
+            email = cleanEmail,
+            passwordHash = hash,
+            nip = "-",
+            schoolName = cleanSchool,
+            jenjangCode = JenjangPendidikan.SD.code,
+            roleCode = UserRole.ADMIN.code,
+            statusCode = AccountStatus.APPROVED.code,
+            createdAt = System.currentTimeMillis()
+        )
+        dao.upsertUser(created)
+        AuthResult.Success(created.toDomain(), "Akun Admin berhasil diaktifkan! Selamat datang, ${created.fullName}.")
     }
 
     /**
@@ -118,9 +122,6 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         val cleanSchool = schoolName.trim()
         if (cleanName.length < 3) return@withContext AuthResult.Error("Nama lengkap minimal 3 karakter.")
         if (!isValidEmail(cleanEmail)) return@withContext AuthResult.Error("Format email tidak valid.")
-        if (GoogleAdminAuthHelper.isAuthorizedAdminEmail(cleanEmail)) {
-            return@withContext AuthResult.Error("Email ini khusus untuk Login Admin dengan Google.")
-        }
         if (password.length < 6) return@withContext AuthResult.Error("Kata sandi minimal 6 karakter.")
         if (cleanSchool.length < 3) return@withContext AuthResult.Error("Nama sekolah wajib diisi.")
 
@@ -151,11 +152,6 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         val cleanEmail = email.trim().lowercase()
         if (!isValidEmail(cleanEmail) || password.isEmpty()) {
             return@withContext AuthResult.Error("Masukkan email dan kata sandi dengan benar.")
-        }
-        if (GoogleAdminAuthHelper.isAuthorizedAdminEmail(cleanEmail)) {
-            return@withContext AuthResult.Error(
-                "Akun Admin masuk khusus menggunakan tombol Masuk Admin dengan Google."
-            )
         }
         val entity = dao.findUserByEmail(cleanEmail)
             ?: return@withContext AuthResult.Error("Email atau kata sandi salah.")
@@ -188,11 +184,6 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         if (!isValidEmail(cleanEmail)) {
             return@withContext Result.failure(IllegalArgumentException("Masukkan format email yang valid."))
         }
-        if (GoogleAdminAuthHelper.isAuthorizedAdminEmail(cleanEmail)) {
-            return@withContext Result.failure(
-                IllegalAccessException("Akun Admin masuk melalui Google Sign-In dan tidak menggunakan sandi lokal.")
-            )
-        }
         if (verification.length < 3) {
             return@withContext Result.failure(IllegalArgumentException("Masukkan Nama Sekolah atau NIP untuk verifikasi."))
         }
@@ -204,6 +195,11 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
             ?: return@withContext Result.failure(
                 IllegalArgumentException("Data verifikasi tidak cocok. Periksa kembali email serta nama sekolah atau NIP.")
             )
+        if (entity.roleCode == UserRole.ADMIN.code) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Data verifikasi tidak cocok. Periksa kembali email serta nama sekolah atau NIP.")
+            )
+        }
 
         val schoolMatches = entity.schoolName.equals(verification, ignoreCase = true) ||
             (verification.length >= 4 && entity.schoolName.contains(verification, ignoreCase = true))
@@ -234,10 +230,8 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         }
         val entity = dao.findUserById(userId)
             ?: return@withContext Result.failure(IllegalArgumentException("Akun tidak ditemukan."))
-        if (GoogleAdminAuthHelper.isAuthorizedAdminEmail(entity.email)) {
-            return@withContext Result.failure(
-                IllegalAccessException("Akun Admin dikelola melalui Google Sign-In.")
-            )
+        if (entity.roleCode == UserRole.ADMIN.code && newPassword.length < 8) {
+            return@withContext Result.failure(IllegalArgumentException("Kata sandi Admin minimal 8 karakter."))
         }
         if (!PasswordHasher.verifyPassword(currentPassword.toCharArray(), entity.passwordHash)) {
             return@withContext Result.failure(IllegalArgumentException("Kata sandi saat ini tidak sesuai."))
@@ -257,12 +251,12 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
             return@withContext Result.failure(IllegalAccessException("Hanya Admin aktif yang berwenang."))
         }
         if (actor.id == targetUserId) {
-            return@withContext Result.failure(IllegalArgumentException("Tidak dapat mereset akun Admin Google dari menu ini."))
+            return@withContext Result.failure(IllegalArgumentException("Gunakan menu Ubah Sandi di Profil untuk mengubah sandi Anda sendiri."))
         }
         val target = dao.findUserById(targetUserId)
             ?: return@withContext Result.failure(IllegalArgumentException("Akun pengguna tidak ditemukan."))
-        if (GoogleAdminAuthHelper.isAuthorizedAdminEmail(target.email)) {
-            return@withContext Result.failure(IllegalArgumentException("Akun Admin Google tidak dapat direset di sini."))
+        if (target.roleCode == UserRole.ADMIN.code) {
+            return@withContext Result.failure(IllegalArgumentException("Akun Admin lain tidak dapat direset dari menu ini."))
         }
 
         val cleanPassword = newPassword?.trim().orEmpty()
@@ -298,7 +292,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
                 return@withContext Result.failure(IllegalAccessException("Hanya Admin aktif yang berwenang."))
             }
             dao.deleteAllNonAdminUsers()
-            Result.success("Semua akun guru berhasil direset. Akun Admin Google tetap aman.")
+            Result.success("Semua akun guru berhasil direset. Akun Admin tetap aman.")
         }
 
     // --- Admin User Management (Role-checked) ---

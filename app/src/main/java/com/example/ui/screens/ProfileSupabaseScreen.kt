@@ -85,7 +85,6 @@ import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
-import com.example.util.GoogleAdminAuthHelper
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -241,7 +240,7 @@ fun ProfileSupabaseScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(if (pendingUsersCount > 0) "Admin ($pendingUsersCount)" else "Kelola User")
                         }
-                    } else if (!GoogleAdminAuthHelper.isAuthorizedAdminEmail(currentUser.email)) {
+                    } else {
                         OutlinedButton(
                             onClick = { showChangePasswordDialog = true },
                             shape = RoundedCornerShape(50),
@@ -252,7 +251,7 @@ fun ProfileSupabaseScreen(
                         ) {
                             Icon(Icons.Rounded.LockReset, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Reset Sandi")
+                            Text("Ubah Sandi")
                         }
                     }
                     OutlinedButton(
@@ -271,18 +270,35 @@ fun ProfileSupabaseScreen(
 
                 if (currentUser.role == UserRole.ADMIN) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { showResetAllConfirm = true },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusErrorFg),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("profile_reset_all_accounts_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Reset Semua Akun Guru")
+                        OutlinedButton(
+                            onClick = { showChangePasswordDialog = true },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("profile_reset_password_button")
+                        ) {
+                            Icon(Icons.Rounded.LockReset, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Ubah Sandi")
+                        }
+                        OutlinedButton(
+                            onClick = { showResetAllConfirm = true },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusErrorFg),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("profile_reset_all_accounts_button")
+                        ) {
+                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Reset Guru")
+                        }
                     }
                 }
             }
@@ -524,7 +540,7 @@ fun ProfileSupabaseScreen(
                     title = { Text("Reset Semua Akun Guru?", fontWeight = FontWeight.Bold) },
                     text = {
                         Text(
-                            "Seluruh akun guru yang terdaftar akan dihapus dan harus mendaftar ulang. Akun Google Admin Anda tetap aman.",
+                            "Seluruh akun guru yang terdaftar akan dihapus dan harus mendaftar ulang. Akun Admin Anda tetap aman.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
