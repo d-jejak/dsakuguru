@@ -108,6 +108,15 @@ class PerangkatAiService {
             throw e
         } catch (e: Exception) {
             if (!isTransientAiFailure(e)) {
+                val msg = e.message.orEmpty()
+                if (msg.contains("app check", ignoreCase = true)) {
+                    val diagnostic = diagnoseAppCheckFailure()
+                    Log.e(TAG, "Firebase App Check failure diagnostic: $diagnostic", e)
+                    throw IllegalStateException(
+                        "Verifikasi keamanan Firebase App Check gagal. $diagnostic",
+                        e
+                    )
+                }
                 throw e
             }
             Log.w(TAG, "Primary model hit transient error; falling back", e)

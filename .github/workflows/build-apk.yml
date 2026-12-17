@@ -99,6 +99,16 @@ jobs:
           SIGN_SHA256="$(printf '%s\n' "$KEYTOOL_OUT" | grep -m1 'SHA256:' | sed -E 's/.*SHA256:[[:space:]]*//')"
           SIGN_SHA256_SHORT="$(printf '%s' "${SIGN_SHA256:-TIDAK TERBACA}" | cut -c1-17)"
 
+          # Clone keystore to alias 'upload' so assembleRelease uses the EXACT SAME certificate
+          # (zero signature conflict with existing installs, while setting debuggable=false for Firebase App Check)
+          cp debug.keystore release-upload.keystore
+          keytool -changealias \
+            -keystore release-upload.keystore \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -destalias upload
+
           CLEAN_SB_URL="$(printf '%s' "$SECRET_SUPABASE_URL" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^SUPABASE_URL=//; s/^["'\'']|["'\'']$//g')"
           CLEAN_SB_KEY="$(printf '%s' "$SECRET_SUPABASE_ANON_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^SUPABASE_ANON_KEY=//; s/^["'\'']|["'\'']$//g')"
 
@@ -109,6 +119,7 @@ jobs:
           fi
 
           echo "=== Status Konfigurasi Build (Tanpa Menampilkan Nilai Rahasia) ==="
+          echo "- BUILD VARIANT        : RELEASE (debuggable=false, App Check reCAPTCHA Enterprise aktif)"
           echo "- SIGNING KEYSTORE     : $KEYSTORE_SOURCE"
           echo "- SIGNING SHA-1        : ${SIGN_SHA1:-TIDAK TERBACA}"
           echo "- SIGNING SHA-256      : ${SIGN_SHA256:-TIDAK TERBACA}"
@@ -118,6 +129,7 @@ jobs:
 
           {
             echo "### Status Tanda Tangan APK D'SAKU GURU"
+            echo "- **Tipe Build:** Release (\`assembleRelease\`, \`debuggable=false\` untuk Firebase App Check)"
             echo "- **Sumber Keystore:** ${KEYSTORE_SOURCE}"
             echo "- **SHA-1 Lengkap:** \`${SIGN_SHA1:-TIDAK TERBACA}\`"
             echo "- **SHA-256 Lengkap:** \`${SIGN_SHA256:-TIDAK TERBACA}\`"
@@ -141,18 +153,21 @@ jobs:
           echo "sign_sha1=${SIGN_SHA1}" >> "$GITHUB_OUTPUT"
           echo "sign_sha256_short=${SIGN_SHA256_SHORT}" >> "$GITHUB_OUTPUT"
 
-      - name: Build APK D'SAKU GURU
+      - name: Build APK Release D'SAKU GURU
         shell: bash
         env:
           APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
           APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           GITHUB_UPDATE_REPO: ${{ github.repository }}
+          KEYSTORE_PATH: ${{ github.workspace }}/release-upload.keystore
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
         run: |
           if [ -f gradle/wrapper/gradle-wrapper.jar ] && [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            ./gradlew assembleRelease --no-daemon --no-configuration-cache --stacktrace
           else
-            gradle assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            gradle assembleRelease --no-daemon --no-configuration-cache --stacktrace
           fi
 
       - name: Siapkan file APK & catatan rilis
@@ -166,7 +181,7 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           mkdir -p release-out
-          cp app/build/outputs/apk/debug/app-debug.apk "release-out/${APK_NAME}"
+          cp app/build/outputs/apk/release/app-release.apk "release-out/${APK_NAME}"
 
           NOTES="${INPUT_NOTES}"
           if [ -z "$NOTES" ]; then
