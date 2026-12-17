@@ -51,15 +51,32 @@ jobs:
           SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
           SECRET_GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          SECRET_DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$SECRET_GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
             printf '%s' "$SECRET_GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
-          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          KEYSTORE_SOURCE="BELUM"
+          if [ -n "$SECRET_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$SECRET_DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore || rm -f debug.keystore
+            if [ -s debug.keystore ] && keytool -list -keystore debug.keystore -storepass android > /dev/null 2>&1; then
+              KEYSTORE_SOURCE="TETAP (GitHub Secret DEBUG_KEYSTORE_BASE64 - aman update tanpa uninstall)"
+            else
+              rm -f debug.keystore
+            fi
           fi
-          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android > /dev/null 2>&1; then
+
+          if [ "$KEYSTORE_SOURCE" = "BELUM" ] && [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+            if [ -s debug.keystore ] && keytool -list -keystore debug.keystore -storepass android > /dev/null 2>&1; then
+              KEYSTORE_SOURCE="TETAP (File repo debug.keystore.base64 - aman update tanpa uninstall)"
+            else
+              rm -f debug.keystore
+            fi
+          fi
+
+          if [ "$KEYSTORE_SOURCE" = "BELUM" ]; then
             rm -f debug.keystore
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -70,6 +87,7 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            KEYSTORE_SOURCE="ACAK SEMENTARA (PERINGATAN: isi secret DEBUG_KEYSTORE_BASE64 di GitHub agar update tidak bentrok paket!)"
           fi
 
           CLEAN_SB_URL="$(printf '%s' "$SECRET_SUPABASE_URL" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^SUPABASE_URL=//; s/^["'\'']|["'\'']$//g')"
@@ -82,6 +100,7 @@ jobs:
           fi
 
           echo "=== Status Konfigurasi Build (Tanpa Menampilkan Nilai Rahasia) ==="
+          echo "- SIGNING KEYSTORE     : $KEYSTORE_SOURCE"
           [ -s app/google-services.json ] && echo "- GOOGLE_SERVICES_JSON : TERPASANG" || echo "- GOOGLE_SERVICES_JSON : BELUM TERPASANG"
           [ -n "$CLEAN_SB_URL" ]          && echo "- SUPABASE_URL         : TERPASANG" || echo "- SUPABASE_URL         : BELUM TERPASANG"
           [ -n "$CLEAN_SB_KEY" ]          && echo "- SUPABASE_ANON_KEY    : TERPASANG" || echo "- SUPABASE_ANON_KEY    : BELUM TERPASANG"

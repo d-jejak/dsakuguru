@@ -64,7 +64,7 @@ object SupabaseClientFactory {
         return "https://${parsed.host} • ${keyFormatLabel()}"
     }
 
-    fun createApi(): SupabasePostgrestApi? {
+    private fun buildRetrofit(): Retrofit? {
         if (!isConfigured()) return null
         val normalizedBase = if (rawUrl.endsWith("/")) rawUrl else "$rawUrl/"
         val parsedBase = normalizedBase.toHttpUrlOrNull() ?: return null
@@ -103,11 +103,19 @@ object SupabaseClientFactory {
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
-            .create(SupabasePostgrestApi::class.java)
     }
 
+    fun createApi(): SupabasePostgrestApi? = buildRetrofit()?.create(SupabasePostgrestApi::class.java)
+
+    fun createSuiteApi(): SupabaseSuitePostgrestApi? = buildRetrofit()?.create(SupabaseSuitePostgrestApi::class.java)
+
     val setupSqlSchema: String = """
-        -- Jalankan di Supabase SQL Editor untuk membuat & membuka akses tabel perangkat_ajar
+        -- =====================================================================
+        -- SKRIP SQL LENGKAP D'SAKU GURU (Jalankan di Supabase SQL Editor)
+        -- Menyimpan: Perangkat Ajar, Akun Admin & Guru, Kelas, Siswa,
+        -- Jadwal, Presensi, Jurnal Mengajar, serta Nilai Formatif & Sumatif.
+        -- =====================================================================
+
         create table if not exists public.perangkat_ajar (
           id text primary key,
           feature_code text not null,
@@ -123,32 +131,156 @@ object SupabaseClientFactory {
           nama_sekolah text not null,
           created_at_ms bigint not null
         );
+        create index if not exists idx_perangkat_ajar_created on public.perangkat_ajar (created_at_ms desc);
 
-        create index if not exists idx_perangkat_ajar_created
-          on public.perangkat_ajar (created_at_ms desc);
+        create table if not exists public.dsaku_users (
+          id text primary key,
+          full_name text not null,
+          email text not null unique,
+          password_hash text not null,
+          nip text not null default '-',
+          school_name text not null default '',
+          jenjang_code text not null default 'SD',
+          role_code text not null default 'GURU',
+          status_code text not null default 'PENDING',
+          created_at_ms bigint not null default 0
+        );
 
-        -- WAJIB: Berikan izin akses Data API untuk role anon & authenticated
+        create table if not exists public.dsaku_classrooms (
+          id text primary key,
+          owner_user_id text not null,
+          name text not null,
+          jenjang_code text not null,
+          grade_level text not null,
+          subject_focus text not null,
+          academic_year text not null,
+          homeroom_teacher text not null,
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_students (
+          id text primary key,
+          classroom_id text not null,
+          nisn text not null default '-',
+          full_name text not null,
+          gender text not null default 'L',
+          parent_phone text not null default '',
+          notes text not null default '',
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_schedules (
+          id text primary key,
+          owner_user_id text not null,
+          classroom_id text not null,
+          classroom_name text not null,
+          day_order integer not null,
+          start_time text not null,
+          end_time text not null,
+          subject text not null,
+          room text not null default '',
+          notes text not null default ''
+        );
+
+        create table if not exists public.dsaku_attendance (
+          id text primary key,
+          classroom_id text not null,
+          student_id text not null,
+          date_iso text not null,
+          status_code text not null,
+          note text not null default '',
+          updated_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_journals (
+          id text primary key,
+          owner_user_id text not null,
+          classroom_id text not null,
+          classroom_name text not null,
+          date_iso text not null,
+          lesson_period text not null,
+          subject text not null,
+          topic text not null,
+          learning_activities text not null default '',
+          reflection text not null default '',
+          follow_up text not null default '',
+          present_count integer not null default 0,
+          absent_count integer not null default 0,
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_formative_assessments (
+          id text primary key,
+          owner_user_id text not null,
+          classroom_id text not null,
+          classroom_name text not null,
+          subject text not null,
+          title text not null,
+          learning_objective text not null default '-',
+          mode_code text not null,
+          date_iso text not null,
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_formative_entries (
+          id text primary key,
+          assessment_id text not null,
+          student_id text not null,
+          level_code text not null,
+          optional_score integer,
+          feedback_note text not null default '',
+          updated_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_summative_assessments (
+          id text primary key,
+          owner_user_id text not null,
+          classroom_id text not null,
+          classroom_name text not null,
+          subject text not null,
+          title text not null,
+          category_code text not null,
+          kktp_threshold integer not null default 75,
+          weight_percent integer not null default 100,
+          date_iso text not null,
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_summative_entries (
+          id text primary key,
+          assessment_id text not null,
+          student_id text not null,
+          score integer not null default 0,
+          description_note text not null default '',
+          updated_at_ms bigint not null default 0
+        );
+
+        -- Berikan izin Data API & aktifkan RLS untuk seluruh tabel D'SAKU GURU
         grant usage on schema public to anon, authenticated;
-        grant select, insert, update, delete on table public.perangkat_ajar to anon, authenticated;
-
-        alter table public.perangkat_ajar enable row level security;
-
-        -- Kebijakan contoh untuk pengembangan/prototipe (aman dijalankan ulang):
-        drop policy if exists "Allow anon read perangkat_ajar" on public.perangkat_ajar;
-        create policy "Allow anon read perangkat_ajar"
-          on public.perangkat_ajar for select to anon, authenticated using (true);
-
-        drop policy if exists "Allow anon insert perangkat_ajar" on public.perangkat_ajar;
-        create policy "Allow anon insert perangkat_ajar"
-          on public.perangkat_ajar for insert to anon, authenticated with check (true);
-
-        drop policy if exists "Allow anon update perangkat_ajar" on public.perangkat_ajar;
-        create policy "Allow anon update perangkat_ajar"
-          on public.perangkat_ajar for update to anon, authenticated using (true) with check (true);
-
-        drop policy if exists "Allow anon delete perangkat_ajar" on public.perangkat_ajar;
-        create policy "Allow anon delete perangkat_ajar"
-          on public.perangkat_ajar for delete to anon, authenticated using (true);
+        do ${'$'}${'$'}
+        declare
+          t text;
+          tables text[] := array[
+            'perangkat_ajar',
+            'dsaku_users',
+            'dsaku_classrooms',
+            'dsaku_students',
+            'dsaku_schedules',
+            'dsaku_attendance',
+            'dsaku_journals',
+            'dsaku_formative_assessments',
+            'dsaku_formative_entries',
+            'dsaku_summative_assessments',
+            'dsaku_summative_entries'
+          ];
+        begin
+          foreach t in array tables loop
+            execute format('grant select, insert, update, delete on table public.%I to anon, authenticated', t);
+            execute format('alter table public.%I enable row level security', t);
+            execute format('drop policy if exists "Allow anon all %s" on public.%I', t, t);
+            execute format('create policy "Allow anon all %s" on public.%I for all to anon, authenticated using (true) with check (true)', t, t);
+          end loop;
+        end ${'$'}${'$'};
 
         notify pgrst, 'reload schema';
     """.trimIndent()

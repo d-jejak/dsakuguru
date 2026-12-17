@@ -81,6 +81,12 @@ class TeacherSuiteViewModel(
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    private val _isCloudSyncing = MutableStateFlow(false)
+    val isCloudSyncing: StateFlow<Boolean> = _isCloudSyncing.asStateFlow()
+
+    private val _cloudSyncHint = MutableStateFlow<String?>(null)
+    val cloudSyncHint: StateFlow<String?> = _cloudSyncHint.asStateFlow()
+
     val allUsers: StateFlow<List<UserAccount>> = repository.usersFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
@@ -129,12 +135,43 @@ class TeacherSuiteViewModel(
                 val user = repository.findUserById(savedUserId)
                 if (user != null && user.status == AccountStatus.APPROVED) {
                     _sessionState.value = SessionState.SignedIn(user)
+                    syncAllDataWithCloud(silent = true)
                     return@launch
                 } else {
                     profileStore.saveLoggedInUserId(null)
                 }
             }
             _sessionState.value = SessionState.SignedOut
+            syncAccountsFromCloud(silent = true)
+        }
+    }
+
+    fun syncAccountsFromCloud(silent: Boolean = false) {
+        if (_isCloudSyncing.value) return
+        viewModelScope.launch {
+            _isCloudSyncing.value = true
+            val result = repository.syncAccountsFromCloud()
+            _isCloudSyncing.value = false
+            _cloudSyncHint.value = result.message
+            if (!silent) {
+                _authBannerIsError.value = !result.success
+                _authBannerMessage.value = result.message
+            }
+        }
+    }
+
+    fun syncAllDataWithCloud(silent: Boolean = false) {
+        if (_isCloudSyncing.value) return
+        viewModelScope.launch {
+            _isCloudSyncing.value = true
+            val result = repository.syncAllWithCloud()
+            _isCloudSyncing.value = false
+            _cloudSyncHint.value = result.message
+            if (!silent) {
+                _statusMessage.value = result.message
+            } else if (result.success && result.totalRecordsRestored > 0) {
+                _statusMessage.value = "Data cloud dipulihkan (${result.totalRecordsRestored} catatan)."
+            }
         }
     }
 
@@ -229,13 +266,18 @@ class TeacherSuiteViewModel(
 
     fun login(email: String, password: String) {
         viewModelScope.launch {
-            when (val result = repository.login(email, password)) {
+            _isCloudSyncing.value = true
+            val result = repository.login(email, password)
+            _isCloudSyncing.value = false
+            when (result) {
                 is AuthResult.Success -> {
                     profileStore.saveLoggedInUserId(result.user.id)
                     syncProfileWithUser(result.user)
                     _authBannerMessage.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
                     _statusMessage.value = result.message
+                    // Immediately restore Classrooms, Students, Schedules, Attendance, Journals & Grades from Cloud Supabase
+                    syncAllDataWithCloud(silent = true)
                 }
                 is AuthResult.PendingApproval -> {
                     _authBannerIsError.value = false

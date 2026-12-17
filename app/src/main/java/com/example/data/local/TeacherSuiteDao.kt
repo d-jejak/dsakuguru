@@ -136,4 +136,59 @@ interface TeacherSuiteDao {
 
     @Query("DELETE FROM summative_entries WHERE assessmentId = :assessmentId")
     suspend fun deleteSummativeEntriesByAssessment(assessmentId: String)
+
+    // --- Cloud Sync Snapshots & Batch Upserts ---
+    @Query("SELECT * FROM user_accounts")
+    suspend fun getAllUsersOnce(): List<UserAccountEntity>
+
+    @Query("SELECT * FROM classrooms")
+    suspend fun getAllClassroomsOnce(): List<ClassroomEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertClassroomsBatch(items: List<ClassroomEntity>)
+
+    @Query("SELECT * FROM students")
+    suspend fun getAllStudentsOnce(): List<StudentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudentsBatch(items: List<StudentEntity>)
+
+    @Query("SELECT * FROM teaching_schedules")
+    suspend fun getAllSchedulesOnce(): List<TeachingScheduleEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSchedulesBatch(items: List<TeachingScheduleEntity>)
+
+    @Query("SELECT * FROM attendance_records")
+    suspend fun getAllAttendanceOnce(): List<AttendanceRecordEntity>
+
+    @Query("SELECT * FROM teaching_journals")
+    suspend fun getAllJournalsOnce(): List<TeachingJournalEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertJournalsBatch(items: List<TeachingJournalEntity>)
+
+    @Query("SELECT * FROM formative_assessments")
+    suspend fun getAllFormativeAssessmentsOnce(): List<FormativeAssessmentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFormativeAssessmentsBatch(items: List<FormativeAssessmentEntity>)
+
+    @Query("SELECT * FROM formative_entries")
+    suspend fun getAllFormativeEntriesOnce(): List<FormativeEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFormativeEntriesBatch(items: List<FormativeEntryEntity>)
+
+    @Query("SELECT * FROM summative_assessments")
+    suspend fun getAllSummativeAssessmentsOnce(): List<SummativeAssessmentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSummativeAssessmentsBatch(items: List<SummativeAssessmentEntity>)
+
+    @Query("SELECT * FROM summative_entries")
+    suspend fun getAllSummativeEntriesOnce(): List<SummativeEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSummativeEntriesBatch(items: List<SummativeEntryEntity>)
 }

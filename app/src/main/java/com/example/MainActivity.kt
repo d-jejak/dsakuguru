@@ -164,6 +164,8 @@ private fun PerangkatAppRoot(
 ) {
     val sessionState by suiteViewModel.sessionState.collectAsStateWithLifecycle()
     val hasAdminAccount by suiteViewModel.hasAdminAccount.collectAsStateWithLifecycle()
+    val isAuthCloudSyncing by suiteViewModel.isCloudSyncing.collectAsStateWithLifecycle()
+    val authCloudSyncHint by suiteViewModel.cloudSyncHint.collectAsStateWithLifecycle()
     val authBannerMessage by suiteViewModel.authBannerMessage.collectAsStateWithLifecycle()
     val authBannerIsError by suiteViewModel.authBannerIsError.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
@@ -215,10 +217,13 @@ private fun PerangkatAppRoot(
                     AuthScreen(
                         isDarkTheme = isDarkTheme,
                         hasAdminAccount = hasAdminAccount,
+                        isCloudSyncing = isAuthCloudSyncing,
+                        cloudSyncHint = authCloudSyncHint,
                         bannerMessage = authBannerMessage,
                         bannerIsError = authBannerIsError,
                         onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                         onOpenGuide = { showAuthGuide = true },
+                        onSyncCloudAccounts = { suiteViewModel.syncAccountsFromCloud(silent = false) },
                         onLogin = suiteViewModel::login,
                         onRegisterTeacher = suiteViewModel::registerTeacher,
                         onSetupInitialAdmin = suiteViewModel::setupInitialAdmin,
@@ -302,11 +307,26 @@ private fun SignedInAppShell(
         }
     }
 
+    val isSuiteCloudSyncing by suiteViewModel.isCloudSyncing.collectAsStateWithLifecycle()
+    val combinedSyncing = isSyncing || isSuiteCloudSyncing
+    val syncEverything: (Boolean) -> Unit = { silent ->
+        viewModel.syncSupabase(silent = silent)
+        suiteViewModel.syncAllDataWithCloud(silent = silent)
+    }
+
+    // Restore Perangkat Ajar cloud documents immediately when a user signs in
+    LaunchedEffect(currentUser.id) {
+        viewModel.syncSupabase(silent = true)
+    }
+
     // Auto-sync whenever the teacher returns to the app
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, autoSyncEnabled) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.triggerAutoSyncIfEnabled()
+                if (autoSyncEnabled) {
+                    suiteViewModel.syncAllDataWithCloud(silent = true)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -314,12 +334,15 @@ private fun SignedInAppShell(
     }
 
     // Auto-sync immediately when internet connectivity is restored
-    DisposableEffect(appContext) {
+    DisposableEffect(appContext, autoSyncEnabled) {
         val connectivityManager =
             appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 viewModel.triggerAutoSyncIfEnabled(force = true)
+                if (autoSyncEnabled) {
+                    suiteViewModel.syncAllDataWithCloud(silent = true)
+                }
             }
         }
         val registered = runCatching {
@@ -572,7 +595,7 @@ private fun SignedInAppShell(
                                 MainTab.DASHBOARD -> WelcomeDashboardScreen(
                                     currentUser = currentUser,
                                     isDarkTheme = isDarkTheme,
-                                    isSyncing = isSyncing,
+                                    isSyncing = combinedSyncing,
                                     autoSyncEnabled = autoSyncEnabled,
                                     supabaseState = supabaseState,
                                     pendingUsersCount = pendingUsersCount,
@@ -586,7 +609,7 @@ private fun SignedInAppShell(
                                     aiDocumentsCount = allDocuments.size,
                                     appUpdateState = appUpdateState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
-                                    onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onSyncNow = { syncEverything(false) },
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
@@ -600,13 +623,13 @@ private fun SignedInAppShell(
                                     selectedCategory = selectedCategory,
                                     isDarkTheme = isDarkTheme,
                                     supabaseState = supabaseState,
-                                    isSyncing = isSyncing,
+                                    isSyncing = combinedSyncing,
                                     autoSyncEnabled = autoSyncEnabled,
                                     allDocuments = allDocuments,
                                     onSelectJenjang = viewModel::selectJenjang,
                                     onSelectCategory = viewModel::selectCategory,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
-                                    onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onSyncNow = { syncEverything(false) },
                                     onFeatureClick = viewModel::openFeatureGenerator,
                                     onOpenArchiveTab = { viewModel.selectTab(MainTab.ARCHIVE) },
                                     onOpenDatabaseTab = { viewModel.selectTab(MainTab.DATABASE) },
@@ -619,10 +642,10 @@ private fun SignedInAppShell(
                                     syncedDocumentsCount = allDocuments.count { it.syncedToSupabase },
                                     searchQuery = archiveQuery,
                                     selectedFilter = archiveTypeFilter,
-                                    isSyncing = isSyncing,
+                                    isSyncing = combinedSyncing,
                                     onSearchChange = viewModel::updateArchiveQuery,
                                     onSelectFilter = viewModel::updateArchiveTypeFilter,
-                                    onSyncClick = { viewModel.syncSupabase(silent = false) },
+                                    onSyncClick = { syncEverything(false) },
                                     onOpenDocument = viewModel::openDocumentDetail,
                                     onDeleteDocument = viewModel::deleteDocument,
                                     onCreateFirstClick = { viewModel.openFeatureGenerator(FeatureType.PAKET_LENGKAP) },
@@ -635,7 +658,7 @@ private fun SignedInAppShell(
                                     teacherProfile = teacherProfile,
                                     themeMode = themeMode,
                                     supabaseState = supabaseState,
-                                    isSyncing = isSyncing,
+                                    isSyncing = combinedSyncing,
                                     autoSyncEnabled = autoSyncEnabled,
                                     lastSyncedAt = lastSyncedAt,
                                     totalLocalDocs = allDocuments.size,
@@ -646,7 +669,7 @@ private fun SignedInAppShell(
                                     onToggleAutoSync = viewModel::toggleAutoSync,
                                     onSaveProfile = viewModel::saveTeacherProfile,
                                     onTestConnection = { viewModel.checkSupabaseConnection(autoSync = false) },
-                                    onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onSyncNow = { syncEverything(false) },
                                     onOpenAdminDashboard = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.ADMIN_USERS)
                                     },

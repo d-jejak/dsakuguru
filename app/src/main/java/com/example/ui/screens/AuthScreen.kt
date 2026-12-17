@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LightMode
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,10 +102,13 @@ private enum class AuthTab(val label: String) {
 fun AuthScreen(
     isDarkTheme: Boolean,
     hasAdminAccount: Boolean,
+    isCloudSyncing: Boolean,
+    cloudSyncHint: String?,
     bannerMessage: String?,
     bannerIsError: Boolean,
     onToggleTheme: () -> Unit,
     onOpenGuide: () -> Unit,
+    onSyncCloudAccounts: () -> Unit,
     onLogin: (String, String) -> Unit,
     onRegisterTeacher: (String, String, String, String, String) -> Unit,
     onSetupInitialAdmin: (fullName: String, email: String, password: String, schoolName: String) -> Unit,
@@ -438,6 +443,7 @@ fun AuthScreen(
                             onClearBanner()
                             showSetupAdminDialog = true
                         },
+                        enabled = !isCloudSyncing,
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -459,7 +465,7 @@ fun AuthScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Belum ada akun Admin. Buat akun Admin menggunakan email & kata sandi Anda (hanya dapat dilakukan sekali).",
+                        text = "Belum ada akun Admin di perangkat/cloud. Buat akun Admin atau ketuk Sinkron Akun Cloud di bawah jika akun sudah pernah dibuat.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -467,7 +473,62 @@ fun AuthScreen(
                     )
                 } else {
                     Text(
-                        text = "Admin & Guru masuk menggunakan Email dan Kata Sandi pada formulir di atas — tanpa perlu akun Google.",
+                        text = "Admin & Guru masuk menggunakan Email dan Kata Sandi pada formulir di atas. Seluruh data kelas, siswa & nilai otomatis pulih dari Cloud saat login.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Surface(
+                    onClick = { if (!isCloudSyncing) onSyncCloudAccounts() },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("auth_sync_cloud_accounts_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (isCloudSyncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudSync,
+                                contentDescription = "Sinkron Akun Cloud",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isCloudSyncing) {
+                                "Menyinkronkan akun & data Cloud..."
+                            } else {
+                                "Sinkron Akun & Pulihkan Data Cloud"
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                if (!cloudSyncHint.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = cloudSyncHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

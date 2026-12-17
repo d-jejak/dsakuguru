@@ -37,7 +37,10 @@ sealed interface AuthResult {
     data class Error(val message: String) : AuthResult
 }
 
-class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
+class TeacherSuiteRepository(
+    private val dao: TeacherSuiteDao,
+    private val cloudSync: TeacherSuiteCloudSync = TeacherSuiteCloudSync()
+) {
 
     val usersFlow: Flow<List<UserAccount>> = dao.observeAllUsers().map { list -> list.map { it.toDomain() } }
     val hasAdminFlow: Flow<Boolean> = dao.observeAdminCount().map { it > 0 }
@@ -51,13 +54,21 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
     val summativeAssessmentsFlow: Flow<List<SummativeAssessment>> = dao.observeSummativeAssessments().map { list -> list.map { it.toDomain() } }
     val summativeEntriesFlow: Flow<List<SummativeEntry>> = dao.observeSummativeEntries().map { list -> list.map { it.toDomain() } }
 
+    suspend fun syncAccountsFromCloud(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
+        cloudSync.syncAccounts(dao)
+    }
+
+    suspend fun syncAllWithCloud(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
+        cloudSync.syncAllData(dao)
+    }
+
     suspend fun findUserById(userId: String): UserAccount? = withContext(Dispatchers.IO) {
         dao.findUserById(userId)?.toDomain()
     }
 
     /**
      * One-time initial Admin setup using email & password (no hardcoded default password).
-     * Automatically locks once an Admin account exists.
+     * Checks Cloud Supabase first (when online) and automatically locks once an Admin account exists.
      */
     suspend fun setupInitialAdmin(
         fullName: String,
@@ -65,9 +76,11 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         password: String,
         schoolName: String
     ): AuthResult = withContext(Dispatchers.IO) {
+        // Check cloud first so reinstalled devices never create a duplicate Admin
+        cloudSync.syncAccounts(dao)
         if (dao.getAdminCount() > 0) {
             return@withContext AuthResult.Error(
-                "Akun Admin sudah dibuat sebelumnya. Silakan masuk menggunakan email dan kata sandi Admin."
+                "Akun Admin sudah ada di database/cloud. Silakan masuk menggunakan email dan kata sandi Admin Anda."
             )
         }
         val cleanName = fullName.trim()
@@ -103,12 +116,13 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
             createdAt = System.currentTimeMillis()
         )
         dao.upsertUser(created)
-        AuthResult.Success(created.toDomain(), "Akun Admin berhasil diaktifkan! Selamat datang, ${created.fullName}.")
+        cloudSync.pushUser(created)
+        AuthResult.Success(created.toDomain(), "Akun Admin berhasil diaktifkan & dicadangkan ke Cloud!")
     }
 
     /**
      * Registers a new teacher via the single unified form (no SD/SMP separation).
-     * Account starts as PENDING awaiting Admin approval.
+     * Account starts as PENDING awaiting Admin approval and syncs to Supabase when online.
      */
     suspend fun registerTeacher(
         fullName: String,
@@ -117,6 +131,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         nip: String,
         schoolName: String
     ): AuthResult = withContext(Dispatchers.IO) {
+        cloudSync.syncAccounts(dao)
         val cleanEmail = email.trim().lowercase()
         val cleanName = fullName.trim()
         val cleanSchool = schoolName.trim()
@@ -143,6 +158,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
             createdAt = System.currentTimeMillis()
         )
         dao.upsertUser(entity)
+        cloudSync.pushUser(entity)
         AuthResult.PendingApproval(
             "Pendaftaran berhasil! Akun Anda menunggu persetujuan Admin D'Saku Guru sebelum dapat masuk."
         )
@@ -153,8 +169,15 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         if (!isValidEmail(cleanEmail) || password.isEmpty()) {
             return@withContext AuthResult.Error("Masukkan email dan kata sandi dengan benar.")
         }
-        val entity = dao.findUserByEmail(cleanEmail)
-            ?: return@withContext AuthResult.Error("Email atau kata sandi salah.")
+        var entity = dao.findUserByEmail(cleanEmail)
+        // If not found locally (e.g., fresh install / new phone) or password/status changed on another device, sync from cloud first
+        if (entity == null || !PasswordHasher.verifyPassword(password.toCharArray(), entity.passwordHash) || entity.statusCode != AccountStatus.APPROVED.code) {
+            cloudSync.syncAccounts(dao)
+            entity = dao.findUserByEmail(cleanEmail)
+        }
+        if (entity == null) {
+            return@withContext AuthResult.Error("Email atau kata sandi salah.")
+        }
 
         val valid = PasswordHasher.verifyPassword(password.toCharArray(), entity.passwordHash)
         if (!valid) {
@@ -214,6 +237,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
 
         val newHash = PasswordHasher.hashPassword(newPassword.toCharArray())
         dao.updateUserPasswordHash(entity.id, newHash)
+        cloudSync.pushUser(entity.copy(passwordHash = newHash))
         Result.success("Reset akun berhasil! Silakan masuk menggunakan kata sandi baru Anda.")
     }
 
@@ -238,6 +262,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
         }
         val newHash = PasswordHasher.hashPassword(newPassword.toCharArray())
         dao.updateUserPasswordHash(entity.id, newHash)
+        cloudSync.pushUser(entity.copy(passwordHash = newHash))
         Result.success("Kata sandi akun berhasil diperbarui.")
     }
 
@@ -267,13 +292,17 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
             return@withContext Result.failure(IllegalArgumentException("Kata sandi baru minimal 6 karakter."))
         }
 
+        var updated = target
         if (cleanPassword.isNotEmpty()) {
             val newHash = PasswordHasher.hashPassword(cleanPassword.toCharArray())
             dao.updateUserPasswordHash(targetUserId, newHash)
+            updated = updated.copy(passwordHash = newHash)
         }
         if (restoreApproved) {
             dao.updateUserStatus(targetUserId, AccountStatus.APPROVED.code)
+            updated = updated.copy(statusCode = AccountStatus.APPROVED.code)
         }
+        cloudSync.pushUser(updated)
 
         val summary = when {
             cleanPassword.isNotEmpty() && restoreApproved ->
@@ -292,6 +321,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
                 return@withContext Result.failure(IllegalAccessException("Hanya Admin aktif yang berwenang."))
             }
             dao.deleteAllNonAdminUsers()
+            cloudSync.deleteNonAdminUsers()
             Result.success("Semua akun guru berhasil direset. Akun Admin tetap aman.")
         }
 
@@ -305,6 +335,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
                 return@withContext Result.failure(IllegalArgumentException("Admin tidak dapat menonaktifkan akun sendiri."))
             }
             dao.updateUserStatus(targetUserId, newStatus.code)
+            dao.findUserById(targetUserId)?.let { cloudSync.pushUser(it) }
             Result.success("Status pengguna diubah menjadi ${newStatus.label}.")
         }
 
@@ -317,6 +348,7 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
                 return@withContext Result.failure(IllegalArgumentException("Admin tidak dapat menurunkan peran diri sendiri."))
             }
             dao.updateUserRole(targetUserId, newRole.code)
+            dao.findUserById(targetUserId)?.let { cloudSync.pushUser(it) }
             Result.success("Peran pengguna diperbarui menjadi ${newRole.label}.")
         }
 
@@ -329,81 +361,108 @@ class TeacherSuiteRepository(private val dao: TeacherSuiteDao) {
                 return@withContext Result.failure(IllegalArgumentException("Tidak dapat menghapus akun yang sedang aktif."))
             }
             dao.deleteUserById(targetUserId)
+            cloudSync.deleteUser(targetUserId)
             Result.success("Akun pengguna dihapus.")
         }
 
     // --- Classrooms & Students ---
     suspend fun saveClassroom(classroom: Classroom) = withContext(Dispatchers.IO) {
-        dao.upsertClassroom(ClassroomEntity.fromDomain(classroom))
+        val entity = ClassroomEntity.fromDomain(classroom)
+        dao.upsertClassroom(entity)
+        cloudSync.pushClassroom(entity)
     }
 
     suspend fun deleteClassroom(classroomId: String) = withContext(Dispatchers.IO) {
         dao.deleteAttendanceByClassroom(classroomId)
         dao.deleteStudentsByClassroom(classroomId)
         dao.deleteClassroomById(classroomId)
+        cloudSync.deleteClassroomCascade(classroomId)
     }
 
     suspend fun saveStudent(student: Student) = withContext(Dispatchers.IO) {
-        dao.upsertStudent(StudentEntity.fromDomain(student))
+        val entity = StudentEntity.fromDomain(student)
+        dao.upsertStudent(entity)
+        cloudSync.pushStudent(entity)
     }
 
     suspend fun deleteStudent(studentId: String) = withContext(Dispatchers.IO) {
         dao.deleteStudentById(studentId)
+        cloudSync.deleteStudent(studentId)
     }
 
     // --- Schedules ---
     suspend fun saveSchedule(schedule: TeachingSchedule) = withContext(Dispatchers.IO) {
-        dao.upsertSchedule(TeachingScheduleEntity.fromDomain(schedule))
+        val entity = TeachingScheduleEntity.fromDomain(schedule)
+        dao.upsertSchedule(entity)
+        cloudSync.pushSchedule(entity)
     }
 
     suspend fun deleteSchedule(scheduleId: String) = withContext(Dispatchers.IO) {
         dao.deleteScheduleById(scheduleId)
+        cloudSync.deleteSchedule(scheduleId)
     }
 
     // --- Attendance ---
     suspend fun saveAttendance(record: AttendanceRecord) = withContext(Dispatchers.IO) {
-        dao.upsertAttendance(AttendanceRecordEntity.fromDomain(record))
+        val entity = AttendanceRecordEntity.fromDomain(record)
+        dao.upsertAttendance(entity)
+        cloudSync.pushAttendance(entity)
     }
 
     suspend fun saveAttendanceBatch(records: List<AttendanceRecord>) = withContext(Dispatchers.IO) {
-        dao.upsertAttendanceBatch(records.map { AttendanceRecordEntity.fromDomain(it) })
+        val entities = records.map { AttendanceRecordEntity.fromDomain(it) }
+        dao.upsertAttendanceBatch(entities)
+        cloudSync.pushAttendanceBatch(entities)
     }
 
     // --- Journals ---
     suspend fun saveJournal(journal: TeachingJournal) = withContext(Dispatchers.IO) {
-        dao.upsertJournal(TeachingJournalEntity.fromDomain(journal))
+        val entity = TeachingJournalEntity.fromDomain(journal)
+        dao.upsertJournal(entity)
+        cloudSync.pushJournal(entity)
     }
 
     suspend fun deleteJournal(journalId: String) = withContext(Dispatchers.IO) {
         dao.deleteJournalById(journalId)
+        cloudSync.deleteJournal(journalId)
     }
 
     // --- Formative Assessments ---
     suspend fun saveFormativeAssessment(assessment: FormativeAssessment) = withContext(Dispatchers.IO) {
-        dao.upsertFormativeAssessment(FormativeAssessmentEntity.fromDomain(assessment))
+        val entity = FormativeAssessmentEntity.fromDomain(assessment)
+        dao.upsertFormativeAssessment(entity)
+        cloudSync.pushFormativeAssessment(entity)
     }
 
     suspend fun deleteFormativeAssessment(id: String) = withContext(Dispatchers.IO) {
         dao.deleteFormativeEntriesByAssessment(id)
         dao.deleteFormativeAssessmentById(id)
+        cloudSync.deleteFormativeAssessment(id)
     }
 
     suspend fun saveFormativeEntry(entry: FormativeEntry) = withContext(Dispatchers.IO) {
-        dao.upsertFormativeEntry(FormativeEntryEntity.fromDomain(entry))
+        val entity = FormativeEntryEntity.fromDomain(entry)
+        dao.upsertFormativeEntry(entity)
+        cloudSync.pushFormativeEntry(entity)
     }
 
     // --- Summative Assessments ---
     suspend fun saveSummativeAssessment(assessment: SummativeAssessment) = withContext(Dispatchers.IO) {
-        dao.upsertSummativeAssessment(SummativeAssessmentEntity.fromDomain(assessment))
+        val entity = SummativeAssessmentEntity.fromDomain(assessment)
+        dao.upsertSummativeAssessment(entity)
+        cloudSync.pushSummativeAssessment(entity)
     }
 
     suspend fun deleteSummativeAssessment(id: String) = withContext(Dispatchers.IO) {
         dao.deleteSummativeEntriesByAssessment(id)
         dao.deleteSummativeAssessmentById(id)
+        cloudSync.deleteSummativeAssessment(id)
     }
 
     suspend fun saveSummativeEntry(entry: SummativeEntry) = withContext(Dispatchers.IO) {
-        dao.upsertSummativeEntry(SummativeEntryEntity.fromDomain(entry))
+        val entity = SummativeEntryEntity.fromDomain(entry)
+        dao.upsertSummativeEntry(entity)
+        cloudSync.pushSummativeEntry(entity)
     }
 
     private fun isValidEmail(email: String): Boolean {
