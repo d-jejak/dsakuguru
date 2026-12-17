@@ -1232,6 +1232,7 @@ fun WelcomeDashboardScreen(
             appUpdateState = AppUpdateState.UpdateAvailable(release),
             apkDownloadState = apkDownloadState,
             allowRepoConfig = false,
+            isAdmin = currentUser.role == UserRole.ADMIN,
             onDismiss = {
                 pendingReleaseDialog = null
                 onResetApkDownload()

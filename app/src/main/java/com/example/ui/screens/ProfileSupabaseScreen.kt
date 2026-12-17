@@ -416,6 +416,7 @@ fun ProfileSupabaseScreen(
             apkDownloadState = apkDownloadState,
             githubUpdateRepo = githubUpdateRepo,
             allowRepoConfig = true,
+            isAdmin = currentUser.role == UserRole.ADMIN,
             onDismiss = {
                 showUpdateDialog = false
                 onResetApkDownload()

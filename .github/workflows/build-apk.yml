@@ -60,7 +60,7 @@ jobs:
           KEYSTORE_SOURCE="BELUM"
           KEYSTORE_PERMANENT="false"
           if [ -n "$SECRET_DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$SECRET_DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore || rm -f debug.keystore
+            printf '%s' "$SECRET_DEBUG_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > debug.keystore || rm -f debug.keystore
             if [ -s debug.keystore ] && keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
               KEYSTORE_SOURCE="TETAP (GitHub Secret DEBUG_KEYSTORE_BASE64 - aman update tanpa uninstall)"
               KEYSTORE_PERMANENT="true"
@@ -71,7 +71,7 @@ jobs:
           fi
 
           if [ "$KEYSTORE_SOURCE" = "BELUM" ] && [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+            tr -d '\r\n\t ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
             if [ -s debug.keystore ] && keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
               KEYSTORE_SOURCE="TETAP (File repo debug.keystore.base64 - aman update tanpa uninstall)"
               KEYSTORE_PERMANENT="true"
@@ -94,7 +94,10 @@ jobs:
             KEYSTORE_SOURCE="ACAK SEMENTARA (PERINGATAN: isi secret DEBUG_KEYSTORE_BASE64 di GitHub agar update tidak bentrok paket!)"
           fi
 
-          SIGN_SHA1="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 'SHA1:' | sed -E 's/.*SHA1:[[:space:]]*//')"
+          KEYTOOL_OUT="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null || true)"
+          SIGN_SHA1="$(printf '%s\n' "$KEYTOOL_OUT" | grep -m1 'SHA1:' | sed -E 's/.*SHA1:[[:space:]]*//')"
+          SIGN_SHA256="$(printf '%s\n' "$KEYTOOL_OUT" | grep -m1 'SHA256:' | sed -E 's/.*SHA256:[[:space:]]*//')"
+          SIGN_SHA256_SHORT="$(printf '%s' "${SIGN_SHA256:-TIDAK TERBACA}" | cut -c1-17)"
 
           CLEAN_SB_URL="$(printf '%s' "$SECRET_SUPABASE_URL" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^SUPABASE_URL=//; s/^["'\'']|["'\'']$//g')"
           CLEAN_SB_KEY="$(printf '%s' "$SECRET_SUPABASE_ANON_KEY" | tr -d '\r\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/^SUPABASE_ANON_KEY=//; s/^["'\'']|["'\'']$//g')"
@@ -108,9 +111,20 @@ jobs:
           echo "=== Status Konfigurasi Build (Tanpa Menampilkan Nilai Rahasia) ==="
           echo "- SIGNING KEYSTORE     : $KEYSTORE_SOURCE"
           echo "- SIGNING SHA-1        : ${SIGN_SHA1:-TIDAK TERBACA}"
+          echo "- SIGNING SHA-256      : ${SIGN_SHA256:-TIDAK TERBACA}"
           [ -s app/google-services.json ] && echo "- GOOGLE_SERVICES_JSON : TERPASANG" || echo "- GOOGLE_SERVICES_JSON : BELUM TERPASANG"
           [ -n "$CLEAN_SB_URL" ]          && echo "- SUPABASE_URL         : TERPASANG" || echo "- SUPABASE_URL         : BELUM TERPASANG"
           [ -n "$CLEAN_SB_KEY" ]          && echo "- SUPABASE_ANON_KEY    : TERPASANG" || echo "- SUPABASE_ANON_KEY    : BELUM TERPASANG"
+
+          {
+            echo "### Status Tanda Tangan APK D'SAKU GURU"
+            echo "- **Sumber Keystore:** ${KEYSTORE_SOURCE}"
+            echo "- **Sidik Kunci (SHA-256):** \`${SIGN_SHA256_SHORT}\`"
+            if [ "$KEYSTORE_PERMANENT" != "true" ]; then
+              echo ""
+              echo "> **PERHATIAN:** Build ini memakai kunci **ACAK SEMENTARA** sehingga akan selalu bentrok saat update di HP. Salin isi file \`debug.keystore.base64\` ke **GitHub → Settings → Secrets and variables → Actions → New repository secret** dengan nama \`DEBUG_KEYSTORE_BASE64\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
           VERSION_CODE=$((1 + ${{ github.run_number }}))
           VERSION_NAME="1.0.${{ github.run_number }}"
@@ -122,7 +136,9 @@ jobs:
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
           echo "keystore_permanent=${KEYSTORE_PERMANENT}" >> "$GITHUB_OUTPUT"
+          echo "keystore_source=${KEYSTORE_SOURCE}" >> "$GITHUB_OUTPUT"
           echo "sign_sha1=${SIGN_SHA1}" >> "$GITHUB_OUTPUT"
+          echo "sign_sha256_short=${SIGN_SHA256_SHORT}" >> "$GITHUB_OUTPUT"
 
       - name: Build APK D'SAKU GURU
         shell: bash
@@ -144,6 +160,7 @@ jobs:
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
           KEYSTORE_PERMANENT: ${{ steps.meta.outputs.keystore_permanent }}
+          SIGN_SHA256_SHORT: ${{ steps.meta.outputs.sign_sha256_short }}
           INPUT_NOTES: ${{ github.event.inputs.release_notes }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
@@ -155,9 +172,9 @@ jobs:
             NOTES="${COMMIT_MSG:-Peningkatan fitur dan perbaikan stabilitas aplikasi.}"
           fi
 
-          SIGN_NOTE="Ditandatangani dengan kunci permanen — bisa langsung **Perbarui / Update** di dalam aplikasi tanpa uninstall dan data lokal tetap aman."
+          SIGN_NOTE="Kunci tanda tangan: **PERMANEN** (\`${SIGN_SHA256_SHORT}\`) — bisa langsung **Perbarui / Update** di dalam aplikasi tanpa uninstall dan data lokal tetap aman."
           if [ "$KEYSTORE_PERMANENT" != "true" ]; then
-            SIGN_NOTE="PERINGATAN ADMIN: Build ini menggunakan kunci sementara karena file debug.keystore.base64 atau secret DEBUG_KEYSTORE_BASE64 tidak ditemukan. Pastikan debug.keystore.base64 ikut terunggah agar update berikutnya tidak bentrok."
+            SIGN_NOTE="PERINGATAN ADMIN: Build ini menggunakan **KUNCI SEMENTARA** (\`${SIGN_SHA256_SHORT}\`) karena secret \`DEBUG_KEYSTORE_BASE64\` dan file \`debug.keystore.base64\` belum tersedia di GitHub. Simpan isi \`debug.keystore.base64\` ke GitHub Secret \`DEBUG_KEYSTORE_BASE64\` agar rilis berikutnya tidak bentrok."
           fi
 
           printf 'Pembaruan terbaru aplikasi **D'\''SAKU GURU** (%s).\n\n%s\n\n%s\n\n**Cara Memperbarui di HP Guru:**\n1. Buka aplikasi D'\''SAKU GURU lalu ketuk banner **Pembaruan Tersedia** (atau menu **Profil → Cek Pembaruan**).\n2. Ketuk **Perbarui Sekarang** — aplikasi akan mengunduh dan membuka pemasangan otomatis menimpa versi lama tanpa kehilangan data.\n' \

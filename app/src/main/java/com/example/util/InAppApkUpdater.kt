@@ -522,6 +522,11 @@ object InAppApkUpdater {
         }.toSet()
     }
 
+    fun getInstalledSignatureShort(context: Context): String? {
+        val info = readInstalledPackageInfo(context.packageManager, context.packageName) ?: return null
+        return extractSigningSha256Set(info).firstOrNull()?.take(17)
+    }
+
     fun formatBytesMb(bytes: Long): String {
         if (bytes <= 0L) return "0.0 MB"
         return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))

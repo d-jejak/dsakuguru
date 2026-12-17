@@ -1,5 +1,12 @@
 package com.example.ui.components
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,9 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
@@ -29,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +51,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,6 +74,8 @@ import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
 import com.example.util.ApkDownloadState
 import com.example.util.InAppApkUpdater
+import com.example.util.SigningKeystoreGenerator
+import kotlinx.coroutines.launch
 
 @Composable
 fun InAppUpdateDialog(
@@ -69,6 +83,7 @@ fun InAppUpdateDialog(
     apkDownloadState: ApkDownloadState,
     githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
     allowRepoConfig: Boolean = true,
+    isAdmin: Boolean = false,
     onDismiss: () -> Unit,
     onRecheck: () -> Unit = {},
     onSaveRepo: (String) -> Unit = {},
@@ -78,7 +93,12 @@ fun InAppUpdateDialog(
     onCancelDownload: () -> Unit,
     onOpenBrowserUrl: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val installedKeyShort = remember(context) { InAppApkUpdater.getInstalledSignatureShort(context) }
     var repoInput by remember(githubUpdateRepo) { mutableStateOf(githubUpdateRepo) }
+    var isGeneratingKey by remember { mutableStateOf(false) }
+    var copiedKeyShaShort by remember { mutableStateOf<String?>(null) }
     val isDownloadingOrVerifying =
         apkDownloadState is ApkDownloadState.Downloading || apkDownloadState is ApkDownloadState.Verifying
 
@@ -126,8 +146,9 @@ fun InAppUpdateDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val keySuffix = installedKeyShort?.let { " • Kunci: $it" }.orEmpty()
                 Text(
-                    text = "Terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                    text = "Terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})$keySuffix",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -355,6 +376,85 @@ fun InAppUpdateDialog(
                                 )
                             }
                         }
+                    }
+                }
+
+                // Admin-only 1-click permanent GitHub signing key generator (prevents future APK conflicts)
+                if (isAdmin && (apkDownloadState is ApkDownloadState.Idle || apkDownloadState is ApkDownloadState.SignatureConflict)) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    )
+                    Text(
+                        text = "Kunci Anti-Bentrok GitHub (Khusus Admin)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Jika file debug.keystore.base64 tidak terlihat di AI Studio, buat kunci permanen di HP ini lalu tempel 1 kali ke GitHub Secret bernama DEBUG_KEYSTORE_BASE64.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            if (isGeneratingKey) return@OutlinedButton
+                            isGeneratingKey = true
+                            scope.launch {
+                                runCatching {
+                                    SigningKeystoreGenerator.generatePermanentDebugKeystore()
+                                }.onSuccess { generated ->
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    val clip = ClipData.newPlainText("DEBUG_KEYSTORE_BASE64", generated.base64Content)
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        clip.description.extras = PersistableBundle().apply {
+                                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                                        }
+                                    }
+                                    clipboard?.setPrimaryClip(clip)
+                                    copiedKeyShaShort = generated.sha256Short
+                                    Toast.makeText(
+                                        context,
+                                        "Kunci DEBUG_KEYSTORE_BASE64 disalin! Tempel ke GitHub Secrets.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        "Gagal membuat kunci: ${err.message ?: "Kesalahan sistem"}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                                isGeneratingKey = false
+                            }
+                        },
+                        enabled = !isGeneratingKey,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("admin_generate_signing_key_button")
+                    ) {
+                        if (isGeneratingKey) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Membuat Kunci Permanen...", fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Buat & Salin DEBUG_KEYSTORE_BASE64", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    copiedKeyShaShort?.let { sha ->
+                        UpdateStatusPill(
+                            bgColor = StatusSuccessBg,
+                            fgColor = StatusSuccessFg,
+                            icon = Icons.Rounded.ContentCopy,
+                            text = "Kunci tersalin (SHA-256: $sha). Buka GitHub → Settings → Secrets and variables → Actions → New repository secret → Name: DEBUG_KEYSTORE_BASE64 → Tempel Value → Add secret."
+                        )
                     }
                 }
             }
