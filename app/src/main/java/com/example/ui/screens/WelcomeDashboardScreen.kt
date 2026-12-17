@@ -322,10 +322,8 @@ fun WelcomeDashboardScreen(
                             Image(
                                 painter = painterResource(id = R.drawable.logo_dsaku_guru),
                                 contentDescription = stringResource(id = R.string.app_display_name),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {

@@ -222,12 +222,8 @@ fun AuthScreen(
                     Image(
                         painter = painterResource(id = R.drawable.logo_dsaku_guru),
                         contentDescription = stringResource(id = R.string.app_display_name),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .shadow(12.dp, RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(2.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(116.dp)
                     )
                     Text(
                         text = stringResource(id = R.string.app_display_name),
