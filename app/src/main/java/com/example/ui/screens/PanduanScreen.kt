@@ -314,12 +314,11 @@ private val GUIDE_TOPICS = listOf(
         gradientEnd = MenuSiswaEnd,
         steps = listOf(
             "Biaya $25 hanyalah biaya pendaftaran akun Google Play Console bila ingin merilis aplikasi secara publik di Play Store. Untuk pemakaian pribadi atau internal sekolah, Anda TIDAK perlu membayarnya.",
-            "Cara 1 — Instal via USB (Langsung dari browser komputer): di HP Android buka Pengaturan > Tentang Ponsel > ketuk Nomor Bentukan 7 kali sampai muncul 'Opsi Pengembang aktif'. Lalu buka Pengaturan > Sistem > Opsi Pengembang > aktifkan 'USB Debugging'.",
-            "Sambungkan HP ke laptop/PC memakai kabel USB data (pilih mode Transfer File bila diminta), ketuk 'Izinkan' pada pop-up USB Debugging di layar HP, lalu klik menu 'Instal via USB' di AI Studio — aplikasi D'SAKU GURU langsung terpasang otomatis di HP Anda.",
-            "Cara 2 — Bagikan ke banyak HP guru (File APK): ekspor proyek sebagai ZIP atau Push ke GitHub melalui menu AI Studio, lalu buat file .apk gratis memakai Android Studio (Build > Build APK) atau GitHub Actions. File .apk hasil build bisa dikirim ke WhatsApp rekan guru untuk dipasang langsung (aktifkan izin 'Instal aplikasi tidak dikenal').",
-            "Cara 3 — Tanpa Instal: buka atau bagikan tautan Share AI Studio dari browser komputer kapan saja."
+            "Cara 1 — Build & Rilis APK Otomatis di GitHub (Paling Praktis): push proyek ke repositori GitHub (Public). Workflow GitHub Actions yang sudah tertanam otomatis membuat file APK baru dan menerbitkannya di menu Releases setiap kali ada perubahan.",
+            "Cara 2 — Pembaruan 1-Klik di HP Guru: APK hasil build GitHub sudah otomatis terhubung ke repositori Anda. Setiap ada versi baru, banner 'Pembaruan Tersedia' muncul di Beranda atau bisa dicek lewat menu Profil > Pembaruan Aplikasi > Cek Pembaruan. Guru tinggal ketuk Unduh APK Terbaru lalu pilih Perbarui (tanpa uninstall, data aman).",
+            "Cara 3 — Instal via USB dari komputer: aktifkan Opsi Pengembang (Pengaturan > Tentang Ponsel > ketuk Nomor Bentukan 7x) dan USB Debugging, hubungkan HP ke komputer dengan kabel data USB, lalu klik Instal via USB."
         ),
-        tip = "Jika di menu pengaturan hanya terlihat 'Instal via USB', gunakan kabel USB data (bukan kabel charger saja) agar HP terdeteksi oleh komputer."
+        tip = "Agar tombol Cek Pembaruan 1-Klik bisa diakses langsung oleh seluruh HP guru tanpa login GitHub, pastikan repositori GitHub Anda disetel sebagai Public."
     )
 )
 

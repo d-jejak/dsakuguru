@@ -1,0 +1,90 @@
+name: Build & Rilis APK D'SAKU GURU
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "Catatan pembaruan untuk guru (opsional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Siapkan cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Siapkan keystore, versi otomatis & izin gradlew
+        id: meta
+        shell: bash
+        run: |
+          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+          chmod +x gradlew
+
+          VERSION_CODE=$((1 + ${{ github.run_number }}))
+          VERSION_NAME="1.0.${{ github.run_number }}"
+          TAG_NAME="v${VERSION_NAME}"
+          APK_NAME="DSakuGuru-${TAG_NAME}.apk"
+
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK D'SAKU GURU
+        env:
+          APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          GITHUB_UPDATE_REPO: ${{ github.repository }}
+        run: ./gradlew assembleDebug
+
+      - name: Siapkan file APK rilis
+        run: |
+          mkdir -p release-out
+          cp app/build/outputs/apk/debug/app-debug.apk "release-out/${{ steps.meta.outputs.apk_name }}"
+
+      - name: Unggah APK sebagai Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsaku-guru-${{ steps.meta.outputs.tag_name }}
+          path: release-out/${{ steps.meta.outputs.apk_name }}
+
+      - name: Publikasikan GitHub Release (untuk Cek Pembaruan 1-Klik di Aplikasi)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: "D'SAKU GURU ${{ steps.meta.outputs.tag_name }}"
+          make_latest: true
+          body: |
+            Pembaruan terbaru aplikasi **D'SAKU GURU** (${{ steps.meta.outputs.tag_name }}).
+
+            ${{ github.event.inputs.release_notes || github.event.head_commit.message || 'Peningkatan fitur dan perbaikan stabilitas aplikasi.' }}
+
+            **Cara Memperbarui di HP Guru:**
+            1. Unduh file `${{ steps.meta.outputs.apk_name }}` di bawah ini (atau langsung dari tombol **Unduh Update** di dalam aplikasi).
+            2. Ketuk file APK untuk memasang menimpa versi lama (**Perbarui / Update** — tidak perlu uninstall, data tetap aman).
+          files: |
+            release-out/${{ steps.meta.outputs.apk_name }}

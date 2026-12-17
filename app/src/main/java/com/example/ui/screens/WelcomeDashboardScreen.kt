@@ -40,13 +40,21 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +69,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
+import com.example.data.remote.AppReleaseInfo
+import com.example.data.remote.AppUpdateState
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Classroom
@@ -139,13 +150,16 @@ fun WelcomeDashboardScreen(
     formativeCount: Int,
     summativeCount: Int,
     aiDocumentsCount: Int,
+    appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
+    onOpenUpdateUrl: (String) -> Unit = {},
     onOpenWorkspace: (TeacherWorkspaceDestination) -> Unit,
     onOpenAiAssistant: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var pendingReleaseDialog by remember { mutableStateOf<AppReleaseInfo?>(null) }
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 4..10 -> "Selamat Pagi"
@@ -383,6 +397,65 @@ fun WelcomeDashboardScreen(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+
+            // 1-Click Update Available Banner (from GitHub Releases)
+            if (appUpdateState is AppUpdateState.UpdateAvailable) {
+                val release = appUpdateState.release
+                item(span = { GridItemSpan(columns) }) {
+                    val bannerShape = RoundedCornerShape(20.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(bannerShape)
+                            .background(Brush.linearGradient(listOf(MenuPresensiStart, MenuSiswaStart)))
+                            .clickable { pendingReleaseDialog = release }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("dashboard_update_available_banner"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = "Pembaruan Aplikasi",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pembaruan Tersedia (${release.tagName})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Ketuk untuk mengunduh APK terbaru — data guru tetap aman.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.92f),
+                                maxLines = 2
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = Color.White,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "Update",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MenuPresensiStart,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -809,5 +882,64 @@ fun WelcomeDashboardScreen(
                 }
             }
         }
+    }
+
+    pendingReleaseDialog?.let { release ->
+        AlertDialog(
+            onDismissRequest = { pendingReleaseDialog = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    tint = MenuPresensiStart
+                )
+            },
+            title = {
+                Text(
+                    text = "Pembaruan D'SAKU GURU ${release.tagName}",
+                    fontWeight = FontWeight.ExtraBold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val sizeText = release.formattedSizeMb?.let { " • $it" }.orEmpty()
+                    Text(
+                        text = "Versi terpasang: v${BuildConfig.VERSION_NAME} → Terbaru: ${release.tagName}$sizeText",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MenuPresensiStart
+                    )
+                    Text(
+                        text = release.releaseNotes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Catatan: Tidak perlu menghapus aplikasi lama. Cukup ketuk file APK yang diunduh lalu pilih Perbarui agar seluruh data lokal tetap aman.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingReleaseDialog = null
+                        onOpenUpdateUrl(release.primaryDownloadUrl)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MenuPresensiStart,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("dashboard_download_update_confirm")
+                ) {
+                    Text("Unduh APK Terbaru", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingReleaseDialog = null }) {
+                    Text("Nanti Saja")
+                }
+            }
+        )
     }
 }

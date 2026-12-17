@@ -1,9 +1,11 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -270,6 +272,8 @@ private fun SignedInAppShell(
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val autoSyncEnabled by viewModel.autoSyncEnabled.collectAsStateWithLifecycle()
     val lastSyncedAt by viewModel.lastSyncedAt.collectAsStateWithLifecycle()
+    val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+    val githubUpdateRepo by viewModel.githubUpdateRepo.collectAsStateWithLifecycle()
 
     val workspaceDest by suiteViewModel.workspaceDestination.collectAsStateWithLifecycle()
     val selectedClassroomId by suiteViewModel.selectedClassroomId.collectAsStateWithLifecycle()
@@ -289,6 +293,17 @@ private fun SignedInAppShell(
     val currentContext = LocalContext.current
     val appContext = currentContext.applicationContext
     val logoutScope = rememberCoroutineScope()
+
+    val openUpdateUrl: (String) -> Unit = remember(currentContext, viewModel) {
+        { url ->
+            runCatching {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                currentContext.startActivity(intent)
+            }.onFailure {
+                viewModel.showMessage("Gagal membuka browser untuk mengunduh pembaruan.")
+            }
+        }
+    }
 
     // Auto-sync whenever the teacher returns to the app
     DisposableEffect(lifecycleOwner) {
@@ -572,8 +587,10 @@ private fun SignedInAppShell(
                                     formativeCount = formativeAssessments.size,
                                     summativeCount = summativeAssessments.size,
                                     aiDocumentsCount = allDocuments.size,
+                                    appUpdateState = appUpdateState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onOpenUpdateUrl = openUpdateUrl,
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
                                     onOpenProfile = { viewModel.selectTab(MainTab.DATABASE) },
@@ -626,6 +643,8 @@ private fun SignedInAppShell(
                                     lastSyncedAt = lastSyncedAt,
                                     totalLocalDocs = allDocuments.size,
                                     syncedDocsCount = allDocuments.count { it.syncedToSupabase },
+                                    appUpdateState = appUpdateState,
+                                    githubUpdateRepo = githubUpdateRepo,
                                     onSelectThemeMode = viewModel::setThemeMode,
                                     onToggleAutoSync = viewModel::toggleAutoSync,
                                     onSaveProfile = viewModel::saveTeacherProfile,
@@ -637,6 +656,9 @@ private fun SignedInAppShell(
                                     onOpenGuide = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PANDUAN)
                                     },
+                                    onSaveGithubRepo = viewModel::saveGithubUpdateRepo,
+                                    onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
+                                    onOpenUpdateUrl = openUpdateUrl,
                                     onChangeOwnPassword = suiteViewModel::changeOwnPassword,
                                     onAdminResetAllAccounts = suiteViewModel::adminResetAllTeacherAccounts,
                                     onLogout = {

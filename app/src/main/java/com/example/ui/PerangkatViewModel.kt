@@ -4,9 +4,12 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.ai.PerangkatAiService
 import com.example.data.PerangkatRepository
 import com.example.data.local.TeacherProfileStore
+import com.example.data.remote.AppUpdateChecker
+import com.example.data.remote.AppUpdateState
 import com.example.model.AppThemeMode
 import com.example.model.CurriculumData
 import com.example.model.FeatureCategory
@@ -115,6 +118,16 @@ class PerangkatViewModel(
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val _appUpdateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
+    val appUpdateState: StateFlow<AppUpdateState> = _appUpdateState.asStateFlow()
+
+    val githubUpdateRepo: StateFlow<String> = profileStore.githubUpdateRepoFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = BuildConfig.GITHUB_UPDATE_REPO
+        )
+
     val themeMode: StateFlow<AppThemeMode> = profileStore.themeModeFlow
         .stateIn(
             scope = viewModelScope,
@@ -176,6 +189,13 @@ class PerangkatViewModel(
             if (repository.isSupabaseConfigured) {
                 delay(350L)
                 checkSupabaseConnection(autoSync = isAuto)
+            }
+            val savedRepo = profileStore.githubUpdateRepoFlow.first()
+            if (savedRepo.isNotBlank()) {
+                delay(850L)
+                checkForAppUpdate(silent = true, repoOverride = savedRepo)
+            } else {
+                _appUpdateState.value = AppUpdateState.NotConfigured
             }
         }
         startPeriodicAutoSync()
@@ -512,6 +532,65 @@ class PerangkatViewModel(
             }
             if (!silent) {
                 showMessage(result.message)
+            }
+        }
+    }
+
+    fun saveGithubUpdateRepo(rawInput: String) {
+        viewModelScope.launch {
+            val trimmed = rawInput.trim()
+            if (trimmed.isEmpty()) {
+                profileStore.saveGithubUpdateRepo("")
+                val fallback = BuildConfig.GITHUB_UPDATE_REPO
+                if (fallback.isBlank()) {
+                    _appUpdateState.value = AppUpdateState.NotConfigured
+                    showMessage("Repositori GitHub dikosongkan.")
+                } else {
+                    showMessage("Menggunakan repositori bawaan ($fallback).")
+                    checkForAppUpdate(silent = false, repoOverride = fallback)
+                }
+                return@launch
+            }
+
+            val normalized = AppUpdateChecker.normalizeGithubRepo(trimmed)
+            if (normalized == null) {
+                showMessage("Format repositori tidak valid. Gunakan contoh: namauser/dsaku-guru")
+                return@launch
+            }
+            profileStore.saveGithubUpdateRepo(normalized)
+            showMessage("Repositori GitHub ($normalized) disimpan. Mengecek pembaruan...")
+            checkForAppUpdate(silent = false, repoOverride = normalized)
+        }
+    }
+
+    fun checkForAppUpdate(silent: Boolean = false, repoOverride: String? = null) {
+        viewModelScope.launch {
+            val repo = (repoOverride ?: profileStore.githubUpdateRepoFlow.first()).trim()
+            if (repo.isBlank()) {
+                _appUpdateState.value = AppUpdateState.NotConfigured
+                if (!silent) {
+                    showMessage("Isi alamat repositori GitHub terlebih dahulu (contoh: user/dsaku-guru).")
+                }
+                return@launch
+            }
+            _appUpdateState.value = AppUpdateState.Checking
+            val result = AppUpdateChecker.checkLatestRelease(
+                rawRepo = repo,
+                currentVersionName = BuildConfig.VERSION_NAME
+            )
+            _appUpdateState.value = result
+            if (!silent) {
+                when (result) {
+                    is AppUpdateState.UpdateAvailable ->
+                        showMessage("Pembaruan baru tersedia: ${result.release.tagName}!")
+                    is AppUpdateState.UpToDate ->
+                        showMessage("Aplikasi sudah versi terbaru (v${result.currentVersion}).")
+                    is AppUpdateState.Error ->
+                        showMessage(result.message)
+                    AppUpdateState.NotConfigured ->
+                        showMessage("Alamat repositori GitHub belum diatur.")
+                    else -> Unit
+                }
             }
         }
     }

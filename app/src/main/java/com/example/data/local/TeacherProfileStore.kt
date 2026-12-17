@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.BuildConfig
 import com.example.model.AppThemeMode
 import com.example.model.JenjangPendidikan
 import com.example.model.TeacherProfile
@@ -27,6 +28,7 @@ class TeacherProfileStore(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val LOGGED_IN_USER_ID = stringPreferencesKey("logged_in_user_id")
+        val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
     }
 
     val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
@@ -53,6 +55,11 @@ class TeacherProfileStore(private val context: Context) {
 
     val loggedInUserIdFlow: Flow<String?> = context.teacherDataStore.data.map { prefs ->
         prefs[Keys.LOGGED_IN_USER_ID]?.takeIf { it.isNotBlank() }
+    }
+
+    val githubUpdateRepoFlow: Flow<String> = context.teacherDataStore.data.map { prefs ->
+        prefs[Keys.GITHUB_UPDATE_REPO]?.takeIf { it.isNotBlank() }
+            ?: BuildConfig.GITHUB_UPDATE_REPO
     }
 
     suspend fun saveProfile(profile: TeacherProfile) {
@@ -92,6 +99,17 @@ class TeacherProfileStore(private val context: Context) {
                 prefs.remove(Keys.LOGGED_IN_USER_ID)
             } else {
                 prefs[Keys.LOGGED_IN_USER_ID] = userId
+            }
+        }
+    }
+
+    suspend fun saveGithubUpdateRepo(repoSlug: String) {
+        context.teacherDataStore.edit { prefs ->
+            val trimmed = repoSlug.trim()
+            if (trimmed.isBlank()) {
+                prefs.remove(Keys.GITHUB_UPDATE_REPO)
+            } else {
+                prefs[Keys.GITHUB_UPDATE_REPO] = trimmed
             }
         }
     }

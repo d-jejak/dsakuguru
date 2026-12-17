@@ -27,12 +27,14 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.data.remote.AppUpdateState
 import com.example.data.remote.SupabaseClientFactory
 import com.example.model.AppThemeMode
 import com.example.model.JenjangPendidikan
@@ -73,6 +77,8 @@ import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftGoldProgressBar
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
+import com.example.ui.theme.MenuPresensiEnd
+import com.example.ui.theme.MenuPresensiStart
 import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
 import com.example.ui.theme.StatusSuccessBg
@@ -96,6 +102,8 @@ fun ProfileSupabaseScreen(
     lastSyncedAt: Long?,
     totalLocalDocs: Int,
     syncedDocsCount: Int,
+    appUpdateState: AppUpdateState = AppUpdateState.Idle,
+    githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onSaveProfile: (TeacherProfile) -> Unit,
@@ -103,6 +111,9 @@ fun ProfileSupabaseScreen(
     onSyncNow: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
     onOpenGuide: () -> Unit,
+    onSaveGithubRepo: (String) -> Unit = {},
+    onCheckForUpdate: () -> Unit = {},
+    onOpenUpdateUrl: (String) -> Unit = {},
     onChangeOwnPassword: (currentPassword: String, newPassword: String) -> Unit,
     onAdminResetAllAccounts: () -> Unit,
     onLogout: () -> Unit,
@@ -110,6 +121,7 @@ fun ProfileSupabaseScreen(
 ) {
     var showChangePasswordDialog by remember { mutableStateOf(false) }
     var showResetAllConfirm by remember { mutableStateOf(false) }
+    var repoInput by remember(githubUpdateRepo) { mutableStateOf(githubUpdateRepo) }
 
     var namaGuru by remember { mutableStateOf(teacherProfile.namaGuru) }
     var nipGuru by remember { mutableStateOf(teacherProfile.nipGuru) }
@@ -318,6 +330,180 @@ fun ProfileSupabaseScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
+                }
+            }
+
+            // 1-Click App Update Checker Card (GitHub Releases)
+            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(MenuPresensiStart.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = "Pembaruan Aplikasi",
+                                tint = MenuPresensiStart,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Pembaruan Aplikasi (1-Klik)",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                            )
+                            Text(
+                                text = "Versi terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (appUpdateState is AppUpdateState.Checking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.5.dp,
+                            color = MenuPresensiStart
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                when (appUpdateState) {
+                    is AppUpdateState.UpdateAvailable -> {
+                        val rel = appUpdateState.release
+                        val sizePart = rel.formattedSizeMb?.let { " ($it)" }.orEmpty()
+                        SoftStatusBanner(
+                            bgColor = StatusSuccessBg,
+                            fgColor = StatusSuccessFg,
+                            icon = Icons.Rounded.SystemUpdate,
+                            text = "Versi baru ${rel.tagName}$sizePart tersedia!\n${rel.releaseNotes.take(180)}"
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SoftGlowingPillButton(
+                            text = "Unduh APK ${rel.tagName} Sekarang",
+                            icon = Icons.Rounded.Download,
+                            gradientStart = MenuPresensiStart,
+                            gradientEnd = MenuPresensiEnd,
+                            onClick = { onOpenUpdateUrl(rel.primaryDownloadUrl) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_download_update_apk_button")
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    is AppUpdateState.UpToDate -> {
+                        SoftStatusBanner(
+                            bgColor = StatusSuccessBg,
+                            fgColor = StatusSuccessFg,
+                            icon = Icons.Rounded.CheckCircle,
+                            text = "Aplikasi sudah versi terbaru (v${appUpdateState.currentVersion})."
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    is AppUpdateState.Error -> {
+                        SoftStatusBanner(
+                            bgColor = StatusWarningBg,
+                            fgColor = StatusWarningFg,
+                            icon = Icons.Rounded.ErrorOutline,
+                            text = appUpdateState.message
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    AppUpdateState.NotConfigured -> {
+                        SoftStatusBanner(
+                            bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            fgColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            icon = Icons.Rounded.SystemUpdate,
+                            text = "Masukkan alamat repositori GitHub Anda (contoh: namauser/dsaku-guru). APK yang di-build dari GitHub Actions akan otomatis terisi tanpa perlu mengetik ulang."
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    AppUpdateState.Checking -> {
+                        SoftStatusBanner(
+                            bgColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            fgColor = MaterialTheme.colorScheme.primary,
+                            icon = Icons.Rounded.Sync,
+                            text = "Sedang memeriksa rilis APK terbaru di GitHub..."
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    AppUpdateState.Idle -> Unit
+                }
+
+                OutlinedTextField(
+                    value = repoInput,
+                    onValueChange = { repoInput = it },
+                    label = { Text("Repositori GitHub (owner/repo atau URL)") },
+                    placeholder = { Text("contoh: sekolahkita/dsaku-guru") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_github_repo_input")
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onSaveGithubRepo(repoInput) },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("profile_save_github_repo_button")
+                    ) {
+                        Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Simpan Repo")
+                    }
+
+                    Button(
+                        onClick = {
+                            if (repoInput.trim() != githubUpdateRepo.trim() && repoInput.isNotBlank()) {
+                                onSaveGithubRepo(repoInput)
+                            } else {
+                                onCheckForUpdate()
+                            }
+                        },
+                        enabled = appUpdateState !is AppUpdateState.Checking,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MenuPresensiStart,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .heightIn(min = 48.dp)
+                            .testTag("profile_check_update_button")
+                    ) {
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cek Pembaruan", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
