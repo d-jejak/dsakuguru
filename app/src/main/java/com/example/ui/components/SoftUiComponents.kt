@@ -609,12 +609,12 @@ fun SoftFloatingBottomBar(
             .background(clayCardBrush(darkTheme))
             .clayInnerBevel(cornerRadius = 28.dp, darkTheme = darkTheme, strokeWidth = 1.6.dp)
             .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 6.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Bottom
         ) {
             BottomTabItem(
                 icon = Icons.Rounded.Dashboard,
@@ -638,15 +638,15 @@ fun SoftFloatingBottomBar(
                     .testTag("nav_tab_home")
             )
 
-            // Center Admin-Only Raised Claymorphic "Kirim Pesan" Menu
+            // Center Admin-Only Claymorphic "Kirim Pesan" Menu (baseline-aligned with all tabs)
             if (isAdmin) {
                 val msgSelected = activeTab == MainTab.ADMIN_MESSAGES
                 val interactionSource = remember { MutableInteractionSource() }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.Bottom,
                     modifier = Modifier
-                        .weight(1.12f)
+                        .weight(1.18f)
                         .heightIn(min = 56.dp)
                         .clayPressBounce(interactionSource, pressedScale = 0.93f)
                         .clip(RoundedCornerShape(18.dp))
@@ -655,52 +655,59 @@ fun SoftFloatingBottomBar(
                             indication = androidx.compose.material3.ripple(),
                             role = Role.Tab
                         ) { onSelectTab(MainTab.ADMIN_MESSAGES) }
-                        .padding(vertical = 2.dp)
+                        .padding(vertical = 4.dp)
                         .testTag("nav_tab_admin_messages")
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .claymorphicGlow(
-                                cornerRadius = 19.dp,
-                                glowColor = if (msgSelected) VioletGlow else GoldAccent,
-                                darkTheme = darkTheme,
-                                blurRadius = 10.dp,
-                                offsetY = 4.dp
-                            )
-                            .clip(CircleShape)
-                            .background(
-                                if (msgSelected) {
-                                    Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))
-                                } else {
-                                    Brush.linearGradient(listOf(GoldAccent, GoldDeep))
-                                }
-                            )
-                            .clayInnerBevel(
-                                cornerRadius = 19.dp,
-                                darkTheme = false,
-                                strokeWidth = 1.8.dp,
-                                brightAlpha = 0.55f,
-                                shadeAlpha = 0.25f
-                            ),
+                        modifier = Modifier.height(34.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Kirim Pesan",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .claymorphicGlow(
+                                    cornerRadius = 17.dp,
+                                    glowColor = if (msgSelected) VioletGlow else GoldAccent,
+                                    darkTheme = darkTheme,
+                                    blurRadius = 9.dp,
+                                    offsetY = 3.dp
+                                )
+                                .clip(CircleShape)
+                                .background(
+                                    if (msgSelected) {
+                                        Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))
+                                    } else {
+                                        Brush.linearGradient(listOf(GoldAccent, GoldDeep))
+                                    }
+                                )
+                                .clayInnerBevel(
+                                    cornerRadius = 17.dp,
+                                    darkTheme = false,
+                                    strokeWidth = 1.6.dp,
+                                    brightAlpha = 0.55f,
+                                    shadeAlpha = 0.25f
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = "Kirim Pesan",
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Kirim Pesan",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp
                         ),
                         color = if (msgSelected) activeColor else if (darkTheme) GoldAccent else GoldDeep,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -746,7 +753,7 @@ private fun BottomTabItem(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Bottom,
         modifier = modifier
             .heightIn(min = 56.dp)
             .clayPressBounce(interactionSource, pressedScale = 0.94f)
@@ -760,49 +767,56 @@ private fun BottomTabItem(
             .padding(vertical = 4.dp)
     ) {
         Box(
-            modifier = Modifier
-                .size(width = 42.dp, height = 30.dp)
-                .then(
-                    if (selected) {
-                        Modifier
-                            .claymorphicGlow(
-                                cornerRadius = 15.dp,
-                                glowColor = VioletGlow,
-                                darkTheme = darkTheme,
-                                blurRadius = 8.dp,
-                                offsetY = 3.dp
-                            )
-                            .clip(RoundedCornerShape(50))
-                            .background(Brush.linearGradient(listOf(VioletBright, VioletPrimary)))
-                            .clayInnerBevel(
-                                cornerRadius = 15.dp,
-                                darkTheme = false,
-                                strokeWidth = 1.4.dp,
-                                brightAlpha = 0.48f,
-                                shadeAlpha = 0.22f
-                            )
-                    } else {
-                        Modifier
-                    }
-                ),
+            modifier = Modifier.height(34.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (selected) Color.White else inactiveColor,
-                modifier = Modifier.size(if (selected) 19.dp else 22.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(width = 42.dp, height = 30.dp)
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .claymorphicGlow(
+                                    cornerRadius = 15.dp,
+                                    glowColor = VioletGlow,
+                                    darkTheme = darkTheme,
+                                    blurRadius = 8.dp,
+                                    offsetY = 3.dp
+                                )
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.linearGradient(listOf(VioletBright, VioletPrimary)))
+                                .clayInnerBevel(
+                                    cornerRadius = 15.dp,
+                                    darkTheme = false,
+                                    strokeWidth = 1.4.dp,
+                                    brightAlpha = 0.48f,
+                                    shadeAlpha = 0.22f
+                                )
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (selected) Color.White else inactiveColor,
+                    modifier = Modifier.size(if (selected) 19.dp else 22.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                fontSize = 10.5.sp
+                fontSize = 10.sp,
+                lineHeight = 12.sp
             ),
             color = if (selected) activeColor else inactiveColor,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }

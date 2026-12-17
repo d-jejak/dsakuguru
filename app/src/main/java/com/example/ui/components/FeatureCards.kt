@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,8 +43,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.model.FeatureType
 import com.example.model.JenjangPendidikan
 import com.example.ui.theme.GoldAccent
@@ -287,34 +290,35 @@ fun SoftFeatureBentoCard(
     SoftCard(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 96.dp)
             .testTag("feature_card_${feature.code.lowercase()}"),
-        cornerRadius = 26.dp,
+        cornerRadius = 18.dp,
         onClick = onClick,
-        contentPadding = 16.dp
+        contentPadding = 10.dp
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(36.dp)
                     .claymorphicGlow(
-                        cornerRadius = 16.dp,
+                        cornerRadius = 12.dp,
                         glowColor = orbStart,
                         darkTheme = darkTheme,
-                        blurRadius = 10.dp,
-                        offsetY = 4.dp
+                        blurRadius = 8.dp,
+                        offsetY = 3.dp
                     )
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Brush.linearGradient(listOf(orbEnd, orbStart)))
                     .clayInnerBevel(
-                        cornerRadius = 16.dp,
+                        cornerRadius = 12.dp,
                         darkTheme = false,
-                        strokeWidth = 1.8.dp,
+                        strokeWidth = 1.5.dp,
                         brightAlpha = 0.55f,
-                        shadeAlpha = 0.26f
+                        shadeAlpha = 0.25f
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -322,68 +326,37 @@ fun SoftFeatureBentoCard(
                     imageVector = featureIcon(feature),
                     contentDescription = feature.shortLabel,
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(orbStart.copy(alpha = if (darkTheme) 0.24f else 0.12f))
-                    .clayInnerBevel(
-                        cornerRadius = 12.dp,
-                        darkTheme = darkTheme,
-                        strokeWidth = 1.dp,
-                        brightAlpha = 0.4f,
-                        shadeAlpha = 0.1f
-                    )
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "AI",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = if (darkTheme) orbEnd else orbStart
-                )
-            }
-        }
+            Spacer(modifier = Modifier.height(7.dp))
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-            text = feature.shortLabel,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = feature.subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
             Text(
-                text = "Buka Fitur",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = if (darkTheme) orbEnd else orbStart
+                text = feature.shortLabel,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = if (darkTheme) orbEnd else orbStart,
-                modifier = Modifier.size(18.dp)
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Text(
+                text = feature.subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
         }
     }
