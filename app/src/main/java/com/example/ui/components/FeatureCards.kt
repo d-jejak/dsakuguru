@@ -1,0 +1,362 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Signpost
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.model.FeatureType
+import com.example.model.JenjangPendidikan
+import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.GradHeroEnd
+import com.example.ui.theme.GradHeroMid
+import com.example.ui.theme.GradHeroStart
+import com.example.ui.theme.VioletBright
+import com.example.ui.theme.VioletGlow
+import com.example.ui.theme.VioletPrimary
+
+fun featureIcon(type: FeatureType): ImageVector = when (type) {
+    FeatureType.PAKET_LENGKAP -> Icons.Rounded.AutoAwesome
+    FeatureType.CP_TP_ATP -> Icons.Rounded.Signpost
+    FeatureType.PROTA -> Icons.Rounded.CalendarMonth
+    FeatureType.PROSEM -> Icons.Rounded.EventAvailable
+    FeatureType.KKTP -> Icons.Rounded.Checklist
+    FeatureType.SILABUS -> Icons.Rounded.MenuBook
+    FeatureType.LKPD -> Icons.Rounded.Diamond
+    FeatureType.RPP -> Icons.Rounded.Description
+    FeatureType.SOAL -> Icons.Rounded.SmartToy
+    FeatureType.MODUL_AJAR -> Icons.Rounded.AutoStories
+}
+
+/**
+ * Signature Purple Bento Hero Card supporting both SD & SMP dynamically.
+ */
+@Composable
+fun OneClickHeroCard(
+    jenjang: JenjangPendidikan,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val gradient = Brush.linearGradient(
+        colors = listOf(GradHeroStart, GradHeroMid, GradHeroEnd),
+        start = Offset(0f, 0f),
+        end = Offset(700f, 550f)
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 14.dp,
+                shape = shape,
+                ambientColor = VioletGlow.copy(alpha = 0.45f),
+                spotColor = VioletGlow.copy(alpha = 0.55f)
+            )
+            .clip(shape)
+            .background(gradient)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("hero_one_click_bundle_card")
+            .padding(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Surface(
+                    color = Color.White.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "PAKET 1-KLIK ${jenjang.code}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "RPP, Silabus & Bahan Ajar",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = Color.White
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "${jenjang.faseSummary} • 3 perangkat lengkap sekaligus.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.88f)
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Mulai Sekarang",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = VioletPrimary
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = VioletPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            SoftRingProgress(
+                progress = 0.82f,
+                centerTitle = "1-KLIK",
+                centerSubtitle = jenjang.code,
+                size = 90.dp,
+                ringColor = Color.White,
+                trackColor = Color.White.copy(alpha = 0.24f),
+                titleColor = Color.White,
+                subtitleColor = Color.White.copy(alpha = 0.85f)
+            )
+        }
+    }
+}
+
+/**
+ * Signature 3-circle quick action strip inside a plush SoftCard.
+ */
+@Composable
+fun QuickThreeCirclesCard(
+    jenjang: JenjangPendidikan,
+    onSelectFeature: (FeatureType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val quickItems = listOf(
+        Triple(FeatureType.RPP, "RPP", "Otomatis"),
+        Triple(FeatureType.SILABUS, "Silabus", "ATP Plus"),
+        Triple(FeatureType.MODUL_AJAR, "Bahan Ajar", "Interaktif")
+    )
+
+    SoftCard(modifier = modifier.fillMaxWidth(), contentPadding = 18.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Akses Cepat ${jenjang.code}",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Kurikulum 2026",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            quickItems.forEach { (type, title, caption) ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) { onSelectFeature(type) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("quick_circle_${type.code.lowercase()}")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = CircleShape,
+                                ambientColor = VioletGlow.copy(alpha = 0.4f),
+                                spotColor = VioletGlow.copy(alpha = 0.5f)
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(listOf(VioletPrimary, VioletBright))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = featureIcon(type),
+                            contentDescription = title,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Theme-aware Soft-UI Bento card for each of the 9 AI Generators.
+ */
+@Composable
+fun SoftFeatureBentoCard(
+    feature: FeatureType,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isGoldTone = feature == FeatureType.PROSEM || feature == FeatureType.KKTP
+    val badgeBg = if (isGoldTone) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val badgeTint = if (isGoldTone) GoldAccent else MaterialTheme.colorScheme.primary
+
+    SoftCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("feature_card_${feature.code.lowercase()}"),
+        cornerRadius = 22.dp,
+        onClick = onClick,
+        contentPadding = 16.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = featureIcon(feature),
+                    contentDescription = feature.shortLabel,
+                    tint = badgeTint,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(
+                    text = "AI",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = feature.shortLabel,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = feature.subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Buka Fitur",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (isGoldTone) GoldAccent else MaterialTheme.colorScheme.primary
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (isGoldTone) GoldAccent else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}

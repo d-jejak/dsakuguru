@@ -1,0 +1,615 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LockReset
+import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import com.example.R
+import com.example.ui.components.SoftCard
+import com.example.ui.components.SoftGlowingPillButton
+import com.example.ui.components.SoftIconCircleButton
+import com.example.ui.components.SoftSegmentedControl
+import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.StatusErrorBg
+import com.example.ui.theme.StatusErrorFg
+import com.example.ui.theme.StatusSuccessBg
+import com.example.ui.theme.StatusSuccessFg
+import com.example.ui.theme.VioletDeep
+import com.example.ui.theme.VioletPrimary
+import com.example.util.GoogleAdminAuthHelper
+
+private enum class AuthTab(val label: String) {
+    LOGIN("Masuk"),
+    REGISTER("Daftar Guru")
+}
+
+@Composable
+fun AuthScreen(
+    isDarkTheme: Boolean,
+    bannerMessage: String?,
+    bannerIsError: Boolean,
+    onToggleTheme: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onLogin: (String, String) -> Unit,
+    onRegisterTeacher: (String, String, String, String, String) -> Unit,
+    onResetTeacherAccount: (String, String, String) -> Unit,
+    onGoogleAdminVerified: (String, String) -> Unit,
+    onAuthError: (String) -> Unit,
+    onClearBanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var activeTab by remember { mutableStateOf(AuthTab.LOGIN) }
+    var fullName by remember { mutableStateOf("") }
+    var nip by remember { mutableStateOf("") }
+    var schoolName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    var showResetDialog by remember { mutableStateOf(false) }
+    var isGoogleSigningIn by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(activeTab) {
+        onClearBanner()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Top bar with Guide & Theme Switch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = onOpenGuide,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("auth_open_panduan_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = "Panduan Penggunaan",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Panduan Aplikasi",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                SoftIconCircleButton(
+                    icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = if (isDarkTheme) "Mode Siang" else "Mode Malam",
+                    onClick = onToggleTheme,
+                    tint = if (isDarkTheme) GoldAccent else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("auth_theme_toggle")
+                )
+            }
+
+            // Brand Hero Card with Custom D'SAKU GURU Logo & Tagline
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(VioletPrimary, VioletDeep)))
+                    .padding(horizontal = 20.dp, vertical = 22.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.logo_dsaku_guru),
+                        contentDescription = stringResource(id = R.string.app_display_name),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(96.dp)
+                            .shadow(12.dp, RoundedCornerShape(24.dp))
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(2.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(24.dp))
+                    )
+                    Text(
+                        text = stringResource(id = R.string.app_display_name),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    Surface(
+                        color = GoldAccent.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.app_tagline),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = GoldAccent,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                    Text(
+                        text = if (activeTab == AuthTab.LOGIN) {
+                            "Satu portal login untuk semua guru — kelola kelas, presensi, jurnal, nilai & Asisten AI."
+                        } else {
+                            "Daftar akun guru sekali saja tanpa pemisahan jenjang. Akun akan disetujui Admin."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.88f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            // Unified Login / Register Tabs
+            SoftSegmentedControl(
+                items = AuthTab.entries,
+                selectedItem = activeTab,
+                labelProvider = { it.label },
+                onSelect = { activeTab = it }
+            )
+
+            AnimatedVisibility(
+                visible = !bannerMessage.isNullOrBlank(),
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
+                ) + fadeIn(tween(220)) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+                ),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160))
+            ) {
+                val msg = bannerMessage.orEmpty()
+                val accentColor = if (bannerIsError) StatusErrorFg else StatusSuccessFg
+                val containerBg = if (bannerIsError) StatusErrorBg else StatusSuccessBg
+                Surface(
+                    color = containerBg,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, accentColor.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+                        .testTag("auth_status_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(accentColor.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (bannerIsError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = accentColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onClearBanner) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Tutup pesan",
+                                tint = accentColor.copy(alpha = 0.75f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Unified Teacher Login / Registration Card (No SD/SMP Split)
+            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+                if (activeTab == AuthTab.REGISTER) {
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        label = { Text("Nama Lengkap Guru") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_fullname_input")
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = nip,
+                        onValueChange = { nip = it },
+                        label = { Text("NIP / NUPTK (Opsional)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = schoolName,
+                        onValueChange = { schoolName = it },
+                        label = { Text("Nama Sekolah") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_school_input")
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email Pengguna") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_email_input")
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Kata Sandi (min. 6 karakter)") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi"
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_password_input")
+                )
+
+                if (activeTab == AuthTab.LOGIN) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { showResetDialog = true },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("auth_reset_account_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LockReset,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Lupa Sandi / Reset Akun?",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                SoftGlowingPillButton(
+                    text = if (activeTab == AuthTab.LOGIN) "Masuk Pengguna" else "Ajukan Pendaftaran Guru",
+                    icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
+                    onClick = {
+                        if (activeTab == AuthTab.LOGIN) {
+                            onLogin(email, password)
+                        } else {
+                            onRegisterTeacher(fullName, email, password, nip, schoolName)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_submit_button")
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HorizontalDivider(modifier = Modifier.weight(1f))
+                    Text(
+                        text = "Khusus Admin",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(modifier = Modifier.weight(1f))
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        if (isGoogleSigningIn) return@OutlinedButton
+                        isGoogleSigningIn = true
+                        onClearBanner()
+                        GoogleAdminAuthHelper.signInAdminWithGoogle(
+                            context = context,
+                            credentialManager = CredentialManager.create(context),
+                            scope = coroutineScope,
+                            onAdminVerified = { verifiedEmail, displayName ->
+                                isGoogleSigningIn = false
+                                onGoogleAdminVerified(verifiedEmail, displayName)
+                            },
+                            onError = { err ->
+                                isGoogleSigningIn = false
+                                onAuthError(err)
+                            },
+                            onCancelled = {
+                                isGoogleSigningIn = false
+                            }
+                        )
+                    },
+                    enabled = !isGoogleSigningIn,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("admin_google_signin_button")
+                ) {
+                    if (isGoogleSigningIn) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("Memverifikasi Akun Google Admin...")
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AdminPanelSettings,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Masuk Admin dengan Google",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Akses Admin khusus akun Google resmi (${GoogleAdminAuthHelper.AUTHORIZED_ADMIN_EMAIL}).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showResetDialog) {
+        ResetTeacherAccountDialog(
+            initialEmail = email,
+            onDismiss = { showResetDialog = false },
+            onConfirmReset = { resetEmail, schoolOrNip, newPass ->
+                showResetDialog = false
+                onResetTeacherAccount(resetEmail, schoolOrNip, newPass)
+            }
+        )
+    }
+}
+
+@Composable
+private fun ResetTeacherAccountDialog(
+    initialEmail: String,
+    onDismiss: () -> Unit,
+    onConfirmReset: (email: String, schoolOrNip: String, newPassword: String) -> Unit
+) {
+    var resetEmail by remember { mutableStateOf(initialEmail) }
+    var schoolOrNip by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.LockReset, contentDescription = null) },
+        title = { Text("Reset Akun Pengguna", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Masukkan email terdaftar beserta Nama Sekolah atau NIP untuk mengatur ulang kata sandi akun Anda.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = resetEmail,
+                    onValueChange = { resetEmail = it; localError = null },
+                    label = { Text("Email Terdaftar") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reset_email_input")
+                )
+                OutlinedTextField(
+                    value = schoolOrNip,
+                    onValueChange = { schoolOrNip = it; localError = null },
+                    label = { Text("Nama Sekolah atau NIP") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reset_verification_input")
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; localError = null },
+                    label = { Text("Kata Sandi Baru (min. 6 karakter)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("reset_new_password_input")
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it; localError = null },
+                    label = { Text("Ulangi Kata Sandi Baru") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!localError.isNullOrBlank()) {
+                    Text(
+                        text = localError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StatusErrorFg
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    when {
+                        newPassword.length < 6 -> localError = "Kata sandi baru minimal 6 karakter."
+                        newPassword != confirmPassword -> localError = "Konfirmasi kata sandi tidak cocok."
+                        else -> onConfirmReset(resetEmail, schoolOrNip, newPassword)
+                    }
+                },
+                modifier = Modifier.testTag("confirm_reset_account_button")
+            ) {
+                Text("Reset Sandi")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal")
+            }
+        }
+    )
+}

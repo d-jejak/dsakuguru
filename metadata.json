@@ -1,0 +1,6 @@
+{
+  "name": "D'Saku Guru",
+  "description": "D'SAKU GURU — Semua Urusan Guru, Cukup Dari Saku. Portal kinerja guru (kelola kelas, data siswa, jadwal mengajar, presensi harian & rekap, jurnal mengajar, penilaian formatif & sumatif Kurikulum Merdeka, dashboard admin, serta Asisten AI generator perangkat pembelajaran siap cetak Word/PDF).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

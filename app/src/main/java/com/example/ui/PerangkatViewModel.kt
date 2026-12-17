@@ -1,0 +1,537 @@
+package com.example.ui
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.ai.PerangkatAiService
+import com.example.data.PerangkatRepository
+import com.example.data.local.TeacherProfileStore
+import com.example.model.AppThemeMode
+import com.example.model.CurriculumData
+import com.example.model.FeatureCategory
+import com.example.model.FeatureType
+import com.example.model.GenerationRequest
+import com.example.model.JenjangPendidikan
+import com.example.model.KelasJenjang
+import com.example.model.PerangkatDocument
+import com.example.model.SupabaseConnectionState
+import com.example.model.TeacherProfile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+private const val TAG = "PerangkatViewModel"
+
+enum class MainTab {
+    DASHBOARD,
+    HOME,
+    ARCHIVE,
+    DATABASE
+}
+
+sealed interface AppDestination {
+    data object MainTabs : AppDestination
+    data class Generator(val featureType: FeatureType) : AppDestination
+    data class DocumentDetail(val documentId: String) : AppDestination
+}
+
+sealed interface GenerationUiState {
+    data object Idle : GenerationUiState
+    data object Loading : GenerationUiState
+    data class Streaming(val text: String) : GenerationUiState
+    data class Success(
+        val document: PerangkatDocument,
+        val statusMessage: String
+    ) : GenerationUiState
+    data class Error(val message: String) : GenerationUiState
+}
+
+data class GeneratorFormState(
+    val featureType: FeatureType = FeatureType.PAKET_LENGKAP,
+    val jenjang: JenjangPendidikan = JenjangPendidikan.SD,
+    val kelas: KelasJenjang = KelasJenjang.KELAS_4,
+    val mapel: String = CurriculumData.mapelSd.first(),
+    val topik: String = "Pecahan Senilai & Desimal",
+    val semester: String = CurriculumData.semesterList.first(),
+    val alokasiWaktu: String = CurriculumData.alokasiWaktuFor(JenjangPendidikan.SD).first(),
+    val modelPembelajaran: String = CurriculumData.modelPembelajaranList.first(),
+    val catatanKhusus: String = ""
+)
+
+class PerangkatViewModel(
+    private val aiService: PerangkatAiService,
+    private val repository: PerangkatRepository,
+    private val profileStore: TeacherProfileStore
+) : ViewModel() {
+
+    private val _activeTab = MutableStateFlow(MainTab.DASHBOARD)
+    val activeTab: StateFlow<MainTab> = _activeTab.asStateFlow()
+
+    private val _destination = MutableStateFlow<AppDestination>(AppDestination.MainTabs)
+    val destination: StateFlow<AppDestination> = _destination.asStateFlow()
+
+    private val _selectedJenjang = MutableStateFlow(JenjangPendidikan.SD)
+    val selectedJenjang: StateFlow<JenjangPendidikan> = _selectedJenjang.asStateFlow()
+
+    private val _selectedCategory = MutableStateFlow(FeatureCategory.SEMUA)
+    val selectedCategory: StateFlow<FeatureCategory> = _selectedCategory.asStateFlow()
+
+    private val _formState = MutableStateFlow(GeneratorFormState())
+    val formState: StateFlow<GeneratorFormState> = _formState.asStateFlow()
+
+    private val _generationState = MutableStateFlow<GenerationUiState>(GenerationUiState.Idle)
+    val generationState: StateFlow<GenerationUiState> = _generationState.asStateFlow()
+
+    private val _archiveQuery = MutableStateFlow("")
+    val archiveQuery: StateFlow<String> = _archiveQuery.asStateFlow()
+
+    private val _archiveTypeFilter = MutableStateFlow<FeatureType?>(null)
+    val archiveTypeFilter: StateFlow<FeatureType?> = _archiveTypeFilter.asStateFlow()
+
+    private val _supabaseState = MutableStateFlow<SupabaseConnectionState>(
+        if (repository.isSupabaseConfigured) SupabaseConnectionState.Checking
+        else SupabaseConnectionState.NotConfigured
+    )
+    val supabaseState: StateFlow<SupabaseConnectionState> = _supabaseState.asStateFlow()
+
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
+    private val _lastSyncedAt = MutableStateFlow<Long?>(null)
+    val lastSyncedAt: StateFlow<Long?> = _lastSyncedAt.asStateFlow()
+
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    val themeMode: StateFlow<AppThemeMode> = profileStore.themeModeFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = AppThemeMode.LIGHT
+        )
+
+    val autoSyncEnabled: StateFlow<Boolean> = profileStore.autoSyncEnabledFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = true
+        )
+
+    val teacherProfile: StateFlow<TeacherProfile> = profileStore.profileFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = TeacherProfile()
+        )
+
+    val allDocuments: StateFlow<List<PerangkatDocument>> = repository.documentsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = emptyList()
+        )
+
+    val filteredDocuments: StateFlow<List<PerangkatDocument>> = combine(
+        allDocuments,
+        _archiveQuery,
+        _archiveTypeFilter
+    ) { docs, query, filter ->
+        val cleanQuery = query.trim().lowercase()
+        docs.filter { doc ->
+            val matchesType = filter == null || doc.featureType == filter
+            val matchesQuery = cleanQuery.isEmpty() ||
+                doc.judul.lowercase().contains(cleanQuery) ||
+                doc.topik.lowercase().contains(cleanQuery) ||
+                doc.mapel.lowercase().contains(cleanQuery) ||
+                doc.kelas.lowercase().contains(cleanQuery) ||
+                doc.fase.lowercase().contains(cleanQuery)
+            matchesType && matchesQuery
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = emptyList()
+    )
+
+    private var activeGenerationJob: Job? = null
+    private var lastAutoSyncAttemptMs: Long = 0L
+
+    init {
+        viewModelScope.launch {
+            val savedProfile = profileStore.profileFlow.first()
+            applyJenjangSelection(savedProfile.defaultJenjang, persist = false)
+            val isAuto = profileStore.autoSyncEnabledFlow.first()
+            if (repository.isSupabaseConfigured) {
+                delay(350L)
+                checkSupabaseConnection(autoSync = isAuto)
+            }
+        }
+        startPeriodicAutoSync()
+    }
+
+    private fun startPeriodicAutoSync() {
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                if (autoSyncEnabled.value && repository.isSupabaseConfigured && !_isSyncing.value) {
+                    syncSupabase(silent = true)
+                }
+            }
+        }
+    }
+
+    fun selectTab(tab: MainTab) {
+        _activeTab.value = tab
+        _destination.value = AppDestination.MainTabs
+        if (tab == MainTab.ARCHIVE) {
+            triggerAutoSyncIfEnabled()
+        }
+    }
+
+    fun selectCategory(category: FeatureCategory) {
+        _selectedCategory.value = category
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            profileStore.saveThemeMode(mode)
+        }
+    }
+
+    fun toggleDayNightMode(currentlyDark: Boolean) {
+        val next = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
+        setThemeMode(next)
+        showMessage(if (next == AppThemeMode.DARK) "Mode Malam diaktifkan" else "Mode Siang diaktifkan")
+    }
+
+    fun selectJenjang(jenjang: JenjangPendidikan) {
+        applyJenjangSelection(jenjang, persist = true)
+    }
+
+    private fun applyJenjangSelection(jenjang: JenjangPendidikan, persist: Boolean) {
+        _selectedJenjang.value = jenjang
+        val defaultKelas = if (jenjang == JenjangPendidikan.SD) KelasJenjang.KELAS_4 else KelasJenjang.KELAS_7
+        val mapelList = CurriculumData.mataPelajaranFor(jenjang)
+        val defaultMapel = mapelList.first()
+        val defaultAlokasi = CurriculumData.alokasiWaktuFor(jenjang).first()
+        val defaultTopik = CurriculumData.topikSuggestions(defaultMapel, defaultKelas).first()
+
+        _formState.update { current ->
+            if (current.jenjang == jenjang) {
+                current
+            } else {
+                current.copy(
+                    jenjang = jenjang,
+                    kelas = defaultKelas,
+                    mapel = defaultMapel,
+                    alokasiWaktu = defaultAlokasi,
+                    topik = defaultTopik
+                )
+            }
+        }
+
+        if (persist) {
+            viewModelScope.launch {
+                profileStore.saveDefaultJenjang(jenjang)
+            }
+        }
+    }
+
+    fun openFeatureGenerator(featureType: FeatureType) {
+        activeGenerationJob?.cancel()
+        _generationState.value = GenerationUiState.Idle
+        val activeJenjang = _selectedJenjang.value
+        _formState.update { current ->
+            val alignedKelas = if (current.kelas.jenjang == activeJenjang) {
+                current.kelas
+            } else {
+                if (activeJenjang == JenjangPendidikan.SD) KelasJenjang.KELAS_4 else KelasJenjang.KELAS_7
+            }
+            val mapels = CurriculumData.mataPelajaranFor(activeJenjang)
+            val alignedMapel = if (current.mapel in mapels) current.mapel else mapels.first()
+            val alokasiOptions = CurriculumData.alokasiWaktuFor(activeJenjang)
+            val alignedAlokasi = if (current.alokasiWaktu in alokasiOptions) current.alokasiWaktu else alokasiOptions.first()
+            val defaultTopik = current.topik.ifBlank {
+                CurriculumData.topikSuggestions(alignedMapel, alignedKelas).first()
+            }
+            current.copy(
+                featureType = featureType,
+                jenjang = activeJenjang,
+                kelas = alignedKelas,
+                mapel = alignedMapel,
+                alokasiWaktu = alignedAlokasi,
+                topik = defaultTopik
+            )
+        }
+        _destination.value = AppDestination.Generator(featureType)
+    }
+
+    fun openDocumentDetail(documentId: String) {
+        _destination.value = AppDestination.DocumentDetail(documentId)
+    }
+
+    fun navigateBack(): Boolean {
+        return when (_destination.value) {
+            is AppDestination.MainTabs -> false
+            is AppDestination.Generator -> {
+                activeGenerationJob?.cancel()
+                _destination.value = AppDestination.MainTabs
+                true
+            }
+            is AppDestination.DocumentDetail -> {
+                _destination.value = AppDestination.MainTabs
+                true
+            }
+        }
+    }
+
+    fun updateKelas(kelas: KelasJenjang) {
+        _formState.update { current ->
+            val suggestions = CurriculumData.topikSuggestions(current.mapel, kelas)
+            current.copy(
+                jenjang = kelas.jenjang,
+                kelas = kelas,
+                topik = suggestions.first()
+            )
+        }
+    }
+
+    fun updateMapel(mapel: String) {
+        _formState.update { current ->
+            val suggestion = CurriculumData.topikSuggestions(mapel, current.kelas).first()
+            current.copy(mapel = mapel, topik = suggestion)
+        }
+    }
+
+    fun updateTopik(topik: String) {
+        _formState.update { it.copy(topik = topik) }
+    }
+
+    fun updateSemester(semester: String) {
+        _formState.update { it.copy(semester = semester) }
+    }
+
+    fun updateAlokasiWaktu(alokasiWaktu: String) {
+        _formState.update { it.copy(alokasiWaktu = alokasiWaktu) }
+    }
+
+    fun updateModelPembelajaran(model: String) {
+        _formState.update { it.copy(modelPembelajaran = model) }
+    }
+
+    fun updateCatatanKhusus(catatan: String) {
+        _formState.update { it.copy(catatanKhusus = catatan) }
+    }
+
+    fun resetGeneration() {
+        activeGenerationJob?.cancel()
+        _generationState.value = GenerationUiState.Idle
+    }
+
+    fun generateNow() {
+        val form = _formState.value
+        val cleanTopik = form.topik.trim()
+        if (cleanTopik.isEmpty()) {
+            _generationState.value = GenerationUiState.Error(
+                "Silakan isi Topik / Materi Pokok terlebih dahulu."
+            )
+            return
+        }
+
+        activeGenerationJob?.cancel()
+        activeGenerationJob = viewModelScope.launch {
+            _generationState.value = GenerationUiState.Loading
+            val profile = teacherProfile.value
+            val request = GenerationRequest(
+                featureType = form.featureType,
+                jenjang = form.jenjang,
+                kelas = form.kelas,
+                mapel = form.mapel,
+                topik = cleanTopik,
+                semester = form.semester,
+                alokasiWaktu = form.alokasiWaktu,
+                modelPembelajaran = form.modelPembelajaran,
+                catatanKhusus = form.catatanKhusus.trim(),
+                teacherProfile = profile
+            )
+
+            try {
+                val fullContent = aiService.generatePerangkatStreaming(
+                    request = request,
+                    onReset = {
+                        _generationState.value = GenerationUiState.Loading
+                    },
+                    onChunk = { accumulated ->
+                        _generationState.value = GenerationUiState.Streaming(accumulated)
+                    }
+                )
+
+                if (fullContent.isBlank()) {
+                    _generationState.value = GenerationUiState.Error(
+                        "AI mengembalikan respons kosong. Silakan coba lagi."
+                    )
+                    return@launch
+                }
+
+                val docTitle = "${form.featureType.shortLabel} ${form.mapel} ${form.kelas.label} - $cleanTopik"
+                val newDoc = PerangkatDocument(
+                    id = UUID.randomUUID().toString(),
+                    featureType = form.featureType,
+                    judul = docTitle,
+                    kelas = form.kelas.label,
+                    fase = form.kelas.fase,
+                    mapel = form.mapel,
+                    semester = form.semester,
+                    topik = cleanTopik,
+                    alokasiWaktu = form.alokasiWaktu,
+                    konten = fullContent,
+                    namaGuru = profile.namaGuru,
+                    namaSekolah = profile.namaSekolah,
+                    createdAt = System.currentTimeMillis(),
+                    syncedToSupabase = false
+                )
+
+                val (savedDoc, statusMsg) = repository.saveDocument(newDoc)
+                if (savedDoc.syncedToSupabase) {
+                    _lastSyncedAt.value = System.currentTimeMillis()
+                    _supabaseState.value = SupabaseConnectionState.Connected("Tersinkron otomatis ke Supabase")
+                }
+                _generationState.value = GenerationUiState.Success(
+                    document = savedDoc,
+                    statusMessage = statusMsg
+                )
+                showMessage(statusMsg)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI generation timed out after fallback", e)
+                _generationState.value = GenerationUiState.Error(
+                    "Waktu pembuatan dokumen habis. Periksa koneksi internet dan coba lagi."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI generation failed", e)
+                _generationState.value = GenerationUiState.Error(
+                    e.localizedMessage ?: "Gagal membuat perangkat pembelajaran."
+                )
+            }
+        }
+    }
+
+    fun updateArchiveQuery(query: String) {
+        _archiveQuery.value = query
+    }
+
+    fun updateArchiveTypeFilter(type: FeatureType?) {
+        _archiveTypeFilter.value = type
+    }
+
+    fun deleteDocument(id: String) {
+        viewModelScope.launch {
+            val message = repository.deleteDocument(id)
+            showMessage(message)
+            val currentDest = _destination.value
+            if (currentDest is AppDestination.DocumentDetail && currentDest.documentId == id) {
+                _destination.value = AppDestination.MainTabs
+            }
+        }
+    }
+
+    fun saveTeacherProfile(profile: TeacherProfile) {
+        viewModelScope.launch {
+            profileStore.saveProfile(profile)
+            applyJenjangSelection(profile.defaultJenjang, persist = false)
+            showMessage("Profil guru & sekolah berhasil disimpan.")
+        }
+    }
+
+    fun checkSupabaseConnection(autoSync: Boolean = false) {
+        viewModelScope.launch {
+            if (!repository.isSupabaseConfigured) {
+                _supabaseState.value = SupabaseConnectionState.NotConfigured
+                return@launch
+            }
+            _supabaseState.value = SupabaseConnectionState.Checking
+            val state = repository.testSupabaseConnection()
+            _supabaseState.value = state
+            if (autoSync && state is SupabaseConnectionState.Connected) {
+                syncSupabase(silent = true)
+            }
+        }
+    }
+
+    fun toggleAutoSync(enabled: Boolean) {
+        viewModelScope.launch {
+            profileStore.saveAutoSyncEnabled(enabled)
+            if (enabled) {
+                if (repository.isSupabaseConfigured) {
+                    showMessage("Sinkron otomatis diaktifkan, menyinkronkan...")
+                    syncSupabase(silent = false)
+                } else {
+                    showMessage("Sinkron otomatis aktif (lengkapi Secrets Supabase agar terhubung).")
+                }
+            } else {
+                showMessage("Sinkron otomatis dimatikan. Anda tetap bisa sinkron manual kapan saja.")
+            }
+        }
+    }
+
+    fun triggerAutoSyncIfEnabled(force: Boolean = false) {
+        if (!repository.isSupabaseConfigured || !autoSyncEnabled.value || _isSyncing.value) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastAutoSyncAttemptMs < 15_000L) return
+        lastAutoSyncAttemptMs = now
+        syncSupabase(silent = true)
+    }
+
+    fun syncSupabase(silent: Boolean = false) {
+        viewModelScope.launch {
+            if (_isSyncing.value) return@launch
+            _isSyncing.value = true
+            lastAutoSyncAttemptMs = System.currentTimeMillis()
+            val result = repository.syncWithSupabase()
+            _isSyncing.value = false
+            if (result.success) {
+                _lastSyncedAt.value = System.currentTimeMillis()
+                _supabaseState.value = SupabaseConnectionState.Connected(result.message)
+            } else if (repository.isSupabaseConfigured) {
+                _supabaseState.value = SupabaseConnectionState.Error(result.message)
+            } else {
+                _supabaseState.value = SupabaseConnectionState.NotConfigured
+            }
+            if (!silent) {
+                showMessage(result.message)
+            }
+        }
+    }
+
+    fun showMessage(message: String) {
+        _snackbarMessage.value = message
+    }
+
+    fun clearMessage() {
+        _snackbarMessage.value = null
+    }
+
+    class Factory(
+        private val aiService: PerangkatAiService,
+        private val repository: PerangkatRepository,
+        private val profileStore: TeacherProfileStore
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return PerangkatViewModel(aiService, repository, profileStore) as T
+        }
+    }
+}

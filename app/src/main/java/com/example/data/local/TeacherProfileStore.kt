@@ -1,0 +1,98 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AppThemeMode
+import com.example.model.JenjangPendidikan
+import com.example.model.TeacherProfile
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.teacherDataStore by preferencesDataStore(name = "teacher_profile_prefs")
+
+class TeacherProfileStore(private val context: Context) {
+
+    private object Keys {
+        val NAMA_GURU = stringPreferencesKey("nama_guru")
+        val NIP_GURU = stringPreferencesKey("nip_guru")
+        val NAMA_SEKOLAH = stringPreferencesKey("nama_sekolah")
+        val KEPALA_SEKOLAH = stringPreferencesKey("kepala_sekolah")
+        val NIP_KEPALA_SEKOLAH = stringPreferencesKey("nip_kepala_sekolah")
+        val KOTA = stringPreferencesKey("kota")
+        val TAHUN_AJARAN = stringPreferencesKey("tahun_ajaran")
+        val DEFAULT_JENJANG = stringPreferencesKey("default_jenjang")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
+        val LOGGED_IN_USER_ID = stringPreferencesKey("logged_in_user_id")
+    }
+
+    val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
+        val default = TeacherProfile()
+        TeacherProfile(
+            namaGuru = prefs[Keys.NAMA_GURU] ?: default.namaGuru,
+            nipGuru = prefs[Keys.NIP_GURU] ?: default.nipGuru,
+            namaSekolah = prefs[Keys.NAMA_SEKOLAH] ?: default.namaSekolah,
+            kepalaSekolah = prefs[Keys.KEPALA_SEKOLAH] ?: default.kepalaSekolah,
+            nipKepalaSekolah = prefs[Keys.NIP_KEPALA_SEKOLAH] ?: default.nipKepalaSekolah,
+            kota = prefs[Keys.KOTA] ?: default.kota,
+            tahunAjaran = prefs[Keys.TAHUN_AJARAN] ?: default.tahunAjaran,
+            defaultJenjang = JenjangPendidikan.fromCode(prefs[Keys.DEFAULT_JENJANG])
+        )
+    }
+
+    val themeModeFlow: Flow<AppThemeMode> = context.teacherDataStore.data.map { prefs ->
+        AppThemeMode.fromCode(prefs[Keys.THEME_MODE])
+    }
+
+    val autoSyncEnabledFlow: Flow<Boolean> = context.teacherDataStore.data.map { prefs ->
+        prefs[Keys.AUTO_SYNC_ENABLED] ?: true
+    }
+
+    val loggedInUserIdFlow: Flow<String?> = context.teacherDataStore.data.map { prefs ->
+        prefs[Keys.LOGGED_IN_USER_ID]?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun saveProfile(profile: TeacherProfile) {
+        context.teacherDataStore.edit { prefs ->
+            prefs[Keys.NAMA_GURU] = profile.namaGuru.trim()
+            prefs[Keys.NIP_GURU] = profile.nipGuru.trim()
+            prefs[Keys.NAMA_SEKOLAH] = profile.namaSekolah.trim()
+            prefs[Keys.KEPALA_SEKOLAH] = profile.kepalaSekolah.trim()
+            prefs[Keys.NIP_KEPALA_SEKOLAH] = profile.nipKepalaSekolah.trim()
+            prefs[Keys.KOTA] = profile.kota.trim()
+            prefs[Keys.TAHUN_AJARAN] = profile.tahunAjaran.trim()
+            prefs[Keys.DEFAULT_JENJANG] = profile.defaultJenjang.code
+        }
+    }
+
+    suspend fun saveThemeMode(mode: AppThemeMode) {
+        context.teacherDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.code
+        }
+    }
+
+    suspend fun saveDefaultJenjang(jenjang: JenjangPendidikan) {
+        context.teacherDataStore.edit { prefs ->
+            prefs[Keys.DEFAULT_JENJANG] = jenjang.code
+        }
+    }
+
+    suspend fun saveAutoSyncEnabled(enabled: Boolean) {
+        context.teacherDataStore.edit { prefs ->
+            prefs[Keys.AUTO_SYNC_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveLoggedInUserId(userId: String?) {
+        context.teacherDataStore.edit { prefs ->
+            if (userId.isNullOrBlank()) {
+                prefs.remove(Keys.LOGGED_IN_USER_ID)
+            } else {
+                prefs[Keys.LOGGED_IN_USER_ID] = userId
+            }
+        }
+    }
+}

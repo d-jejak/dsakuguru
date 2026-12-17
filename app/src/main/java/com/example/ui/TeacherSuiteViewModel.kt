@@ -1,0 +1,743 @@
+package com.example.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.AuthResult
+import com.example.data.TeacherSuiteRepository
+import com.example.data.local.TeacherProfileStore
+import com.example.model.AccountStatus
+import com.example.model.AttendanceRecord
+import com.example.model.AttendanceStatus
+import com.example.model.Classroom
+import com.example.model.DayOfWeekId
+import com.example.model.FormativeAssessment
+import com.example.model.FormativeEntry
+import com.example.model.FormativeMode
+import com.example.model.JenjangPendidikan
+import com.example.model.KktpLevel
+import com.example.model.Student
+import com.example.model.StudentAttendanceRecap
+import com.example.model.StudentSummativeSummary
+import com.example.model.SummativeAssessment
+import com.example.model.SummativeCategory
+import com.example.model.SummativeEntry
+import com.example.model.TeacherProfile
+import com.example.model.TeachingJournal
+import com.example.model.TeachingSchedule
+import com.example.model.UserAccount
+import com.example.model.UserRole
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+sealed interface SessionState {
+    data object Loading : SessionState
+    data object SignedOut : SessionState
+    data class SignedIn(val user: UserAccount) : SessionState
+}
+
+enum class TeacherWorkspaceDestination {
+    HUB,
+    ADMIN_USERS,
+    KELAS,
+    SISWA,
+    JADWAL,
+    PRESENSI,
+    JURNAL,
+    PENILAIAN,
+    PANDUAN
+}
+
+class TeacherSuiteViewModel(
+    private val repository: TeacherSuiteRepository,
+    private val profileStore: TeacherProfileStore
+) : ViewModel() {
+
+    private val _sessionState = MutableStateFlow<SessionState>(SessionState.Loading)
+    val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
+
+    private val _authBannerMessage = MutableStateFlow<String?>(null)
+    val authBannerMessage: StateFlow<String?> = _authBannerMessage.asStateFlow()
+
+    private val _authBannerIsError = MutableStateFlow(false)
+    val authBannerIsError: StateFlow<Boolean> = _authBannerIsError.asStateFlow()
+
+    private val _workspaceDestination = MutableStateFlow(TeacherWorkspaceDestination.HUB)
+    val workspaceDestination: StateFlow<TeacherWorkspaceDestination> = _workspaceDestination.asStateFlow()
+
+    private val _selectedClassroomId = MutableStateFlow<String?>(null)
+    val selectedClassroomId: StateFlow<String?> = _selectedClassroomId.asStateFlow()
+
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    val allUsers: StateFlow<List<UserAccount>> = repository.usersFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val classrooms: StateFlow<List<Classroom>> = repository.classroomsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val students: StateFlow<List<Student>> = repository.studentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val schedules: StateFlow<List<TeachingSchedule>> = repository.schedulesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val attendanceRecords: StateFlow<List<AttendanceRecord>> = repository.attendanceFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val journals: StateFlow<List<TeachingJournal>> = repository.journalsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val formativeAssessments: StateFlow<List<FormativeAssessment>> = repository.formativeAssessmentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val formativeEntries: StateFlow<List<FormativeEntry>> = repository.formativeEntriesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val summativeAssessments: StateFlow<List<SummativeAssessment>> = repository.summativeAssessmentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val summativeEntries: StateFlow<List<SummativeEntry>> = repository.summativeEntriesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val pendingUsersCount: StateFlow<Int> = allUsers
+        .combine(_sessionState) { users, _ -> users.count { it.status == AccountStatus.PENDING } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
+
+    init {
+        restoreSession()
+    }
+
+    private fun restoreSession() {
+        viewModelScope.launch {
+            val savedUserId = profileStore.loggedInUserIdFlow.first()
+            if (savedUserId != null) {
+                val user = repository.findUserById(savedUserId)
+                if (user != null && user.status == AccountStatus.APPROVED) {
+                    _sessionState.value = SessionState.SignedIn(user)
+                    return@launch
+                } else {
+                    profileStore.saveLoggedInUserId(null)
+                }
+            }
+            _sessionState.value = SessionState.SignedOut
+        }
+    }
+
+    fun clearAuthBanner() {
+        _authBannerMessage.value = null
+    }
+
+    fun setAuthBanner(message: String, isError: Boolean) {
+        _authBannerIsError.value = isError
+        _authBannerMessage.value = message
+    }
+
+    fun clearStatusMessage() {
+        _statusMessage.value = null
+    }
+
+    fun openWorkspace(destination: TeacherWorkspaceDestination, classroomId: String? = null) {
+        if (destination == TeacherWorkspaceDestination.ADMIN_USERS) {
+            val current = (_sessionState.value as? SessionState.SignedIn)?.user
+            if (current == null || current.role != UserRole.ADMIN) {
+                _statusMessage.value = "Akses ditolak: menu ini khusus Admin."
+                return
+            }
+        }
+        if (classroomId != null) {
+            _selectedClassroomId.value = classroomId
+        }
+        _workspaceDestination.value = destination
+    }
+
+    fun closeWorkspaceToHub() {
+        _workspaceDestination.value = TeacherWorkspaceDestination.HUB
+    }
+
+    fun selectClassroomFilter(classroomId: String?) {
+        _selectedClassroomId.value = classroomId
+    }
+
+    // --- Authentication ---
+    fun completeGoogleAdminSignIn(email: String, displayName: String) {
+        viewModelScope.launch {
+            when (val result = repository.signInAuthorizedGoogleAdmin(email, displayName)) {
+                is AuthResult.Success -> {
+                    profileStore.saveLoggedInUserId(result.user.id)
+                    syncProfileWithUser(result.user)
+                    _authBannerMessage.value = null
+                    _sessionState.value = SessionState.SignedIn(result.user)
+                    _statusMessage.value = result.message
+                }
+                is AuthResult.PendingApproval -> {
+                    _authBannerIsError.value = false
+                    _authBannerMessage.value = result.message
+                }
+                is AuthResult.Error -> {
+                    _authBannerIsError.value = true
+                    _authBannerMessage.value = result.message
+                }
+            }
+        }
+    }
+
+    fun registerTeacher(
+        fullName: String,
+        email: String,
+        password: String,
+        nip: String,
+        schoolName: String
+    ) {
+        viewModelScope.launch {
+            when (val result = repository.registerTeacher(fullName, email, password, nip, schoolName)) {
+                is AuthResult.Success -> {
+                    profileStore.saveLoggedInUserId(result.user.id)
+                    syncProfileWithUser(result.user)
+                    _sessionState.value = SessionState.SignedIn(result.user)
+                }
+                is AuthResult.PendingApproval -> {
+                    _authBannerIsError.value = false
+                    _authBannerMessage.value = result.message
+                }
+                is AuthResult.Error -> {
+                    _authBannerIsError.value = true
+                    _authBannerMessage.value = result.message
+                }
+            }
+        }
+    }
+
+    fun login(email: String, password: String) {
+        viewModelScope.launch {
+            when (val result = repository.login(email, password)) {
+                is AuthResult.Success -> {
+                    profileStore.saveLoggedInUserId(result.user.id)
+                    syncProfileWithUser(result.user)
+                    _authBannerMessage.value = null
+                    _sessionState.value = SessionState.SignedIn(result.user)
+                    _statusMessage.value = result.message
+                }
+                is AuthResult.PendingApproval -> {
+                    _authBannerIsError.value = false
+                    _authBannerMessage.value = result.message
+                }
+                is AuthResult.Error -> {
+                    _authBannerIsError.value = true
+                    _authBannerMessage.value = result.message
+                }
+            }
+        }
+    }
+
+    fun resetTeacherPasswordSelf(
+        email: String,
+        schoolOrNip: String,
+        newPassword: String
+    ) {
+        viewModelScope.launch {
+            val res = repository.resetTeacherPasswordSelf(email, schoolOrNip, newPassword)
+            res.onSuccess { msg ->
+                _authBannerIsError.value = false
+                _authBannerMessage.value = msg
+            }.onFailure { err ->
+                _authBannerIsError.value = true
+                _authBannerMessage.value = err.message ?: "Gagal mereset akun."
+            }
+        }
+    }
+
+    fun changeOwnPassword(currentPassword: String, newPassword: String) {
+        val current = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.changeOwnPassword(current.id, currentPassword, newPassword)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal memperbarui kata sandi." }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            profileStore.saveLoggedInUserId(null)
+            _workspaceDestination.value = TeacherWorkspaceDestination.HUB
+            _authBannerMessage.value = null
+            _sessionState.value = SessionState.SignedOut
+        }
+    }
+
+    private suspend fun syncProfileWithUser(user: UserAccount) {
+        val currentProfile = profileStore.profileFlow.first()
+        profileStore.saveProfile(
+            TeacherProfile(
+                namaGuru = user.fullName,
+                nipGuru = user.nip.ifBlank { currentProfile.nipGuru },
+                namaSekolah = user.schoolName,
+                kepalaSekolah = currentProfile.kepalaSekolah,
+                nipKepalaSekolah = currentProfile.nipKepalaSekolah,
+                kota = currentProfile.kota,
+                tahunAjaran = currentProfile.tahunAjaran,
+                defaultJenjang = currentProfile.defaultJenjang
+            )
+        )
+    }
+
+    // --- Admin Actions ---
+    fun setUserStatus(targetUserId: String, status: AccountStatus) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.updateUserStatus(actor, targetUserId, status)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal memperbarui status." }
+        }
+    }
+
+    fun setUserRole(targetUserId: String, role: UserRole) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.updateUserRole(actor, targetUserId, role)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal memperbarui peran." }
+        }
+    }
+
+    fun adminResetUserAccount(targetUserId: String, newPassword: String?, restoreApproved: Boolean) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.adminResetUserAccount(actor, targetUserId, newPassword, restoreApproved)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal mereset akun pengguna." }
+        }
+    }
+
+    fun adminResetAllTeacherAccounts() {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.adminResetAllTeacherAccounts(actor)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal mereset semua akun guru." }
+        }
+    }
+
+    fun deleteUser(targetUserId: String) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.deleteUser(actor, targetUserId)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal menghapus pengguna." }
+        }
+    }
+
+    // --- Classrooms ---
+    fun saveClassroom(
+        existingId: String?,
+        name: String,
+        jenjang: JenjangPendidikan,
+        gradeLevel: String,
+        subjectFocus: String,
+        academicYear: String,
+        homeroomTeacher: String
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) {
+            _statusMessage.value = "Nama kelas wajib diisi."
+            return
+        }
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            val item = Classroom(
+                id = existingId ?: UUID.randomUUID().toString(),
+                ownerUserId = userId,
+                name = cleanName,
+                jenjang = jenjang,
+                gradeLevel = gradeLevel.trim().ifBlank { if (jenjang == JenjangPendidikan.SD) "Kelas 4" else "Kelas 7" },
+                subjectFocus = subjectFocus.trim().ifBlank { "Guru Kelas / Umum" },
+                academicYear = academicYear.trim().ifBlank { "2026/2027" },
+                homeroomTeacher = homeroomTeacher.trim().ifBlank { "-" },
+                createdAt = System.currentTimeMillis()
+            )
+            repository.saveClassroom(item)
+            if (_selectedClassroomId.value == null) _selectedClassroomId.value = item.id
+            _statusMessage.value = "Kelas ${item.name} berhasil disimpan."
+        }
+    }
+
+    fun deleteClassroom(classroomId: String) {
+        viewModelScope.launch {
+            repository.deleteClassroom(classroomId)
+            if (_selectedClassroomId.value == classroomId) {
+                _selectedClassroomId.value = null
+            }
+            _statusMessage.value = "Kelas dan data terkait telah dihapus."
+        }
+    }
+
+    // --- Students ---
+    fun saveStudent(
+        existingId: String?,
+        classroomId: String,
+        nisn: String,
+        fullName: String,
+        gender: String,
+        parentPhone: String,
+        notes: String
+    ) {
+        val cleanName = fullName.trim()
+        if (cleanName.isEmpty() || classroomId.isBlank()) {
+            _statusMessage.value = "Nama siswa dan kelas wajib diisi."
+            return
+        }
+        viewModelScope.launch {
+            repository.saveStudent(
+                Student(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    classroomId = classroomId,
+                    nisn = nisn.trim().ifBlank { "-" },
+                    fullName = cleanName,
+                    gender = if (gender == "P") "P" else "L",
+                    parentPhone = parentPhone.trim(),
+                    notes = notes.trim(),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Data siswa $cleanName disimpan."
+        }
+    }
+
+    fun deleteStudent(studentId: String) {
+        viewModelScope.launch {
+            repository.deleteStudent(studentId)
+            _statusMessage.value = "Data siswa dihapus."
+        }
+    }
+
+    // --- Schedules ---
+    fun saveSchedule(
+        existingId: String?,
+        classroomId: String,
+        classroomName: String,
+        dayOfWeek: DayOfWeekId,
+        startTime: String,
+        endTime: String,
+        subject: String,
+        room: String,
+        notes: String
+    ) {
+        if (subject.trim().isEmpty()) {
+            _statusMessage.value = "Mata pelajaran wajib diisi."
+            return
+        }
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            repository.saveSchedule(
+                TeachingSchedule(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    ownerUserId = userId,
+                    classroomId = classroomId,
+                    classroomName = classroomName.ifBlank { "Kelas Umum" },
+                    dayOfWeek = dayOfWeek,
+                    startTime = startTime.trim().ifBlank { "07:30" },
+                    endTime = endTime.trim().ifBlank { "08:40" },
+                    subject = subject.trim(),
+                    room = room.trim().ifBlank { "Ruang Kelas" },
+                    notes = notes.trim()
+                )
+            )
+            _statusMessage.value = "Jadwal ${dayOfWeek.label} disimpan."
+        }
+    }
+
+    fun deleteSchedule(scheduleId: String) {
+        viewModelScope.launch {
+            repository.deleteSchedule(scheduleId)
+            _statusMessage.value = "Jadwal mengajar dihapus."
+        }
+    }
+
+    // --- Attendance ---
+    fun setAttendanceStatus(
+        classroomId: String,
+        studentId: String,
+        dateIso: String,
+        status: AttendanceStatus,
+        note: String = ""
+    ) {
+        val recordId = "${classroomId}_${studentId}_$dateIso"
+        viewModelScope.launch {
+            repository.saveAttendance(
+                AttendanceRecord(
+                    id = recordId,
+                    classroomId = classroomId,
+                    studentId = studentId,
+                    dateIso = dateIso,
+                    status = status,
+                    note = note.trim(),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Presensi (${status.label}) tersimpan."
+        }
+    }
+
+    fun markAllPresent(classroomId: String, dateIso: String, classStudents: List<Student>) {
+        if (classStudents.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val batch = classStudents.map { student ->
+            AttendanceRecord(
+                id = "${classroomId}_${student.id}_$dateIso",
+                classroomId = classroomId,
+                studentId = student.id,
+                dateIso = dateIso,
+                status = AttendanceStatus.HADIR,
+                note = "",
+                updatedAt = now
+            )
+        }
+        viewModelScope.launch {
+            repository.saveAttendanceBatch(batch)
+            _statusMessage.value = "${batch.size} siswa ditandai Hadir pada $dateIso."
+        }
+    }
+
+    fun buildAttendanceRecap(classroomId: String, monthPrefix: String? = null): List<StudentAttendanceRecap> {
+        val classStudents = students.value.filter { it.classroomId == classroomId }
+        val records = attendanceRecords.value.filter {
+            it.classroomId == classroomId && (monthPrefix.isNullOrBlank() || it.dateIso.startsWith(monthPrefix))
+        }
+        val byStudent = records.groupBy { it.studentId }
+        return classStudents.map { student ->
+            val list = byStudent[student.id].orEmpty()
+            StudentAttendanceRecap(
+                student = student,
+                hadir = list.count { it.status == AttendanceStatus.HADIR },
+                sakit = list.count { it.status == AttendanceStatus.SAKIT },
+                izin = list.count { it.status == AttendanceStatus.IZIN },
+                alpa = list.count { it.status == AttendanceStatus.ALPA }
+            )
+        }
+    }
+
+    // --- Teaching Journals ---
+    fun saveJournal(
+        existingId: String?,
+        classroomId: String,
+        classroomName: String,
+        dateIso: String,
+        lessonPeriod: String,
+        subject: String,
+        topic: String,
+        learningActivities: String,
+        reflection: String,
+        followUp: String,
+        presentCount: Int,
+        absentCount: Int
+    ) {
+        if (subject.trim().isEmpty() || topic.trim().isEmpty()) {
+            _statusMessage.value = "Mata pelajaran dan materi pokok wajib diisi."
+            return
+        }
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            repository.saveJournal(
+                TeachingJournal(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    ownerUserId = userId,
+                    classroomId = classroomId,
+                    classroomName = classroomName.ifBlank { "Kelas" },
+                    dateIso = dateIso.ifBlank { todayIso() },
+                    lessonPeriod = lessonPeriod.trim().ifBlank { "Jam 1-2" },
+                    subject = subject.trim(),
+                    topic = topic.trim(),
+                    learningActivities = learningActivities.trim(),
+                    reflection = reflection.trim(),
+                    followUp = followUp.trim(),
+                    presentCount = presentCount.coerceAtLeast(0),
+                    absentCount = absentCount.coerceAtLeast(0),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Jurnal mengajar disimpan."
+        }
+    }
+
+    fun deleteJournal(journalId: String) {
+        viewModelScope.launch {
+            repository.deleteJournal(journalId)
+            _statusMessage.value = "Jurnal mengajar dihapus."
+        }
+    }
+
+    // --- Formative Assessments (Kurikulum Merdeka) ---
+    fun saveFormativeAssessment(
+        classroomId: String,
+        classroomName: String,
+        subject: String,
+        title: String,
+        learningObjective: String,
+        mode: FormativeMode,
+        dateIso: String
+    ) {
+        if (title.trim().isEmpty() || classroomId.isBlank()) {
+            _statusMessage.value = "Judul asesmen formatif dan kelas wajib diisi."
+            return
+        }
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            repository.saveFormativeAssessment(
+                FormativeAssessment(
+                    id = UUID.randomUUID().toString(),
+                    ownerUserId = userId,
+                    classroomId = classroomId,
+                    classroomName = classroomName,
+                    subject = subject.trim().ifBlank { "Umum" },
+                    title = title.trim(),
+                    learningObjective = learningObjective.trim().ifBlank { "-" },
+                    mode = mode,
+                    dateIso = dateIso.ifBlank { todayIso() },
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Asesmen formatif berhasil dibuat."
+        }
+    }
+
+    fun deleteFormativeAssessment(id: String) {
+        viewModelScope.launch {
+            repository.deleteFormativeAssessment(id)
+            _statusMessage.value = "Asesmen formatif dihapus."
+        }
+    }
+
+    fun saveFormativeEntry(
+        assessmentId: String,
+        studentId: String,
+        level: KktpLevel,
+        optionalScore: Int?,
+        feedbackNote: String
+    ) {
+        viewModelScope.launch {
+            repository.saveFormativeEntry(
+                FormativeEntry(
+                    id = "${assessmentId}_$studentId",
+                    assessmentId = assessmentId,
+                    studentId = studentId,
+                    level = level,
+                    optionalScore = optionalScore?.coerceIn(0, 100),
+                    feedbackNote = feedbackNote.trim(),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Penilaian formatif (${level.label}) disimpan."
+        }
+    }
+
+    // --- Summative Assessments (Kurikulum Merdeka) ---
+    fun saveSummativeAssessment(
+        classroomId: String,
+        classroomName: String,
+        subject: String,
+        title: String,
+        category: SummativeCategory,
+        kktpThreshold: Int,
+        weightPercent: Int,
+        dateIso: String
+    ) {
+        if (title.trim().isEmpty() || classroomId.isBlank()) {
+            _statusMessage.value = "Judul asesmen sumatif dan kelas wajib diisi."
+            return
+        }
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            repository.saveSummativeAssessment(
+                SummativeAssessment(
+                    id = UUID.randomUUID().toString(),
+                    ownerUserId = userId,
+                    classroomId = classroomId,
+                    classroomName = classroomName,
+                    subject = subject.trim().ifBlank { "Umum" },
+                    title = title.trim(),
+                    category = category,
+                    kktpThreshold = kktpThreshold.coerceIn(50, 100),
+                    weightPercent = weightPercent.coerceIn(1, 100),
+                    dateIso = dateIso.ifBlank { todayIso() },
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Asesmen sumatif berhasil dibuat."
+        }
+    }
+
+    fun deleteSummativeAssessment(id: String) {
+        viewModelScope.launch {
+            repository.deleteSummativeAssessment(id)
+            _statusMessage.value = "Asesmen sumatif dihapus."
+        }
+    }
+
+    fun saveSummativeEntry(
+        assessmentId: String,
+        studentId: String,
+        score: Int,
+        descriptionNote: String
+    ) {
+        viewModelScope.launch {
+            repository.saveSummativeEntry(
+                SummativeEntry(
+                    id = "${assessmentId}_$studentId",
+                    assessmentId = assessmentId,
+                    studentId = studentId,
+                    score = score.coerceIn(0, 100),
+                    descriptionNote = descriptionNote.trim(),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Nilai sumatif (${score.coerceIn(0, 100)}) disimpan."
+        }
+    }
+
+    fun buildSummativeSummaries(classroomId: String): List<StudentSummativeSummary> {
+        val classStudents = students.value.filter { it.classroomId == classroomId }
+        val classAssessments = summativeAssessments.value.filter { it.classroomId == classroomId }
+        val assessmentMap = classAssessments.associateBy { it.id }
+        val entries = summativeEntries.value.filter { it.assessmentId in assessmentMap }
+        val byStudent = entries.groupBy { it.studentId }
+
+        return classStudents.map { student ->
+            val list = byStudent[student.id].orEmpty()
+            var weightedSum = 0.0
+            var totalWeight = 0
+            var achieved = 0
+            for (entry in list) {
+                val meta = assessmentMap[entry.assessmentId] ?: continue
+                weightedSum += entry.score * meta.weightPercent
+                totalWeight += meta.weightPercent
+                if (entry.score >= meta.kktpThreshold) achieved++
+            }
+            val avg = if (totalWeight > 0) weightedSum / totalWeight else 0.0
+            StudentSummativeSummary(
+                student = student,
+                assessmentCount = list.size,
+                weightedAverage = avg,
+                achievedCount = achieved
+            )
+        }
+    }
+
+    companion object {
+        fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    }
+
+    class Factory(
+        private val repository: TeacherSuiteRepository,
+        private val profileStore: TeacherProfileStore
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return TeacherSuiteViewModel(repository, profileStore) as T
+        }
+    }
+}

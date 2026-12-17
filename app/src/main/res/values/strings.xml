@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">D\'Saku Guru</string>
+    <string name="app_display_name">D\'SAKU GURU</string>
+    <string name="app_tagline">Semua Urusan Guru, Cukup Dari Saku</string>
+    <string name="nav_dashboard">Beranda</string>
+    <string name="nav_home">Asisten AI</string>
+    <string name="nav_archive">Arsip</string>
+    <string name="nav_profile">Profil</string>
+    <string name="home_subtitle">Semua Urusan Guru, Cukup Dari Saku</string>
+    <string name="hero_badge">SATU KLIK LENGKAP</string>
+    <string name="hero_title">Paket Lengkap RPP, Silabus &amp; Bahan Ajar</string>
+    <string name="hero_desc">Isi topik sekali, langsung hasilkan RPP, Silabus ATP Plus, dan Bahan Ajar/Modul Ajar lengkap siap cetak.</string>
+    <string name="hero_cta">Buat Paket 1-Klik</string>
+    <string name="card_ready">READY</string>
+    <string name="card_open">BUKA FITUR</string>
+    <string name="supabase_connected">Supabase Aktif</string>
+    <string name="supabase_local_only">Mode Lokal</string>
+    <string name="btn_generate_now">Generate Sekarang</string>
+    <string name="btn_save">Simpan</string>
+    <string name="btn_copy">Salin</string>
+    <string name="btn_share">Bagikan</string>
+    <string name="btn_export_pdf">PDF A4</string>
+    <string name="btn_export_word">Word (.docx)</string>
+    <string name="btn_sync_supabase">Sinkron Supabase</string>
+    <string name="btn_back">Kembali</string>
+    <string name="empty_archive_title">Belum Ada Perangkat Tersimpan</string>
+    <string name="empty_archive_desc">Buat RPP, Silabus, Modul Ajar, atau Paket Lengkap 1-Klik di menu Generator. Hasil akan tersimpan otomatis ke perangkat dan database Supabase.</string>
+    <string name="cd_feature_icon">Ikon fitur generator</string>
+    <string name="cd_open_feature">Buka fitur</string>
+    <string name="cd_back">Kembali ke halaman sebelumnya</string>
+    <string name="cd_delete">Hapus perangkat pembelajaran</string>
+    <string name="cd_sync">Sinkronisasi database Supabase</string>
+    <string name="cd_copy">Salin teks dokumen</string>
+    <string name="cd_share">Bagikan dokumen</string>
+    <string name="cd_pdf">Ekspor ke PDF</string>
+</resources>

@@ -1,0 +1,658 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ai.PerangkatAiService
+import com.example.ai.configureAppCheck
+import com.example.data.PerangkatRepository
+import com.example.data.TeacherSuiteRepository
+import com.example.data.local.AppDatabase
+import com.example.data.local.TeacherProfileStore
+import com.example.model.AccountStatus
+import com.example.model.AppThemeMode
+import com.example.model.FeatureType
+import com.example.model.UserRole
+import com.example.ui.AppDestination
+import com.example.ui.MainTab
+import com.example.ui.PerangkatViewModel
+import com.example.ui.SessionState
+import com.example.ui.TeacherSuiteViewModel
+import com.example.ui.TeacherWorkspaceDestination
+import com.example.ui.components.AnimatedNotificationOverlay
+import com.example.ui.components.AppNotificationEvent
+import com.example.ui.components.SoftFloatingBottomBar
+import com.example.ui.screens.AdminUsersScreen
+import com.example.ui.screens.ArchiveScreen
+import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.DocumentDetailScreen
+import com.example.ui.screens.GeneratorScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.JadwalScreen
+import com.example.ui.screens.JurnalScreen
+import com.example.ui.screens.KelasScreen
+import com.example.ui.screens.PanduanScreen
+import com.example.ui.screens.PenilaianScreen
+import com.example.ui.screens.PresensiScreen
+import com.example.ui.screens.ProfileSupabaseScreen
+import com.example.ui.screens.SiswaScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.credentials.CredentialManager
+import com.example.ui.screens.WelcomeDashboardScreen
+import com.example.ui.theme.PerangkatSdTheme
+import com.example.util.GoogleAdminAuthHelper
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // STEP 1: Configure App Check with launch intent before any UI, ViewModel, or Firebase call
+        configureAppCheck(this, intent)
+
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        )
+
+        val appContext = applicationContext
+        val db by lazy { AppDatabase.getInstance(appContext) }
+        val repository by lazy { PerangkatRepository(dao = db.perangkatDao()) }
+        val suiteRepository by lazy { TeacherSuiteRepository(dao = db.teacherSuiteDao()) }
+        val profileStore by lazy { TeacherProfileStore(appContext) }
+        val aiService by lazy { PerangkatAiService() }
+
+        setContent {
+            val vm: PerangkatViewModel = viewModel(
+                factory = remember {
+                    PerangkatViewModel.Factory(
+                        aiService = aiService,
+                        repository = repository,
+                        profileStore = profileStore
+                    )
+                }
+            )
+            val suiteVm: TeacherSuiteViewModel = viewModel(
+                factory = remember {
+                    TeacherSuiteViewModel.Factory(
+                        repository = suiteRepository,
+                        profileStore = profileStore
+                    )
+                }
+            )
+
+            val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val useDarkTheme = when (themeMode) {
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+                AppThemeMode.SYSTEM -> systemDark
+            }
+
+            DisposableEffect(useDarkTheme) {
+                val controller = WindowInsetsControllerCompat(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !useDarkTheme
+                controller.isAppearanceLightNavigationBars = !useDarkTheme
+                onDispose { }
+            }
+
+            PerangkatSdTheme(darkTheme = useDarkTheme) {
+                PerangkatAppRoot(
+                    viewModel = vm,
+                    suiteViewModel = suiteVm,
+                    isDarkTheme = useDarkTheme,
+                    themeMode = themeMode
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PerangkatAppRoot(
+    viewModel: PerangkatViewModel,
+    suiteViewModel: TeacherSuiteViewModel,
+    isDarkTheme: Boolean,
+    themeMode: AppThemeMode
+) {
+    val sessionState by suiteViewModel.sessionState.collectAsStateWithLifecycle()
+    val authBannerMessage by suiteViewModel.authBannerMessage.collectAsStateWithLifecycle()
+    val authBannerIsError by suiteViewModel.authBannerIsError.collectAsStateWithLifecycle()
+    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val suiteStatusMessage by suiteViewModel.statusMessage.collectAsStateWithLifecycle()
+
+    var activeNotification by remember { mutableStateOf<AppNotificationEvent?>(null) }
+    var showAuthGuide by remember { mutableStateOf(false) }
+
+    LaunchedEffect(snackbarMessage) {
+        val msg = snackbarMessage
+        if (msg != null) {
+            activeNotification = AppNotificationEvent.fromMessage(msg)
+            viewModel.clearMessage()
+        }
+    }
+
+    LaunchedEffect(suiteStatusMessage) {
+        val msg = suiteStatusMessage
+        if (msg != null) {
+            activeNotification = AppNotificationEvent.fromMessage(msg)
+            suiteViewModel.clearStatusMessage()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (val session = sessionState) {
+            SessionState.Loading -> {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+
+            SessionState.SignedOut -> {
+                if (showAuthGuide) {
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentWindowInsets = WindowInsets.statusBars
+                    ) { innerPadding ->
+                        PanduanScreen(
+                            onBack = { showAuthGuide = false },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        )
+                    }
+                } else {
+                    AuthScreen(
+                        isDarkTheme = isDarkTheme,
+                        bannerMessage = authBannerMessage,
+                        bannerIsError = authBannerIsError,
+                        onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
+                        onOpenGuide = { showAuthGuide = true },
+                        onLogin = suiteViewModel::login,
+                        onRegisterTeacher = suiteViewModel::registerTeacher,
+                        onResetTeacherAccount = suiteViewModel::resetTeacherPasswordSelf,
+                        onGoogleAdminVerified = suiteViewModel::completeGoogleAdminSignIn,
+                        onAuthError = { suiteViewModel.setAuthBanner(it, isError = true) },
+                        onClearBanner = suiteViewModel::clearAuthBanner
+                    )
+                }
+            }
+
+            is SessionState.SignedIn -> {
+                SignedInAppShell(
+                    currentUser = session.user,
+                    viewModel = viewModel,
+                    suiteViewModel = suiteViewModel,
+                    isDarkTheme = isDarkTheme,
+                    themeMode = themeMode
+                )
+            }
+        }
+
+        AnimatedNotificationOverlay(
+            event = activeNotification,
+            onDismiss = { activeNotification = null },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+    }
+}
+
+@Composable
+private fun SignedInAppShell(
+    currentUser: com.example.model.UserAccount,
+    viewModel: PerangkatViewModel,
+    suiteViewModel: TeacherSuiteViewModel,
+    isDarkTheme: Boolean,
+    themeMode: AppThemeMode
+) {
+    val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
+    val destination by viewModel.destination.collectAsStateWithLifecycle()
+    val selectedJenjang by viewModel.selectedJenjang.collectAsStateWithLifecycle()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val teacherProfile by viewModel.teacherProfile.collectAsStateWithLifecycle()
+    val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val generationState by viewModel.generationState.collectAsStateWithLifecycle()
+    val allDocuments by viewModel.allDocuments.collectAsStateWithLifecycle()
+    val filteredDocuments by viewModel.filteredDocuments.collectAsStateWithLifecycle()
+    val archiveQuery by viewModel.archiveQuery.collectAsStateWithLifecycle()
+    val archiveTypeFilter by viewModel.archiveTypeFilter.collectAsStateWithLifecycle()
+    val supabaseState by viewModel.supabaseState.collectAsStateWithLifecycle()
+    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val autoSyncEnabled by viewModel.autoSyncEnabled.collectAsStateWithLifecycle()
+    val lastSyncedAt by viewModel.lastSyncedAt.collectAsStateWithLifecycle()
+
+    val workspaceDest by suiteViewModel.workspaceDestination.collectAsStateWithLifecycle()
+    val selectedClassroomId by suiteViewModel.selectedClassroomId.collectAsStateWithLifecycle()
+    val allUsers by suiteViewModel.allUsers.collectAsStateWithLifecycle()
+    val pendingUsersCount by suiteViewModel.pendingUsersCount.collectAsStateWithLifecycle()
+    val classrooms by suiteViewModel.classrooms.collectAsStateWithLifecycle()
+    val students by suiteViewModel.students.collectAsStateWithLifecycle()
+    val schedules by suiteViewModel.schedules.collectAsStateWithLifecycle()
+    val attendanceRecords by suiteViewModel.attendanceRecords.collectAsStateWithLifecycle()
+    val journals by suiteViewModel.journals.collectAsStateWithLifecycle()
+    val formativeAssessments by suiteViewModel.formativeAssessments.collectAsStateWithLifecycle()
+    val formativeEntries by suiteViewModel.formativeEntries.collectAsStateWithLifecycle()
+    val summativeAssessments by suiteViewModel.summativeAssessments.collectAsStateWithLifecycle()
+    val summativeEntries by suiteViewModel.summativeEntries.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentContext = LocalContext.current
+    val appContext = currentContext.applicationContext
+    val logoutScope = rememberCoroutineScope()
+
+    // Auto-sync whenever the teacher returns to the app
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.triggerAutoSyncIfEnabled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Auto-sync immediately when internet connectivity is restored
+    DisposableEffect(appContext) {
+        val connectivityManager =
+            appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                viewModel.triggerAutoSyncIfEnabled(force = true)
+            }
+        }
+        val registered = runCatching {
+            connectivityManager?.registerDefaultNetworkCallback(callback)
+            connectivityManager != null
+        }.getOrDefault(false)
+
+        onDispose {
+            if (registered) {
+                runCatching { connectivityManager?.unregisterNetworkCallback(callback) }
+            }
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        // Teacher Performance sub-screens (Admin, Kelas, Siswa, Jadwal, Presensi, Jurnal, Penilaian)
+        if (workspaceDest != TeacherWorkspaceDestination.HUB) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.statusBars
+            ) { innerPadding ->
+                val subModifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                when (workspaceDest) {
+                    TeacherWorkspaceDestination.ADMIN_USERS -> AdminUsersScreen(
+                        currentUser = currentUser,
+                        users = allUsers,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onApprove = { suiteViewModel.setUserStatus(it, AccountStatus.APPROVED) },
+                        onReject = { suiteViewModel.setUserStatus(it, AccountStatus.REJECTED) },
+                        onSuspend = { suiteViewModel.setUserStatus(it, AccountStatus.SUSPENDED) },
+                        onToggleRole = suiteViewModel::setUserRole,
+                        onResetUserAccount = suiteViewModel::adminResetUserAccount,
+                        onResetAllTeacherAccounts = suiteViewModel::adminResetAllTeacherAccounts,
+                        onDelete = suiteViewModel::deleteUser,
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.KELAS -> KelasScreen(
+                        classrooms = classrooms,
+                        students = students,
+                        defaultTeacherName = currentUser.fullName,
+                        defaultAcademicYear = teacherProfile.tahunAjaran,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onSaveClassroom = suiteViewModel::saveClassroom,
+                        onDeleteClassroom = suiteViewModel::deleteClassroom,
+                        onOpenStudents = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.SISWA, it) },
+                        onOpenAttendance = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PRESENSI, it) },
+                        onOpenAssessments = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PENILAIAN, it) },
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.SISWA -> SiswaScreen(
+                        classrooms = classrooms,
+                        students = students,
+                        selectedClassroomId = selectedClassroomId,
+                        onSelectClassroom = suiteViewModel::selectClassroomFilter,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onOpenKelas = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.KELAS) },
+                        onSaveStudent = suiteViewModel::saveStudent,
+                        onDeleteStudent = suiteViewModel::deleteStudent,
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.JADWAL -> JadwalScreen(
+                        classrooms = classrooms,
+                        schedules = schedules,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onSaveSchedule = suiteViewModel::saveSchedule,
+                        onDeleteSchedule = suiteViewModel::deleteSchedule,
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.PRESENSI -> PresensiScreen(
+                        classrooms = classrooms,
+                        students = students,
+                        attendanceRecords = attendanceRecords,
+                        selectedClassroomId = selectedClassroomId,
+                        onSelectClassroom = suiteViewModel::selectClassroomFilter,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onOpenStudents = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.SISWA) },
+                        onSetAttendance = { classId, studentId, date, status ->
+                            suiteViewModel.setAttendanceStatus(classId, studentId, date, status)
+                        },
+                        onMarkAllPresent = suiteViewModel::markAllPresent,
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.JURNAL -> JurnalScreen(
+                        classrooms = classrooms,
+                        journals = journals,
+                        attendanceRecords = attendanceRecords,
+                        selectedClassroomId = selectedClassroomId,
+                        onSelectClassroom = suiteViewModel::selectClassroomFilter,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onSaveJournal = suiteViewModel::saveJournal,
+                        onDeleteJournal = suiteViewModel::deleteJournal,
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.PENILAIAN -> PenilaianScreen(
+                        classrooms = classrooms,
+                        students = students,
+                        formativeAssessments = formativeAssessments,
+                        formativeEntries = formativeEntries,
+                        summativeAssessments = summativeAssessments,
+                        summativeEntries = summativeEntries,
+                        selectedClassroomId = selectedClassroomId,
+                        onSelectClassroom = suiteViewModel::selectClassroomFilter,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onOpenKelas = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.KELAS) },
+                        onCreateFormative = suiteViewModel::saveFormativeAssessment,
+                        onDeleteFormative = suiteViewModel::deleteFormativeAssessment,
+                        onSaveFormativeEntry = suiteViewModel::saveFormativeEntry,
+                        onCreateSummative = suiteViewModel::saveSummativeAssessment,
+                        onDeleteSummative = suiteViewModel::deleteSummativeAssessment,
+                        onSaveSummativeEntry = suiteViewModel::saveSummativeEntry,
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.PANDUAN -> PanduanScreen(
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        isAdmin = currentUser.role == UserRole.ADMIN,
+                        onOpenWorkspace = { target -> suiteViewModel.openWorkspace(target) },
+                        onOpenAiAssistant = {
+                            suiteViewModel.closeWorkspaceToHub()
+                            viewModel.selectTab(MainTab.HOME)
+                        },
+                        onOpenProfile = {
+                            suiteViewModel.closeWorkspaceToHub()
+                            viewModel.selectTab(MainTab.DATABASE)
+                        },
+                        modifier = subModifier
+                    )
+
+                    TeacherWorkspaceDestination.HUB -> Unit
+                }
+            }
+            return@Surface
+        }
+
+        // AI Generator / Document Detail or 4-Tab Main Shell
+        when (val dest = destination) {
+            is AppDestination.Generator -> {
+                GeneratorScreen(
+                    formState = formState,
+                    generationState = generationState,
+                    teacherProfile = teacherProfile,
+                    onBack = { viewModel.navigateBack() },
+                    onSelectJenjang = viewModel::selectJenjang,
+                    onSelectKelas = viewModel::updateKelas,
+                    onSelectMapel = viewModel::updateMapel,
+                    onTopikChange = viewModel::updateTopik,
+                    onSelectSemester = viewModel::updateSemester,
+                    onSelectAlokasi = viewModel::updateAlokasiWaktu,
+                    onSelectModel = viewModel::updateModelPembelajaran,
+                    onCatatanChange = viewModel::updateCatatanKhusus,
+                    onGenerateClick = viewModel::generateNow,
+                    onResetGeneration = viewModel::resetGeneration,
+                    onNotify = viewModel::showMessage
+                )
+            }
+
+            is AppDestination.DocumentDetail -> {
+                val doc = allDocuments.firstOrNull { it.id == dest.documentId }
+                DocumentDetailScreen(
+                    document = doc,
+                    teacherProfile = teacherProfile,
+                    onBack = { viewModel.navigateBack() },
+                    onDelete = viewModel::deleteDocument,
+                    onNotify = viewModel::showMessage
+                )
+            }
+
+            is AppDestination.MainTabs -> {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val useRail = maxWidth >= 600.dp
+
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentWindowInsets = WindowInsets.statusBars,
+                        bottomBar = {
+                            if (!useRail) {
+                                SoftFloatingBottomBar(
+                                    activeTab = activeTab,
+                                    onSelectTab = viewModel::selectTab
+                                )
+                            }
+                        }
+                    ) { innerPadding ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            if (useRail) {
+                                NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                                    NavigationRailItem(
+                                        selected = activeTab == MainTab.DASHBOARD,
+                                        onClick = { viewModel.selectTab(MainTab.DASHBOARD) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (activeTab == MainTab.DASHBOARD) Icons.Rounded.Dashboard else Icons.Outlined.Dashboard,
+                                                contentDescription = stringResource(R.string.nav_dashboard)
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.nav_dashboard)) }
+                                    )
+                                    NavigationRailItem(
+                                        selected = activeTab == MainTab.HOME,
+                                        onClick = { viewModel.selectTab(MainTab.HOME) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (activeTab == MainTab.HOME) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                                contentDescription = stringResource(R.string.nav_home)
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.nav_home)) }
+                                    )
+                                    NavigationRailItem(
+                                        selected = activeTab == MainTab.ARCHIVE,
+                                        onClick = { viewModel.selectTab(MainTab.ARCHIVE) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (activeTab == MainTab.ARCHIVE) Icons.Rounded.Folder else Icons.Outlined.Folder,
+                                                contentDescription = stringResource(R.string.nav_archive)
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.nav_archive)) }
+                                    )
+                                    NavigationRailItem(
+                                        selected = activeTab == MainTab.DATABASE,
+                                        onClick = { viewModel.selectTab(MainTab.DATABASE) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (activeTab == MainTab.DATABASE) Icons.Rounded.Person else Icons.Outlined.Person,
+                                                contentDescription = stringResource(R.string.nav_profile)
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.nav_profile)) }
+                                    )
+                                }
+                            }
+
+                            when (activeTab) {
+                                MainTab.DASHBOARD -> WelcomeDashboardScreen(
+                                    currentUser = currentUser,
+                                    isDarkTheme = isDarkTheme,
+                                    isSyncing = isSyncing,
+                                    autoSyncEnabled = autoSyncEnabled,
+                                    supabaseState = supabaseState,
+                                    pendingUsersCount = pendingUsersCount,
+                                    classrooms = classrooms,
+                                    students = students,
+                                    schedules = schedules,
+                                    attendanceRecords = attendanceRecords,
+                                    journals = journals,
+                                    formativeCount = formativeAssessments.size,
+                                    summativeCount = summativeAssessments.size,
+                                    aiDocumentsCount = allDocuments.size,
+                                    onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
+                                    onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
+                                    onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
+                                    onOpenProfile = { viewModel.selectTab(MainTab.DATABASE) },
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                MainTab.HOME -> HomeScreen(
+                                    teacherProfile = teacherProfile,
+                                    selectedJenjang = selectedJenjang,
+                                    selectedCategory = selectedCategory,
+                                    isDarkTheme = isDarkTheme,
+                                    supabaseState = supabaseState,
+                                    isSyncing = isSyncing,
+                                    autoSyncEnabled = autoSyncEnabled,
+                                    allDocuments = allDocuments,
+                                    onSelectJenjang = viewModel::selectJenjang,
+                                    onSelectCategory = viewModel::selectCategory,
+                                    onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
+                                    onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onFeatureClick = viewModel::openFeatureGenerator,
+                                    onOpenArchiveTab = { viewModel.selectTab(MainTab.ARCHIVE) },
+                                    onOpenDatabaseTab = { viewModel.selectTab(MainTab.DATABASE) },
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                MainTab.ARCHIVE -> ArchiveScreen(
+                                    documents = filteredDocuments,
+                                    allDocumentsCount = allDocuments.size,
+                                    syncedDocumentsCount = allDocuments.count { it.syncedToSupabase },
+                                    searchQuery = archiveQuery,
+                                    selectedFilter = archiveTypeFilter,
+                                    isSyncing = isSyncing,
+                                    onSearchChange = viewModel::updateArchiveQuery,
+                                    onSelectFilter = viewModel::updateArchiveTypeFilter,
+                                    onSyncClick = { viewModel.syncSupabase(silent = false) },
+                                    onOpenDocument = viewModel::openDocumentDetail,
+                                    onDeleteDocument = viewModel::deleteDocument,
+                                    onCreateFirstClick = { viewModel.openFeatureGenerator(FeatureType.PAKET_LENGKAP) },
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                MainTab.DATABASE -> ProfileSupabaseScreen(
+                                    currentUser = currentUser,
+                                    pendingUsersCount = pendingUsersCount,
+                                    teacherProfile = teacherProfile,
+                                    themeMode = themeMode,
+                                    supabaseState = supabaseState,
+                                    isSyncing = isSyncing,
+                                    autoSyncEnabled = autoSyncEnabled,
+                                    lastSyncedAt = lastSyncedAt,
+                                    totalLocalDocs = allDocuments.size,
+                                    syncedDocsCount = allDocuments.count { it.syncedToSupabase },
+                                    onSelectThemeMode = viewModel::setThemeMode,
+                                    onToggleAutoSync = viewModel::toggleAutoSync,
+                                    onSaveProfile = viewModel::saveTeacherProfile,
+                                    onTestConnection = { viewModel.checkSupabaseConnection(autoSync = false) },
+                                    onSyncNow = { viewModel.syncSupabase(silent = false) },
+                                    onOpenAdminDashboard = {
+                                        suiteViewModel.openWorkspace(TeacherWorkspaceDestination.ADMIN_USERS)
+                                    },
+                                    onOpenGuide = {
+                                        suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PANDUAN)
+                                    },
+                                    onChangeOwnPassword = suiteViewModel::changeOwnPassword,
+                                    onAdminResetAllAccounts = suiteViewModel::adminResetAllTeacherAccounts,
+                                    onLogout = {
+                                        GoogleAdminAuthHelper.signOutGoogle(
+                                            credentialManager = CredentialManager.create(currentContext),
+                                            scope = logoutScope,
+                                            onComplete = suiteViewModel::logout
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

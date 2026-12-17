@@ -1,0 +1,139 @@
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TeacherSuiteDao {
+
+    // --- User Accounts & Admin Approval ---
+    @Query("SELECT * FROM user_accounts ORDER BY createdAt DESC")
+    fun observeAllUsers(): Flow<List<UserAccountEntity>>
+
+    @Query("SELECT COUNT(*) FROM user_accounts WHERE roleCode = 'ADMIN'")
+    fun observeAdminCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM user_accounts WHERE roleCode = 'ADMIN'")
+    suspend fun getAdminCount(): Int
+
+    @Query("SELECT * FROM user_accounts WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    suspend fun findUserByEmail(email: String): UserAccountEntity?
+
+    @Query("SELECT * FROM user_accounts WHERE id = :id LIMIT 1")
+    suspend fun findUserById(id: String): UserAccountEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUser(user: UserAccountEntity)
+
+    @Query("UPDATE user_accounts SET statusCode = :statusCode WHERE id = :userId")
+    suspend fun updateUserStatus(userId: String, statusCode: String)
+
+    @Query("UPDATE user_accounts SET roleCode = :roleCode WHERE id = :userId")
+    suspend fun updateUserRole(userId: String, roleCode: String)
+
+    @Query("UPDATE user_accounts SET passwordHash = :passwordHash WHERE id = :userId")
+    suspend fun updateUserPasswordHash(userId: String, passwordHash: String)
+
+    @Query("DELETE FROM user_accounts WHERE id = :userId")
+    suspend fun deleteUserById(userId: String)
+
+    @Query("DELETE FROM user_accounts WHERE roleCode != 'ADMIN'")
+    suspend fun deleteAllNonAdminUsers()
+
+    // --- Classrooms ---
+    @Query("SELECT * FROM classrooms ORDER BY createdAt DESC")
+    fun observeClassrooms(): Flow<List<ClassroomEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertClassroom(classroom: ClassroomEntity)
+
+    @Query("DELETE FROM classrooms WHERE id = :id")
+    suspend fun deleteClassroomById(id: String)
+
+    // --- Students ---
+    @Query("SELECT * FROM students ORDER BY fullName ASC")
+    fun observeStudents(): Flow<List<StudentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudent(student: StudentEntity)
+
+    @Query("DELETE FROM students WHERE id = :id")
+    suspend fun deleteStudentById(id: String)
+
+    @Query("DELETE FROM students WHERE classroomId = :classroomId")
+    suspend fun deleteStudentsByClassroom(classroomId: String)
+
+    // --- Teaching Schedules ---
+    @Query("SELECT * FROM teaching_schedules ORDER BY dayOrder ASC, startTime ASC")
+    fun observeSchedules(): Flow<List<TeachingScheduleEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSchedule(schedule: TeachingScheduleEntity)
+
+    @Query("DELETE FROM teaching_schedules WHERE id = :id")
+    suspend fun deleteScheduleById(id: String)
+
+    // --- Daily Attendance ---
+    @Query("SELECT * FROM attendance_records ORDER BY dateIso DESC, updatedAt DESC")
+    fun observeAttendanceRecords(): Flow<List<AttendanceRecordEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAttendance(record: AttendanceRecordEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAttendanceBatch(records: List<AttendanceRecordEntity>)
+
+    @Query("DELETE FROM attendance_records WHERE classroomId = :classroomId")
+    suspend fun deleteAttendanceByClassroom(classroomId: String)
+
+    // --- Teaching Journals ---
+    @Query("SELECT * FROM teaching_journals ORDER BY dateIso DESC, createdAt DESC")
+    fun observeJournals(): Flow<List<TeachingJournalEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertJournal(journal: TeachingJournalEntity)
+
+    @Query("DELETE FROM teaching_journals WHERE id = :id")
+    suspend fun deleteJournalById(id: String)
+
+    // --- Formative Assessments (Kurikulum Merdeka) ---
+    @Query("SELECT * FROM formative_assessments ORDER BY dateIso DESC, createdAt DESC")
+    fun observeFormativeAssessments(): Flow<List<FormativeAssessmentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFormativeAssessment(assessment: FormativeAssessmentEntity)
+
+    @Query("DELETE FROM formative_assessments WHERE id = :id")
+    suspend fun deleteFormativeAssessmentById(id: String)
+
+    @Query("SELECT * FROM formative_entries")
+    fun observeFormativeEntries(): Flow<List<FormativeEntryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFormativeEntry(entry: FormativeEntryEntity)
+
+    @Query("DELETE FROM formative_entries WHERE assessmentId = :assessmentId")
+    suspend fun deleteFormativeEntriesByAssessment(assessmentId: String)
+
+    // --- Summative Assessments (Kurikulum Merdeka) ---
+    @Query("SELECT * FROM summative_assessments ORDER BY dateIso DESC, createdAt DESC")
+    fun observeSummativeAssessments(): Flow<List<SummativeAssessmentEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSummativeAssessment(assessment: SummativeAssessmentEntity)
+
+    @Query("DELETE FROM summative_assessments WHERE id = :id")
+    suspend fun deleteSummativeAssessmentById(id: String)
+
+    @Query("SELECT * FROM summative_entries")
+    fun observeSummativeEntries(): Flow<List<SummativeEntryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSummativeEntry(entry: SummativeEntryEntity)
+
+    @Query("DELETE FROM summative_entries WHERE assessmentId = :assessmentId")
+    suspend fun deleteSummativeEntriesByAssessment(assessmentId: String)
+}
