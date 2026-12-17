@@ -209,12 +209,35 @@ jobs:
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
         run: |
-          if gh release view "$TAG_NAME" > /dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "release-out/${APK_NAME}" --clobber
-            gh release edit "$TAG_NAME" --notes-file release-out/notes.md --latest
-          else
-            gh release create "$TAG_NAME" "release-out/${APK_NAME}" \
-              --title "D'SAKU GURU ${TAG_NAME}" \
-              --notes-file release-out/notes.md \
-              --latest
-          fi
+          retry_gh() {
+            local attempt=1
+            local max_attempts=4
+            local delay=5
+            while true; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "::error::Perintah gagal setelah ${max_attempts} percobaan: $*"
+                return 1
+              fi
+              echo "::warning::GitHub API gagal (percobaan ${attempt}/${max_attempts}), mencoba ulang dalam ${delay} detik..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+              delay=$((delay * 2))
+            done
+          }
+
+          ensure_release() {
+            if gh release view "$TAG_NAME" > /dev/null 2>&1; then
+              gh release edit "$TAG_NAME" --notes-file release-out/notes.md --latest
+            else
+              gh release create "$TAG_NAME" \
+                --title "D'SAKU GURU ${TAG_NAME}" \
+                --notes-file release-out/notes.md \
+                --latest
+            fi
+          }
+
+          retry_gh ensure_release
+          retry_gh gh release upload "$TAG_NAME" "release-out/${APK_NAME}" --clobber
