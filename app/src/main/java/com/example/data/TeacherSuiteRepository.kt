@@ -4,6 +4,7 @@ import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.ClassroomEntity
 import com.example.data.local.FormativeAssessmentEntity
 import com.example.data.local.FormativeEntryEntity
+import com.example.data.local.SchoolAnnouncementEntity
 import com.example.data.local.StudentEntity
 import com.example.data.local.SummativeAssessmentEntity
 import com.example.data.local.SummativeEntryEntity
@@ -17,6 +18,7 @@ import com.example.model.Classroom
 import com.example.model.FormativeAssessment
 import com.example.model.FormativeEntry
 import com.example.model.JenjangPendidikan
+import com.example.model.SchoolAnnouncement
 import com.example.model.Student
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeEntry
@@ -53,6 +55,7 @@ class TeacherSuiteRepository(
     val formativeEntriesFlow: Flow<List<FormativeEntry>> = dao.observeFormativeEntries().map { list -> list.map { it.toDomain() } }
     val summativeAssessmentsFlow: Flow<List<SummativeAssessment>> = dao.observeSummativeAssessments().map { list -> list.map { it.toDomain() } }
     val summativeEntriesFlow: Flow<List<SummativeEntry>> = dao.observeSummativeEntries().map { list -> list.map { it.toDomain() } }
+    val announcementsFlow: Flow<List<SchoolAnnouncement>> = dao.observeAnnouncements().map { list -> list.map { it.toDomain() } }
 
     suspend fun syncAccountsFromCloud(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
         cloudSync.syncAccounts(dao)
@@ -385,6 +388,13 @@ class TeacherSuiteRepository(
         cloudSync.pushStudent(entity)
     }
 
+    suspend fun saveStudentsBatch(students: List<Student>) = withContext(Dispatchers.IO) {
+        if (students.isEmpty()) return@withContext
+        val entities = students.map { StudentEntity.fromDomain(it) }
+        dao.upsertStudentsBatch(entities)
+        cloudSync.pushStudentsBatch(entities)
+    }
+
     suspend fun deleteStudent(studentId: String) = withContext(Dispatchers.IO) {
         dao.deleteStudentById(studentId)
         cloudSync.deleteStudent(studentId)
@@ -464,6 +474,28 @@ class TeacherSuiteRepository(
         dao.upsertSummativeEntry(entity)
         cloudSync.pushSummativeEntry(entity)
     }
+
+    // --- School Announcements & Supervision ---
+    suspend fun saveAnnouncement(actor: UserAccount, announcement: SchoolAnnouncement): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {
+                return@withContext Result.failure(IllegalAccessException("Hanya Admin / Kepala Sekolah aktif yang dapat mengirim pengumuman."))
+            }
+            val entity = SchoolAnnouncementEntity.fromDomain(announcement)
+            dao.upsertAnnouncement(entity)
+            cloudSync.pushAnnouncement(entity)
+            Result.success("Pengumuman & arahan sekolah berhasil dipublikasikan.")
+        }
+
+    suspend fun deleteAnnouncement(actor: UserAccount, id: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {
+                return@withContext Result.failure(IllegalAccessException("Hanya Admin / Kepala Sekolah aktif yang dapat menghapus pengumuman."))
+            }
+            dao.deleteAnnouncementById(id)
+            cloudSync.deleteAnnouncement(id)
+            Result.success("Pengumuman dihapus.")
+        }
 
     private fun isValidEmail(email: String): Boolean {
         return email.length in 5..120 && email.contains('@') && email.substringAfter('@').contains('.')

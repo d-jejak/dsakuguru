@@ -255,7 +255,30 @@ object SupabaseClientFactory {
           updated_at_ms bigint not null default 0
         );
 
-        -- Berikan izin Data API & aktifkan RLS untuk seluruh tabel D'SAKU GURU
+        create table if not exists public.dsaku_announcements (
+          id text primary key,
+          school_name text not null default '',
+          author_user_id text not null,
+          author_name text not null,
+          title text not null,
+          message text not null,
+          category_code text not null default 'PENGUMUMAN',
+          pinned boolean not null default false,
+          created_at_ms bigint not null default 0
+        );
+
+        -- Indeks performa untuk ratusan guru & multi-sekolah
+        create index if not exists idx_dsaku_users_school on public.dsaku_users (school_name);
+        create index if not exists idx_dsaku_classrooms_owner on public.dsaku_classrooms (owner_user_id);
+        create index if not exists idx_dsaku_students_class on public.dsaku_students (classroom_id);
+        create index if not exists idx_dsaku_schedules_owner on public.dsaku_schedules (owner_user_id);
+        create index if not exists idx_dsaku_attendance_class_date on public.dsaku_attendance (classroom_id, date_iso);
+        create index if not exists idx_dsaku_journals_owner on public.dsaku_journals (owner_user_id);
+        create index if not exists idx_dsaku_formative_owner on public.dsaku_formative_assessments (owner_user_id);
+        create index if not exists idx_dsaku_summative_owner on public.dsaku_summative_assessments (owner_user_id);
+        create index if not exists idx_dsaku_announcements_school on public.dsaku_announcements (school_name, created_at_ms desc);
+
+        -- Berikan izin Data API & aktifkan RLS untuk seluruh 12 tabel D'SAKU GURU
         grant usage on schema public to anon, authenticated;
         do ${'$'}${'$'}
         declare
@@ -271,7 +294,8 @@ object SupabaseClientFactory {
             'dsaku_formative_assessments',
             'dsaku_formative_entries',
             'dsaku_summative_assessments',
-            'dsaku_summative_entries'
+            'dsaku_summative_entries',
+            'dsaku_announcements'
           ];
         begin
           foreach t in array tables loop
@@ -281,6 +305,18 @@ object SupabaseClientFactory {
             execute format('create policy "Allow anon all %s" on public.%I for all to anon, authenticated using (true) with check (true)', t, t);
           end loop;
         end ${'$'}${'$'};
+
+        -- =====================================================================
+        -- OPSIONAL (SKALA RATUSAN USER / VERSI WEB SUPABASE AUTH):
+        -- Setelah migrasi login ke Supabase Auth (JWT authenticated),
+        -- hapus policy "Allow anon all ..." lalu aktifkan isolasi per-user:
+        --   create policy "owner_only_classrooms" on public.dsaku_classrooms
+        --     for all to authenticated
+        --     using (owner_user_id = auth.uid()::text)
+        --     with check (owner_user_id = auth.uid()::text);
+        --   create policy "school_read_announcements" on public.dsaku_announcements
+        --     for select to authenticated using (true);
+        -- =====================================================================
 
         notify pgrst, 'reload schema';
     """.trimIndent()

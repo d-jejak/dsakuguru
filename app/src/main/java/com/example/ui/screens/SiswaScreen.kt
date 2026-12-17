@@ -27,12 +27,14 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.Classroom
 import com.example.model.Student
+import com.example.ui.components.BulkImportStudentsDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -58,6 +61,7 @@ import com.example.ui.components.SoftSegmentedControl
 import com.example.ui.theme.MenuNilaiStart
 import com.example.ui.theme.MenuSiswaEnd
 import com.example.ui.theme.MenuSiswaStart
+import com.example.util.ImportedStudentRow
 
 @Composable
 fun SiswaScreen(
@@ -69,12 +73,15 @@ fun SiswaScreen(
     onOpenKelas: () -> Unit,
     onSaveStudent: (String?, String, String, String, String, String, String) -> Unit,
     onDeleteStudent: (String) -> Unit,
+    onImportStudents: (String, List<ImportedStudentRow>) -> Unit = { _, _ -> },
+    onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
     var searchQuery by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
+    var showBulkImportDialog by remember { mutableStateOf(false) }
     var editingStudent by remember { mutableStateOf<Student?>(null) }
 
     val activeClassroomId = selectedClassroomId ?: classrooms.firstOrNull()?.id
@@ -128,16 +135,25 @@ fun SiswaScreen(
                         )
                     }
                     if (classrooms.isNotEmpty()) {
-                        SoftIconCircleButton(
-                            icon = Icons.Rounded.Add,
-                            contentDescription = "Tambah Siswa",
-                            onClick = {
-                                editingStudent = null
-                                showDialog = true
-                            },
-                            tint = MenuSiswaStart,
-                            modifier = Modifier.testTag("add_siswa_button")
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SoftIconCircleButton(
+                                icon = Icons.Rounded.UploadFile,
+                                contentDescription = "Import Siswa Excel / CSV",
+                                onClick = { showBulkImportDialog = true },
+                                tint = MenuSiswaStart,
+                                modifier = Modifier.testTag("import_siswa_excel_button")
+                            )
+                            SoftIconCircleButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = "Tambah Siswa",
+                                onClick = {
+                                    editingStudent = null
+                                    showDialog = true
+                                },
+                                tint = MenuSiswaStart,
+                                modifier = Modifier.testTag("add_siswa_button")
+                            )
+                        }
                     }
                 }
             }
@@ -222,6 +238,17 @@ fun SiswaScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = { showBulkImportDialog = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("empty_import_siswa_excel_button")
+                            ) {
+                                Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Import Massal dari Excel / CSV")
+                            }
                         }
                     }
                 }
@@ -291,6 +318,16 @@ fun SiswaScreen(
                 onSaveStudent(editingStudent?.id, classId, nisn, fullName, gender, phone, notes)
                 showDialog = false
             }
+        )
+    }
+
+    if (showBulkImportDialog) {
+        BulkImportStudentsDialog(
+            classrooms = classrooms,
+            initialClassroomId = activeClassroomId,
+            onDismiss = { showBulkImportDialog = false },
+            onImportConfirmed = onImportStudents,
+            onNotify = onNotify
         )
     }
 }

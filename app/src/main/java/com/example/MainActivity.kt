@@ -310,6 +310,7 @@ private fun SignedInAppShell(
     val formativeEntries by suiteViewModel.formativeEntries.collectAsStateWithLifecycle()
     val summativeAssessments by suiteViewModel.summativeAssessments.collectAsStateWithLifecycle()
     val summativeEntries by suiteViewModel.summativeEntries.collectAsStateWithLifecycle()
+    val announcements by suiteViewModel.announcements.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentContext = LocalContext.current
@@ -401,6 +402,9 @@ private fun SignedInAppShell(
                         onResetUserAccount = suiteViewModel::adminResetUserAccount,
                         onResetAllTeacherAccounts = suiteViewModel::adminResetAllTeacherAccounts,
                         onDelete = suiteViewModel::deleteUser,
+                        announcements = announcements,
+                        onPublishAnnouncement = suiteViewModel::publishAnnouncement,
+                        onDeleteAnnouncement = suiteViewModel::deleteAnnouncement,
                         modifier = subModifier
                     )
 
@@ -427,6 +431,8 @@ private fun SignedInAppShell(
                         onOpenKelas = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.KELAS) },
                         onSaveStudent = suiteViewModel::saveStudent,
                         onDeleteStudent = suiteViewModel::deleteStudent,
+                        onImportStudents = suiteViewModel::importStudentsBatch,
+                        onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
 
@@ -443,6 +449,7 @@ private fun SignedInAppShell(
                         classrooms = classrooms,
                         students = students,
                         attendanceRecords = attendanceRecords,
+                        teacherProfile = teacherProfile,
                         selectedClassroomId = selectedClassroomId,
                         onSelectClassroom = suiteViewModel::selectClassroomFilter,
                         onBack = suiteViewModel::closeWorkspaceToHub,
@@ -451,6 +458,7 @@ private fun SignedInAppShell(
                             suiteViewModel.setAttendanceStatus(classId, studentId, date, status)
                         },
                         onMarkAllPresent = suiteViewModel::markAllPresent,
+                        onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
 
@@ -473,6 +481,7 @@ private fun SignedInAppShell(
                         formativeEntries = formativeEntries,
                         summativeAssessments = summativeAssessments,
                         summativeEntries = summativeEntries,
+                        teacherProfile = teacherProfile,
                         selectedClassroomId = selectedClassroomId,
                         onSelectClassroom = suiteViewModel::selectClassroomFilter,
                         onBack = suiteViewModel::closeWorkspaceToHub,
@@ -483,6 +492,7 @@ private fun SignedInAppShell(
                         onCreateSummative = suiteViewModel::saveSummativeAssessment,
                         onDeleteSummative = suiteViewModel::deleteSummativeAssessment,
                         onSaveSummativeEntry = suiteViewModel::saveSummativeEntry,
+                        onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
 
@@ -625,14 +635,25 @@ private fun SignedInAppShell(
                                     schedules = schedules,
                                     attendanceRecords = attendanceRecords,
                                     journals = journals,
+                                    formativeAssessments = formativeAssessments,
+                                    formativeEntries = formativeEntries,
+                                    summativeAssessments = summativeAssessments,
+                                    summativeEntries = summativeEntries,
                                     formativeCount = formativeAssessments.size,
                                     summativeCount = summativeAssessments.size,
                                     aiDocumentsCount = allDocuments.size,
+                                    announcements = announcements,
                                     appUpdateState = appUpdateState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { syncEverything(false) },
                                     onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
                                     onOpenUpdateUrl = openUpdateUrl,
+                                    onQuickSaveClassroom = suiteViewModel::saveClassroom,
+                                    onQuickSaveStudent = suiteViewModel::saveStudent,
+                                    onQuickImportStudents = suiteViewModel::importStudentsBatch,
+                                    onPublishAnnouncement = suiteViewModel::publishAnnouncement,
+                                    onDeleteAnnouncement = suiteViewModel::deleteAnnouncement,
+                                    onNotify = viewModel::showMessage,
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
                                     onOpenProfile = { viewModel.selectTab(MainTab.DATABASE) },

@@ -233,3 +233,27 @@ data class StudentSummativeSummary(
     val weightedAverage: Double,
     val achievedCount: Int
 )
+
+enum class AnnouncementCategory(val code: String, val label: String) {
+    PENGUMUMAN("PENGUMUMAN", "Pengumuman Sekolah"),
+    SUPERVISI("SUPERVISI", "Supervisi Perangkat Ajar"),
+    RAPOR("RAPOR", "Batas Nilai & Rapor"),
+    AGENDA("AGENDA", "Agenda & Rapat Guru");
+
+    companion object {
+        fun fromCode(code: String?): AnnouncementCategory =
+            entries.firstOrNull { it.code == code } ?: PENGUMUMAN
+    }
+}
+
+data class SchoolAnnouncement(
+    val id: String,
+    val schoolName: String,
+    val authorUserId: String,
+    val authorName: String,
+    val title: String,
+    val message: String,
+    val category: AnnouncementCategory,
+    val pinned: Boolean,
+    val createdAt: Long
+)

@@ -21,11 +21,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PostAdd
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -55,8 +57,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AccountStatus
+import com.example.model.AnnouncementCategory
+import com.example.model.SchoolAnnouncement
 import com.example.model.UserAccount
 import com.example.model.UserRole
+import com.example.ui.components.ComposeAnnouncementDialog
+import com.example.ui.components.SchoolAnnouncementsListDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
@@ -86,6 +92,9 @@ fun AdminUsersScreen(
     onResetUserAccount: (targetUserId: String, newPassword: String?, restoreApproved: Boolean) -> Unit,
     onResetAllTeacherAccounts: () -> Unit,
     onDelete: (String) -> Unit,
+    announcements: List<SchoolAnnouncement> = emptyList(),
+    onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onDeleteAnnouncement: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -93,6 +102,8 @@ fun AdminUsersScreen(
     var filter by remember { mutableStateOf(AdminUserFilter.PENDING) }
     var resetTargetUser by remember { mutableStateOf<UserAccount?>(null) }
     var showResetAllDialog by remember { mutableStateOf(false) }
+    var showComposeAnnouncement by remember { mutableStateOf(false) }
+    var showAnnouncementsList by remember { mutableStateOf(false) }
 
     val pendingCount = users.count { it.status == AccountStatus.PENDING }
     val approvedCount = users.count { it.status == AccountStatus.APPROVED }
@@ -167,6 +178,69 @@ fun AdminUsersScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text("Total User", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        // School Broadcast & Supervision Card
+        item {
+            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Campaign,
+                        contentDescription = null,
+                        tint = GoldAccent,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Pengumuman & Supervisi Sekolah",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                        )
+                        val latestTitle = announcements.firstOrNull()?.title
+                        Text(
+                            text = if (latestTitle != null) {
+                                "${announcements.size} aktif • Terbaru: $latestTitle"
+                            } else {
+                                "Kirim arahan, jadwal supervisi, atau batas nilai langsung ke Beranda semua guru."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { showComposeAnnouncement = true },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("admin_compose_announcement_button")
+                    ) {
+                        Icon(Icons.Rounded.PostAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Buat Pengumuman", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { showAnnouncementsList = true },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("admin_view_announcements_button")
+                    ) {
+                        Text("Lihat (${announcements.size})")
+                    }
                 }
             }
         }
@@ -303,6 +377,24 @@ fun AdminUsersScreen(
                     Text("Batal")
                 }
             }
+        )
+    }
+
+    if (showComposeAnnouncement) {
+        ComposeAnnouncementDialog(
+            schoolName = currentUser.schoolName,
+            onDismiss = { showComposeAnnouncement = false },
+            onPublish = onPublishAnnouncement
+        )
+    }
+
+    if (showAnnouncementsList) {
+        SchoolAnnouncementsListDialog(
+            announcements = announcements,
+            isAdmin = true,
+            onDeleteAnnouncement = onDeleteAnnouncement,
+            onOpenCompose = { showComposeAnnouncement = true },
+            onDismiss = { showAnnouncementsList = false }
         )
     }
 }

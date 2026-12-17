@@ -31,9 +31,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.AddBusiness
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Class
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FactCheck
@@ -41,7 +43,10 @@ import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -79,11 +84,18 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateState
+import com.example.model.AnnouncementCategory
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Classroom
 import com.example.model.DayOfWeekId
+import com.example.model.FormativeAssessment
+import com.example.model.FormativeEntry
+import com.example.model.JenjangPendidikan
+import com.example.model.SchoolAnnouncement
 import com.example.model.Student
+import com.example.model.SummativeAssessment
+import com.example.model.SummativeEntry
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
@@ -92,11 +104,19 @@ import com.example.model.UserAccount
 import com.example.model.UserRole
 import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.TeacherWorkspaceDestination
+import com.example.ui.components.BulkImportStudentsDialog
+import com.example.ui.components.ComposeAnnouncementDialog
+import com.example.ui.components.QuickAddClassroomDialog
+import com.example.ui.components.QuickAddStudentDialog
+import com.example.ui.components.QuickPrintAssessmentDialog
+import com.example.ui.components.QuickPrintAttendanceDialog
+import com.example.ui.components.SchoolAnnouncementsListDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftRingProgress
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.theme.GoldAccent
+import com.example.util.ImportedStudentRow
 import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -161,14 +181,25 @@ fun WelcomeDashboardScreen(
     schedules: List<TeachingSchedule>,
     attendanceRecords: List<AttendanceRecord>,
     journals: List<TeachingJournal>,
+    formativeAssessments: List<FormativeAssessment> = emptyList(),
+    formativeEntries: List<FormativeEntry> = emptyList(),
+    summativeAssessments: List<SummativeAssessment> = emptyList(),
+    summativeEntries: List<SummativeEntry> = emptyList(),
     formativeCount: Int,
     summativeCount: Int,
     aiDocumentsCount: Int,
+    announcements: List<SchoolAnnouncement> = emptyList(),
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
     onPickUserPhotoUri: (Uri) -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
+    onQuickSaveClassroom: (String?, String, JenjangPendidikan, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onQuickSaveStudent: (String?, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onQuickImportStudents: (String, List<ImportedStudentRow>) -> Unit = { _, _ -> },
+    onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onDeleteAnnouncement: (String) -> Unit = {},
+    onNotify: (String) -> Unit = {},
     onOpenWorkspace: (TeacherWorkspaceDestination) -> Unit,
     onOpenAiAssistant: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -188,6 +219,13 @@ fun WelcomeDashboardScreen(
     }
 
     var pendingReleaseDialog by remember { mutableStateOf<AppReleaseInfo?>(null) }
+    var showQuickAddClass by remember { mutableStateOf(false) }
+    var showQuickAddStudent by remember { mutableStateOf(false) }
+    var showQuickBulkImport by remember { mutableStateOf(false) }
+    var showQuickPrintAttendance by remember { mutableStateOf(false) }
+    var showQuickPrintAssessment by remember { mutableStateOf(false) }
+    var showAnnouncementsDialog by remember { mutableStateOf(false) }
+    var showComposeAnnouncement by remember { mutableStateOf(false) }
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 4..10 -> "Selamat Pagi"
@@ -617,6 +655,159 @@ fun WelcomeDashboardScreen(
                 }
             }
 
+            // School Announcements & Supervision Banner (Visible to all teachers in school)
+            val topAnnouncement = announcements.firstOrNull()
+            if (topAnnouncement != null) {
+                item(span = { GridItemSpan(columns) }) {
+                    val noticeShape = RoundedCornerShape(18.dp)
+                    val noticeBg = if (isDarkTheme) {
+                        Brush.linearGradient(listOf(MenuJadwalTintDark, MaterialTheme.colorScheme.surface))
+                    } else {
+                        Brush.linearGradient(listOf(Color.White, MenuJadwalTintLight))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .clip(noticeShape)
+                            .background(noticeBg)
+                            .border(
+                                width = 1.dp,
+                                color = GoldAccent.copy(alpha = if (isDarkTheme) 0.45f else 0.35f),
+                                shape = noticeShape
+                            )
+                            .clickable { showAnnouncementsDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("dashboard_school_announcement_card"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Brush.linearGradient(listOf(MenuJadwalStart, GoldAccent))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Campaign,
+                                contentDescription = "Pengumuman Sekolah",
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (topAnnouncement.pinned) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PushPin,
+                                        contentDescription = "Disematkan",
+                                        tint = MenuJadwalStart,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                                Text(
+                                    text = topAnnouncement.category.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MenuJadwalStart,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = topAnnouncement.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = topAnnouncement.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            color = GoldAccent.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = if (announcements.size > 1) "${announcements.size} Info" else "Baca",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = if (isDarkTheme) GoldAccent else MenuJadwalStart,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Aksi Cepat Strip: + Kelas, + Siswa, Cetak Presensi, Cetak Nilai
+            item(span = { GridItemSpan(columns) }) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Aksi Cepat",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickActionMiniTile(
+                            label = "+ Kelas",
+                            icon = Icons.Rounded.AddBusiness,
+                            accentStart = MenuKelasStart,
+                            accentEnd = MenuKelasEnd,
+                            isDarkTheme = isDarkTheme,
+                            onClick = { showQuickAddClass = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_action_add_class")
+                        )
+                        QuickActionMiniTile(
+                            label = "+ Siswa",
+                            icon = Icons.Rounded.PersonAdd,
+                            accentStart = MenuSiswaStart,
+                            accentEnd = MenuSiswaEnd,
+                            isDarkTheme = isDarkTheme,
+                            onClick = { showQuickAddStudent = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_action_add_student")
+                        )
+                        QuickActionMiniTile(
+                            label = "Cetak Presensi",
+                            icon = Icons.Rounded.Print,
+                            accentStart = MenuPresensiStart,
+                            accentEnd = MenuPresensiEnd,
+                            isDarkTheme = isDarkTheme,
+                            onClick = { showQuickPrintAttendance = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_action_print_attendance")
+                        )
+                        QuickActionMiniTile(
+                            label = "Cetak Nilai",
+                            icon = Icons.Rounded.Grading,
+                            accentStart = MenuNilaiStart,
+                            accentEnd = MenuNilaiEnd,
+                            isDarkTheme = isDarkTheme,
+                            onClick = { showQuickPrintAssessment = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_action_print_assessment")
+                        )
+                    }
+                }
+            }
+
             // Today's Schedule + Attendance Ring (Responsive stack on compact phones)
             item(span = { GridItemSpan(columns) }) {
                 val scheduleCard: @Composable (Modifier) -> Unit = { cardMod ->
@@ -956,6 +1147,143 @@ fun WelcomeDashboardScreen(
                     Text("Nanti Saja")
                 }
             }
+        )
+    }
+
+    if (showQuickAddClass) {
+        QuickAddClassroomDialog(
+            defaultTeacherName = currentUser.fullName,
+            defaultAcademicYear = teacherProfile.tahunAjaran,
+            onDismiss = { showQuickAddClass = false },
+            onSave = { name, jenjang, gradeLevel, subjectFocus, academicYear, teacherName ->
+                onQuickSaveClassroom(null, name, jenjang, gradeLevel, subjectFocus, academicYear, teacherName)
+            }
+        )
+    }
+
+    if (showQuickAddStudent) {
+        QuickAddStudentDialog(
+            classrooms = classrooms,
+            onDismiss = { showQuickAddStudent = false },
+            onRequestCreateClassFirst = { showQuickAddClass = true },
+            onOpenBulkImport = { showQuickBulkImport = true },
+            onSave = { classId, nisn, fullName, gender, parentPhone, notes ->
+                onQuickSaveStudent(null, classId, nisn, fullName, gender, parentPhone, notes)
+            }
+        )
+    }
+
+    if (showQuickBulkImport) {
+        BulkImportStudentsDialog(
+            classrooms = classrooms,
+            onDismiss = { showQuickBulkImport = false },
+            onImportConfirmed = onQuickImportStudents,
+            onNotify = onNotify
+        )
+    }
+
+    if (showQuickPrintAttendance) {
+        QuickPrintAttendanceDialog(
+            classrooms = classrooms,
+            students = students,
+            attendanceRecords = attendanceRecords,
+            teacherProfile = teacherProfile,
+            onDismiss = { showQuickPrintAttendance = false },
+            onNotify = onNotify
+        )
+    }
+
+    if (showQuickPrintAssessment) {
+        QuickPrintAssessmentDialog(
+            classrooms = classrooms,
+            students = students,
+            formativeAssessments = formativeAssessments,
+            formativeEntries = formativeEntries,
+            summativeAssessments = summativeAssessments,
+            summativeEntries = summativeEntries,
+            teacherProfile = teacherProfile,
+            onDismiss = { showQuickPrintAssessment = false },
+            onNotify = onNotify
+        )
+    }
+
+    if (showAnnouncementsDialog) {
+        SchoolAnnouncementsListDialog(
+            announcements = announcements,
+            isAdmin = currentUser.role == UserRole.ADMIN,
+            onDeleteAnnouncement = onDeleteAnnouncement,
+            onOpenCompose = { showComposeAnnouncement = true },
+            onDismiss = { showAnnouncementsDialog = false }
+        )
+    }
+
+    if (showComposeAnnouncement) {
+        ComposeAnnouncementDialog(
+            schoolName = currentUser.schoolName,
+            onDismiss = { showComposeAnnouncement = false },
+            onPublish = onPublishAnnouncement
+        )
+    }
+}
+
+@Composable
+private fun QuickActionMiniTile(
+    label: String,
+    icon: ImageVector,
+    accentStart: Color,
+    accentEnd: Color,
+    isDarkTheme: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val bgColor = if (isDarkTheme) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        Color.White
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .heightIn(min = 74.dp)
+            .shadow(
+                elevation = if (isDarkTheme) 5.dp else 4.dp,
+                shape = shape,
+                ambientColor = accentStart.copy(alpha = 0.22f),
+                spotColor = accentStart.copy(alpha = 0.28f)
+            )
+            .clip(shape)
+            .background(bgColor)
+            .border(
+                width = 1.dp,
+                color = accentStart.copy(alpha = if (isDarkTheme) 0.36f else 0.22f),
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(accentStart, accentEnd))),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

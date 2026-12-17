@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.model.AccountStatus
+import com.example.model.AnnouncementCategory
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Classroom
@@ -13,6 +14,7 @@ import com.example.model.FormativeEntry
 import com.example.model.FormativeMode
 import com.example.model.JenjangPendidikan
 import com.example.model.KktpLevel
+import com.example.model.SchoolAnnouncement
 import com.example.model.Student
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeCategory
@@ -425,6 +427,48 @@ data class SummativeEntryEntity(
             score = e.score,
             descriptionNote = e.descriptionNote,
             updatedAt = e.updatedAt
+        )
+    }
+}
+
+@Entity(
+    tableName = "school_announcements",
+    indices = [Index(value = ["schoolName"]), Index(value = ["createdAt"])]
+)
+data class SchoolAnnouncementEntity(
+    @PrimaryKey val id: String,
+    val schoolName: String,
+    val authorUserId: String,
+    val authorName: String,
+    val title: String,
+    val message: String,
+    val categoryCode: String,
+    val pinned: Boolean,
+    val createdAt: Long
+) {
+    fun toDomain(): SchoolAnnouncement = SchoolAnnouncement(
+        id = id,
+        schoolName = schoolName,
+        authorUserId = authorUserId,
+        authorName = authorName,
+        title = title,
+        message = message,
+        category = AnnouncementCategory.fromCode(categoryCode),
+        pinned = pinned,
+        createdAt = createdAt
+    )
+
+    companion object {
+        fun fromDomain(a: SchoolAnnouncement): SchoolAnnouncementEntity = SchoolAnnouncementEntity(
+            id = a.id,
+            schoolName = a.schoolName,
+            authorUserId = a.authorUserId,
+            authorName = a.authorName,
+            title = a.title,
+            message = a.message,
+            categoryCode = a.category.code,
+            pinned = a.pinned,
+            createdAt = a.createdAt
         )
     }
 }

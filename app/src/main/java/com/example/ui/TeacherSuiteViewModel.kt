@@ -7,6 +7,7 @@ import com.example.data.AuthResult
 import com.example.data.TeacherSuiteRepository
 import com.example.data.local.TeacherProfileStore
 import com.example.model.AccountStatus
+import com.example.model.AnnouncementCategory
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Classroom
@@ -16,6 +17,7 @@ import com.example.model.FormativeEntry
 import com.example.model.FormativeMode
 import com.example.model.JenjangPendidikan
 import com.example.model.KktpLevel
+import com.example.model.SchoolAnnouncement
 import com.example.model.Student
 import com.example.model.StudentAttendanceRecap
 import com.example.model.StudentSummativeSummary
@@ -27,6 +29,7 @@ import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
 import com.example.model.UserRole
+import com.example.util.ImportedStudentRow
 import com.example.util.SavedLoginAccount
 import com.example.util.SavedLoginVault
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,6 +172,23 @@ class TeacherSuiteViewModel(
     ) { list, myAssessments ->
         val myIds = myAssessments.mapTo(HashSet()) { it.id }
         list.filter { it.assessmentId in myIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val announcements: StateFlow<List<SchoolAnnouncement>> = combine(
+        repository.announcementsFlow,
+        _sessionState
+    ) { list, session ->
+        val user = (session as? SessionState.SignedIn)?.user ?: return@combine emptyList()
+        if (user.role == UserRole.ADMIN) {
+            list
+        } else {
+            val userSchool = user.schoolName.trim().lowercase()
+            list.filter { item ->
+                item.schoolName.isBlank() ||
+                    userSchool.isBlank() ||
+                    item.schoolName.trim().lowercase() == userSchool
+            }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val pendingUsersCount: StateFlow<Int> = allUsers
@@ -571,6 +591,98 @@ class TeacherSuiteViewModel(
         viewModelScope.launch {
             repository.deleteStudent(studentId)
             _statusMessage.value = "Data siswa dihapus."
+        }
+    }
+
+    fun importStudentsBatch(classroomId: String, rows: List<ImportedStudentRow>) {
+        if (classroomId.isBlank() || rows.isEmpty()) {
+            _statusMessage.value = "Pilih kelas dan file siswa yang valid terlebih dahulu."
+            return
+        }
+        val targetRoom = classrooms.value.firstOrNull { it.id == classroomId }
+        if (targetRoom == null) {
+            _statusMessage.value = "Akses ditolak: kelas tujuan bukan milik akun Anda."
+            return
+        }
+        viewModelScope.launch {
+            val existingKeys = students.value
+                .filter { it.classroomId == classroomId }
+                .map { "${it.fullName.trim().lowercase()}|${it.nisn.trim().lowercase()}" }
+                .toHashSet()
+            val now = System.currentTimeMillis()
+            val toInsert = mutableListOf<Student>()
+            var duplicateSkipped = 0
+
+            rows.forEachIndexed { idx, row ->
+                val cleanName = row.fullName.trim()
+                val cleanNisn = row.nisn.trim().ifBlank { "-" }
+                val key = "${cleanName.lowercase()}|${cleanNisn.lowercase()}"
+                if (cleanName.length >= 2 && key !in existingKeys) {
+                    existingKeys.add(key)
+                    toInsert.add(
+                        Student(
+                            id = UUID.randomUUID().toString(),
+                            classroomId = classroomId,
+                            nisn = cleanNisn,
+                            fullName = cleanName,
+                            gender = if (row.gender == "P") "P" else "L",
+                            parentPhone = row.parentPhone.trim(),
+                            notes = row.notes.trim(),
+                            createdAt = now + idx
+                        )
+                    )
+                } else {
+                    duplicateSkipped++
+                }
+            }
+
+            if (toInsert.isEmpty()) {
+                _statusMessage.value = "Semua siswa dari file sudah terdaftar di Kelas ${targetRoom.name}."
+                return@launch
+            }
+            repository.saveStudentsBatch(toInsert)
+            val dupNote = if (duplicateSkipped > 0) " ($duplicateSkipped duplikat dilewati)" else ""
+            _statusMessage.value = "Berhasil mengimpor ${toInsert.size} siswa ke Kelas ${targetRoom.name}$dupNote."
+        }
+    }
+
+    // --- School Announcements & Supervision ---
+    fun publishAnnouncement(
+        title: String,
+        message: String,
+        category: AnnouncementCategory,
+        pinned: Boolean,
+        forAllSchools: Boolean = false
+    ) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        val cleanTitle = title.trim()
+        val cleanMsg = message.trim()
+        if (cleanTitle.length < 3 || cleanMsg.length < 5) {
+            _statusMessage.value = "Judul dan isi pengumuman wajib diisi."
+            return
+        }
+        viewModelScope.launch {
+            val item = SchoolAnnouncement(
+                id = UUID.randomUUID().toString(),
+                schoolName = if (forAllSchools) "" else actor.schoolName.trim(),
+                authorUserId = actor.id,
+                authorName = actor.fullName,
+                title = cleanTitle.take(120),
+                message = cleanMsg.take(1200),
+                category = category,
+                pinned = pinned,
+                createdAt = System.currentTimeMillis()
+            )
+            val res = repository.saveAnnouncement(actor, item)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal mengirim pengumuman." }
+        }
+    }
+
+    fun deleteAnnouncement(id: String) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val res = repository.deleteAnnouncement(actor, id)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal menghapus pengumuman." }
         }
     }
 

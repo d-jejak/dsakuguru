@@ -4,6 +4,7 @@ import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.ClassroomEntity
 import com.example.data.local.FormativeAssessmentEntity
 import com.example.data.local.FormativeEntryEntity
+import com.example.data.local.SchoolAnnouncementEntity
 import com.example.data.local.StudentEntity
 import com.example.data.local.SummativeAssessmentEntity
 import com.example.data.local.SummativeEntryEntity
@@ -420,6 +421,46 @@ data class SupabaseSummativeEntryDto(
     }
 }
 
+@JsonClass(generateAdapter = true)
+data class SupabaseAnnouncementDto(
+    @Json(name = "id") val id: String,
+    @Json(name = "school_name") val schoolName: String,
+    @Json(name = "author_user_id") val authorUserId: String,
+    @Json(name = "author_name") val authorName: String,
+    @Json(name = "title") val title: String,
+    @Json(name = "message") val message: String,
+    @Json(name = "category_code") val categoryCode: String = "PENGUMUMAN",
+    @Json(name = "pinned") val pinned: Boolean = false,
+    @Json(name = "created_at_ms") val createdAtMs: Long = 0L
+) {
+    fun toEntity(): SchoolAnnouncementEntity = SchoolAnnouncementEntity(
+        id = id,
+        schoolName = schoolName,
+        authorUserId = authorUserId,
+        authorName = authorName,
+        title = title,
+        message = message,
+        categoryCode = categoryCode,
+        pinned = pinned,
+        createdAt = createdAtMs
+    )
+
+    companion object {
+        fun fromEntity(e: SchoolAnnouncementEntity): SupabaseAnnouncementDto =
+            SupabaseAnnouncementDto(
+                id = e.id,
+                schoolName = e.schoolName,
+                authorUserId = e.authorUserId,
+                authorName = e.authorName,
+                title = e.title,
+                message = e.message,
+                categoryCode = e.categoryCode,
+                pinned = e.pinned,
+                createdAtMs = e.createdAt
+            )
+    }
+}
+
 interface SupabaseSuitePostgrestApi {
     // Users
     @GET("rest/v1/dsaku_users")
@@ -554,4 +595,17 @@ interface SupabaseSuitePostgrestApi {
 
     @DELETE("rest/v1/dsaku_summative_entries")
     suspend fun deleteSummativeEntriesByAssessment(@Query("assessment_id") assessmentFilter: String): Response<Unit>
+
+    // School Announcements & Supervision Broadcasts
+    @GET("rest/v1/dsaku_announcements")
+    suspend fun getAnnouncements(@Query("select") select: String = "*", @Query("limit") limit: Int = 500): Response<List<SupabaseAnnouncementDto>>
+
+    @POST("rest/v1/dsaku_announcements")
+    suspend fun upsertAnnouncements(
+        @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=minimal",
+        @Body payload: List<SupabaseAnnouncementDto>
+    ): Response<Unit>
+
+    @DELETE("rest/v1/dsaku_announcements")
+    suspend fun deleteAnnouncement(@Query("id") idFilter: String): Response<Unit>
 }

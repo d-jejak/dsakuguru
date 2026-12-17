@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,7 +71,9 @@ import com.example.model.StudentSummativeSummary
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeCategory
 import com.example.model.SummativeEntry
+import com.example.model.TeacherProfile
 import com.example.ui.TeacherSuiteViewModel
+import com.example.ui.components.QuickPrintAssessmentDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -102,6 +105,7 @@ fun PenilaianScreen(
     formativeEntries: List<FormativeEntry>,
     summativeAssessments: List<SummativeAssessment>,
     summativeEntries: List<SummativeEntry>,
+    teacherProfile: TeacherProfile,
     selectedClassroomId: String?,
     onSelectClassroom: (String?) -> Unit,
     onBack: () -> Unit,
@@ -112,6 +116,7 @@ fun PenilaianScreen(
     onCreateSummative: (String, String, String, String, SummativeCategory, Int, Int, String) -> Unit,
     onDeleteSummative: (String) -> Unit,
     onSaveSummativeEntry: (String, String, Int, String) -> Unit,
+    onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeTab by remember { mutableStateOf(AssessmentMainTab.FORMATIF) }
@@ -120,6 +125,7 @@ fun PenilaianScreen(
     var showCreateFormativeDialog by remember { mutableStateOf(false) }
     var showCreateSummativeDialog by remember { mutableStateOf(false) }
     var showSummativeRecap by remember { mutableStateOf(false) }
+    var showPrintDialog by remember { mutableStateOf(false) }
 
     BackHandler {
         when {
@@ -237,19 +243,28 @@ fun PenilaianScreen(
                         )
                     }
                     if (activeClassroom != null) {
-                        SoftIconCircleButton(
-                            icon = Icons.Rounded.Add,
-                            contentDescription = "Tambah Penilaian",
-                            onClick = {
-                                if (activeTab == AssessmentMainTab.FORMATIF) {
-                                    showCreateFormativeDialog = true
-                                } else {
-                                    showCreateSummativeDialog = true
-                                }
-                            },
-                            tint = headerAccent,
-                            modifier = Modifier.testTag("add_assessment_button")
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SoftIconCircleButton(
+                                icon = Icons.Rounded.Print,
+                                contentDescription = "Cetak Laporan Penilaian PDF",
+                                onClick = { showPrintDialog = true },
+                                tint = MenuNilaiStart,
+                                modifier = Modifier.testTag("penilaian_print_report_button")
+                            )
+                            SoftIconCircleButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = "Tambah Penilaian",
+                                onClick = {
+                                    if (activeTab == AssessmentMainTab.FORMATIF) {
+                                        showCreateFormativeDialog = true
+                                    } else {
+                                        showCreateSummativeDialog = true
+                                    }
+                                },
+                                tint = headerAccent,
+                                modifier = Modifier.testTag("add_assessment_button")
+                            )
+                        }
                     }
                 }
             }
@@ -566,6 +581,21 @@ fun PenilaianScreen(
                 onCreateSummative(activeClassroom.id, activeClassroom.name, subject, title, cat, kktp, weight, date)
                 showCreateSummativeDialog = false
             }
+        )
+    }
+
+    if (showPrintDialog) {
+        QuickPrintAssessmentDialog(
+            classrooms = classrooms,
+            students = students,
+            formativeAssessments = formativeAssessments,
+            formativeEntries = formativeEntries,
+            summativeAssessments = summativeAssessments,
+            summativeEntries = summativeEntries,
+            teacherProfile = teacherProfile,
+            initialClassroomId = activeClassroomId,
+            onDismiss = { showPrintDialog = false },
+            onNotify = onNotify
         )
     }
 }

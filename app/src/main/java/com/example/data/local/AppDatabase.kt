@@ -19,9 +19,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FormativeAssessmentEntity::class,
         FormativeEntryEntity::class,
         SummativeAssessmentEntity::class,
-        SummativeEntryEntity::class
+        SummativeEntryEntity::class,
+        SchoolAnnouncementEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -221,6 +222,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `school_announcements` (
+                        `id` TEXT NOT NULL,
+                        `schoolName` TEXT NOT NULL,
+                        `authorUserId` TEXT NOT NULL,
+                        `authorName` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `message` TEXT NOT NULL,
+                        `categoryCode` TEXT NOT NULL,
+                        `pinned` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_school_announcements_schoolName` ON `school_announcements` (`schoolName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_school_announcements_createdAt` ON `school_announcements` (`createdAt`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -228,7 +252,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "perangkat_sd.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

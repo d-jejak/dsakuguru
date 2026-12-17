@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +59,8 @@ import com.example.model.AttendanceStatus
 import com.example.model.Classroom
 import com.example.model.Student
 import com.example.model.StudentAttendanceRecap
+import com.example.model.TeacherProfile
+import com.example.ui.components.QuickPrintAttendanceDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -93,12 +96,14 @@ fun PresensiScreen(
     classrooms: List<Classroom>,
     students: List<Student>,
     attendanceRecords: List<AttendanceRecord>,
+    teacherProfile: TeacherProfile,
     selectedClassroomId: String?,
     onSelectClassroom: (String?) -> Unit,
     onBack: () -> Unit,
     onOpenStudents: () -> Unit,
     onSetAttendance: (String, String, String, AttendanceStatus) -> Unit,
     onMarkAllPresent: (String, String, List<Student>) -> Unit,
+    onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -106,6 +111,7 @@ fun PresensiScreen(
     var activeTab by remember { mutableStateOf(PresensiTab.INPUT) }
     var dayOffset by remember { mutableIntStateOf(0) }
     var recapPeriod by remember { mutableStateOf(RecapPeriod.MONTH) }
+    var showPrintDialog by remember { mutableStateOf(false) }
 
     val activeClassroomId = selectedClassroomId ?: classrooms.firstOrNull()?.id
     val classStudents = remember(students, activeClassroomId) {
@@ -183,6 +189,15 @@ fun PresensiScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MenuPresensiStart,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (classrooms.isNotEmpty()) {
+                        SoftIconCircleButton(
+                            icon = Icons.Rounded.Print,
+                            contentDescription = "Cetak Laporan Presensi PDF",
+                            onClick = { showPrintDialog = true },
+                            tint = MenuPresensiStart,
+                            modifier = Modifier.testTag("presensi_print_report_button")
                         )
                     }
                 }
@@ -496,6 +511,18 @@ fun PresensiScreen(
             }
         }
     }
+    }
+
+    if (showPrintDialog) {
+        QuickPrintAttendanceDialog(
+            classrooms = classrooms,
+            students = students,
+            attendanceRecords = attendanceRecords,
+            teacherProfile = teacherProfile,
+            initialClassroomId = activeClassroomId,
+            onDismiss = { showPrintDialog = false },
+            onNotify = onNotify
+        )
     }
 }
 

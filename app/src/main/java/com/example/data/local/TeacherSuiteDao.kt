@@ -191,4 +191,20 @@ interface TeacherSuiteDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSummativeEntriesBatch(items: List<SummativeEntryEntity>)
+
+    // --- School Announcements & Supervision ---
+    @Query("SELECT * FROM school_announcements ORDER BY pinned DESC, createdAt DESC")
+    fun observeAnnouncements(): Flow<List<SchoolAnnouncementEntity>>
+
+    @Query("SELECT * FROM school_announcements")
+    suspend fun getAllAnnouncementsOnce(): List<SchoolAnnouncementEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAnnouncement(item: SchoolAnnouncementEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAnnouncementsBatch(items: List<SchoolAnnouncementEntity>)
+
+    @Query("DELETE FROM school_announcements WHERE id = :id")
+    suspend fun deleteAnnouncementById(id: String)
 }

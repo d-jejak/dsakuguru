@@ -5,6 +5,7 @@ import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.ClassroomEntity
 import com.example.data.local.FormativeAssessmentEntity
 import com.example.data.local.FormativeEntryEntity
+import com.example.data.local.SchoolAnnouncementEntity
 import com.example.data.local.StudentEntity
 import com.example.data.local.SummativeAssessmentEntity
 import com.example.data.local.SummativeEntryEntity
@@ -12,6 +13,7 @@ import com.example.data.local.TeacherSuiteDao
 import com.example.data.local.TeachingJournalEntity
 import com.example.data.local.TeachingScheduleEntity
 import com.example.data.local.UserAccountEntity
+import com.example.data.remote.SupabaseAnnouncementDto
 import com.example.data.remote.SupabaseAttendanceDto
 import com.example.data.remote.SupabaseClassroomDto
 import com.example.data.remote.SupabaseClientFactory
@@ -213,6 +215,19 @@ class TeacherSuiteCloudSync(
                 restored += cloudSummativeEntries.size
             }
 
+            // 8. School Announcements & Supervision (gracefully skips if table not yet created in older SQL setups)
+            runCatching {
+                val localAnnouncements = dao.getAllAnnouncementsOnce()
+                if (localAnnouncements.isNotEmpty()) {
+                    remote.upsertAnnouncements(payload = localAnnouncements.map { SupabaseAnnouncementDto.fromEntity(it) })
+                }
+                val cloudAnnouncements = remote.getAnnouncements().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+                if (cloudAnnouncements.isNotEmpty()) {
+                    dao.upsertAnnouncementsBatch(cloudAnnouncements)
+                    restored += cloudAnnouncements.size
+                }
+            }
+
             SuiteCloudSyncResult(
                 success = true,
                 message = "Data Kinerja Guru tersinkron dengan Cloud Supabase ($restored data dipulihkan/diperbarui).",
@@ -254,6 +269,14 @@ class TeacherSuiteCloudSync(
 
     suspend fun pushStudent(entity: StudentEntity) = safeCall("pushStudent") {
         it.upsertStudents(payload = listOf(SupabaseStudentDto.fromEntity(entity)))
+    }
+
+    suspend fun pushStudentsBatch(entities: List<StudentEntity>) = safeCall("pushStudentsBatch") {
+        if (entities.isNotEmpty()) {
+            entities.chunked(100).forEach { chunk ->
+                it.upsertStudents(payload = chunk.map { e -> SupabaseStudentDto.fromEntity(e) })
+            }
+        }
     }
 
     suspend fun deleteStudent(studentId: String) = safeCall("deleteStudent") {
@@ -310,6 +333,14 @@ class TeacherSuiteCloudSync(
 
     suspend fun pushSummativeEntry(entity: SummativeEntryEntity) = safeCall("pushSummativeEntry") {
         it.upsertSummativeEntries(payload = listOf(SupabaseSummativeEntryDto.fromEntity(entity)))
+    }
+
+    suspend fun pushAnnouncement(entity: SchoolAnnouncementEntity) = safeCall("pushAnnouncement") {
+        it.upsertAnnouncements(payload = listOf(SupabaseAnnouncementDto.fromEntity(entity)))
+    }
+
+    suspend fun deleteAnnouncement(id: String) = safeCall("deleteAnnouncement") {
+        it.deleteAnnouncement(idFilter = "eq.$id")
     }
 
     private suspend inline fun safeCall(tag: String, crossinline block: suspend (SupabaseSuitePostgrestApi) -> Unit) {
