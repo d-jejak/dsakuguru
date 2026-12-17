@@ -49,6 +49,7 @@ private const val TAG = "PerangkatViewModel"
 enum class MainTab {
     DASHBOARD,
     HOME,
+    ADMIN_MESSAGES,
     ARCHIVE,
     DATABASE
 }

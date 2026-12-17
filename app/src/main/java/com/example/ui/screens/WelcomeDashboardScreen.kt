@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,8 +44,9 @@ import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Schedule
@@ -115,6 +117,10 @@ import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftRingProgress
 import com.example.ui.components.UserAvatarCircle
+import com.example.ui.components.clayInnerBevel
+import com.example.ui.components.clayPressBounce
+import com.example.ui.components.claymorphicGlow
+import com.example.ui.components.neumorphicShadow
 import com.example.ui.theme.GoldAccent
 import com.example.util.ImportedStudentRow
 import com.example.util.ProfilePhotoHelper
@@ -145,6 +151,7 @@ import com.example.ui.theme.MenuSiswaEnd
 import com.example.ui.theme.MenuSiswaStart
 import com.example.ui.theme.MenuSiswaTintDark
 import com.example.ui.theme.MenuSiswaTintLight
+import com.example.ui.theme.StatusErrorFg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
@@ -189,16 +196,22 @@ fun WelcomeDashboardScreen(
     summativeCount: Int,
     aiDocumentsCount: Int,
     announcements: List<SchoolAnnouncement> = emptyList(),
+    readAnnouncementIds: Set<String> = emptySet(),
+    unreadAnnouncementsCount: Int = 0,
+    allUsers: List<UserAccount> = emptyList(),
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
+    onRefreshNotifications: () -> Unit = {},
     onPickUserPhotoUri: (Uri) -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     onQuickSaveClassroom: (String?, String, JenjangPendidikan, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
     onQuickSaveStudent: (String?, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
     onQuickImportStudents: (String, List<ImportedStudentRow>) -> Unit = { _, _ -> },
-    onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean, String?, String?) -> Unit = { _, _, _, _, _, _, _ -> },
     onDeleteAnnouncement: (String) -> Unit = {},
+    onMarkAnnouncementRead: (String) -> Unit = {},
+    onMarkAllAnnouncementsRead: () -> Unit = {},
     onNotify: (String) -> Unit = {},
     onOpenWorkspace: (TeacherWorkspaceDestination) -> Unit,
     onOpenAiAssistant: () -> Unit,
@@ -417,10 +430,24 @@ fun WelcomeDashboardScreen(
                             )
 
                             SoftIconCircleButton(
-                                icon = Icons.Rounded.PersonOutline,
-                                contentDescription = "Profil",
-                                onClick = onOpenProfile,
-                                modifier = Modifier.testTag("dashboard_profile_button")
+                                icon = if (unreadAnnouncementsCount > 0) {
+                                    Icons.Rounded.NotificationsActive
+                                } else {
+                                    Icons.Rounded.Notifications
+                                },
+                                contentDescription = if (unreadAnnouncementsCount > 0) {
+                                    "Notifikasi Pesan Admin ($unreadAnnouncementsCount belum dibaca)"
+                                } else {
+                                    "Notifikasi Pesan Admin"
+                                },
+                                onClick = {
+                                    onRefreshNotifications()
+                                    showAnnouncementsDialog = true
+                                },
+                                tint = if (unreadAnnouncementsCount > 0) StatusErrorFg else MaterialTheme.colorScheme.primary,
+                                badgeColor = StatusErrorFg,
+                                badgeCount = unreadAnnouncementsCount,
+                                modifier = Modifier.testTag("dashboard_notifications_button")
                             )
                         }
                     }
@@ -526,7 +553,7 @@ fun WelcomeDashboardScreen(
                                     text = if (pendingUsersCount > 0) {
                                         "$pendingUsersCount pendaftaran guru menunggu persetujuan Anda"
                                     } else {
-                                        "Kelola akun guru, persetujuan registrasi & peran"
+                                        "Kelola akun guru, persetujuan registrasi & kirim pesan"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (pendingUsersCount > 0) StatusWarningFg else MaterialTheme.colorScheme.onSurfaceVariant
@@ -553,22 +580,36 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // User Profile Photo Hero Card (replaces previous AI Generator 1-click banner)
+            // User Profile Photo Hero Card (3D Claymorphic Violet Plush Surface)
             item(span = { GridItemSpan(columns) }) {
-                val shape = RoundedCornerShape(26.dp)
+                val shape = RoundedCornerShape(30.dp)
+                val heroInteraction = remember { MutableInteractionSource() }
                 val displaySchool = teacherProfile.namaSekolah.ifBlank { currentUser.schoolName }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(
-                            elevation = 14.dp,
-                            shape = shape,
-                            ambientColor = VioletGlow.copy(alpha = 0.45f),
-                            spotColor = VioletGlow.copy(alpha = 0.5f)
+                        .clayPressBounce(heroInteraction, pressedScale = 0.98f)
+                        .claymorphicGlow(
+                            cornerRadius = 30.dp,
+                            glowColor = VioletGlow,
+                            darkTheme = isDarkTheme,
+                            blurRadius = 18.dp,
+                            offsetY = 8.dp
                         )
                         .clip(shape)
-                        .background(Brush.linearGradient(listOf(VioletPrimary, VioletBright, VioletDeep)))
-                        .clickable(onClick = onOpenProfile)
+                        .background(Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep)))
+                        .clayInnerBevel(
+                            cornerRadius = 30.dp,
+                            darkTheme = false,
+                            strokeWidth = 2.2.dp,
+                            brightAlpha = 0.52f,
+                            shadeAlpha = 0.3f
+                        )
+                        .clickable(
+                            interactionSource = heroInteraction,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = onOpenProfile
+                        )
                         .padding(18.dp)
                         .testTag("dashboard_user_profile_card")
                 ) {
@@ -655,11 +696,14 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // School Announcements & Supervision Banner (Visible to all teachers in school)
-            val topAnnouncement = announcements.firstOrNull()
+            // School Announcements & Admin Messages Banner (Visible to all teachers in school)
+            val topAnnouncement = announcements.firstOrNull { it.pinned } ?: announcements.firstOrNull()
             if (topAnnouncement != null) {
+                val topIsUnread = topAnnouncement.id !in readAnnouncementIds &&
+                    topAnnouncement.authorUserId != currentUser.id
                 item(span = { GridItemSpan(columns) }) {
-                    val noticeShape = RoundedCornerShape(18.dp)
+                    val noticeShape = RoundedCornerShape(24.dp)
+                    val noticeInteraction = remember { MutableInteractionSource() }
                     val noticeBg = if (isDarkTheme) {
                         Brush.linearGradient(listOf(MenuJadwalTintDark, MaterialTheme.colorScheme.surface))
                     } else {
@@ -668,29 +712,54 @@ fun WelcomeDashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 64.dp)
+                            .heightIn(min = 68.dp)
+                            .clayPressBounce(noticeInteraction, pressedScale = 0.975f)
+                            .neumorphicShadow(
+                                cornerRadius = 24.dp,
+                                darkTheme = isDarkTheme,
+                                blurRadius = 11.dp,
+                                offset = 4.dp
+                            )
                             .clip(noticeShape)
                             .background(noticeBg)
-                            .border(
-                                width = 1.dp,
-                                color = GoldAccent.copy(alpha = if (isDarkTheme) 0.45f else 0.35f),
-                                shape = noticeShape
+                            .clayInnerBevel(
+                                cornerRadius = 24.dp,
+                                darkTheme = isDarkTheme,
+                                strokeWidth = 1.8.dp
                             )
-                            .clickable { showAnnouncementsDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .let { mod ->
+                                if (topIsUnread) mod.border(1.5.dp, StatusErrorFg.copy(alpha = 0.55f), noticeShape)
+                                else mod
+                            }
+                            .clickable(
+                                interactionSource = noticeInteraction,
+                                indication = androidx.compose.material3.ripple()
+                            ) {
+                                if (topIsUnread) onMarkAnnouncementRead(topAnnouncement.id)
+                                showAnnouncementsDialog = true
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                             .testTag("dashboard_school_announcement_card"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Brush.linearGradient(listOf(MenuJadwalStart, GoldAccent))),
+                                .size(42.dp)
+                                .claymorphicGlow(
+                                    cornerRadius = 14.dp,
+                                    glowColor = MenuJadwalStart,
+                                    darkTheme = isDarkTheme,
+                                    blurRadius = 8.dp,
+                                    offsetY = 3.dp
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(GoldAccent, MenuJadwalStart)))
+                                .clayInnerBevel(cornerRadius = 14.dp, darkTheme = false, strokeWidth = 1.5.dp, brightAlpha = 0.5f, shadeAlpha = 0.25f),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Campaign,
-                                contentDescription = "Pengumuman Sekolah",
+                                imageVector = if (topIsUnread) Icons.Rounded.NotificationsActive else Icons.Rounded.Campaign,
+                                contentDescription = "Pesan dari Admin",
                                 tint = Color.White,
                                 modifier = Modifier.size(21.dp)
                             )
@@ -701,6 +770,19 @@ fun WelcomeDashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                if (topIsUnread) {
+                                    Surface(
+                                        color = StatusErrorFg,
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            text = "BARU",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
                                 if (topAnnouncement.pinned) {
                                     Icon(
                                         imageVector = Icons.Rounded.PushPin,
@@ -710,7 +792,11 @@ fun WelcomeDashboardScreen(
                                     )
                                 }
                                 Text(
-                                    text = topAnnouncement.category.label,
+                                    text = if (topAnnouncement.isDirectMessage && currentUser.role != UserRole.ADMIN) {
+                                        "Pesan Khusus Admin"
+                                    } else {
+                                        topAnnouncement.category.label
+                                    },
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                     color = MenuJadwalStart,
                                     maxLines = 1
@@ -733,13 +819,23 @@ fun WelcomeDashboardScreen(
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
-                            color = GoldAccent.copy(alpha = 0.22f),
+                            color = if (unreadAnnouncementsCount > 0) StatusErrorFg.copy(alpha = 0.16f) else GoldAccent.copy(alpha = 0.22f),
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = if (announcements.size > 1) "${announcements.size} Info" else "Baca",
+                                text = when {
+                                    unreadAnnouncementsCount > 0 -> "$unreadAnnouncementsCount Baru"
+                                    announcements.size > 1 -> "${announcements.size} Pesan"
+                                    else -> "Baca"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = if (isDarkTheme) GoldAccent else MenuJadwalStart,
+                                color = if (unreadAnnouncementsCount > 0) {
+                                    StatusErrorFg
+                                } else if (isDarkTheme) {
+                                    GoldAccent
+                                } else {
+                                    MenuJadwalStart
+                                },
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
@@ -945,9 +1041,10 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // 6-Item Compact Colorful Responsive Menu Kinerja Guru Grid
+            // 6-Item Tactile Claymorphic Colorful Menu Kinerja Guru Grid
             items(menuItems, key = { it.title }) { item ->
-                val cardShape = RoundedCornerShape(18.dp)
+                val cardShape = RoundedCornerShape(24.dp)
+                val tileInteraction = remember { MutableInteractionSource() }
                 val cardBg = if (isDarkTheme) {
                     Brush.linearGradient(listOf(item.tintDark, MaterialTheme.colorScheme.surface))
                 } else {
@@ -958,37 +1055,49 @@ fun WelcomeDashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 64.dp)
-                        .shadow(
-                            elevation = if (isDarkTheme) 6.dp else 5.dp,
-                            shape = cardShape,
-                            ambientColor = item.gradientStart.copy(alpha = 0.24f),
-                            spotColor = item.gradientStart.copy(alpha = 0.30f)
+                        .heightIn(min = 70.dp)
+                        .clayPressBounce(tileInteraction, pressedScale = 0.96f)
+                        .neumorphicShadow(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            blurRadius = 11.dp,
+                            offset = 4.dp
                         )
                         .clip(cardShape)
                         .background(cardBg)
-                        .border(
-                            width = 1.dp,
-                            color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.34f else 0.22f),
-                            shape = cardShape
+                        .clayInnerBevel(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            strokeWidth = 1.8.dp
                         )
-                        .clickable { onOpenWorkspace(item.destination) }
-                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                        .clickable(
+                            interactionSource = tileInteraction,
+                            indication = androidx.compose.material3.ripple()
+                        ) { onOpenWorkspace(item.destination) }
+                        .padding(horizontal = 12.dp, vertical = 11.dp)
                         .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .shadow(
-                                elevation = 4.dp,
-                                shape = RoundedCornerShape(11.dp),
-                                ambientColor = item.gradientStart.copy(alpha = 0.42f),
-                                spotColor = item.gradientStart.copy(alpha = 0.48f)
+                            .size(40.dp)
+                            .claymorphicGlow(
+                                cornerRadius = 14.dp,
+                                glowColor = item.gradientStart,
+                                darkTheme = isDarkTheme,
+                                blurRadius = 9.dp,
+                                offsetY = 3.dp
                             )
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(
-                                Brush.linearGradient(listOf(item.gradientStart, item.gradientEnd))
+                                Brush.linearGradient(listOf(item.gradientEnd, item.gradientStart))
+                            )
+                            .clayInnerBevel(
+                                cornerRadius = 14.dp,
+                                darkTheme = false,
+                                strokeWidth = 1.6.dp,
+                                brightAlpha = 0.55f,
+                                shadeAlpha = 0.25f
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -996,11 +1105,11 @@ fun WelcomeDashboardScreen(
                             imageVector = item.icon,
                             contentDescription = item.title,
                             tint = Color.White,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(9.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -1011,7 +1120,7 @@ fun WelcomeDashboardScreen(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Surface(
-                            color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.24f else 0.13f),
+                            color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.26f else 0.13f),
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
@@ -1027,9 +1136,10 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Complete User Guide Quick Banner
+            // Complete User Guide Quick Banner (Neumorphic-Claymorphic)
             item(span = { GridItemSpan(columns) }) {
-                val guideShape = RoundedCornerShape(18.dp)
+                val guideShape = RoundedCornerShape(24.dp)
+                val guideInteraction = remember { MutableInteractionSource() }
                 val guideBg = if (isDarkTheme) {
                     Brush.linearGradient(listOf(MenuSiswaTintDark, MaterialTheme.colorScheme.surface))
                 } else {
@@ -1038,24 +1148,42 @@ fun WelcomeDashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 58.dp)
+                        .heightIn(min = 64.dp)
+                        .clayPressBounce(guideInteraction, pressedScale = 0.975f)
+                        .neumorphicShadow(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            blurRadius = 11.dp,
+                            offset = 4.dp
+                        )
                         .clip(guideShape)
                         .background(guideBg)
-                        .border(
-                            width = 1.dp,
-                            color = MenuSiswaStart.copy(alpha = if (isDarkTheme) 0.35f else 0.24f),
-                            shape = guideShape
+                        .clayInnerBevel(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            strokeWidth = 1.8.dp
                         )
-                        .clickable { onOpenWorkspace(TeacherWorkspaceDestination.PANDUAN) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .clickable(
+                            interactionSource = guideInteraction,
+                            indication = androidx.compose.material3.ripple()
+                        ) { onOpenWorkspace(TeacherWorkspaceDestination.PANDUAN) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
                         .testTag("dashboard_open_panduan_card"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(MenuSiswaStart, MenuKelasStart))),
+                            .size(40.dp)
+                            .claymorphicGlow(
+                                cornerRadius = 14.dp,
+                                glowColor = MenuSiswaStart,
+                                darkTheme = isDarkTheme,
+                                blurRadius = 8.dp,
+                                offsetY = 3.dp
+                            )
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(MenuSiswaEnd, MenuKelasStart)))
+                            .clayInnerBevel(cornerRadius = 14.dp, darkTheme = false, strokeWidth = 1.5.dp, brightAlpha = 0.52f, shadeAlpha = 0.25f),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1211,6 +1339,11 @@ fun WelcomeDashboardScreen(
         SchoolAnnouncementsListDialog(
             announcements = announcements,
             isAdmin = currentUser.role == UserRole.ADMIN,
+            readIds = readAnnouncementIds,
+            currentUserId = currentUser.id,
+            onMarkRead = onMarkAnnouncementRead,
+            onMarkAllRead = onMarkAllAnnouncementsRead,
+            onRefresh = onRefreshNotifications,
             onDeleteAnnouncement = onDeleteAnnouncement,
             onOpenCompose = { showComposeAnnouncement = true },
             onDismiss = { showAnnouncementsDialog = false }
@@ -1220,6 +1353,7 @@ fun WelcomeDashboardScreen(
     if (showComposeAnnouncement) {
         ComposeAnnouncementDialog(
             schoolName = currentUser.schoolName,
+            teachers = allUsers.filter { it.id != currentUser.id },
             onDismiss = { showComposeAnnouncement = false },
             onPublish = onPublishAnnouncement
         )
@@ -1236,38 +1370,59 @@ private fun QuickActionMiniTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val bgColor = if (isDarkTheme) {
-        MaterialTheme.colorScheme.surface
+    val shape = RoundedCornerShape(22.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgBrush = if (isDarkTheme) {
+        Brush.linearGradient(
+            listOf(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
+                MaterialTheme.colorScheme.surface
+            )
+        )
     } else {
-        Color.White
+        Brush.linearGradient(listOf(Color.White, MaterialTheme.colorScheme.surface))
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 74.dp)
-            .shadow(
-                elevation = if (isDarkTheme) 5.dp else 4.dp,
-                shape = shape,
-                ambientColor = accentStart.copy(alpha = 0.22f),
-                spotColor = accentStart.copy(alpha = 0.28f)
+            .heightIn(min = 78.dp)
+            .clayPressBounce(interactionSource, pressedScale = 0.94f)
+            .neumorphicShadow(
+                cornerRadius = 22.dp,
+                darkTheme = isDarkTheme,
+                blurRadius = 10.dp,
+                offset = 4.dp
             )
             .clip(shape)
-            .background(bgColor)
-            .border(
-                width = 1.dp,
-                color = accentStart.copy(alpha = if (isDarkTheme) 0.36f else 0.22f),
-                shape = shape
+            .background(bgBrush)
+            .clayInnerBevel(cornerRadius = 22.dp, darkTheme = isDarkTheme, strokeWidth = 1.6.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp)
+            .padding(horizontal = 4.dp, vertical = 9.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(accentStart, accentEnd))),
+                .size(36.dp)
+                .claymorphicGlow(
+                    cornerRadius = 12.dp,
+                    glowColor = accentStart,
+                    darkTheme = isDarkTheme,
+                    blurRadius = 8.dp,
+                    offsetY = 3.dp
+                )
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(accentEnd, accentStart)))
+                .clayInnerBevel(
+                    cornerRadius = 12.dp,
+                    darkTheme = false,
+                    strokeWidth = 1.5.dp,
+                    brightAlpha = 0.55f,
+                    shadeAlpha = 0.25f
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1277,10 +1432,10 @@ private fun QuickActionMiniTile(
                 modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

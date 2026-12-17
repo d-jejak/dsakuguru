@@ -2,37 +2,45 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Soft Lavender-White Neumorphic Palette (Inspired by Reference UI)
-val SoftCanvasLight = Color(0xFFF0F2FA)
-val SoftCardLight = Color(0xFFFAFBFD)
+// Soft Ceramic-Lavender Neumorphism & Claymorphism Palette (Light / Siang)
+val SoftCanvasLight = Color(0xFFE8ECF7)
+val SoftCardLight = Color(0xFFF0F3FC)
 val SoftCardPureWhite = Color(0xFFFFFFFF)
-val SoftSurfaceMutedLight = Color(0xFFE6EAF6)
-val SoftShadowPeriwinkle = Color(0xFFC7CFE8)
+val SoftSurfaceMutedLight = Color(0xFFDFE5F5)
+val SoftShadowPeriwinkle = Color(0xFFBDC7E2)
 val SoftBorderHighlight = Color(0xFFFFFFFF)
-val SoftOutlineLight = Color(0xFFE0E5F4)
+val SoftOutlineLight = Color(0xFFD7DFF2)
 
-val InkPrimaryLight = Color(0xFF1E243B)
-val InkSecondaryLight = Color(0xFF7B84A0)
-val InkTertiaryLight = Color(0xFFA2ABC4)
+// Claymorphism 3D Rim & Dual-Shadow Tokens
+val NeuHighlightLight = Color(0xFFFFFFFF)
+val NeuShadowLight = Color(0xFFB9C4E0)
+val NeuHighlightDark = Color(0xFF2D3456)
+val NeuShadowDark = Color(0xFF090B15)
+val ClayInsetLight = Color(0xFFE1E6F4)
+val ClayInsetDark = Color(0xFF14182A)
 
-// Signature Electric Violet & Warm Gold Accents
-val VioletPrimary = Color(0xFF7C2AE8)
-val VioletBright = Color(0xFF9333EA)
-val VioletDeep = Color(0xFF5E17EB)
-val VioletSoftContainer = Color(0xFFEDE6FE)
-val VioletGlow = Color(0xFF8B3DFF)
+val InkPrimaryLight = Color(0xFF1D2440)
+val InkSecondaryLight = Color(0xFF6B7494)
+val InkTertiaryLight = Color(0xFF949EBC)
 
-val GoldAccent = Color(0xFFF4B728)
-val GoldSoftTrack = Color(0xFFF6ECD1)
-val GoldDeep = Color(0xFFD99A10)
+// Signature Electric Violet & Warm Gold Clay Accents
+val VioletPrimary = Color(0xFF7C3AED)
+val VioletBright = Color(0xFF9F5BFF)
+val VioletDeep = Color(0xFF5B21B6)
+val VioletSoftContainer = Color(0xFFECE4FF)
+val VioletGlow = Color(0xFF8B46FF)
 
-// Dark Mode Harmonized Violet-Slate Palette
-val SoftCanvasDark = Color(0xFF111322)
-val SoftCardDark = Color(0xFF1A1E33)
-val SoftSurfaceMutedDark = Color(0xFF252A44)
-val SoftOutlineDark = Color(0xFF2F3554)
-val InkPrimaryDark = Color(0xFFF2F4FC)
-val InkSecondaryDark = Color(0xFF9EA7C6)
+val GoldAccent = Color(0xFFF5B727)
+val GoldSoftTrack = Color(0xFFF2E6C8)
+val GoldDeep = Color(0xFFD9940F)
+
+// Dark Mode Harmonized Velvet-Slate Neumorphism & Claymorphism Palette
+val SoftCanvasDark = Color(0xFF161A2D)
+val SoftCardDark = Color(0xFF202640)
+val SoftSurfaceMutedDark = Color(0xFF282F4F)
+val SoftOutlineDark = Color(0xFF333C61)
+val InkPrimaryDark = Color(0xFFF2F5FF)
+val InkSecondaryDark = Color(0xFFA2ACC9)
 
 // Harmonized Pastel-Violet Feature Accents (Calming & Cohesive)
 val GradHeroStart = Color(0xFF8E2DE2)

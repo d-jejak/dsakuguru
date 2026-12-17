@@ -262,7 +262,7 @@ fun QuickThreeCirclesCard(
 }
 
 /**
- * Theme-aware Soft-UI Bento card for each of the 9 AI Generators.
+ * Neumorphism & Claymorphism Bento card for each of the 9 AI Generators.
  */
 @Composable
 fun SoftFeatureBentoCard(
@@ -270,19 +270,25 @@ fun SoftFeatureBentoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isGoldTone = feature == FeatureType.PROSEM || feature == FeatureType.KKTP
-    val badgeBg = if (isGoldTone) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
+    val (orbStart, orbEnd) = when (feature) {
+        FeatureType.CP_TP_ATP -> Color(0xFF7C3AED) to Color(0xFFA855F7)
+        FeatureType.PROTA -> Color(0xFF4F46E5) to Color(0xFF6366F1)
+        FeatureType.PROSEM -> Color(0xFFF59E0B) to Color(0xFFFBBF24)
+        FeatureType.KKTP -> Color(0xFFEA580C) to Color(0xFFFB923C)
+        FeatureType.SILABUS -> Color(0xFF0D9488) to Color(0xFF2DD4BF)
+        FeatureType.LKPD -> Color(0xFF0284C7) to Color(0xFF38BDF8)
+        FeatureType.RPP -> Color(0xFF9333EA) to Color(0xFFC084FC)
+        FeatureType.SOAL -> Color(0xFFE11D48) to Color(0xFFFB7185)
+        FeatureType.MODUL_AJAR -> Color(0xFF059669) to Color(0xFF34D399)
+        FeatureType.PAKET_LENGKAP -> VioletPrimary to VioletBright
     }
-    val badgeTint = if (isGoldTone) GoldAccent else MaterialTheme.colorScheme.primary
+    val darkTheme = MaterialTheme.colorScheme.background.red < 0.25f
 
     SoftCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("feature_card_${feature.code.lowercase()}"),
-        cornerRadius = 22.dp,
+        cornerRadius = 26.dp,
         onClick = onClick,
         contentPadding = 16.dp
     ) {
@@ -293,28 +299,50 @@ fun SoftFeatureBentoCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg),
+                    .size(46.dp)
+                    .claymorphicGlow(
+                        cornerRadius = 16.dp,
+                        glowColor = orbStart,
+                        darkTheme = darkTheme,
+                        blurRadius = 10.dp,
+                        offsetY = 4.dp
+                    )
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(orbEnd, orbStart)))
+                    .clayInnerBevel(
+                        cornerRadius = 16.dp,
+                        darkTheme = false,
+                        strokeWidth = 1.8.dp,
+                        brightAlpha = 0.55f,
+                        shadeAlpha = 0.26f
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = featureIcon(feature),
                     contentDescription = feature.shortLabel,
-                    tint = badgeTint,
-                    modifier = Modifier.size(21.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(50)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(orbStart.copy(alpha = if (darkTheme) 0.24f else 0.12f))
+                    .clayInnerBevel(
+                        cornerRadius = 12.dp,
+                        darkTheme = darkTheme,
+                        strokeWidth = 1.dp,
+                        brightAlpha = 0.4f,
+                        shadeAlpha = 0.1f
+                    )
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = "AI",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = if (darkTheme) orbEnd else orbStart
                 )
             }
         }
@@ -323,7 +351,7 @@ fun SoftFeatureBentoCard(
 
         Text(
             text = feature.shortLabel,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -348,13 +376,13 @@ fun SoftFeatureBentoCard(
         ) {
             Text(
                 text = "Buka Fitur",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (isGoldTone) GoldAccent else MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = if (darkTheme) orbEnd else orbStart
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = if (isGoldTone) GoldAccent else MaterialTheme.colorScheme.primary,
+                tint = if (darkTheme) orbEnd else orbStart,
                 modifier = Modifier.size(18.dp)
             )
         }

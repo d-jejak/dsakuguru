@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.BuildConfig
 import com.example.model.AppThemeMode
@@ -69,6 +70,13 @@ class TeacherProfileStore(private val context: Context) {
         }
     }
 
+    fun readAnnouncementIdsFlow(userId: String): Flow<Set<String>> {
+        val key = stringSetPreferencesKey("read_announcements_$userId")
+        return context.teacherDataStore.data.map { prefs ->
+            prefs[key] ?: emptySet()
+        }
+    }
+
     suspend fun saveProfile(profile: TeacherProfile) {
         context.teacherDataStore.edit { prefs ->
             prefs[Keys.NAMA_GURU] = profile.namaGuru.trim()
@@ -129,6 +137,24 @@ class TeacherProfileStore(private val context: Context) {
             } else {
                 prefs[key] = photoPath
             }
+        }
+    }
+
+    suspend fun markAnnouncementRead(userId: String, announcementId: String) {
+        if (userId.isBlank() || announcementId.isBlank()) return
+        val key = stringSetPreferencesKey("read_announcements_$userId")
+        context.teacherDataStore.edit { prefs ->
+            val updated = (prefs[key] ?: emptySet()) + announcementId
+            prefs[key] = updated.toList().takeLast(500).toSet()
+        }
+    }
+
+    suspend fun markAllAnnouncementsRead(userId: String, announcementIds: Collection<String>) {
+        if (userId.isBlank() || announcementIds.isEmpty()) return
+        val key = stringSetPreferencesKey("read_announcements_$userId")
+        context.teacherDataStore.edit { prefs ->
+            val updated = (prefs[key] ?: emptySet()) + announcementIds
+            prefs[key] = updated.toList().takeLast(500).toSet()
         }
     }
 }

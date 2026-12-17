@@ -235,6 +235,7 @@ data class StudentSummativeSummary(
 )
 
 enum class AnnouncementCategory(val code: String, val label: String) {
+    PESAN_ADMIN("PESAN_ADMIN", "Pesan Admin"),
     PENGUMUMAN("PENGUMUMAN", "Pengumuman Sekolah"),
     SUPERVISI("SUPERVISI", "Supervisi Perangkat Ajar"),
     RAPOR("RAPOR", "Batas Nilai & Rapor"),
@@ -242,7 +243,7 @@ enum class AnnouncementCategory(val code: String, val label: String) {
 
     companion object {
         fun fromCode(code: String?): AnnouncementCategory =
-            entries.firstOrNull { it.code == code } ?: PENGUMUMAN
+            entries.firstOrNull { it.code == code } ?: PESAN_ADMIN
     }
 }
 
@@ -256,4 +257,37 @@ data class SchoolAnnouncement(
     val category: AnnouncementCategory,
     val pinned: Boolean,
     val createdAt: Long
-)
+) {
+    val isDirectMessage: Boolean
+        get() = schoolName.startsWith(DIRECT_USER_PREFIX)
+
+    val recipientUserId: String?
+        get() = if (isDirectMessage) {
+            schoolName.removePrefix(DIRECT_USER_PREFIX).substringBefore('|').takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+
+    val recipientDisplayName: String?
+        get() = if (isDirectMessage) {
+            schoolName.removePrefix(DIRECT_USER_PREFIX).substringAfter('|', "").takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+
+    val audienceLabel: String
+        get() = when {
+            isDirectMessage -> "Khusus: ${recipientDisplayName ?: "Guru"}"
+            schoolName.isBlank() -> "Semua Guru"
+            else -> "Sekolah: $schoolName"
+        }
+
+    companion object {
+        const val DIRECT_USER_PREFIX = "USER:"
+
+        fun encodeDirectRecipient(userId: String, fullName: String): String {
+            val safeName = fullName.replace('|', ' ').trim().take(60)
+            return "$DIRECT_USER_PREFIX${userId.trim()}|$safeName"
+        }
+    }
+}

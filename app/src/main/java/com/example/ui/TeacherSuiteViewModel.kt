@@ -32,12 +32,15 @@ import com.example.model.UserRole
 import com.example.util.ImportedStudentRow
 import com.example.util.SavedLoginAccount
 import com.example.util.SavedLoginVault
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -184,12 +187,33 @@ class TeacherSuiteViewModel(
         } else {
             val userSchool = user.schoolName.trim().lowercase()
             list.filter { item ->
-                item.schoolName.isBlank() ||
-                    userSchool.isBlank() ||
-                    item.schoolName.trim().lowercase() == userSchool
+                if (item.isDirectMessage) {
+                    item.recipientUserId == user.id
+                } else {
+                    item.schoolName.isBlank() ||
+                        userSchool.isBlank() ||
+                        item.schoolName.trim().lowercase() == userSchool
+                }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val readAnnouncementIds: StateFlow<Set<String>> = activeUserIdFlow
+        .flatMapLatest { userId ->
+            if (userId.isNullOrBlank()) flowOf(emptySet())
+            else profileStore.readAnnouncementIdsFlow(userId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptySet())
+
+    val unreadAnnouncementsCount: StateFlow<Int> = combine(
+        announcements,
+        readAnnouncementIds,
+        _sessionState
+    ) { list, readIds, session ->
+        val user = (session as? SessionState.SignedIn)?.user ?: return@combine 0
+        list.count { item -> item.id !in readIds && item.authorUserId != user.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
 
     val pendingUsersCount: StateFlow<Int> = allUsers
         .combine(_sessionState) { users, _ -> users.count { it.status == AccountStatus.PENDING } }
@@ -646,25 +670,33 @@ class TeacherSuiteViewModel(
         }
     }
 
-    // --- School Announcements & Supervision ---
+    // --- School Announcements & Admin-to-Teacher Messages ---
     fun publishAnnouncement(
         title: String,
         message: String,
         category: AnnouncementCategory,
         pinned: Boolean,
-        forAllSchools: Boolean = false
+        forAllSchools: Boolean = false,
+        targetUserId: String? = null,
+        targetUserName: String? = null
     ) {
         val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
         val cleanTitle = title.trim()
         val cleanMsg = message.trim()
         if (cleanTitle.length < 3 || cleanMsg.length < 5) {
-            _statusMessage.value = "Judul dan isi pengumuman wajib diisi."
+            _statusMessage.value = "Judul dan isi pesan wajib diisi."
             return
+        }
+        val audienceField = when {
+            !targetUserId.isNullOrBlank() ->
+                SchoolAnnouncement.encodeDirectRecipient(targetUserId, targetUserName ?: "Guru")
+            forAllSchools -> ""
+            else -> actor.schoolName.trim()
         }
         viewModelScope.launch {
             val item = SchoolAnnouncement(
                 id = UUID.randomUUID().toString(),
-                schoolName = if (forAllSchools) "" else actor.schoolName.trim(),
+                schoolName = audienceField,
                 authorUserId = actor.id,
                 authorName = actor.fullName,
                 title = cleanTitle.take(120),
@@ -674,7 +706,23 @@ class TeacherSuiteViewModel(
                 createdAt = System.currentTimeMillis()
             )
             val res = repository.saveAnnouncement(actor, item)
-            _statusMessage.value = res.getOrElse { it.message ?: "Gagal mengirim pengumuman." }
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal mengirim pesan." }
+        }
+    }
+
+    fun markAnnouncementRead(announcementId: String) {
+        val userId = activeUserIdFlow.value ?: return
+        viewModelScope.launch {
+            profileStore.markAnnouncementRead(userId, announcementId)
+        }
+    }
+
+    fun markAllAnnouncementsRead() {
+        val userId = activeUserIdFlow.value ?: return
+        val ids = announcements.value.map { it.id }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            profileStore.markAllAnnouncementsRead(userId, ids)
         }
     }
 
@@ -682,7 +730,7 @@ class TeacherSuiteViewModel(
         val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
         viewModelScope.launch {
             val res = repository.deleteAnnouncement(actor, id)
-            _statusMessage.value = res.getOrElse { it.message ?: "Gagal menghapus pengumuman." }
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal menghapus pesan." }
         }
     }
 

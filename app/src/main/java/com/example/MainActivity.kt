@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Folder
@@ -73,6 +75,7 @@ import com.example.ui.TeacherWorkspaceDestination
 import com.example.ui.components.AnimatedNotificationOverlay
 import com.example.ui.components.AppNotificationEvent
 import com.example.ui.components.SoftFloatingBottomBar
+import com.example.ui.screens.AdminMessagesScreen
 import com.example.ui.screens.AdminUsersScreen
 import com.example.ui.screens.ArchiveScreen
 import com.example.ui.screens.AuthScreen
@@ -311,6 +314,16 @@ private fun SignedInAppShell(
     val summativeAssessments by suiteViewModel.summativeAssessments.collectAsStateWithLifecycle()
     val summativeEntries by suiteViewModel.summativeEntries.collectAsStateWithLifecycle()
     val announcements by suiteViewModel.announcements.collectAsStateWithLifecycle()
+    val readAnnouncementIds by suiteViewModel.readAnnouncementIds.collectAsStateWithLifecycle()
+    val unreadAnnouncementsCount by suiteViewModel.unreadAnnouncementsCount.collectAsStateWithLifecycle()
+    val isAdmin = currentUser.role == UserRole.ADMIN
+
+    // Ensure non-Admin users never land on the Admin-only messaging tab
+    LaunchedEffect(isAdmin, activeTab) {
+        if (!isAdmin && activeTab == MainTab.ADMIN_MESSAGES) {
+            viewModel.selectTab(MainTab.DASHBOARD)
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentContext = LocalContext.current
@@ -405,6 +418,7 @@ private fun SignedInAppShell(
                         announcements = announcements,
                         onPublishAnnouncement = suiteViewModel::publishAnnouncement,
                         onDeleteAnnouncement = suiteViewModel::deleteAnnouncement,
+                        onRefreshAnnouncements = { suiteViewModel.syncAllDataWithCloud(silent = true) },
                         modifier = subModifier
                     )
 
@@ -561,7 +575,8 @@ private fun SignedInAppShell(
                             if (!useRail) {
                                 SoftFloatingBottomBar(
                                     activeTab = activeTab,
-                                    onSelectTab = viewModel::selectTab
+                                    onSelectTab = viewModel::selectTab,
+                                    isAdmin = isAdmin
                                 )
                             }
                         }
@@ -595,6 +610,19 @@ private fun SignedInAppShell(
                                         },
                                         label = { Text(stringResource(R.string.nav_home)) }
                                     )
+                                    if (isAdmin) {
+                                        NavigationRailItem(
+                                            selected = activeTab == MainTab.ADMIN_MESSAGES,
+                                            onClick = { viewModel.selectTab(MainTab.ADMIN_MESSAGES) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (activeTab == MainTab.ADMIN_MESSAGES) Icons.AutoMirrored.Rounded.Send else Icons.AutoMirrored.Outlined.Send,
+                                                    contentDescription = stringResource(R.string.nav_admin_messages)
+                                                )
+                                            },
+                                            label = { Text(stringResource(R.string.nav_admin_messages)) }
+                                        )
+                                    }
                                     NavigationRailItem(
                                         selected = activeTab == MainTab.ARCHIVE,
                                         onClick = { viewModel.selectTab(MainTab.ARCHIVE) },
@@ -643,9 +671,13 @@ private fun SignedInAppShell(
                                     summativeCount = summativeAssessments.size,
                                     aiDocumentsCount = allDocuments.size,
                                     announcements = announcements,
+                                    readAnnouncementIds = readAnnouncementIds,
+                                    unreadAnnouncementsCount = unreadAnnouncementsCount,
+                                    allUsers = allUsers,
                                     appUpdateState = appUpdateState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { syncEverything(false) },
+                                    onRefreshNotifications = { suiteViewModel.syncAllDataWithCloud(silent = true) },
                                     onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onQuickSaveClassroom = suiteViewModel::saveClassroom,
@@ -653,6 +685,8 @@ private fun SignedInAppShell(
                                     onQuickImportStudents = suiteViewModel::importStudentsBatch,
                                     onPublishAnnouncement = suiteViewModel::publishAnnouncement,
                                     onDeleteAnnouncement = suiteViewModel::deleteAnnouncement,
+                                    onMarkAnnouncementRead = suiteViewModel::markAnnouncementRead,
+                                    onMarkAllAnnouncementsRead = suiteViewModel::markAllAnnouncementsRead,
                                     onNotify = viewModel::showMessage,
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
@@ -664,6 +698,24 @@ private fun SignedInAppShell(
                                     onFeatureClick = viewModel::openFeatureGenerator,
                                     modifier = Modifier.weight(1f)
                                 )
+
+                                MainTab.ADMIN_MESSAGES -> if (isAdmin) {
+                                    AdminMessagesScreen(
+                                        currentUser = currentUser,
+                                        teachers = allUsers.filter { it.id != currentUser.id },
+                                        announcements = announcements,
+                                        isDarkTheme = isDarkTheme,
+                                        onPublishMessage = suiteViewModel::publishAnnouncement,
+                                        onDeleteMessage = suiteViewModel::deleteAnnouncement,
+                                        onRefresh = { suiteViewModel.syncAllDataWithCloud(silent = false) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                } else {
+                                    HomeScreen(
+                                        onFeatureClick = viewModel::openFeatureGenerator,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
 
                                 MainTab.ARCHIVE -> ArchiveScreen(
                                     documents = filteredDocuments,

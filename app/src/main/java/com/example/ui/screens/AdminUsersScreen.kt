@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Campaign
@@ -26,8 +27,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LockReset
+import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PostAdd
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -93,8 +94,9 @@ fun AdminUsersScreen(
     onResetAllTeacherAccounts: () -> Unit,
     onDelete: (String) -> Unit,
     announcements: List<SchoolAnnouncement> = emptyList(),
-    onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean) -> Unit = { _, _, _, _, _ -> },
+    onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean, String?, String?) -> Unit = { _, _, _, _, _, _, _ -> },
     onDeleteAnnouncement: (String) -> Unit = {},
+    onRefreshAnnouncements: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -103,6 +105,7 @@ fun AdminUsersScreen(
     var resetTargetUser by remember { mutableStateOf<UserAccount?>(null) }
     var showResetAllDialog by remember { mutableStateOf(false) }
     var showComposeAnnouncement by remember { mutableStateOf(false) }
+    var directMessageTarget by remember { mutableStateOf<UserAccount?>(null) }
     var showAnnouncementsList by remember { mutableStateOf(false) }
 
     val pendingCount = users.count { it.status == AccountStatus.PENDING }
@@ -182,7 +185,7 @@ fun AdminUsersScreen(
             }
         }
 
-        // School Broadcast & Supervision Card
+        // Admin Messaging & Notification Center Card
         item {
             SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                 Row(
@@ -198,15 +201,15 @@ fun AdminUsersScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Pengumuman & Supervisi Sekolah",
+                            text = "Pesan Admin ke Guru",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
                         )
-                        val latestTitle = announcements.firstOrNull()?.title
+                        val latest = announcements.firstOrNull()
                         Text(
-                            text = if (latestTitle != null) {
-                                "${announcements.size} aktif • Terbaru: $latestTitle"
+                            text = if (latest != null) {
+                                "${announcements.size} pesan terkirim • Terbaru (${latest.audienceLabel}): ${latest.title}"
                             } else {
-                                "Kirim arahan, jadwal supervisi, atau batas nilai langsung ke Beranda semua guru."
+                                "Kirim pesan massal ke semua guru atau pesan pribadi ke guru tertentu — tampil langsung di ikon notifikasi."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -221,25 +224,31 @@ fun AdminUsersScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { showComposeAnnouncement = true },
+                        onClick = {
+                            directMessageTarget = null
+                            showComposeAnnouncement = true
+                        },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("admin_compose_announcement_button")
                     ) {
-                        Icon(Icons.Rounded.PostAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Buat Pengumuman", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Kirim Pesan", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
-                        onClick = { showAnnouncementsList = true },
+                        onClick = {
+                            onRefreshAnnouncements()
+                            showAnnouncementsList = true
+                        },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("admin_view_announcements_button")
                     ) {
-                        Text("Lihat (${announcements.size})")
+                        Text("Riwayat (${announcements.size})")
                     }
                 }
             }
@@ -328,6 +337,10 @@ fun AdminUsersScreen(
                     onReject = { onReject(user.id) },
                     onSuspend = { onSuspend(user.id) },
                     onResetAccount = { resetTargetUser = user },
+                    onSendMessage = {
+                        directMessageTarget = user
+                        showComposeAnnouncement = true
+                    },
                     onToggleRole = {
                         val nextRole = if (user.role == UserRole.ADMIN) UserRole.GURU else UserRole.ADMIN
                         onToggleRole(user.id, nextRole)
@@ -383,7 +396,12 @@ fun AdminUsersScreen(
     if (showComposeAnnouncement) {
         ComposeAnnouncementDialog(
             schoolName = currentUser.schoolName,
-            onDismiss = { showComposeAnnouncement = false },
+            teachers = users.filter { it.id != currentUser.id },
+            initialTargetTeacher = directMessageTarget,
+            onDismiss = {
+                showComposeAnnouncement = false
+                directMessageTarget = null
+            },
             onPublish = onPublishAnnouncement
         )
     }
@@ -392,8 +410,13 @@ fun AdminUsersScreen(
         SchoolAnnouncementsListDialog(
             announcements = announcements,
             isAdmin = true,
+            currentUserId = currentUser.id,
+            onRefresh = onRefreshAnnouncements,
             onDeleteAnnouncement = onDeleteAnnouncement,
-            onOpenCompose = { showComposeAnnouncement = true },
+            onOpenCompose = {
+                directMessageTarget = null
+                showComposeAnnouncement = true
+            },
             onDismiss = { showAnnouncementsList = false }
         )
     }
@@ -407,6 +430,7 @@ private fun AdminUserCard(
     onReject: () -> Unit,
     onSuspend: () -> Unit,
     onResetAccount: () -> Unit,
+    onSendMessage: () -> Unit,
     onToggleRole: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -444,6 +468,16 @@ private fun AdminUserCard(
                 )
             }
             if (!isSelf) {
+                IconButton(
+                    onClick = onSendMessage,
+                    modifier = Modifier.testTag("admin_message_${user.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MailOutline,
+                        contentDescription = "Kirim Pesan ke ${user.fullName}",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
                 IconButton(onClick = onDelete, modifier = Modifier.testTag("admin_delete_${user.id}")) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,

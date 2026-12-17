@@ -3,6 +3,8 @@ package com.example.ui.components
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,15 +20,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Class
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Grading
+import androidx.compose.material.icons.rounded.MarkEmailRead
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableView
 import androidx.compose.material.icons.rounded.UploadFile
@@ -51,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +75,7 @@ import com.example.model.Student
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeEntry
 import com.example.model.TeacherProfile
+import com.example.model.UserAccount
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.MenuKelasStart
 import com.example.ui.theme.MenuNilaiStart
@@ -829,29 +839,104 @@ fun QuickPrintAssessmentDialog(
     )
 }
 
+private enum class AdminRecipientMode(val label: String) {
+    ALL_USERS("Semua Guru"),
+    SAME_SCHOOL("Sekolah Ini"),
+    SPECIFIC_TEACHER("Guru Tertentu")
+}
+
 @Composable
 fun ComposeAnnouncementDialog(
     schoolName: String,
+    teachers: List<UserAccount> = emptyList(),
+    initialTargetTeacher: UserAccount? = null,
     onDismiss: () -> Unit,
-    onPublish: (title: String, message: String, category: AnnouncementCategory, pinned: Boolean, forAllSchools: Boolean) -> Unit
+    onPublish: (
+        title: String,
+        message: String,
+        category: AnnouncementCategory,
+        pinned: Boolean,
+        forAllSchools: Boolean,
+        targetUserId: String?,
+        targetUserName: String?
+    ) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(AnnouncementCategory.PENGUMUMAN) }
+    var category by remember { mutableStateOf(AnnouncementCategory.PESAN_ADMIN) }
     var pinned by remember { mutableStateOf(true) }
-    var forAllSchools by remember { mutableStateOf(false) }
+    var recipientMode by remember(initialTargetTeacher) {
+        mutableStateOf(
+            if (initialTargetTeacher != null) AdminRecipientMode.SPECIFIC_TEACHER
+            else AdminRecipientMode.ALL_USERS
+        )
+    }
+    var selectedTeacherId by remember(initialTargetTeacher, teachers) {
+        mutableStateOf(initialTargetTeacher?.id ?: teachers.firstOrNull()?.id)
+    }
+    val selectedTeacher = teachers.firstOrNull { it.id == selectedTeacherId } ?: initialTargetTeacher
+    val canSend = title.trim().length >= 3 &&
+        message.trim().length >= 5 &&
+        (recipientMode != AdminRecipientMode.SPECIFIC_TEACHER || selectedTeacher != null)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Campaign, contentDescription = null, tint = GoldAccent) },
-        title = { Text("Kirim Pengumuman / Supervisi", fontWeight = FontWeight.ExtraBold) },
+        icon = { Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = GoldAccent) },
+        title = { Text("Kirim Pesan ke Guru", fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Kategori",
+                    text = "Tujuan Penerima",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(AdminRecipientMode.entries, key = { it.name }) { mode ->
+                        val enabled = mode != AdminRecipientMode.SPECIFIC_TEACHER || teachers.isNotEmpty() || initialTargetTeacher != null
+                        FilterChip(
+                            selected = recipientMode == mode,
+                            enabled = enabled,
+                            onClick = { recipientMode = mode },
+                            label = { Text(mode.label) }
+                        )
+                    }
+                }
+
+                if (recipientMode == AdminRecipientMode.SPECIFIC_TEACHER) {
+                    val selectableTeachers = if (teachers.isNotEmpty()) teachers else listOfNotNull(initialTargetTeacher)
+                    Text(
+                        text = "Pilih Akun Guru",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(selectableTeachers, key = { it.id }) { guru ->
+                            FilterChip(
+                                selected = selectedTeacher?.id == guru.id,
+                                onClick = { selectedTeacherId = guru.id },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text(guru.fullName) }
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = if (recipientMode == AdminRecipientMode.ALL_USERS) {
+                            "Pesan akan muncul di ikon notifikasi semua guru terdaftar."
+                        } else {
+                            "Pesan khusus guru di ${schoolName.ifBlank { "sekolah ini" }}."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = "Kategori Pesan",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -866,8 +951,8 @@ fun ComposeAnnouncementDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Judul Pengumuman / Arahan *") },
-                    placeholder = { Text("Mis. Jadwal Supervisi RPP & Modul Ajar") },
+                    label = { Text("Judul Pesan / Subjek *") },
+                    placeholder = { Text("Mis. Info Sinkronisasi / Jadwal Supervisi") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -876,8 +961,8 @@ fun ComposeAnnouncementDialog(
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
-                    label = { Text("Isi Pengumuman *") },
-                    placeholder = { Text("Tuliskan instruksi, batas waktu, atau catatan supervisi untuk seluruh guru...") },
+                    label = { Text("Isi Pesan *") },
+                    placeholder = { Text("Tuliskan pesan, arahan, atau pemberitahuan untuk guru...") },
                     minLines = 3,
                     maxLines = 6,
                     modifier = Modifier
@@ -889,36 +974,33 @@ fun ComposeAnnouncementDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Checkbox(checked = pinned, onCheckedChange = { pinned = it })
-                    Text("Sematkan di bagian atas Beranda Guru", style = MaterialTheme.typography.bodySmall)
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Checkbox(checked = forAllSchools, onCheckedChange = { forAllSchools = it })
-                    Text(
-                        text = if (forAllSchools) {
-                            "Kirim ke semua sekolah (Broadcast Global)"
-                        } else {
-                            "Khusus guru ${schoolName.ifBlank { "sekolah ini" }}"
-                        },
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("Tampilkan juga di banner atas Beranda Guru", style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (title.trim().length >= 3 && message.trim().length >= 5) {
-                        onPublish(title.trim(), message.trim(), category, pinned, forAllSchools)
+                    if (canSend) {
+                        val isDirect = recipientMode == AdminRecipientMode.SPECIFIC_TEACHER
+                        onPublish(
+                            title.trim(),
+                            message.trim(),
+                            category,
+                            pinned,
+                            recipientMode == AdminRecipientMode.ALL_USERS,
+                            if (isDirect) selectedTeacher?.id else null,
+                            if (isDirect) selectedTeacher?.fullName else null
+                        )
                         onDismiss()
                     }
                 },
-                enabled = title.trim().length >= 3 && message.trim().length >= 5,
+                enabled = canSend,
                 modifier = Modifier.testTag("announcement_publish_button")
             ) {
-                Text("Publikasikan")
+                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Kirim Pesan")
             }
         },
         dismissButton = {
@@ -931,33 +1013,112 @@ fun ComposeAnnouncementDialog(
 fun SchoolAnnouncementsListDialog(
     announcements: List<SchoolAnnouncement>,
     isAdmin: Boolean,
+    readIds: Set<String> = emptySet(),
+    currentUserId: String = "",
+    onMarkRead: (String) -> Unit = {},
+    onMarkAllRead: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     onDeleteAnnouncement: (String) -> Unit,
     onOpenCompose: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")) }
+    val unreadCount = announcements.count { it.id !in readIds && it.authorUserId != currentUserId }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Campaign, contentDescription = null, tint = GoldAccent) },
-        title = { Text("Pengumuman & Supervisi Sekolah", fontWeight = FontWeight.ExtraBold) },
+        icon = {
+            Icon(
+                imageVector = if (unreadCount > 0) Icons.Rounded.NotificationsActive else Icons.Rounded.Campaign,
+                contentDescription = null,
+                tint = if (unreadCount > 0) StatusErrorFg else GoldAccent
+            )
+        },
+        title = {
+            Text(
+                text = if (isAdmin) "Pesan Admin & Notifikasi" else "Notifikasi Pesan Admin",
+                fontWeight = FontWeight.ExtraBold
+            )
+        },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onRefresh,
+                        modifier = Modifier.testTag("notif_refresh_button")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Muat Ulang")
+                    }
+                    if (unreadCount > 0) {
+                        TextButton(
+                            onClick = onMarkAllRead,
+                            modifier = Modifier.testTag("notif_mark_all_read_button")
+                        ) {
+                            Icon(Icons.Rounded.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Baca Semua")
+                        }
+                    }
+                }
+
                 if (announcements.isEmpty()) {
-                    Text(
-                        text = "Belum ada pengumuman atau catatan supervisi dari Admin / Kepala Sekolah.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(18.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MarkEmailRead,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (isAdmin) {
+                                    "Belum ada pesan yang dikirim ke guru. Ketuk \"Kirim Pesan\" untuk mengirim notifikasi."
+                                } else {
+                                    "Belum ada pesan atau notifikasi baru dari Admin aplikasi."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 } else {
                     announcements.forEach { item ->
+                        val isUnread = item.id !in readIds && item.authorUserId != currentUserId
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            color = if (isUnread) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            border = if (isUnread) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                            } else {
+                                null
+                            },
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (isUnread) onMarkRead(item.id)
+                                }
+                                .testTag("notif_message_card_${item.id}")
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Row(
@@ -965,7 +1126,24 @@ fun SchoolAnnouncementsListDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (isUnread) {
+                                            Surface(
+                                                color = StatusErrorFg,
+                                                shape = RoundedCornerShape(50)
+                                            ) {
+                                                Text(
+                                                    text = "BARU",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         if (item.pinned) {
                                             Icon(
                                                 imageVector = Icons.Rounded.PushPin,
@@ -973,7 +1151,6 @@ fun SchoolAnnouncementsListDialog(
                                                 tint = GoldAccent,
                                                 modifier = Modifier.size(14.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(4.dp))
                                         }
                                         Text(
                                             text = item.category.label,
@@ -985,13 +1162,36 @@ fun SchoolAnnouncementsListDialog(
                                         IconButton(onClick = { onDeleteAnnouncement(item.id) }) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = "Hapus Pengumuman",
+                                                contentDescription = "Hapus Pesan",
                                                 tint = StatusErrorFg,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Surface(
+                                    color = if (item.isDirectMessage) {
+                                        GoldAccent.copy(alpha = 0.22f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                                    },
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = if (item.isDirectMessage && !isAdmin) {
+                                            "Pesan Pribadi untuk Anda"
+                                        } else {
+                                            item.audienceLabel
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (item.isDirectMessage) MenuKelasStart else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = item.title,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
@@ -1004,7 +1204,7 @@ fun SchoolAnnouncementsListDialog(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "${item.authorName} • ${dateFmt.format(Date(item.createdAt))}",
+                                    text = "Dari ${item.authorName} • ${dateFmt.format(Date(item.createdAt))}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1016,14 +1216,26 @@ fun SchoolAnnouncementsListDialog(
         },
         confirmButton = {
             if (isAdmin) {
-                Button(onClick = {
-                    onDismiss()
-                    onOpenCompose()
-                }) {
-                    Text("Buat Baru")
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onOpenCompose()
+                    },
+                    modifier = Modifier.testTag("notif_admin_compose_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Kirim Pesan")
                 }
             } else {
-                TextButton(onClick = onDismiss) { Text("Tutup") }
+                TextButton(
+                    onClick = {
+                        if (unreadCount > 0) onMarkAllRead()
+                        onDismiss()
+                    }
+                ) {
+                    Text(if (unreadCount > 0) "Tandai Dibaca & Tutup" else "Tutup")
+                }
             }
         },
         dismissButton = {

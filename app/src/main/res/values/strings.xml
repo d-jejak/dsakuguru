@@ -4,6 +4,7 @@
     <string name="app_tagline">Semua Urusan Guru, Cukup Dari Saku</string>
     <string name="nav_dashboard">Beranda</string>
     <string name="nav_home">Asisten AI</string>
+    <string name="nav_admin_messages">Kirim Pesan</string>
     <string name="nav_archive">Arsip</string>
     <string name="nav_profile">Profil</string>
     <string name="home_subtitle">Semua Urusan Guru, Cukup Dari Saku</string>

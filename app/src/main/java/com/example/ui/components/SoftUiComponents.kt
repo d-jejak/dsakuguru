@@ -1,17 +1,18 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Dashboard
@@ -30,15 +32,14 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,11 +58,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.MainTab
+import com.example.ui.theme.ClayInsetDark
+import com.example.ui.theme.ClayInsetLight
 import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.GoldDeep
 import com.example.ui.theme.GoldSoftTrack
-import com.example.ui.theme.SoftBorderHighlight
-import com.example.ui.theme.SoftShadowPeriwinkle
+import com.example.ui.theme.SoftCardDark
+import com.example.ui.theme.SoftCardLight
+import com.example.ui.theme.SoftCardPureWhite
+import com.example.ui.theme.SoftSurfaceMutedDark
+import com.example.ui.theme.SoftSurfaceMutedLight
+import com.example.ui.theme.StatusErrorFg
 import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletDeep
 import com.example.ui.theme.VioletGlow
@@ -74,40 +83,50 @@ import kotlinx.coroutines.withContext
 private fun isDarkSurface(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
-private fun softShadowColor(): Color =
-    if (isDarkSurface()) Color.Black.copy(alpha = 0.55f) else SoftShadowPeriwinkle.copy(alpha = 0.6f)
-
-@Composable
-private fun softBorderColor(): Color =
-    if (isDarkSurface()) Color.White.copy(alpha = 0.08f) else SoftBorderHighlight.copy(alpha = 0.9f)
+private fun clayCardBrush(darkTheme: Boolean): Brush = if (darkTheme) {
+    Brush.linearGradient(listOf(SoftSurfaceMutedDark.copy(alpha = 0.92f), SoftCardDark))
+} else {
+    Brush.linearGradient(listOf(SoftCardPureWhite.copy(alpha = 0.96f), SoftCardLight, SoftSurfaceMutedLight.copy(alpha = 0.65f)))
+}
 
 /**
- * Plush soft-UI neumorphic card that adapts gracefully to both Light (Siang) and Dark (Malam) modes.
+ * Plush Neumorphism & Claymorphism card with dual-light shadows,
+ * subtle pillow gradient fill, inner 3D clay rim highlight, and bouncy press physics.
  */
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = 24.dp,
     onClick: (() -> Unit)? = null,
     contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val darkTheme = isDarkSurface()
     val shape = RoundedCornerShape(cornerRadius)
-    val shadowColor = softShadowColor()
-    val borderColor = softBorderColor()
+    val interactionSource = remember { MutableInteractionSource() }
 
     val baseModifier = modifier
-        .shadow(
-            elevation = if (isDarkSurface()) 8.dp else 10.dp,
-            shape = shape,
-            ambientColor = shadowColor,
-            spotColor = shadowColor
+        .let { mod -> if (onClick != null) mod.clayPressBounce(interactionSource) else mod }
+        .neumorphicShadow(
+            cornerRadius = cornerRadius,
+            darkTheme = darkTheme,
+            blurRadius = if (darkTheme) 11.dp else 13.dp,
+            offset = if (darkTheme) 4.dp else 5.dp
         )
         .clip(shape)
-        .background(MaterialTheme.colorScheme.surface)
-        .border(BorderStroke(1.dp, borderColor), shape)
+        .background(clayCardBrush(darkTheme))
+        .clayInnerBevel(cornerRadius = cornerRadius, darkTheme = darkTheme, strokeWidth = 1.8.dp)
         .let { mod ->
-            if (onClick != null) mod.clickable(role = Role.Button, onClick = onClick) else mod
+            if (onClick != null) {
+                mod.clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onClick
+                )
+            } else {
+                mod
+            }
         }
 
     Column(
@@ -117,7 +136,7 @@ fun SoftCard(
 }
 
 /**
- * Circular soft-elevated top-bar button (strictly 48.dp touch target).
+ * Tactile 3D Neumorphic-Claymorphic circular icon button (strictly 48.dp touch target).
  */
 @Composable
 fun SoftIconCircleButton(
@@ -126,24 +145,31 @@ fun SoftIconCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.primary,
-    badgeColor: Color? = null
+    badgeColor: Color? = null,
+    badgeCount: Int = 0
 ) {
-    val shadowColor = softShadowColor()
-    val borderColor = softBorderColor()
+    val darkTheme = isDarkSurface()
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .size(48.dp)
-            .shadow(
-                elevation = 8.dp,
-                shape = CircleShape,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
+            .clayPressBounce(interactionSource, pressedScale = 0.93f)
+            .neumorphicShadow(
+                cornerRadius = 24.dp,
+                darkTheme = darkTheme,
+                blurRadius = 9.dp,
+                offset = 4.dp
             )
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, borderColor, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .background(clayCardBrush(darkTheme))
+            .clayInnerBevel(cornerRadius = 24.dp, darkTheme = darkTheme, strokeWidth = 1.6.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(bounded = true),
+                role = Role.Button,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -152,12 +178,42 @@ fun SoftIconCircleButton(
             tint = tint,
             modifier = Modifier.size(22.dp)
         )
-        if (badgeColor != null) {
+        if (badgeCount > 0) {
+            val label = if (badgeCount > 9) "9+" else badgeCount.toString()
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(9.dp)
+                    .padding(top = 4.dp, end = 4.dp)
+                    .defaultMinSize(minWidth = 19.dp, minHeight = 19.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                badgeColor ?: StatusErrorFg,
+                                (badgeColor ?: StatusErrorFg).copy(alpha = 0.85f)
+                            )
+                        )
+                    )
+                    .border(1.5.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(50))
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1
+                )
+            }
+        } else if (badgeColor != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(9.dp)
+                    .size(10.dp)
                     .clip(CircleShape)
                     .background(badgeColor)
                     .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
@@ -167,7 +223,7 @@ fun SoftIconCircleButton(
 }
 
 /**
- * Segmented pill selector with glowing violet active segment.
+ * Debossed Neumorphic trough housing a raised 3D Claymorphic glowing active pill.
  */
 @Composable
 fun <T> SoftSegmentedControl(
@@ -177,28 +233,22 @@ fun <T> SoftSegmentedControl(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    val shadowColor = softShadowColor()
-    val borderColor = softBorderColor()
+    val darkTheme = isDarkSurface()
+    val shape = RoundedCornerShape(22.dp)
+    val troughColor = if (darkTheme) ClayInsetDark else ClayInsetLight
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 8.dp,
-                shape = shape,
-                ambientColor = shadowColor,
-                spotColor = shadowColor
-            )
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, borderColor, shape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .background(troughColor)
+            .neumorphicInsetRim(cornerRadius = 22.dp, darkTheme = darkTheme)
+            .padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         items.forEach { item ->
             val selected = item == selectedItem
-            val itemShape = RoundedCornerShape(14.dp)
+            val itemShape = RoundedCornerShape(17.dp)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -206,15 +256,23 @@ fun <T> SoftSegmentedControl(
                     .then(
                         if (selected) {
                             Modifier
-                                .shadow(
-                                    elevation = 6.dp,
-                                    shape = itemShape,
-                                    ambientColor = VioletGlow.copy(alpha = 0.4f),
-                                    spotColor = VioletGlow.copy(alpha = 0.45f)
+                                .claymorphicGlow(
+                                    cornerRadius = 17.dp,
+                                    glowColor = VioletGlow,
+                                    darkTheme = darkTheme,
+                                    blurRadius = 10.dp,
+                                    offsetY = 4.dp
                                 )
                                 .clip(itemShape)
                                 .background(
-                                    Brush.horizontalGradient(listOf(VioletPrimary, VioletBright))
+                                    Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))
+                                )
+                                .clayInnerBevel(
+                                    cornerRadius = 17.dp,
+                                    darkTheme = false,
+                                    strokeWidth = 1.6.dp,
+                                    brightAlpha = 0.45f,
+                                    shadeAlpha = 0.25f
                                 )
                         } else {
                             Modifier.clip(itemShape)
@@ -228,7 +286,7 @@ fun <T> SoftSegmentedControl(
                 Text(
                     text = labelProvider(item),
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
                     ),
                     color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -241,7 +299,7 @@ fun <T> SoftSegmentedControl(
 }
 
 /**
- * Signature glowing pill CTA button with generous height/padding so full text never clips.
+ * Inflated 3D Claymorphic pill CTA button with glossy top-left bevel, ambient glow, and spring bounce.
  */
 @Composable
 fun SoftGlowingPillButton(
@@ -253,11 +311,13 @@ fun SoftGlowingPillButton(
     gradientStart: Color = VioletPrimary,
     gradientEnd: Color = VioletBright
 ) {
+    val darkTheme = isDarkSurface()
     val shape = RoundedCornerShape(50)
+    val interactionSource = remember { MutableInteractionSource() }
     val gradient = if (enabled) {
-        Brush.horizontalGradient(listOf(gradientStart, gradientEnd))
+        Brush.linearGradient(listOf(gradientEnd, gradientStart))
     } else {
-        Brush.horizontalGradient(
+        Brush.linearGradient(
             listOf(
                 MaterialTheme.colorScheme.surfaceVariant,
                 MaterialTheme.colorScheme.surfaceVariant
@@ -267,16 +327,43 @@ fun SoftGlowingPillButton(
 
     Box(
         modifier = modifier
-            .heightIn(min = 50.dp)
-            .shadow(
-                elevation = if (enabled) 10.dp else 0.dp,
-                shape = shape,
-                ambientColor = gradientStart.copy(alpha = 0.42f),
-                spotColor = gradientStart.copy(alpha = 0.52f)
-            )
+            .heightIn(min = 52.dp)
+            .let { mod -> if (enabled) mod.clayPressBounce(interactionSource, pressedScale = 0.96f) else mod }
+            .let { mod ->
+                if (enabled) {
+                    mod.claymorphicGlow(
+                        cornerRadius = 26.dp,
+                        glowColor = gradientStart,
+                        darkTheme = darkTheme,
+                        blurRadius = 14.dp,
+                        offsetY = 6.dp
+                    )
+                } else {
+                    mod
+                }
+            }
             .clip(shape)
             .background(gradient)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(
+                if (enabled) {
+                    Modifier.clayInnerBevel(
+                        cornerRadius = 26.dp,
+                        darkTheme = false,
+                        strokeWidth = 2.dp,
+                        brightAlpha = 0.52f,
+                        shadeAlpha = 0.28f
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -295,7 +382,7 @@ fun SoftGlowingPillButton(
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                 color = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 2
@@ -305,7 +392,7 @@ fun SoftGlowingPillButton(
 }
 
 /**
- * Circular ring progress widget.
+ * Tactile Neumorphic dial ring progress widget.
  */
 @Composable
 fun SoftRingProgress(
@@ -319,11 +406,31 @@ fun SoftRingProgress(
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
+    val darkTheme = isDarkSurface()
+    val useNeutralDisc = titleColor != Color.White
+
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .let { mod ->
+                if (useNeutralDisc) {
+                    mod
+                        .neumorphicShadow(
+                            cornerRadius = size / 2,
+                            darkTheme = darkTheme,
+                            blurRadius = 8.dp,
+                            offset = 3.dp
+                        )
+                        .clip(CircleShape)
+                        .background(clayCardBrush(darkTheme))
+                        .clayInnerBevel(cornerRadius = size / 2, darkTheme = darkTheme, strokeWidth = 1.4.dp)
+                } else {
+                    mod
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
             val strokePx = 7.dp.toPx()
             val inset = strokePx / 2f
             val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
@@ -423,7 +530,7 @@ fun SoftMiniBarChart(
 }
 
 /**
- * Sleek warm-gold horizontal progress bar.
+ * Recessed Neumorphic track with glossy Claymorphic gold progress fill.
  */
 @Composable
 fun SoftGoldProgressBar(
@@ -432,7 +539,8 @@ fun SoftGoldProgressBar(
     progress: Float,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = if (isDarkSurface()) MaterialTheme.colorScheme.secondaryContainer else GoldSoftTrack
+    val darkTheme = isDarkSurface()
+    val trackColor = if (darkTheme) ClayInsetDark else GoldSoftTrack
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -442,12 +550,12 @@ fun SoftGoldProgressBar(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = valueLabel,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -455,148 +563,170 @@ fun SoftGoldProgressBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(10.dp)
                 .clip(RoundedCornerShape(50))
                 .background(trackColor)
+                .neumorphicInsetRim(cornerRadius = 5.dp, darkTheme = darkTheme)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(progress.coerceIn(0.06f, 1f))
-                    .height(8.dp)
+                    .height(10.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(GoldAccent)
+                    .background(Brush.horizontalGradient(listOf(GoldAccent, GoldDeep)))
             )
         }
     }
 }
 
 /**
- * Signature soft bottom navigation bar with raised circular center button,
- * adapted cleanly for both Light (Siang) and Dark (Malam) modes.
+ * Floating Neumorphic-Claymorphic bottom navigation dock.
+ * - Teachers see 4 balanced tabs (Beranda, Asisten AI, Arsip, Profil).
+ * - Admins see 5 tabs with a raised 3D Claymorphic "Kirim Pesan" button right in the center.
  */
 @Composable
 fun SoftFloatingBottomBar(
     activeTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
+    isAdmin: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val borderColor = softBorderColor()
-    val shadowColor = softShadowColor()
+    val darkTheme = isDarkSurface()
+    val dockShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val activeColor = MaterialTheme.colorScheme.primary
-    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.74f)
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 14.dp,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = modifier.fillMaxWidth()
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .neumorphicShadow(
+                cornerRadius = 28.dp,
+                darkTheme = darkTheme,
+                blurRadius = 16.dp,
+                offset = 4.dp
+            )
+            .clip(dockShape)
+            .background(clayCardBrush(darkTheme))
+            .clayInnerBevel(cornerRadius = 28.dp, darkTheme = darkTheme, strokeWidth = 1.6.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BottomTabItem(
-                    icon = Icons.Rounded.Dashboard,
-                    label = "Beranda",
-                    selected = activeTab == MainTab.DASHBOARD,
-                    onClick = { onSelectTab(MainTab.DASHBOARD) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("nav_tab_dashboard")
-                )
+            BottomTabItem(
+                icon = Icons.Rounded.Dashboard,
+                label = "Beranda",
+                selected = activeTab == MainTab.DASHBOARD,
+                darkTheme = darkTheme,
+                onClick = { onSelectTab(MainTab.DASHBOARD) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("nav_tab_dashboard")
+            )
 
-                val aiSelected = activeTab == MainTab.HOME
+            BottomTabItem(
+                icon = Icons.Rounded.AutoAwesome,
+                label = "Asisten AI",
+                selected = activeTab == MainTab.HOME,
+                darkTheme = darkTheme,
+                onClick = { onSelectTab(MainTab.HOME) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("nav_tab_home")
+            )
+
+            // Center Admin-Only Raised Claymorphic "Kirim Pesan" Menu
+            if (isAdmin) {
+                val msgSelected = activeTab == MainTab.ADMIN_MESSAGES
+                val interactionSource = remember { MutableInteractionSource() }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.12f)
                         .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Tab) { onSelectTab(MainTab.HOME) }
-                        .padding(vertical = 4.dp)
-                        .testTag("nav_tab_home")
+                        .clayPressBounce(interactionSource, pressedScale = 0.93f)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = androidx.compose.material3.ripple(),
+                            role = Role.Tab
+                        ) { onSelectTab(MainTab.ADMIN_MESSAGES) }
+                        .padding(vertical = 2.dp)
+                        .testTag("nav_tab_admin_messages")
                 ) {
                     Box(
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier
+                            .size(38.dp)
+                            .claymorphicGlow(
+                                cornerRadius = 19.dp,
+                                glowColor = if (msgSelected) VioletGlow else GoldAccent,
+                                darkTheme = darkTheme,
+                                blurRadius = 10.dp,
+                                offsetY = 4.dp
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                if (msgSelected) {
+                                    Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))
+                                } else {
+                                    Brush.linearGradient(listOf(GoldAccent, GoldDeep))
+                                }
+                            )
+                            .clayInnerBevel(
+                                cornerRadius = 19.dp,
+                                darkTheme = false,
+                                strokeWidth = 1.8.dp,
+                                brightAlpha = 0.55f,
+                                shadeAlpha = 0.25f
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .shadow(
-                                    elevation = if (aiSelected) 6.dp else 2.dp,
-                                    shape = CircleShape,
-                                    ambientColor = if (aiSelected) VioletGlow.copy(alpha = 0.5f) else shadowColor,
-                                    spotColor = if (aiSelected) VioletGlow.copy(alpha = 0.55f) else shadowColor
-                                )
-                                .clip(CircleShape)
-                                .background(
-                                    if (aiSelected) {
-                                        Brush.linearGradient(listOf(VioletPrimary, VioletBright))
-                                    } else {
-                                        Brush.linearGradient(
-                                            listOf(
-                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                            )
-                                        )
-                                    }
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (aiSelected) Color.White.copy(alpha = 0.4f) else borderColor,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Asisten AI",
-                                tint = if (aiSelected) Color.White else activeColor,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = "Kirim Pesan",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
+                        )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "Asisten AI",
+                        text = "Kirim Pesan",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (aiSelected) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp
                         ),
-                        color = if (aiSelected) activeColor else inactiveColor,
+                        color = if (msgSelected) activeColor else if (darkTheme) GoldAccent else GoldDeep,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                BottomTabItem(
-                    icon = Icons.Rounded.Folder,
-                    label = "Arsip",
-                    selected = activeTab == MainTab.ARCHIVE,
-                    onClick = { onSelectTab(MainTab.ARCHIVE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("nav_tab_archive")
-                )
-
-                BottomTabItem(
-                    icon = Icons.Rounded.Person,
-                    label = "Profil",
-                    selected = activeTab == MainTab.DATABASE,
-                    onClick = { onSelectTab(MainTab.DATABASE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("nav_tab_database")
-                )
             }
+
+            BottomTabItem(
+                icon = Icons.Rounded.Folder,
+                label = "Arsip",
+                selected = activeTab == MainTab.ARCHIVE,
+                darkTheme = darkTheme,
+                onClick = { onSelectTab(MainTab.ARCHIVE) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("nav_tab_archive")
+            )
+
+            BottomTabItem(
+                icon = Icons.Rounded.Person,
+                label = "Profil",
+                selected = activeTab == MainTab.DATABASE,
+                darkTheme = darkTheme,
+                onClick = { onSelectTab(MainTab.DATABASE) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("nav_tab_database")
+            )
         }
     }
 }
@@ -606,37 +736,70 @@ private fun BottomTabItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    darkTheme: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val activeColor = MaterialTheme.colorScheme.primary
-    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.74f)
+    val interactionSource = remember { MutableInteractionSource() }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clayPressBounce(interactionSource, pressedScale = 0.94f)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                role = Role.Tab,
+                onClick = onClick
+            )
             .padding(vertical = 4.dp)
     ) {
         Box(
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier
+                .size(width = 42.dp, height = 30.dp)
+                .then(
+                    if (selected) {
+                        Modifier
+                            .claymorphicGlow(
+                                cornerRadius = 15.dp,
+                                glowColor = VioletGlow,
+                                darkTheme = darkTheme,
+                                blurRadius = 8.dp,
+                                offsetY = 3.dp
+                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.linearGradient(listOf(VioletBright, VioletPrimary)))
+                            .clayInnerBevel(
+                                cornerRadius = 15.dp,
+                                darkTheme = false,
+                                strokeWidth = 1.4.dp,
+                                brightAlpha = 0.48f,
+                                shadeAlpha = 0.22f
+                            )
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) activeColor else inactiveColor,
-                modifier = Modifier.size(24.dp)
+                tint = if (selected) Color.White else inactiveColor,
+                modifier = Modifier.size(if (selected) 19.dp else 22.dp)
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                fontSize = 10.5.sp
             ),
             color = if (selected) activeColor else inactiveColor,
             maxLines = 1,
@@ -646,18 +809,19 @@ private fun BottomTabItem(
 }
 
 /**
- * Circular user profile photo avatar with graceful initials fallback and optional camera edit badge.
+ * Circular user profile photo avatar with Claymorphic rim & optional camera edit badge.
  */
 @Composable
 fun UserAvatarCircle(
     fullName: String,
     photoPath: String?,
     size: Dp = 64.dp,
-    borderColor: Color = Color.White.copy(alpha = 0.7f),
+    borderColor: Color = Color.White.copy(alpha = 0.8f),
     showEditBadge: Boolean = false,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val darkTheme = isDarkSurface()
     val cachedImmediately = ProfilePhotoHelper.getCachedBitmap(photoPath)
     val bitmap by produceState<ImageBitmap?>(initialValue = cachedImmediately, key1 = photoPath) {
         value = ProfilePhotoHelper.getCachedBitmap(photoPath) ?: withContext(Dispatchers.IO) {
@@ -677,7 +841,13 @@ fun UserAvatarCircle(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .shadow(elevation = 6.dp, shape = CircleShape)
+                .claymorphicGlow(
+                    cornerRadius = size / 2,
+                    glowColor = VioletDeep,
+                    darkTheme = darkTheme,
+                    blurRadius = 10.dp,
+                    offsetY = 4.dp
+                )
                 .clip(CircleShape)
                 .background(Brush.linearGradient(listOf(VioletBright, VioletDeep)))
                 .border(width = 2.5.dp, color = borderColor, shape = CircleShape),
@@ -708,9 +878,16 @@ fun UserAvatarCircle(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .size(24.dp)
+                    .size(25.dp)
+                    .claymorphicGlow(
+                        cornerRadius = 13.dp,
+                        glowColor = GoldDeep,
+                        darkTheme = darkTheme,
+                        blurRadius = 6.dp,
+                        offsetY = 2.dp
+                    )
                     .clip(CircleShape)
-                    .background(GoldAccent)
+                    .background(Brush.linearGradient(listOf(GoldAccent, GoldDeep)))
                     .border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {

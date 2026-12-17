@@ -475,26 +475,31 @@ class TeacherSuiteRepository(
         cloudSync.pushSummativeEntry(entity)
     }
 
-    // --- School Announcements & Supervision ---
+    // --- School Announcements & Admin Messages ---
     suspend fun saveAnnouncement(actor: UserAccount, announcement: SchoolAnnouncement): Result<String> =
         withContext(Dispatchers.IO) {
             if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {
-                return@withContext Result.failure(IllegalAccessException("Hanya Admin / Kepala Sekolah aktif yang dapat mengirim pengumuman."))
+                return@withContext Result.failure(IllegalAccessException("Hanya Admin aktif yang dapat mengirim pesan ke guru."))
             }
             val entity = SchoolAnnouncementEntity.fromDomain(announcement)
             dao.upsertAnnouncement(entity)
             cloudSync.pushAnnouncement(entity)
-            Result.success("Pengumuman & arahan sekolah berhasil dipublikasikan.")
+            val feedback = if (announcement.isDirectMessage) {
+                "Pesan pribadi berhasil dikirim ke ${announcement.recipientDisplayName ?: "guru"}."
+            } else {
+                "Pesan & notifikasi berhasil dikirim ke guru."
+            }
+            Result.success(feedback)
         }
 
     suspend fun deleteAnnouncement(actor: UserAccount, id: String): Result<String> =
         withContext(Dispatchers.IO) {
             if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {
-                return@withContext Result.failure(IllegalAccessException("Hanya Admin / Kepala Sekolah aktif yang dapat menghapus pengumuman."))
+                return@withContext Result.failure(IllegalAccessException("Hanya Admin aktif yang dapat menghapus pesan."))
             }
             dao.deleteAnnouncementById(id)
             cloudSync.deleteAnnouncement(id)
-            Result.success("Pengumuman dihapus.")
+            Result.success("Pesan dihapus.")
         }
 
     private fun isValidEmail(email: String): Boolean {
