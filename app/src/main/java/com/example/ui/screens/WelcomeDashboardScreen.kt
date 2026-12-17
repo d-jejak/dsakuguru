@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -166,27 +167,18 @@ fun WelcomeDashboardScreen(
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
-    onUpdateUserPhoto: (String?) -> Unit = {},
+    onPickUserPhotoUri: (Uri) -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     onOpenWorkspace: (TeacherWorkspaceDestination) -> Unit,
     onOpenAiAssistant: () -> Unit,
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                val savedPath = withContext(Dispatchers.IO) {
-                    ProfilePhotoHelper.saveProfilePhotoFromUri(context, currentUser.id, uri)
-                }
-                if (savedPath != null) {
-                    onUpdateUserPhoto(savedPath)
-                }
-            }
+            onPickUserPhotoUri(uri)
         }
     }
     val launchPhotoPicker: () -> Unit = {

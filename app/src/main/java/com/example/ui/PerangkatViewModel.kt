@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -21,7 +23,9 @@ import com.example.model.PerangkatDocument
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
+import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 private const val TAG = "PerangkatViewModel"
@@ -147,6 +152,7 @@ class PerangkatViewModel(
         )
 
     private val _activeUser = MutableStateFlow<UserAccount?>(null)
+    private val _photoPathOverrides = MutableStateFlow<Map<String, String?>>(emptyMap())
 
     fun setActiveUser(user: UserAccount?) {
         _activeUser.value = user
@@ -155,7 +161,16 @@ class PerangkatViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val userPhotoPath: StateFlow<String?> = _activeUser
         .flatMapLatest { user ->
-            if (user == null) flowOf(null) else profileStore.userPhotoPathFlow(user.id)
+            if (user == null) {
+                flowOf(null)
+            } else {
+                combine(
+                    profileStore.userPhotoPathFlow(user.id),
+                    _photoPathOverrides
+                ) { storedPath, overrides ->
+                    if (overrides.containsKey(user.id)) overrides[user.id] else storedPath
+                }
+            }
         }
         .stateIn(
             scope = viewModelScope,
@@ -163,8 +178,24 @@ class PerangkatViewModel(
             initialValue = null
         )
 
+    fun updateUserPhotoFromUri(context: Context, userId: String, uri: Uri) {
+        viewModelScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                ProfilePhotoHelper.saveProfilePhotoFromUri(context.applicationContext, userId, uri)
+            }
+            if (savedPath != null) {
+                _photoPathOverrides.update { it + (userId to savedPath) }
+                profileStore.saveUserPhotoPath(userId, savedPath)
+                showMessage("Foto profil berhasil diperbarui.")
+            } else {
+                showMessage("Gagal memuat foto profil. Coba pilih foto lain (JPG/PNG).")
+            }
+        }
+    }
+
     fun updateUserPhotoPath(userId: String, photoPath: String?) {
         viewModelScope.launch {
+            _photoPathOverrides.update { it + (userId to photoPath) }
             profileStore.saveUserPhotoPath(userId, photoPath)
             showMessage(
                 if (photoPath != null) "Foto profil berhasil diperbarui." else "Foto profil dihapus."

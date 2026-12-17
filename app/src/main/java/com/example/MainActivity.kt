@@ -631,7 +631,7 @@ private fun SignedInAppShell(
                                     appUpdateState = appUpdateState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { syncEverything(false) },
-                                    onUpdateUserPhoto = { path -> viewModel.updateUserPhotoPath(currentUser.id, path) },
+                                    onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
@@ -640,21 +640,7 @@ private fun SignedInAppShell(
                                 )
 
                                 MainTab.HOME -> HomeScreen(
-                                    teacherProfile = teacherProfile,
-                                    selectedJenjang = selectedJenjang,
-                                    selectedCategory = selectedCategory,
-                                    isDarkTheme = isDarkTheme,
-                                    supabaseState = supabaseState,
-                                    isSyncing = combinedSyncing,
-                                    autoSyncEnabled = autoSyncEnabled,
-                                    allDocuments = allDocuments,
-                                    onSelectJenjang = viewModel::selectJenjang,
-                                    onSelectCategory = viewModel::selectCategory,
-                                    onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
-                                    onSyncNow = { syncEverything(false) },
                                     onFeatureClick = viewModel::openFeatureGenerator,
-                                    onOpenArchiveTab = { viewModel.selectTab(MainTab.ARCHIVE) },
-                                    onOpenDatabaseTab = { viewModel.selectTab(MainTab.DATABASE) },
                                     modifier = Modifier.weight(1f)
                                 )
 
@@ -689,7 +675,7 @@ private fun SignedInAppShell(
                                     appUpdateState = appUpdateState,
                                     githubUpdateRepo = githubUpdateRepo,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
-                                    onUpdateUserPhoto = { path -> viewModel.updateUserPhotoPath(currentUser.id, path) },
+                                    onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
                                     onToggleAutoSync = viewModel::toggleAutoSync,
                                     onSaveProfile = viewModel::saveTeacherProfile,
                                     onSyncNow = { syncEverything(false) },

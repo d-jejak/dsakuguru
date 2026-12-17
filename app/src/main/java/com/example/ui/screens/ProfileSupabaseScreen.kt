@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -120,7 +121,7 @@ fun ProfileSupabaseScreen(
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
     onToggleTheme: () -> Unit,
-    onUpdateUserPhoto: (String?) -> Unit,
+    onPickUserPhotoUri: (Uri) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onSaveProfile: (TeacherProfile) -> Unit,
     onSyncNow: () -> Unit,
@@ -134,7 +135,6 @@ fun ProfileSupabaseScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var showIdentityDialog by remember { mutableStateOf(false) }
     var showCloudDialog by remember { mutableStateOf(false) }
@@ -145,14 +145,7 @@ fun ProfileSupabaseScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                val savedPath = withContext(Dispatchers.IO) {
-                    ProfilePhotoHelper.saveProfilePhotoFromUri(context, currentUser.id, uri)
-                }
-                if (savedPath != null) {
-                    onUpdateUserPhoto(savedPath)
-                }
-            }
+            onPickUserPhotoUri(uri)
         }
     }
     val launchPhotoPicker: () -> Unit = {

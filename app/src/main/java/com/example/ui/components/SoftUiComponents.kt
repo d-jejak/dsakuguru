@@ -518,49 +518,54 @@ fun SoftFloatingBottomBar(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 54.dp)
+                        .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(role = Role.Tab) { onSelectTab(MainTab.HOME) }
-                        .padding(vertical = 2.dp)
+                        .padding(vertical = 4.dp)
                         .testTag("nav_tab_home")
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .shadow(
-                                elevation = if (aiSelected) 8.dp else 3.dp,
-                                shape = CircleShape,
-                                ambientColor = if (aiSelected) VioletGlow.copy(alpha = 0.5f) else shadowColor,
-                                spotColor = if (aiSelected) VioletGlow.copy(alpha = 0.55f) else shadowColor
-                            )
-                            .clip(CircleShape)
-                            .background(
-                                if (aiSelected) {
-                                    Brush.linearGradient(listOf(VioletPrimary, VioletBright))
-                                } else {
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                        )
-                                    )
-                                }
-                            )
-                            .border(
-                                width = 1.5.dp,
-                                color = if (aiSelected) Color.White.copy(alpha = 0.4f) else borderColor,
-                                shape = CircleShape
-                            ),
+                        modifier = Modifier.size(30.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Asisten AI",
-                            tint = if (aiSelected) Color.White else activeColor,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .shadow(
+                                    elevation = if (aiSelected) 6.dp else 2.dp,
+                                    shape = CircleShape,
+                                    ambientColor = if (aiSelected) VioletGlow.copy(alpha = 0.5f) else shadowColor,
+                                    spotColor = if (aiSelected) VioletGlow.copy(alpha = 0.55f) else shadowColor
+                                )
+                                .clip(CircleShape)
+                                .background(
+                                    if (aiSelected) {
+                                        Brush.linearGradient(listOf(VioletPrimary, VioletBright))
+                                    } else {
+                                        Brush.linearGradient(
+                                            listOf(
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                            )
+                                        )
+                                    }
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (aiSelected) Color.White.copy(alpha = 0.4f) else borderColor,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Asisten AI",
+                                tint = if (aiSelected) Color.White else activeColor,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Asisten AI",
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -611,18 +616,23 @@ private fun BottomTabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 54.dp)
+            .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(vertical = 4.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) activeColor else inactiveColor,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier.size(30.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) activeColor else inactiveColor,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
@@ -648,8 +658,9 @@ fun UserAvatarCircle(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photoPath) {
-        value = withContext(Dispatchers.IO) {
+    val cachedImmediately = ProfilePhotoHelper.getCachedBitmap(photoPath)
+    val bitmap by produceState<ImageBitmap?>(initialValue = cachedImmediately, key1 = photoPath) {
+        value = ProfilePhotoHelper.getCachedBitmap(photoPath) ?: withContext(Dispatchers.IO) {
             ProfilePhotoHelper.loadAvatarBitmap(photoPath)
         }
     }
@@ -672,7 +683,7 @@ fun UserAvatarCircle(
                 .border(width = 2.5.dp, color = borderColor, shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            val loaded = bitmap
+            val loaded = bitmap ?: cachedImmediately
             if (loaded != null) {
                 Image(
                     bitmap = loaded,
