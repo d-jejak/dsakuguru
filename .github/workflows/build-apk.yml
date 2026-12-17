@@ -26,23 +26,52 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Siapkan cache Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Siapkan keystore, versi otomatis & izin gradlew
-        id: meta
+      - name: Terima lisensi & siapkan Android SDK
         shell: bash
         run: |
-          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "platforms;android-36.1" || true
           fi
-          if [ ! -f .env ] && [ -f .env.example ]; then
+
+      - name: Siapkan Gradle 9.3.1 & cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Siapkan keystore, .env & metadata versi otomatis
+        id: meta
+        shell: bash
+        env:
+          SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android > /dev/null 2>&1; then
+            rm -f debug.keystore
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          if [ -n "$SECRET_SUPABASE_URL" ] && [ -n "$SECRET_SUPABASE_ANON_KEY" ]; then
+            printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SECRET_SUPABASE_URL" "$SECRET_SUPABASE_ANON_KEY" > .env
+          elif [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
-          chmod +x gradlew
 
           VERSION_CODE=$((1 + ${{ github.run_number }}))
           VERSION_NAME="1.0.${{ github.run_number }}"
@@ -55,16 +84,37 @@ jobs:
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Build APK D'SAKU GURU
+        shell: bash
         env:
           APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
           APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           GITHUB_UPDATE_REPO: ${{ github.repository }}
-        run: ./gradlew assembleDebug
+        run: |
+          if [ -f gradle/wrapper/gradle-wrapper.jar ] && [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+          else
+            gradle assembleDebug --no-daemon --no-configuration-cache --stacktrace
+          fi
 
-      - name: Siapkan file APK rilis
+      - name: Siapkan file APK & catatan rilis
+        shell: bash
+        env:
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           mkdir -p release-out
-          cp app/build/outputs/apk/debug/app-debug.apk "release-out/${{ steps.meta.outputs.apk_name }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "release-out/${APK_NAME}"
+
+          NOTES="${INPUT_NOTES}"
+          if [ -z "$NOTES" ]; then
+            NOTES="${COMMIT_MSG:-Peningkatan fitur dan perbaikan stabilitas aplikasi.}"
+          fi
+
+          printf 'Pembaruan terbaru aplikasi **D'\''SAKU GURU** (%s).\n\n%s\n\n**Cara Memperbarui di HP Guru:**\n1. Unduh file `%s` di bawah ini (atau langsung dari tombol **Unduh Update** di dalam aplikasi).\n2. Ketuk file APK untuk memasang menimpa versi lama (**Perbarui / Update** — tidak perlu uninstall, data tetap aman).\n' \
+            "$TAG_NAME" "$NOTES" "$APK_NAME" > release-out/notes.md
 
       - name: Unggah APK sebagai Artifact
         uses: actions/upload-artifact@v4
@@ -73,18 +123,18 @@ jobs:
           path: release-out/${{ steps.meta.outputs.apk_name }}
 
       - name: Publikasikan GitHub Release (untuk Cek Pembaruan 1-Klik di Aplikasi)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag_name }}
-          name: "D'SAKU GURU ${{ steps.meta.outputs.tag_name }}"
-          make_latest: true
-          body: |
-            Pembaruan terbaru aplikasi **D'SAKU GURU** (${{ steps.meta.outputs.tag_name }}).
-
-            ${{ github.event.inputs.release_notes || github.event.head_commit.message || 'Peningkatan fitur dan perbaikan stabilitas aplikasi.' }}
-
-            **Cara Memperbarui di HP Guru:**
-            1. Unduh file `${{ steps.meta.outputs.apk_name }}` di bawah ini (atau langsung dari tombol **Unduh Update** di dalam aplikasi).
-            2. Ketuk file APK untuk memasang menimpa versi lama (**Perbarui / Update** — tidak perlu uninstall, data tetap aman).
-          files: |
-            release-out/${{ steps.meta.outputs.apk_name }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          if gh release view "$TAG_NAME" > /dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "release-out/${APK_NAME}" --clobber
+            gh release edit "$TAG_NAME" --notes-file release-out/notes.md --latest
+          else
+            gh release create "$TAG_NAME" "release-out/${APK_NAME}" \
+              --title "D'SAKU GURU ${TAG_NAME}" \
+              --notes-file release-out/notes.md \
+              --latest
+          fi
