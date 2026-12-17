@@ -20,6 +20,7 @@ import com.example.model.KelasJenjang
 import com.example.model.PerangkatDocument
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
+import com.example.model.UserAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -142,6 +143,12 @@ class PerangkatViewModel(
             initialValue = true
         )
 
+    private val _activeUser = MutableStateFlow<UserAccount?>(null)
+
+    fun setActiveUser(user: UserAccount?) {
+        _activeUser.value = user
+    }
+
     val teacherProfile: StateFlow<TeacherProfile> = profileStore.profileFlow
         .stateIn(
             scope = viewModelScope,
@@ -149,12 +156,28 @@ class PerangkatViewModel(
             initialValue = TeacherProfile()
         )
 
-    val allDocuments: StateFlow<List<PerangkatDocument>> = repository.documentsFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = emptyList()
-        )
+    // Scoped to the currently signed-in teacher so each account has its own archive
+    val allDocuments: StateFlow<List<PerangkatDocument>> = combine(
+        repository.documentsFlow,
+        _activeUser,
+        teacherProfile
+    ) { docs, user, profile ->
+        if (user == null) {
+            emptyList()
+        } else {
+            val userFullName = user.fullName.trim()
+            val profileName = profile.namaGuru.trim()
+            docs.filter { doc ->
+                val author = doc.namaGuru.trim()
+                author.equals(userFullName, ignoreCase = true) ||
+                    (profileName.isNotBlank() && author.equals(profileName, ignoreCase = true))
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = emptyList()
+    )
 
     val filteredDocuments: StateFlow<List<PerangkatDocument>> = combine(
         allDocuments,

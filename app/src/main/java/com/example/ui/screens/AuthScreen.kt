@@ -43,11 +43,13 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,8 +81,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.UserRole
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -92,6 +96,7 @@ import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.VioletDeep
 import com.example.ui.theme.VioletPrimary
+import com.example.util.SavedLoginAccount
 
 private enum class AuthTab(val label: String) {
     LOGIN("Masuk"),
@@ -104,12 +109,17 @@ fun AuthScreen(
     hasAdminAccount: Boolean,
     isCloudSyncing: Boolean,
     cloudSyncHint: String?,
+    savedAccounts: List<SavedLoginAccount>,
+    initialSavedEmail: String,
+    initialSavedPassword: String,
     bannerMessage: String?,
     bannerIsError: Boolean,
     onToggleTheme: () -> Unit,
     onOpenGuide: () -> Unit,
     onSyncCloudAccounts: () -> Unit,
-    onLogin: (String, String) -> Unit,
+    onLogin: (String, String, Boolean) -> Unit,
+    onQuickLoginSavedAccount: (String) -> Unit,
+    onForgetSavedAccount: (String) -> Unit,
     onRegisterTeacher: (String, String, String, String, String) -> Unit,
     onSetupInitialAdmin: (fullName: String, email: String, password: String, schoolName: String) -> Unit,
     onResetTeacherAccount: (String, String, String) -> Unit,
@@ -120,12 +130,20 @@ fun AuthScreen(
     var fullName by remember { mutableStateOf("") }
     var nip by remember { mutableStateOf("") }
     var schoolName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(initialSavedEmail) }
+    var password by remember { mutableStateOf(initialSavedPassword) }
+    var rememberCredentials by remember { mutableStateOf(true) }
     var passwordVisible by remember { mutableStateOf(false) }
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showSetupAdminDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialSavedEmail, initialSavedPassword) {
+        if (email.isBlank() && initialSavedEmail.isNotBlank()) {
+            email = initialSavedEmail
+            password = initialSavedPassword
+        }
+    }
 
     LaunchedEffect(activeTab) {
         onClearBanner()
@@ -310,6 +328,94 @@ fun AuthScreen(
 
             // Unified Teacher Login / Registration Card (No SD/SMP Split)
             SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+                if (activeTab == AuthTab.LOGIN && savedAccounts.isNotEmpty()) {
+                    Text(
+                        text = "Akun Tersimpan (Masuk 1-Klik)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        savedAccounts.forEach { saved ->
+                            Surface(
+                                onClick = {
+                                    if (!isCloudSyncing) {
+                                        onQuickLoginSavedAccount(saved.email)
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .testTag("saved_account_card_${saved.email}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (saved.role == UserRole.ADMIN) {
+                                                Icons.Rounded.AdminPanelSettings
+                                            } else {
+                                                Icons.Rounded.Person
+                                            },
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${saved.fullName} (${saved.role.label})",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = saved.email,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onForgetSavedAccount(saved.email)
+                                            if (email.equals(saved.email, ignoreCase = true)) {
+                                                email = ""
+                                                password = ""
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("forget_saved_account_${saved.email}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Hapus akun tersimpan",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
                 if (activeTab == AuthTab.REGISTER) {
                     OutlinedTextField(
                         value = fullName,
@@ -378,10 +484,27 @@ fun AuthScreen(
                 )
 
                 if (activeTab == AuthTab.LOGIN) {
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Checkbox(
+                                checked = rememberCredentials,
+                                onCheckedChange = { rememberCredentials = it },
+                                modifier = Modifier.testTag("auth_remember_me_checkbox")
+                            )
+                            Text(
+                                text = "Ingat login",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         TextButton(
                             onClick = { showResetDialog = true },
                             modifier = Modifier
@@ -391,12 +514,12 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Rounded.LockReset,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Lupa Sandi / Reset Akun?",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                text = "Lupa Sandi?",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }
                     }
@@ -409,7 +532,7 @@ fun AuthScreen(
                     icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
                     onClick = {
                         if (activeTab == AuthTab.LOGIN) {
-                            onLogin(email, password)
+                            onLogin(email, password, rememberCredentials)
                         } else {
                             onRegisterTeacher(fullName, email, password, nip, schoolName)
                         }

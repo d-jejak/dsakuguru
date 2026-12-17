@@ -89,6 +89,7 @@ import com.example.ui.screens.ProfileSupabaseScreen
 import com.example.ui.screens.SiswaScreen
 import com.example.ui.screens.WelcomeDashboardScreen
 import com.example.ui.theme.PerangkatSdTheme
+import com.example.util.SavedLoginVault
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
         val repository by lazy { PerangkatRepository(dao = db.perangkatDao()) }
         val suiteRepository by lazy { TeacherSuiteRepository(dao = db.teacherSuiteDao()) }
         val profileStore by lazy { TeacherProfileStore(appContext) }
+        val savedLoginVault by lazy { SavedLoginVault(appContext) }
         val aiService by lazy { PerangkatAiService() }
 
         setContent {
@@ -123,7 +125,8 @@ class MainActivity : ComponentActivity() {
                 factory = remember {
                     TeacherSuiteViewModel.Factory(
                         repository = suiteRepository,
-                        profileStore = profileStore
+                        profileStore = profileStore,
+                        savedLoginVault = savedLoginVault
                     )
                 }
             )
@@ -164,6 +167,7 @@ private fun PerangkatAppRoot(
 ) {
     val sessionState by suiteViewModel.sessionState.collectAsStateWithLifecycle()
     val hasAdminAccount by suiteViewModel.hasAdminAccount.collectAsStateWithLifecycle()
+    val savedAccounts by suiteViewModel.savedAccounts.collectAsStateWithLifecycle()
     val isAuthCloudSyncing by suiteViewModel.isCloudSyncing.collectAsStateWithLifecycle()
     val authCloudSyncHint by suiteViewModel.cloudSyncHint.collectAsStateWithLifecycle()
     val authBannerMessage by suiteViewModel.authBannerMessage.collectAsStateWithLifecycle()
@@ -173,6 +177,12 @@ private fun PerangkatAppRoot(
 
     var activeNotification by remember { mutableStateOf<AppNotificationEvent?>(null) }
     var showAuthGuide by remember { mutableStateOf(false) }
+
+    // Keep PerangkatViewModel strictly scoped to the currently logged-in account
+    LaunchedEffect(sessionState) {
+        val activeUser = (sessionState as? SessionState.SignedIn)?.user
+        viewModel.setActiveUser(activeUser)
+    }
 
     LaunchedEffect(snackbarMessage) {
         val msg = snackbarMessage
@@ -214,17 +224,25 @@ private fun PerangkatAppRoot(
                         )
                     }
                 } else {
+                    val latestCreds = remember(savedAccounts) {
+                        suiteViewModel.getMostRecentSavedCredentials()
+                    }
                     AuthScreen(
                         isDarkTheme = isDarkTheme,
                         hasAdminAccount = hasAdminAccount,
                         isCloudSyncing = isAuthCloudSyncing,
                         cloudSyncHint = authCloudSyncHint,
+                        savedAccounts = savedAccounts,
+                        initialSavedEmail = latestCreds?.first.orEmpty(),
+                        initialSavedPassword = latestCreds?.second.orEmpty(),
                         bannerMessage = authBannerMessage,
                         bannerIsError = authBannerIsError,
                         onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                         onOpenGuide = { showAuthGuide = true },
                         onSyncCloudAccounts = { suiteViewModel.syncAccountsFromCloud(silent = false) },
                         onLogin = suiteViewModel::login,
+                        onQuickLoginSavedAccount = suiteViewModel::loginWithSavedAccount,
+                        onForgetSavedAccount = suiteViewModel::forgetSavedAccount,
                         onRegisterTeacher = suiteViewModel::registerTeacher,
                         onSetupInitialAdmin = suiteViewModel::setupInitialAdmin,
                         onResetTeacherAccount = suiteViewModel::resetTeacherPasswordSelf,

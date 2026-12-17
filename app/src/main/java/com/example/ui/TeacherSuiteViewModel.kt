@@ -27,12 +27,15 @@ import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
 import com.example.model.UserRole
+import com.example.util.SavedLoginAccount
+import com.example.util.SavedLoginVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -60,11 +63,14 @@ enum class TeacherWorkspaceDestination {
 
 class TeacherSuiteViewModel(
     private val repository: TeacherSuiteRepository,
-    private val profileStore: TeacherProfileStore
+    private val profileStore: TeacherProfileStore,
+    private val savedLoginVault: SavedLoginVault
 ) : ViewModel() {
 
     private val _sessionState = MutableStateFlow<SessionState>(SessionState.Loading)
     val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
+
+    val savedAccounts: StateFlow<List<SavedLoginAccount>> = savedLoginVault.savedAccounts
 
     private val _authBannerMessage = MutableStateFlow<String?>(null)
     val authBannerMessage: StateFlow<String?> = _authBannerMessage.asStateFlow()
@@ -87,38 +93,83 @@ class TeacherSuiteViewModel(
     private val _cloudSyncHint = MutableStateFlow<String?>(null)
     val cloudSyncHint: StateFlow<String?> = _cloudSyncHint.asStateFlow()
 
+    private val activeUserIdFlow: StateFlow<String?> = _sessionState
+        .map { (it as? SessionState.SignedIn)?.user?.id }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val allUsers: StateFlow<List<UserAccount>> = repository.usersFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val hasAdminAccount: StateFlow<Boolean> = repository.hasAdminFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), false)
 
-    val classrooms: StateFlow<List<Classroom>> = repository.classroomsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    // Strictly isolated per logged-in user (Admin and each Teacher see only their own data)
+    val classrooms: StateFlow<List<Classroom>> = combine(
+        repository.classroomsFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val students: StateFlow<List<Student>> = repository.studentsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val students: StateFlow<List<Student>> = combine(
+        repository.studentsFlow,
+        classrooms
+    ) { list, myClasses ->
+        val myIds = myClasses.mapTo(HashSet()) { it.id }
+        list.filter { it.classroomId in myIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val schedules: StateFlow<List<TeachingSchedule>> = repository.schedulesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val schedules: StateFlow<List<TeachingSchedule>> = combine(
+        repository.schedulesFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val attendanceRecords: StateFlow<List<AttendanceRecord>> = repository.attendanceFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val attendanceRecords: StateFlow<List<AttendanceRecord>> = combine(
+        repository.attendanceFlow,
+        classrooms
+    ) { list, myClasses ->
+        val myIds = myClasses.mapTo(HashSet()) { it.id }
+        list.filter { it.classroomId in myIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val journals: StateFlow<List<TeachingJournal>> = repository.journalsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val journals: StateFlow<List<TeachingJournal>> = combine(
+        repository.journalsFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val formativeAssessments: StateFlow<List<FormativeAssessment>> = repository.formativeAssessmentsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val formativeAssessments: StateFlow<List<FormativeAssessment>> = combine(
+        repository.formativeAssessmentsFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val formativeEntries: StateFlow<List<FormativeEntry>> = repository.formativeEntriesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val formativeEntries: StateFlow<List<FormativeEntry>> = combine(
+        repository.formativeEntriesFlow,
+        formativeAssessments
+    ) { list, myAssessments ->
+        val myIds = myAssessments.mapTo(HashSet()) { it.id }
+        list.filter { it.assessmentId in myIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val summativeAssessments: StateFlow<List<SummativeAssessment>> = repository.summativeAssessmentsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val summativeAssessments: StateFlow<List<SummativeAssessment>> = combine(
+        repository.summativeAssessmentsFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val summativeEntries: StateFlow<List<SummativeEntry>> = repository.summativeEntriesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val summativeEntries: StateFlow<List<SummativeEntry>> = combine(
+        repository.summativeEntriesFlow,
+        summativeAssessments
+    ) { list, myAssessments ->
+        val myIds = myAssessments.mapTo(HashSet()) { it.id }
+        list.filter { it.assessmentId in myIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val pendingUsersCount: StateFlow<Int> = allUsers
         .combine(_sessionState) { users, _ -> users.count { it.status == AccountStatus.PENDING } }
@@ -210,7 +261,25 @@ class TeacherSuiteViewModel(
         _selectedClassroomId.value = classroomId
     }
 
-    // --- Authentication ---
+    // --- Authentication & Encrypted Saved Logins ---
+    fun getMostRecentSavedCredentials(): Pair<String, String>? = savedLoginVault.getMostRecentCredentials()
+
+    fun getSavedPasswordFor(email: String): String? = savedLoginVault.getDecryptedPassword(email)
+
+    fun forgetSavedAccount(email: String) {
+        savedLoginVault.removeAccount(email)
+    }
+
+    fun loginWithSavedAccount(email: String) {
+        val pass = savedLoginVault.getDecryptedPassword(email)
+        if (pass.isNullOrEmpty()) {
+            _authBannerIsError.value = true
+            _authBannerMessage.value = "Sandi tersimpan tidak ditemukan. Silakan masukkan ulang kata sandi."
+            return
+        }
+        login(email = email, password = pass, rememberCredentials = true)
+    }
+
     fun setupInitialAdmin(
         fullName: String,
         email: String,
@@ -220,8 +289,16 @@ class TeacherSuiteViewModel(
         viewModelScope.launch {
             when (val result = repository.setupInitialAdmin(fullName, email, password, schoolName)) {
                 is AuthResult.Success -> {
+                    savedLoginVault.saveAccount(
+                        email = result.user.email,
+                        password = password,
+                        fullName = result.user.fullName,
+                        role = result.user.role
+                    )
                     profileStore.saveLoggedInUserId(result.user.id)
                     syncProfileWithUser(result.user)
+                    _selectedClassroomId.value = null
+                    _workspaceDestination.value = TeacherWorkspaceDestination.HUB
                     _authBannerMessage.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
                     _statusMessage.value = result.message
@@ -248,8 +325,15 @@ class TeacherSuiteViewModel(
         viewModelScope.launch {
             when (val result = repository.registerTeacher(fullName, email, password, nip, schoolName)) {
                 is AuthResult.Success -> {
+                    savedLoginVault.saveAccount(
+                        email = result.user.email,
+                        password = password,
+                        fullName = result.user.fullName,
+                        role = result.user.role
+                    )
                     profileStore.saveLoggedInUserId(result.user.id)
                     syncProfileWithUser(result.user)
+                    _selectedClassroomId.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
                 }
                 is AuthResult.PendingApproval -> {
@@ -264,19 +348,31 @@ class TeacherSuiteViewModel(
         }
     }
 
-    fun login(email: String, password: String) {
+    fun login(email: String, password: String, rememberCredentials: Boolean = true) {
         viewModelScope.launch {
             _isCloudSyncing.value = true
             val result = repository.login(email, password)
             _isCloudSyncing.value = false
             when (result) {
                 is AuthResult.Success -> {
+                    if (rememberCredentials) {
+                        savedLoginVault.saveAccount(
+                            email = result.user.email,
+                            password = password,
+                            fullName = result.user.fullName,
+                            role = result.user.role
+                        )
+                    } else {
+                        savedLoginVault.removeAccount(result.user.email)
+                    }
                     profileStore.saveLoggedInUserId(result.user.id)
                     syncProfileWithUser(result.user)
+                    _selectedClassroomId.value = null
+                    _workspaceDestination.value = TeacherWorkspaceDestination.HUB
                     _authBannerMessage.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
                     _statusMessage.value = result.message
-                    // Immediately restore Classrooms, Students, Schedules, Attendance, Journals & Grades from Cloud Supabase
+                    // Immediately restore this user's data from Cloud Supabase
                     syncAllDataWithCloud(silent = true)
                 }
                 is AuthResult.PendingApproval -> {
@@ -299,6 +395,7 @@ class TeacherSuiteViewModel(
         viewModelScope.launch {
             val res = repository.resetTeacherPasswordSelf(email, schoolOrNip, newPassword)
             res.onSuccess { msg ->
+                savedLoginVault.updatePasswordIfSaved(email, newPassword)
                 _authBannerIsError.value = false
                 _authBannerMessage.value = msg
             }.onFailure { err ->
@@ -312,6 +409,9 @@ class TeacherSuiteViewModel(
         val current = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
         viewModelScope.launch {
             val res = repository.changeOwnPassword(current.id, currentPassword, newPassword)
+            res.onSuccess {
+                savedLoginVault.updatePasswordIfSaved(current.email, newPassword)
+            }
             _statusMessage.value = res.getOrElse { it.message ?: "Gagal memperbarui kata sandi." }
         }
     }
@@ -319,6 +419,7 @@ class TeacherSuiteViewModel(
     fun logout() {
         viewModelScope.launch {
             profileStore.saveLoggedInUserId(null)
+            _selectedClassroomId.value = null
             _workspaceDestination.value = TeacherWorkspaceDestination.HUB
             _authBannerMessage.value = null
             _sessionState.value = SessionState.SignedOut
@@ -417,6 +518,10 @@ class TeacherSuiteViewModel(
     }
 
     fun deleteClassroom(classroomId: String) {
+        if (classrooms.value.none { it.id == classroomId }) {
+            _statusMessage.value = "Akses ditolak: kelas bukan milik akun Anda."
+            return
+        }
         viewModelScope.launch {
             repository.deleteClassroom(classroomId)
             if (_selectedClassroomId.value == classroomId) {
@@ -459,6 +564,10 @@ class TeacherSuiteViewModel(
     }
 
     fun deleteStudent(studentId: String) {
+        if (students.value.none { it.id == studentId }) {
+            _statusMessage.value = "Akses ditolak: data siswa bukan milik akun Anda."
+            return
+        }
         viewModelScope.launch {
             repository.deleteStudent(studentId)
             _statusMessage.value = "Data siswa dihapus."
@@ -502,6 +611,10 @@ class TeacherSuiteViewModel(
     }
 
     fun deleteSchedule(scheduleId: String) {
+        if (schedules.value.none { it.id == scheduleId }) {
+            _statusMessage.value = "Akses ditolak: jadwal bukan milik akun Anda."
+            return
+        }
         viewModelScope.launch {
             repository.deleteSchedule(scheduleId)
             _statusMessage.value = "Jadwal mengajar dihapus."
@@ -615,6 +728,10 @@ class TeacherSuiteViewModel(
     }
 
     fun deleteJournal(journalId: String) {
+        if (journals.value.none { it.id == journalId }) {
+            _statusMessage.value = "Akses ditolak: jurnal bukan milik akun Anda."
+            return
+        }
         viewModelScope.launch {
             repository.deleteJournal(journalId)
             _statusMessage.value = "Jurnal mengajar dihapus."
@@ -656,6 +773,10 @@ class TeacherSuiteViewModel(
     }
 
     fun deleteFormativeAssessment(id: String) {
+        if (formativeAssessments.value.none { it.id == id }) {
+            _statusMessage.value = "Akses ditolak: asesmen bukan milik akun Anda."
+            return
+        }
         viewModelScope.launch {
             repository.deleteFormativeAssessment(id)
             _statusMessage.value = "Asesmen formatif dihapus."
@@ -722,6 +843,10 @@ class TeacherSuiteViewModel(
     }
 
     fun deleteSummativeAssessment(id: String) {
+        if (summativeAssessments.value.none { it.id == id }) {
+            _statusMessage.value = "Akses ditolak: asesmen bukan milik akun Anda."
+            return
+        }
         viewModelScope.launch {
             repository.deleteSummativeAssessment(id)
             _statusMessage.value = "Asesmen sumatif dihapus."
@@ -783,11 +908,12 @@ class TeacherSuiteViewModel(
 
     class Factory(
         private val repository: TeacherSuiteRepository,
-        private val profileStore: TeacherProfileStore
+        private val profileStore: TeacherProfileStore,
+        private val savedLoginVault: SavedLoginVault
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return TeacherSuiteViewModel(repository, profileStore) as T
+            return TeacherSuiteViewModel(repository, profileStore, savedLoginVault) as T
         }
     }
 }
