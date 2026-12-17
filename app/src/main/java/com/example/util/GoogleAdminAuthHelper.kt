@@ -9,7 +9,6 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
@@ -49,10 +48,18 @@ object GoogleAdminAuthHelper {
             onError("Tidak dapat membuka Google Sign-In dari konteks saat ini.")
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            onError("Konfigurasi Google Sign-In (default_web_client_id) belum tersedia.")
+        val clientIdResId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        val clientId = if (clientIdResId != 0) {
+            runCatching { context.getString(clientIdResId).trim() }.getOrDefault("")
+        } else {
+            ""
+        }
+        if (clientId.isEmpty()) {
+            onError("Konfigurasi Google Sign-In (google-services.json) belum tersedia pada build APK ini.")
             return
         }
 
