@@ -115,7 +115,7 @@ class PerangkatRepository(
         val api = supabaseApi ?: return@withContext SyncResult(
             pushedCount = 0,
             pulledCount = 0,
-            message = "SUPABASE_URL & SUPABASE_ANON_KEY belum diatur di panel Secrets AI Studio.",
+            message = "SUPABASE_URL & SUPABASE_ANON_KEY belum terpasang saat build APK (pastikan sudah diisi di GitHub Secrets lalu build ulang APK).",
             success = false
         )
 

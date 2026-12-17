@@ -647,7 +647,7 @@ fun ProfileSupabaseScreen(
                             bgColor = StatusWarningBg,
                             fgColor = StatusWarningFg,
                             icon = Icons.Rounded.CloudOff,
-                            text = "Tambahkan SUPABASE_URL dan SUPABASE_ANON_KEY di panel Secrets AI Studio untuk mengaktifkan sinkronisasi cloud."
+                            text = "Tambahkan SUPABASE_URL dan SUPABASE_ANON_KEY di Secrets AI Studio (preview) atau GitHub Secrets (APK GitHub) lalu build ulang untuk mengaktifkan sinkronisasi cloud."
                         )
                     }
                 }

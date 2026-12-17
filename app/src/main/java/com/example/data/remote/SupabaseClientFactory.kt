@@ -18,12 +18,16 @@ object SupabaseClientFactory {
     val rawUrl: String
         get() = BuildConfig.SUPABASE_URL
             .trim()
+            .removePrefix("SUPABASE_URL=")
+            .trim()
             .trim('"', '\'')
             .trimEnd('/')
             .removeSuffix("/rest/v1")
 
     val rawAnonKey: String
         get() = BuildConfig.SUPABASE_ANON_KEY
+            .trim()
+            .removePrefix("SUPABASE_ANON_KEY=")
             .trim()
             .trim('"', '\'')
             .removePrefix("Bearer ")
@@ -55,7 +59,7 @@ object SupabaseClientFactory {
     }
 
     fun maskedUrlDisplay(): String {
-        if (!isConfigured()) return "Belum dikonfigurasi di Secrets AI Studio"
+        if (!isConfigured()) return "Belum dikonfigurasi di Secrets AI Studio / GitHub Secrets"
         val parsed = rawUrl.toHttpUrlOrNull() ?: return "URL tidak valid"
         return "https://${parsed.host} • ${keyFormatLabel()}"
     }
