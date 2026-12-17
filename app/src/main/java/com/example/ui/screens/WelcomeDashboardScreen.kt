@@ -108,6 +108,7 @@ import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.TeacherWorkspaceDestination
 import com.example.ui.components.BulkImportStudentsDialog
 import com.example.ui.components.ComposeAnnouncementDialog
+import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.QuickAddClassroomDialog
 import com.example.ui.components.QuickAddStudentDialog
 import com.example.ui.components.QuickPrintAssessmentDialog
@@ -122,6 +123,7 @@ import com.example.ui.components.clayPressBounce
 import com.example.ui.components.claymorphicGlow
 import com.example.ui.components.neumorphicShadow
 import com.example.ui.theme.GoldAccent
+import com.example.util.ApkDownloadState
 import com.example.util.ImportedStudentRow
 import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.Dispatchers
@@ -200,10 +202,16 @@ fun WelcomeDashboardScreen(
     unreadAnnouncementsCount: Int = 0,
     allUsers: List<UserAccount> = emptyList(),
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
+    apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
     onRefreshNotifications: () -> Unit = {},
     onPickUserPhotoUri: (Uri) -> Unit = {},
+    onStartInAppUpdate: (AppReleaseInfo) -> Unit = {},
+    onInstallDownloadedApk: (String) -> Unit = {},
+    onOpenInstallPermissionSettings: () -> Unit = {},
+    onCancelApkDownload: () -> Unit = {},
+    onResetApkDownload: () -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     onQuickSaveClassroom: (String?, String, JenjangPendidikan, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
     onQuickSaveStudent: (String?, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
@@ -493,7 +501,7 @@ fun WelcomeDashboardScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "Ketuk untuk mengunduh APK terbaru — data guru tetap aman.",
+                                text = "Ketuk untuk perbarui langsung di dalam aplikasi — data guru tetap aman.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.92f),
                                 maxLines = 2
@@ -1220,60 +1228,22 @@ fun WelcomeDashboardScreen(
     }
 
     pendingReleaseDialog?.let { release ->
-        AlertDialog(
-            onDismissRequest = { pendingReleaseDialog = null },
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.SystemUpdate,
-                    contentDescription = null,
-                    tint = MenuPresensiStart
-                )
+        InAppUpdateDialog(
+            appUpdateState = AppUpdateState.UpdateAvailable(release),
+            apkDownloadState = apkDownloadState,
+            allowRepoConfig = false,
+            onDismiss = {
+                pendingReleaseDialog = null
+                onResetApkDownload()
             },
-            title = {
-                Text(
-                    text = "Pembaruan D'SAKU GURU ${release.tagName}",
-                    fontWeight = FontWeight.ExtraBold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val sizeText = release.formattedSizeMb?.let { " • $it" }.orEmpty()
-                    Text(
-                        text = "Versi terpasang: v${BuildConfig.VERSION_NAME} → Terbaru: ${release.tagName}$sizeText",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MenuPresensiStart
-                    )
-                    Text(
-                        text = release.releaseNotes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Catatan: Tidak perlu menghapus aplikasi lama. Cukup ketuk file APK yang diunduh lalu pilih Perbarui agar seluruh data lokal tetap aman.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        pendingReleaseDialog = null
-                        onOpenUpdateUrl(release.primaryDownloadUrl)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MenuPresensiStart,
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("dashboard_download_update_confirm")
-                ) {
-                    Text("Unduh APK Terbaru", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingReleaseDialog = null }) {
-                    Text("Nanti Saja")
-                }
+            onStartDirectUpdate = onStartInAppUpdate,
+            onInstallDownloadedApk = onInstallDownloadedApk,
+            onOpenInstallPermissionSettings = onOpenInstallPermissionSettings,
+            onCancelDownload = onCancelApkDownload,
+            onOpenBrowserUrl = { url ->
+                pendingReleaseDialog = null
+                onResetApkDownload()
+                onOpenUpdateUrl(url)
             }
         )
     }

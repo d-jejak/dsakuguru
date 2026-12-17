@@ -298,6 +298,7 @@ private fun SignedInAppShell(
     val autoSyncEnabled by viewModel.autoSyncEnabled.collectAsStateWithLifecycle()
     val lastSyncedAt by viewModel.lastSyncedAt.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+    val apkDownloadState by viewModel.apkDownloadState.collectAsStateWithLifecycle()
     val githubUpdateRepo by viewModel.githubUpdateRepo.collectAsStateWithLifecycle()
 
     val workspaceDest by suiteViewModel.workspaceDestination.collectAsStateWithLifecycle()
@@ -352,10 +353,11 @@ private fun SignedInAppShell(
         viewModel.syncSupabase(silent = true)
     }
 
-    // Auto-sync whenever the teacher returns to the app
-    DisposableEffect(lifecycleOwner, autoSyncEnabled) {
+    // Auto-sync whenever the teacher returns to the app, and resume in-app APK install if permission was just granted
+    DisposableEffect(lifecycleOwner, autoSyncEnabled, currentContext) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.resumeInstallIfPermitted(currentContext)
                 viewModel.triggerAutoSyncIfEnabled()
                 if (autoSyncEnabled) {
                     suiteViewModel.syncAllDataWithCloud(silent = true)
@@ -675,10 +677,16 @@ private fun SignedInAppShell(
                                     unreadAnnouncementsCount = unreadAnnouncementsCount,
                                     allUsers = allUsers,
                                     appUpdateState = appUpdateState,
+                                    apkDownloadState = apkDownloadState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { syncEverything(false) },
                                     onRefreshNotifications = { suiteViewModel.syncAllDataWithCloud(silent = true) },
                                     onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
+                                    onStartInAppUpdate = { release -> viewModel.startInAppApkUpdate(currentContext, release) },
+                                    onInstallDownloadedApk = { path -> viewModel.launchDownloadedApkInstall(currentContext, path) },
+                                    onOpenInstallPermissionSettings = { viewModel.openInstallPermissionSettings(currentContext) },
+                                    onCancelApkDownload = viewModel::cancelApkDownload,
+                                    onResetApkDownload = viewModel::resetApkDownloadState,
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onQuickSaveClassroom = suiteViewModel::saveClassroom,
                                     onQuickSaveStudent = suiteViewModel::saveStudent,
@@ -746,6 +754,7 @@ private fun SignedInAppShell(
                                     totalLocalDocs = allDocuments.size,
                                     syncedDocsCount = allDocuments.count { it.syncedToSupabase },
                                     appUpdateState = appUpdateState,
+                                    apkDownloadState = apkDownloadState,
                                     githubUpdateRepo = githubUpdateRepo,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
@@ -760,6 +769,11 @@ private fun SignedInAppShell(
                                     },
                                     onSaveGithubRepo = viewModel::saveGithubUpdateRepo,
                                     onCheckForUpdate = { viewModel.checkForAppUpdate(silent = false) },
+                                    onStartInAppUpdate = { release -> viewModel.startInAppApkUpdate(currentContext, release) },
+                                    onInstallDownloadedApk = { path -> viewModel.launchDownloadedApkInstall(currentContext, path) },
+                                    onOpenInstallPermissionSettings = { viewModel.openInstallPermissionSettings(currentContext) },
+                                    onCancelApkDownload = viewModel::cancelApkDownload,
+                                    onResetApkDownload = viewModel::resetApkDownloadState,
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onChangeOwnPassword = suiteViewModel::changeOwnPassword,
                                     onLogout = suiteViewModel::logout,

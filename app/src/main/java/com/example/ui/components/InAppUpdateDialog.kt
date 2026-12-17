@@ -1,0 +1,597 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
+import com.example.data.remote.AppReleaseInfo
+import com.example.data.remote.AppUpdateState
+import com.example.ui.theme.MenuPresensiStart
+import com.example.ui.theme.StatusErrorBg
+import com.example.ui.theme.StatusErrorFg
+import com.example.ui.theme.StatusSuccessBg
+import com.example.ui.theme.StatusSuccessFg
+import com.example.ui.theme.StatusWarningBg
+import com.example.ui.theme.StatusWarningFg
+import com.example.util.ApkDownloadState
+import com.example.util.InAppApkUpdater
+
+@Composable
+fun InAppUpdateDialog(
+    appUpdateState: AppUpdateState,
+    apkDownloadState: ApkDownloadState,
+    githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
+    allowRepoConfig: Boolean = true,
+    onDismiss: () -> Unit,
+    onRecheck: () -> Unit = {},
+    onSaveRepo: (String) -> Unit = {},
+    onStartDirectUpdate: (AppReleaseInfo) -> Unit,
+    onInstallDownloadedApk: (String) -> Unit,
+    onOpenInstallPermissionSettings: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onOpenBrowserUrl: (String) -> Unit
+) {
+    var repoInput by remember(githubUpdateRepo) { mutableStateOf(githubUpdateRepo) }
+    val isDownloadingOrVerifying =
+        apkDownloadState is ApkDownloadState.Downloading || apkDownloadState is ApkDownloadState.Verifying
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!isDownloadingOrVerifying) onDismiss()
+        },
+        icon = {
+            Icon(
+                imageVector = when (apkDownloadState) {
+                    is ApkDownloadState.PermissionRequired -> Icons.Rounded.Security
+                    is ApkDownloadState.SignatureConflict,
+                    is ApkDownloadState.VersionConflict -> Icons.Rounded.WarningAmber
+                    is ApkDownloadState.ReadyToInstall -> Icons.Rounded.InstallMobile
+                    is ApkDownloadState.Error -> Icons.Rounded.ErrorOutline
+                    else -> Icons.Rounded.SystemUpdate
+                },
+                contentDescription = null,
+                tint = when (apkDownloadState) {
+                    is ApkDownloadState.SignatureConflict,
+                    is ApkDownloadState.VersionConflict,
+                    is ApkDownloadState.PermissionRequired -> StatusWarningFg
+                    is ApkDownloadState.Error -> StatusErrorFg
+                    else -> MenuPresensiStart
+                }
+            )
+        },
+        title = {
+            val titleText = when {
+                apkDownloadState is ApkDownloadState.Downloading -> "Mengunduh ${apkDownloadState.tagName}"
+                apkDownloadState is ApkDownloadState.Verifying -> "Memverifikasi Paket APK"
+                apkDownloadState is ApkDownloadState.PermissionRequired -> "Izin Pemasangan Diperlukan"
+                apkDownloadState is ApkDownloadState.ReadyToInstall -> "Siap Dipasang (${apkDownloadState.tagName})"
+                apkDownloadState is ApkDownloadState.SignatureConflict -> "Deteksi Perbedaan Kunci APK"
+                apkDownloadState is ApkDownloadState.VersionConflict -> "Versi Terpasang Lebih Baru"
+                appUpdateState is AppUpdateState.UpdateAvailable -> "Pembaruan ${appUpdateState.release.tagName}"
+                else -> "Pembaruan Aplikasi"
+            }
+            Text(text = titleText, fontWeight = FontWeight.ExtraBold)
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // Active in-app download / verification / install state takes priority
+                when (apkDownloadState) {
+                    is ApkDownloadState.Downloading -> {
+                        val percent = apkDownloadState.progressPercent
+                        val downloadedText = InAppApkUpdater.formatBytesMb(apkDownloadState.downloadedBytes)
+                        val totalText = if (apkDownloadState.totalBytes > 0L) {
+                            " / ${InAppApkUpdater.formatBytesMb(apkDownloadState.totalBytes)}"
+                        } else {
+                            ""
+                        }
+
+                        UpdateStatusPill(
+                            bgColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            fgColor = MaterialTheme.colorScheme.primary,
+                            icon = Icons.Rounded.Download,
+                            text = "Mengunduh langsung di dalam aplikasi... Jangan tutup aplikasi sampai selesai."
+                        )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        if (percent != null) {
+                            LinearProgressIndicator(
+                                progress = { (percent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                color = MenuPresensiStart,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                color = MenuPresensiStart,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "$downloadedText$totalText",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = percent?.let { "$it%" } ?: "Mengunduh...",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MenuPresensiStart
+                            )
+                        }
+                    }
+
+                    is ApkDownloadState.Verifying -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.5.dp,
+                                color = MenuPresensiStart
+                            )
+                            Text(
+                                text = "Memeriksa keutuhan berkas & kecocokan tanda tangan digital...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    is ApkDownloadState.PermissionRequired -> {
+                        UpdateStatusPill(
+                            bgColor = StatusWarningBg,
+                            fgColor = StatusWarningFg,
+                            icon = Icons.Rounded.Security,
+                            text = "Berkas ${apkDownloadState.tagName} sudah selesai diunduh & cocok! Aktifkan izin \"Izinkan dari sumber ini\" satu kali untuk D'SAKU GURU agar pemasangan bisa berjalan langsung."
+                        )
+                        Text(
+                            text = "Setelah mengaktifkan tombol izin di Pengaturan HP lalu menekan Kembali, pemasangan pembaruan akan terbuka otomatis.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    is ApkDownloadState.ReadyToInstall -> {
+                        UpdateStatusPill(
+                            bgColor = StatusSuccessBg,
+                            fgColor = StatusSuccessFg,
+                            icon = Icons.Rounded.VerifiedUser,
+                            text = "Berkas ${apkDownloadState.tagName} terverifikasi dan cocok dengan versi terpasang! Ketuk Pasang Sekarang lalu pilih Perbarui — data lokal tetap aman."
+                        )
+                    }
+
+                    is ApkDownloadState.SignatureConflict -> {
+                        UpdateStatusPill(
+                            bgColor = StatusWarningBg,
+                            fgColor = StatusWarningFg,
+                            icon = Icons.Rounded.WarningAmber,
+                            text = "Tanda tangan digital aplikasi yang saat ini terpasang di HP (${apkDownloadState.installedShaShort}...) berbeda dengan rilis GitHub (${apkDownloadState.incomingShaShort}...)."
+                        )
+                        Text(
+                            text = "Inilah penyebab Android memunculkan pesan \"paket bertentangan\". Karena kunci lama berbeda, lakukan langkah berikut 1 kali saja:\n1. Pastikan data sudah tersinkron ke Cloud (Supabase).\n2. Hapus aplikasi versi lama di HP.\n3. Pasang APK terbaru dari GitHub Releases.\n\nSetelah itu, untuk semua update berikutnya cukup klik Perbarui Sekarang langsung di dalam aplikasi tanpa perlu uninstall lagi!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    is ApkDownloadState.VersionConflict -> {
+                        UpdateStatusPill(
+                            bgColor = StatusWarningBg,
+                            fgColor = StatusWarningFg,
+                            icon = Icons.Rounded.WarningAmber,
+                            text = "Versi di HP (Build ${apkDownloadState.installedVersionCode}) lebih baru atau setara dengan rilis ${apkDownloadState.tagName} (Build ${apkDownloadState.incomingVersionCode}). Android tidak mengizinkan turun versi."
+                        )
+                    }
+
+                    is ApkDownloadState.Error -> {
+                        UpdateStatusPill(
+                            bgColor = StatusErrorBg,
+                            fgColor = StatusErrorFg,
+                            icon = Icons.Rounded.ErrorOutline,
+                            text = apkDownloadState.message
+                        )
+                    }
+
+                    ApkDownloadState.Idle -> {
+                        when (appUpdateState) {
+                            AppUpdateState.Checking -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.5.dp,
+                                        color = MenuPresensiStart
+                                    )
+                                    Text(
+                                        text = "Memeriksa rilis terbaru...",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+
+                            is AppUpdateState.UpdateAvailable -> {
+                                val rel = appUpdateState.release
+                                val sizePart = rel.formattedSizeMb?.let { " • $it" }.orEmpty()
+                                UpdateStatusPill(
+                                    bgColor = StatusSuccessBg,
+                                    fgColor = StatusSuccessFg,
+                                    icon = Icons.Rounded.SystemUpdate,
+                                    text = "Versi terbaru ${rel.tagName}$sizePart siap dipasang langsung di dalam aplikasi."
+                                )
+                                if (rel.releaseNotes.isNotBlank()) {
+                                    Text(
+                                        text = rel.releaseNotes.take(420),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Text(
+                                    text = "Aplikasi akan mengunduh berkas secara aman dan langsung membuka layar Perbarui tanpa menghapus data guru.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            is AppUpdateState.UpToDate -> {
+                                UpdateStatusPill(
+                                    bgColor = StatusSuccessBg,
+                                    fgColor = StatusSuccessFg,
+                                    icon = Icons.Rounded.CheckCircle,
+                                    text = "Aplikasi sudah menggunakan versi terbaru (v${appUpdateState.currentVersion})."
+                                )
+                            }
+
+                            is AppUpdateState.Error -> {
+                                UpdateStatusPill(
+                                    bgColor = StatusWarningBg,
+                                    fgColor = StatusWarningFg,
+                                    icon = Icons.Rounded.ErrorOutline,
+                                    text = appUpdateState.message
+                                )
+                            }
+
+                            AppUpdateState.NotConfigured -> {
+                                UpdateStatusPill(
+                                    bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    fgColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    icon = Icons.Rounded.SystemUpdate,
+                                    text = "Masukkan repositori GitHub (contoh: user/dsaku-guru) untuk mengecek dan memasang pembaruan langsung."
+                                )
+                                if (allowRepoConfig) {
+                                    OutlinedTextField(
+                                        value = repoInput,
+                                        onValueChange = { repoInput = it },
+                                        label = { Text("Repositori GitHub") },
+                                        placeholder = { Text("owner/repo") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("profile_github_repo_input")
+                                    )
+                                }
+                            }
+
+                            AppUpdateState.Idle -> {
+                                Text(
+                                    text = "Tekan Cek Ulang untuk memeriksa versi terbaru aplikasi.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when (apkDownloadState) {
+                is ApkDownloadState.Downloading -> {
+                    OutlinedButton(
+                        onClick = onCancelDownload,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("update_cancel_download_button")
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Batalkan", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                is ApkDownloadState.Verifying -> {
+                    // Wait for verification to complete
+                }
+
+                is ApkDownloadState.PermissionRequired -> {
+                    Button(
+                        onClick = onOpenInstallPermissionSettings,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MenuPresensiStart,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("update_open_install_permission_button")
+                    ) {
+                        Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Aktifkan Izin", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                is ApkDownloadState.ReadyToInstall -> {
+                    Button(
+                        onClick = { onInstallDownloadedApk(apkDownloadState.apkPath) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MenuPresensiStart,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("update_install_now_button")
+                    ) {
+                        Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Pasang Sekarang", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                is ApkDownloadState.SignatureConflict -> {
+                    val releaseUrl = (appUpdateState as? AppUpdateState.UpdateAvailable)?.release?.releasePageUrl
+                    if (releaseUrl != null) {
+                        Button(
+                            onClick = { onOpenBrowserUrl(releaseUrl) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MenuPresensiStart,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("update_open_browser_after_conflict_button")
+                        ) {
+                            Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Buka Rilis GitHub", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = onDismiss,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Mengerti", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                is ApkDownloadState.VersionConflict -> {
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Mengerti", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                is ApkDownloadState.Error -> {
+                    val rel = (appUpdateState as? AppUpdateState.UpdateAvailable)?.release
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (apkDownloadState.fallbackUrl != null) {
+                            OutlinedButton(
+                                onClick = { onOpenBrowserUrl(apkDownloadState.fallbackUrl) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("update_browser_fallback_button")
+                            ) {
+                                Text("Browser")
+                            }
+                        }
+                        if (rel != null && rel.apkDownloadUrl != null) {
+                            Button(
+                                onClick = { onStartDirectUpdate(rel) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MenuPresensiStart,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("update_retry_download_button")
+                            ) {
+                                Text("Coba Lagi", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                ApkDownloadState.Idle -> {
+                    when (appUpdateState) {
+                        is AppUpdateState.UpdateAvailable -> {
+                            val rel = appUpdateState.release
+                            if (!rel.apkDownloadUrl.isNullOrBlank()) {
+                                Button(
+                                    onClick = { onStartDirectUpdate(rel) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MenuPresensiStart,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("update_start_direct_download_button")
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Perbarui Sekarang", fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                Button(
+                                    onClick = { onOpenBrowserUrl(rel.primaryDownloadUrl) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MenuPresensiStart,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("profile_download_update_apk_button")
+                                ) {
+                                    Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Buka Rilis", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        AppUpdateState.NotConfigured -> {
+                            Button(
+                                onClick = { onSaveRepo(repoInput) },
+                                enabled = repoInput.isNotBlank(),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Simpan & Cek", fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        else -> {
+                            Button(
+                                onClick = onRecheck,
+                                enabled = appUpdateState !is AppUpdateState.Checking,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Cek Ulang", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (!isDownloadingOrVerifying) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val rel = (appUpdateState as? AppUpdateState.UpdateAvailable)?.release
+                    if (apkDownloadState is ApkDownloadState.Idle && rel != null && !rel.apkDownloadUrl.isNullOrBlank()) {
+                        TextButton(
+                            onClick = { onOpenBrowserUrl(rel.primaryDownloadUrl) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("update_open_browser_secondary")
+                        ) {
+                            Text("Browser")
+                        }
+                    }
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(if (apkDownloadState is ApkDownloadState.Idle) "Tutup" else "Nanti")
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun UpdateStatusPill(
+    bgColor: Color,
+    fgColor: Color,
+    icon: ImageVector,
+    text: String
+) {
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fgColor,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = fgColor
+            )
+        }
+    }
+}

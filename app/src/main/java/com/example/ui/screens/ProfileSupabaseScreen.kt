@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateState
 import com.example.data.remote.SupabaseClientFactory
 import com.example.model.JenjangPendidikan
@@ -85,6 +86,7 @@ import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
 import com.example.model.UserRole
+import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
@@ -97,6 +99,7 @@ import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
+import com.example.util.ApkDownloadState
 import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -119,6 +122,7 @@ fun ProfileSupabaseScreen(
     totalLocalDocs: Int,
     syncedDocsCount: Int,
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
+    apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
     onToggleTheme: () -> Unit,
     onPickUserPhotoUri: (Uri) -> Unit,
@@ -129,6 +133,11 @@ fun ProfileSupabaseScreen(
     onOpenGuide: () -> Unit,
     onSaveGithubRepo: (String) -> Unit = {},
     onCheckForUpdate: () -> Unit = {},
+    onStartInAppUpdate: (AppReleaseInfo) -> Unit = {},
+    onInstallDownloadedApk: (String) -> Unit = {},
+    onOpenInstallPermissionSettings: () -> Unit = {},
+    onCancelApkDownload: () -> Unit = {},
+    onResetApkDownload: () -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     onChangeOwnPassword: (currentPassword: String, newPassword: String) -> Unit,
     onLogout: () -> Unit,
@@ -400,16 +409,26 @@ fun ProfileSupabaseScreen(
         }
     }
 
-    // Dialog 1: Popup Info Pembaruan Versi Aplikasi (auto-opens on "Cek Pembaruan")
+    // Dialog 1: Popup Pembaruan Langsung di Dalam Aplikasi (auto-opens on "Cek Pembaruan")
     if (showUpdateDialog) {
-        AppUpdateInfoDialog(
+        InAppUpdateDialog(
             appUpdateState = appUpdateState,
+            apkDownloadState = apkDownloadState,
             githubUpdateRepo = githubUpdateRepo,
-            onDismiss = { showUpdateDialog = false },
+            allowRepoConfig = true,
+            onDismiss = {
+                showUpdateDialog = false
+                onResetApkDownload()
+            },
             onRecheck = onCheckForUpdate,
             onSaveRepo = onSaveGithubRepo,
-            onDownloadUpdate = { url ->
+            onStartDirectUpdate = onStartInAppUpdate,
+            onInstallDownloadedApk = onInstallDownloadedApk,
+            onOpenInstallPermissionSettings = onOpenInstallPermissionSettings,
+            onCancelDownload = onCancelApkDownload,
+            onOpenBrowserUrl = { url ->
                 showUpdateDialog = false
+                onResetApkDownload()
                 onOpenUpdateUrl(url)
             }
         )
@@ -552,168 +571,7 @@ private fun ProfileMenuRow(
     }
 }
 
-@Composable
-private fun AppUpdateInfoDialog(
-    appUpdateState: AppUpdateState,
-    githubUpdateRepo: String,
-    onDismiss: () -> Unit,
-    onRecheck: () -> Unit,
-    onSaveRepo: (String) -> Unit,
-    onDownloadUpdate: (String) -> Unit
-) {
-    var repoInput by remember(githubUpdateRepo) { mutableStateOf(githubUpdateRepo) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Rounded.SystemUpdate,
-                contentDescription = null,
-                tint = MenuPresensiStart
-            )
-        },
-        title = {
-            Text(
-                text = "Info Pembaruan Aplikasi",
-                fontWeight = FontWeight.ExtraBold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Versi terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                when (appUpdateState) {
-                    AppUpdateState.Checking -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.5.dp,
-                                color = MenuPresensiStart
-                            )
-                            Text(
-                                text = "Memeriksa rilis terbaru...",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-
-                    is AppUpdateState.UpdateAvailable -> {
-                        val rel = appUpdateState.release
-                        val sizePart = rel.formattedSizeMb?.let { " • $it" }.orEmpty()
-                        SoftStatusBanner(
-                            bgColor = StatusSuccessBg,
-                            fgColor = StatusSuccessFg,
-                            icon = Icons.Rounded.SystemUpdate,
-                            text = "Versi terbaru ${rel.tagName}$sizePart siap diunduh."
-                        )
-                        if (rel.releaseNotes.isNotBlank()) {
-                            Text(
-                                text = rel.releaseNotes.take(260),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    is AppUpdateState.UpToDate -> {
-                        SoftStatusBanner(
-                            bgColor = StatusSuccessBg,
-                            fgColor = StatusSuccessFg,
-                            icon = Icons.Rounded.CheckCircle,
-                            text = "Aplikasi sudah menggunakan versi terbaru (v${appUpdateState.currentVersion})."
-                        )
-                    }
-
-                    is AppUpdateState.Error -> {
-                        SoftStatusBanner(
-                            bgColor = StatusWarningBg,
-                            fgColor = StatusWarningFg,
-                            icon = Icons.Rounded.ErrorOutline,
-                            text = appUpdateState.message
-                        )
-                    }
-
-                    AppUpdateState.NotConfigured -> {
-                        SoftStatusBanner(
-                            bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            fgColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            icon = Icons.Rounded.SystemUpdate,
-                            text = "Masukkan repositori GitHub (contoh: user/dsaku-guru) untuk mengecek versi terbaru."
-                        )
-                        OutlinedTextField(
-                            value = repoInput,
-                            onValueChange = { repoInput = it },
-                            label = { Text("Repositori GitHub") },
-                            placeholder = { Text("owner/repo") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("profile_github_repo_input")
-                        )
-                    }
-
-                    AppUpdateState.Idle -> {
-                        Text(
-                            text = "Tekan Cek Ulang untuk memeriksa versi terbaru aplikasi.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            when (appUpdateState) {
-                is AppUpdateState.UpdateAvailable -> {
-                    Button(
-                        onClick = { onDownloadUpdate(appUpdateState.release.primaryDownloadUrl) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MenuPresensiStart,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.testTag("profile_download_update_apk_button")
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Unduh ${appUpdateState.release.tagName}", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                AppUpdateState.NotConfigured -> {
-                    Button(
-                        onClick = { onSaveRepo(repoInput) },
-                        enabled = repoInput.isNotBlank()
-                    ) {
-                        Text("Simpan & Cek")
-                    }
-                }
-
-                else -> {
-                    Button(
-                        onClick = onRecheck,
-                        enabled = appUpdateState !is AppUpdateState.Checking
-                    ) {
-                        Text("Cek Ulang")
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Tutup")
-            }
-        }
-    )
-}
 
 @Composable
 private fun EditTeacherIdentityDialog(

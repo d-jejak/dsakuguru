@@ -143,6 +143,7 @@ jobs:
         env:
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          KEYSTORE_PERMANENT: ${{ steps.meta.outputs.keystore_permanent }}
           INPUT_NOTES: ${{ github.event.inputs.release_notes }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
@@ -154,8 +155,13 @@ jobs:
             NOTES="${COMMIT_MSG:-Peningkatan fitur dan perbaikan stabilitas aplikasi.}"
           fi
 
-          printf 'Pembaruan terbaru aplikasi **D'\''SAKU GURU** (%s).\n\n%s\n\n**Cara Memperbarui di HP Guru:**\n1. Unduh file `%s` di bawah ini (atau langsung dari tombol **Unduh Update** di dalam aplikasi).\n2. Ketuk file APK untuk memasang menimpa versi lama (**Perbarui / Update** — tidak perlu uninstall, data tetap aman).\n' \
-            "$TAG_NAME" "$NOTES" "$APK_NAME" > release-out/notes.md
+          SIGN_NOTE="Ditandatangani dengan kunci permanen — bisa langsung **Perbarui / Update** di dalam aplikasi tanpa uninstall dan data lokal tetap aman."
+          if [ "$KEYSTORE_PERMANENT" != "true" ]; then
+            SIGN_NOTE="PERINGATAN ADMIN: Build ini menggunakan kunci sementara karena file debug.keystore.base64 atau secret DEBUG_KEYSTORE_BASE64 tidak ditemukan. Pastikan debug.keystore.base64 ikut terunggah agar update berikutnya tidak bentrok."
+          fi
+
+          printf 'Pembaruan terbaru aplikasi **D'\''SAKU GURU** (%s).\n\n%s\n\n%s\n\n**Cara Memperbarui di HP Guru:**\n1. Buka aplikasi D'\''SAKU GURU lalu ketuk banner **Pembaruan Tersedia** (atau menu **Profil → Cek Pembaruan**).\n2. Ketuk **Perbarui Sekarang** — aplikasi akan mengunduh dan membuka pemasangan otomatis menimpa versi lama tanpa kehilangan data.\n' \
+            "$TAG_NAME" "$NOTES" "$SIGN_NOTE" > release-out/notes.md
 
       - name: Unggah APK sebagai Artifact
         uses: actions/upload-artifact@v4

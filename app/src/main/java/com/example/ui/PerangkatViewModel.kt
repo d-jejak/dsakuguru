@@ -10,6 +10,7 @@ import com.example.BuildConfig
 import com.example.ai.PerangkatAiService
 import com.example.data.PerangkatRepository
 import com.example.data.local.TeacherProfileStore
+import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateChecker
 import com.example.data.remote.AppUpdateState
 import com.example.model.AppThemeMode
@@ -23,6 +24,8 @@ import com.example.model.PerangkatDocument
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
+import com.example.util.ApkDownloadState
+import com.example.util.InAppApkUpdater
 import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -130,6 +133,11 @@ class PerangkatViewModel(
 
     private val _appUpdateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val appUpdateState: StateFlow<AppUpdateState> = _appUpdateState.asStateFlow()
+
+    private val _apkDownloadState = MutableStateFlow<ApkDownloadState>(ApkDownloadState.Idle)
+    val apkDownloadState: StateFlow<ApkDownloadState> = _apkDownloadState.asStateFlow()
+
+    private var apkDownloadJob: Job? = null
 
     val githubUpdateRepo: StateFlow<String> = profileStore.githubUpdateRepoFlow
         .stateIn(
@@ -670,6 +678,80 @@ class PerangkatViewModel(
                     else -> Unit
                 }
             }
+        }
+    }
+
+    fun startInAppApkUpdate(context: Context, release: AppReleaseInfo) {
+        if (_apkDownloadState.value is ApkDownloadState.Downloading ||
+            _apkDownloadState.value is ApkDownloadState.Verifying
+        ) {
+            return
+        }
+        val appContext = context.applicationContext
+        apkDownloadJob?.cancel()
+        apkDownloadJob = viewModelScope.launch {
+            try {
+                val finalState = InAppApkUpdater.downloadAndVerifyRelease(
+                    context = appContext,
+                    release = release,
+                    onState = { state -> _apkDownloadState.value = state }
+                )
+                if (finalState is ApkDownloadState.ReadyToInstall) {
+                    launchDownloadedApkInstall(context, finalState.apkPath)
+                }
+            } catch (_: CancellationException) {
+                _apkDownloadState.value = ApkDownloadState.Idle
+            }
+        }
+    }
+
+    fun launchDownloadedApkInstall(context: Context, apkPath: String) {
+        if (!InAppApkUpdater.canInstallPackages(context)) {
+            val tag = when (val current = _apkDownloadState.value) {
+                is ApkDownloadState.ReadyToInstall -> current.tagName
+                is ApkDownloadState.PermissionRequired -> current.tagName
+                else -> "Terbaru"
+            }
+            _apkDownloadState.value = ApkDownloadState.PermissionRequired(tag, apkPath)
+            showMessage("Aktifkan izin pemasangan aplikasi terlebih dahulu agar pembaruan dapat dipasang.")
+            return
+        }
+        InAppApkUpdater.launchApkInstaller(context, apkPath).onFailure { err ->
+            showMessage(err.message ?: "Gagal membuka layar pemasangan pembaruan Android.")
+        }
+    }
+
+    fun openInstallPermissionSettings(context: Context) {
+        val opened = InAppApkUpdater.openInstallPermissionSettings(context)
+        if (!opened) {
+            showMessage("Buka Pengaturan HP → Aplikasi → D'Saku Guru → Pasang aplikasi yang tidak dikenal.")
+        }
+    }
+
+    fun resumeInstallIfPermitted(context: Context) {
+        val current = _apkDownloadState.value
+        if (current is ApkDownloadState.PermissionRequired && InAppApkUpdater.canInstallPackages(context)) {
+            _apkDownloadState.value = ApkDownloadState.ReadyToInstall(
+                tagName = current.tagName,
+                apkPath = current.apkPath,
+                incomingVersionCode = null
+            )
+            launchDownloadedApkInstall(context, current.apkPath)
+        }
+    }
+
+    fun cancelApkDownload() {
+        apkDownloadJob?.cancel()
+        apkDownloadJob = null
+        _apkDownloadState.value = ApkDownloadState.Idle
+        showMessage("Pengunduhan pembaruan dibatalkan.")
+    }
+
+    fun resetApkDownloadState() {
+        if (_apkDownloadState.value !is ApkDownloadState.Downloading &&
+            _apkDownloadState.value !is ApkDownloadState.Verifying
+        ) {
+            _apkDownloadState.value = ApkDownloadState.Idle
         }
     }
 
