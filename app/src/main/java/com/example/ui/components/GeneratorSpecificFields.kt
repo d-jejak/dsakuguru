@@ -34,6 +34,9 @@ fun topikFieldLabelFor(featureType: FeatureType): String = when (featureType) {
     FeatureType.LKPD -> "5. Pilih Materi / Topik LKPD (Kurikulum Merdeka)"
     FeatureType.PROTA -> "5. Pilih Cakupan Materi Tahunan (Kurikulum Merdeka)"
     FeatureType.PROSEM -> "5. Pilih Materi Semester (Kurikulum Merdeka)"
+    FeatureType.CP -> "5. Pilih Elemen / Lingkup Materi CP (Kurikulum Merdeka)"
+    FeatureType.TP -> "5. Pilih Materi Perumusan TP (Kurikulum Merdeka)"
+    FeatureType.ATP -> "5. Pilih Lingkup Materi Alur ATP (Kurikulum Merdeka)"
     FeatureType.CP_TP_ATP -> "5. Pilih Lingkup Materi CP–TP–ATP (Kurikulum Merdeka)"
     FeatureType.KKTP -> "5. Pilih Materi / TP yang Dinilai (Kurikulum Merdeka)"
     FeatureType.SILABUS -> "5. Pilih Unit / Bab Silabus (Kurikulum Merdeka)"
@@ -51,6 +54,9 @@ fun catatanPlaceholderFor(featureType: FeatureType): String = when (featureType)
     FeatureType.PROTA -> "Misal: sesuaikan libur hari besar, jeda tengah semester, atau tema P5 sekolah..."
     FeatureType.PROSEM -> "Misal: cantumkan jadwal pekan projek P5 atau libur efektif daerah..."
     FeatureType.KKTP -> "Misal: tekankan indikator keterampilan praktik dan presentasi lisan..."
+    FeatureType.CP -> "Misal: soroti elemen literasi/numerasi atau kompetensi esensial kelas..."
+    FeatureType.TP -> "Misal: rumuskan TP bertahap dari level pemahaman hingga praktik proyek..."
+    FeatureType.ATP -> "Misal: urutkan pertemuan dari konsep konkret ke abstrak dengan estimasi JP..."
     FeatureType.CP_TP_ATP -> "Misal: susun berurutan dari konsep konkret ke abstrak sesuai kesiapan kelas..."
     FeatureType.SILABUS -> "Misal: prioritaskan media luring/offline atau alat peraga sederhana..."
     FeatureType.MODUL_P5 -> "Misal: libatkan orang tua/komunitas lokal atau fokus daur ulang sampah sekolah..."
@@ -348,6 +354,107 @@ fun GeneratorSpecificFields(
                     }
                 },
                 tagPrefix = "prosem_eval"
+            )
+        }
+
+        FeatureType.CP -> {
+            SectionLabel("6. Cakupan Analisis Capaian Pembelajaran (CP)")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CurriculumData.cakupanCpList.forEach { cakupan ->
+                    StyledFilterChip(
+                        selected = opts.cakupanCp == cakupan,
+                        label = cakupan,
+                        onClick = { onUpdateSpecificOptions { it.copy(cakupanCp = cakupan) } }
+                    )
+                }
+            }
+
+            SectionLabel("7. Fokus Bedah CP (Bisa Pilih Lebih dari Satu)")
+            MultiSelectFlowChips(
+                items = CurriculumData.fokusAnalisisCpList,
+                selected = opts.fokusAnalisisCp,
+                minSelected = 1,
+                onToggle = { item ->
+                    onUpdateSpecificOptions { cur ->
+                        cur.copy(fokusAnalisisCp = toggleSelection(cur.fokusAnalisisCp, item, minSelected = 1))
+                    }
+                },
+                tagPrefix = "cp_fokus"
+            )
+        }
+
+        FeatureType.TP -> {
+            SectionLabel("6. Target Jumlah Tujuan Pembelajaran (TP)")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CurriculumData.jumlahTpTargetList.forEach { target ->
+                    StyledFilterChip(
+                        selected = opts.jumlahTpTarget == target,
+                        label = target,
+                        onClick = { onUpdateSpecificOptions { it.copy(jumlahTpTarget = target) } }
+                    )
+                }
+            }
+
+            SectionLabel("7. Pendekatan / Orientasi Perumusan TP")
+            SingleSelectChipRow(
+                items = CurriculumData.orientasiTpList,
+                selected = opts.orientasiTp,
+                onSelect = { sel -> onUpdateSpecificOptions { it.copy(orientasiTp = sel) } },
+                tagPrefix = "tp_orientasi"
+            )
+
+            SectionLabel("8. Kelengkapan Dokumen TP")
+            MultiSelectFlowChips(
+                items = CurriculumData.kelengkapanTpList,
+                selected = opts.kelengkapanTp,
+                minSelected = 1,
+                onToggle = { item ->
+                    onUpdateSpecificOptions { cur ->
+                        cur.copy(kelengkapanTp = toggleSelection(cur.kelengkapanTp, item, minSelected = 1))
+                    }
+                },
+                tagPrefix = "tp_kelengkapan"
+            )
+        }
+
+        FeatureType.ATP -> {
+            SectionLabel("6. Cakupan Alur Tujuan Pembelajaran (ATP)")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CurriculumData.cakupanAtpList.forEach { cakupan ->
+                    StyledFilterChip(
+                        selected = opts.cakupanAtp == cakupan,
+                        label = cakupan,
+                        onClick = { onUpdateSpecificOptions { it.copy(cakupanAtp = cakupan) } }
+                    )
+                }
+            }
+
+            SectionLabel("7. Beban Jam Pelajaran ($jpMinutes mnt/JP)")
+            SingleSelectChipRow(
+                items = CurriculumData.jpPerMingguList,
+                selected = opts.jpPerMinggu,
+                onSelect = { sel -> onUpdateSpecificOptions { it.copy(jpPerMinggu = sel) } },
+                tagPrefix = "atp_jp"
+            )
+
+            SectionLabel("8. Pola Pengurutan Alur (Sequencing)")
+            SingleSelectChipRow(
+                items = CurriculumData.polaPengurutanAtpList,
+                selected = opts.polaPengurutanAtp,
+                onSelect = { sel -> onUpdateSpecificOptions { it.copy(polaPengurutanAtp = sel) } },
+                tagPrefix = "atp_pola"
             )
         }
 

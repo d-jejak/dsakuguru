@@ -1,16 +1,20 @@
 package com.example
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -91,15 +95,26 @@ import com.example.ui.screens.PresensiScreen
 import com.example.ui.screens.ProfileSupabaseScreen
 import com.example.ui.screens.SiswaScreen
 import com.example.ui.screens.WelcomeDashboardScreen
+import com.example.notification.AppNotificationHelper
+import com.example.notification.NotificationPrefs
+import com.example.notification.NotificationScheduler
+import com.example.notification.NotificationSettings
 import com.example.ui.theme.PerangkatSdTheme
 import com.example.util.SavedLoginVault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private val pendingNotificationTarget = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // STEP 1: Configure App Check with launch intent before any UI, ViewModel, or Firebase call
         configureAppCheck(this, intent)
+        AppNotificationHelper.ensureChannels(this)
+        handleNotificationIntent(intent)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
@@ -149,14 +164,31 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
 
+            val notifTarget by pendingNotificationTarget.collectAsStateWithLifecycle()
+
             PerangkatSdTheme(darkTheme = useDarkTheme) {
                 PerangkatAppRoot(
                     viewModel = vm,
                     suiteViewModel = suiteVm,
                     isDarkTheme = useDarkTheme,
-                    themeMode = themeMode
+                    themeMode = themeMode,
+                    pendingNotificationTarget = notifTarget,
+                    onConsumeNotificationTarget = { pendingNotificationTarget.value = null }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val target = intent?.getStringExtra(AppNotificationHelper.EXTRA_OPEN_TARGET)
+        if (!target.isNullOrBlank()) {
+            pendingNotificationTarget.value = target
         }
     }
 }
@@ -166,7 +198,9 @@ private fun PerangkatAppRoot(
     viewModel: PerangkatViewModel,
     suiteViewModel: TeacherSuiteViewModel,
     isDarkTheme: Boolean,
-    themeMode: AppThemeMode
+    themeMode: AppThemeMode,
+    pendingNotificationTarget: String?,
+    onConsumeNotificationTarget: () -> Unit
 ) {
     val sessionState by suiteViewModel.sessionState.collectAsStateWithLifecycle()
     val hasAdminAccount by suiteViewModel.hasAdminAccount.collectAsStateWithLifecycle()
@@ -183,11 +217,13 @@ private fun PerangkatAppRoot(
 
     // Keep PerangkatViewModel strictly scoped to the currently logged-in account
     // and ensure Dashboard is always the first screen shown on launch or sign-in
+    val rootAppContext = LocalContext.current.applicationContext
     LaunchedEffect(sessionState) {
         val activeUser = (sessionState as? SessionState.SignedIn)?.user
         viewModel.setActiveUser(activeUser)
         if (activeUser == null) {
             suiteViewModel.closeWorkspaceToHub()
+            NotificationScheduler.syncAllForUser(rootAppContext, null, emptyList())
         }
     }
 
@@ -264,7 +300,9 @@ private fun PerangkatAppRoot(
                     viewModel = viewModel,
                     suiteViewModel = suiteViewModel,
                     isDarkTheme = isDarkTheme,
-                    themeMode = themeMode
+                    themeMode = themeMode,
+                    pendingNotificationTarget = pendingNotificationTarget,
+                    onConsumeNotificationTarget = onConsumeNotificationTarget
                 )
             }
         }
@@ -283,7 +321,9 @@ private fun SignedInAppShell(
     viewModel: PerangkatViewModel,
     suiteViewModel: TeacherSuiteViewModel,
     isDarkTheme: Boolean,
-    themeMode: AppThemeMode
+    themeMode: AppThemeMode,
+    pendingNotificationTarget: String?,
+    onConsumeNotificationTarget: () -> Unit
 ) {
     val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
@@ -333,6 +373,62 @@ private fun SignedInAppShell(
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentContext = LocalContext.current
     val appContext = currentContext.applicationContext
+
+    var notificationSettings by remember {
+        mutableStateOf(NotificationPrefs.loadSettings(appContext))
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            NotificationScheduler.syncAllForUser(appContext, currentUser.id, schedules)
+        }
+    }
+
+    // Gently ask Android 13+ notification permission once after sign-in so background reminders work
+    LaunchedEffect(currentUser.id) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !AppNotificationHelper.hasNotificationPermission(appContext) &&
+            !NotificationPrefs.wasPermissionPrompted(appContext)
+        ) {
+            NotificationPrefs.markPermissionPrompted(appContext)
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Automatically re-arm weekly schedule alarms & 15-min background admin message check
+    LaunchedEffect(currentUser.id, schedules, notificationSettings) {
+        withContext(Dispatchers.IO) {
+            NotificationScheduler.syncAllForUser(appContext, currentUser.id, schedules)
+        }
+    }
+
+    // Post status-bar notification if brand-new unread Admin messages arrive during sync
+    LaunchedEffect(currentUser.id, announcements.size, notificationSettings.adminMessageNotifEnabled) {
+        if (notificationSettings.adminMessageNotifEnabled && announcements.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                NotificationScheduler.checkAdminMessagesAndNotify(appContext)
+            }
+        }
+    }
+
+    // Handle deep-link tap from status-bar notifications (Jadwal Mengajar or Pesan Admin)
+    LaunchedEffect(pendingNotificationTarget) {
+        when (pendingNotificationTarget) {
+            AppNotificationHelper.TARGET_JADWAL -> {
+                viewModel.selectTab(MainTab.DASHBOARD)
+                suiteViewModel.openWorkspace(TeacherWorkspaceDestination.JADWAL)
+                onConsumeNotificationTarget()
+            }
+            AppNotificationHelper.TARGET_ADMIN_MESSAGES -> {
+                suiteViewModel.closeWorkspaceToHub()
+                viewModel.selectTab(if (isAdmin) MainTab.ADMIN_MESSAGES else MainTab.DASHBOARD)
+                onConsumeNotificationTarget()
+            }
+        }
+    }
 
     val openUpdateUrl: (String) -> Unit = remember(currentContext, viewModel) {
         { url ->
@@ -763,11 +859,26 @@ private fun SignedInAppShell(
                                     appUpdateState = appUpdateState,
                                     apkDownloadState = apkDownloadState,
                                     githubUpdateRepo = githubUpdateRepo,
+                                    notificationSettings = notificationSettings,
+                                    schedulesCount = schedules.size,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onPickUserPhotoUri = { uri ->
                                         viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri, currentUser.email)
                                     },
                                     onToggleAutoSync = viewModel::toggleAutoSync,
+                                    onUpdateNotificationSettings = { updated ->
+                                        notificationSettings = updated
+                                        NotificationPrefs.saveSettings(appContext, updated)
+                                        NotificationScheduler.syncAllForUser(appContext, currentUser.id, schedules)
+                                        viewModel.showMessage("Pengaturan notifikasi HP diperbarui.")
+                                    },
+                                    onSendTestNotification = {
+                                        val sent = AppNotificationHelper.showTestNotification(appContext)
+                                        viewModel.showMessage(
+                                            if (sent) "Notifikasi tes dikirim! Cek bilah atas HP Anda."
+                                            else "Aktifkan izin notifikasi di pengaturan HP terlebih dahulu."
+                                        )
+                                    },
                                     onSaveProfile = viewModel::saveTeacherProfile,
                                     onSyncNow = { syncEverything(false) },
                                     onOpenAdminDashboard = {

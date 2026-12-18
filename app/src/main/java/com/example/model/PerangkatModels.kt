@@ -1,6 +1,8 @@
 package com.example.model
 
 import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.GradAtpEnd
+import com.example.ui.theme.GradAtpStart
 import com.example.ui.theme.GradBahanEnd
 import com.example.ui.theme.GradBahanStart
 import com.example.ui.theme.GradCpEnd
@@ -31,6 +33,8 @@ import com.example.ui.theme.GradSilabusEnd
 import com.example.ui.theme.GradSilabusStart
 import com.example.ui.theme.GradSoalEnd
 import com.example.ui.theme.GradSoalStart
+import com.example.ui.theme.GradTpEnd
+import com.example.ui.theme.GradTpStart
 
 enum class AppThemeMode(val code: String, val label: String) {
     LIGHT("LIGHT", "Siang"),
@@ -95,6 +99,33 @@ enum class FeatureType(
         category = FeatureCategory.SEMUA,
         gradientStart = GradHeroStart,
         gradientEnd = GradHeroEnd
+    ),
+    CP(
+        code = "CP",
+        cardTitle = "AI GENERATE CP",
+        shortLabel = "CP",
+        subtitle = "Analisis Capaian Pembelajaran per fase & elemen.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = GradCpStart,
+        gradientEnd = GradCpEnd
+    ),
+    TP(
+        code = "TP",
+        cardTitle = "AI GENERATE TP",
+        shortLabel = "TP",
+        subtitle = "Rumusan Tujuan Pembelajaran operasional & terukur.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = GradTpStart,
+        gradientEnd = GradTpEnd
+    ),
+    ATP(
+        code = "ATP",
+        cardTitle = "AI GENERATE ATP",
+        shortLabel = "ATP",
+        subtitle = "Alur urutan TP, estimasi JP & peta pertemuan.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = GradAtpStart,
+        gradientEnd = GradAtpEnd
     ),
     CP_TP_ATP(
         code = "CP_TP_ATP",
@@ -225,11 +256,11 @@ enum class FeatureType(
 
     companion object {
         val gridFeatures: List<FeatureType> = listOf(
-            CP_TP_ATP, PROTA, PROSEM,
-            MODUL_P5, RPP, MODUL_AJAR,
-            BAHAN_AJAR, LKPD, KKTP,
-            SOAL, RUBRIK_ASESMEN, REMEDIAL_PENGAYAAN,
-            DESKRIPSI_RAPOR
+            CP, TP, ATP,
+            PROTA, PROSEM, MODUL_P5,
+            RPP, MODUL_AJAR, BAHAN_AJAR,
+            LKPD, KKTP, SOAL,
+            RUBRIK_ASESMEN, REMEDIAL_PENGAYAAN, DESKRIPSI_RAPOR
         )
 
         fun fromCode(code: String): FeatureType =
@@ -427,7 +458,33 @@ object CurriculumData {
         "Remedial & Pengayaan"
     )
 
-    // --- Opsi Khusus CP, TP & ATP ---
+    // --- Opsi Khusus CP, TP & ATP (Terpisah & Spesifik) ---
+    val cakupanCpList: List<String> = listOf(
+        "Elemen Sesuai Materi Pilihan",
+        "Seluruh Elemen Fase Lengkap"
+    )
+
+    val fokusAnalisisCpList: List<String> = listOf(
+        "Kompetensi & Kata Kerja Kunci",
+        "Konten / Lingkup Materi Esensial",
+        "Keterkaitan Lintas Fase",
+        "Pemetaan Profil Pelajar Pancasila"
+    )
+
+    val kelengkapanTpList: List<String> = listOf(
+        "Kode & Pemetaan Elemen CP",
+        "Indikator Ketercapaian (IKTP)",
+        "Level Kognitif (LOTS–HOTS)",
+        "Saran Asesmen Tiap TP"
+    )
+
+    val polaPengurutanAtpList: List<String> = listOf(
+        "Konkret ke Abstrak (Bertahap)",
+        "Deduktif (Umum ke Khusus)",
+        "Hierarki Prasyarat / Prosedural",
+        "Spiral (Penguatan Berulang)"
+    )
+
     val cakupanAtpList: List<String> = listOf(
         "Satu Topik / Unit Materi",
         "Satu Semester Penuh",
@@ -443,7 +500,8 @@ object CurriculumData {
     val orientasiTpList: List<String> = listOf(
         "Kombinasi Bloom + Profil Pelajar Pancasila",
         "Taksonomi Bloom Revisi (C1–C6)",
-        "Pemahaman Bermakna (6 Aspek UbD)"
+        "Pemahaman Bermakna (6 Aspek UbD)",
+        "Format ABCD (Audience–Behavior–Condition–Degree)"
     )
 
     // --- Opsi Khusus KKTP ---
@@ -670,6 +728,18 @@ data class PerangkatSpecificOptions(
     ),
 
     // CP, TP & ATP
+    val cakupanCp: String = CurriculumData.cakupanCpList.first(),
+    val fokusAnalisisCp: Set<String> = setOf(
+        "Kompetensi & Kata Kerja Kunci",
+        "Konten / Lingkup Materi Esensial",
+        "Pemetaan Profil Pelajar Pancasila"
+    ),
+    val kelengkapanTp: Set<String> = setOf(
+        "Kode & Pemetaan Elemen CP",
+        "Indikator Ketercapaian (IKTP)",
+        "Level Kognitif (LOTS–HOTS)"
+    ),
+    val polaPengurutanAtp: String = CurriculumData.polaPengurutanAtpList.first(),
     val cakupanAtp: String = "Satu Semester Penuh",
     val jumlahTpTarget: String = "5–6 TP",
     val orientasiTp: String = CurriculumData.orientasiTpList.first(),

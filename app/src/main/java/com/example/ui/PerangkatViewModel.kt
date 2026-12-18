@@ -582,13 +582,16 @@ class PerangkatViewModel(
             val effectiveSemester = when (form.featureType) {
                 FeatureType.PROTA -> "Semester 1 & 2 (1 Tahun Ajaran)"
                 FeatureType.SILABUS -> opts.cakupanSilabus
-                FeatureType.CP_TP_ATP -> opts.cakupanAtp
+                FeatureType.ATP, FeatureType.CP_TP_ATP -> opts.cakupanAtp
                 else -> form.semester
             }
             val effectiveAlokasi = when (form.featureType) {
                 FeatureType.SOAL -> "${opts.jumlahSoal} Soal • ${opts.jenisAsesmen}"
                 FeatureType.PROTA -> "${opts.jpPerMinggu} (${opts.mingguEfektifTahunan})"
                 FeatureType.PROSEM -> "${opts.jpPerMinggu} (${opts.mingguEfektifSemester})"
+                FeatureType.CP -> opts.cakupanCp
+                FeatureType.TP -> "${opts.jumlahTpTarget} • ${opts.orientasiTp}"
+                FeatureType.ATP -> "${opts.cakupanAtp} • ${opts.jpPerMinggu}"
                 FeatureType.CP_TP_ATP -> "${opts.cakupanAtp} • ${opts.jumlahTpTarget}"
                 FeatureType.KKTP -> "${opts.pendekatanKktp} • ${opts.batasTuntasKktp}"
                 FeatureType.LKPD -> "${form.alokasiWaktu} • ${opts.formatLkpd}"

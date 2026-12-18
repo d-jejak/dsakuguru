@@ -50,6 +50,12 @@ val GradHeroEnd = Color(0xFF6318D8)
 val GradCpStart = Color(0xFF7C2AE8)
 val GradCpEnd = Color(0xFF9B51E0)
 
+val GradTpStart = Color(0xFF4F46E5)
+val GradTpEnd = Color(0xFF06B6D4)
+
+val GradAtpStart = Color(0xFF059669)
+val GradAtpEnd = Color(0xFF10B981)
+
 val GradProtaStart = Color(0xFF6D28D9)
 val GradProtaEnd = Color(0xFF8B5CF6)
 

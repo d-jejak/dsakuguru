@@ -131,6 +131,9 @@ object KurikulumMerdekaCatalog {
             FeatureType.MODUL_P5 -> p5TopicsFor(temaP5, kelas.jenjang)
             FeatureType.PROTA -> fullYearTopicsFor(kelas, mapel)
             FeatureType.PROSEM,
+            FeatureType.CP,
+            FeatureType.TP,
+            FeatureType.ATP,
             FeatureType.CP_TP_ATP,
             FeatureType.DESKRIPSI_RAPOR -> {
                 val base = topicsFor(kelas, mapel, semester)

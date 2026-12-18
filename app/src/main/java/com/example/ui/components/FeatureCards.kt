@@ -27,10 +27,12 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Diversity3
 import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Signpost
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +57,12 @@ import androidx.compose.ui.unit.sp
 import com.example.model.FeatureType
 import com.example.model.JenjangPendidikan
 import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.GradAtpEnd
+import com.example.ui.theme.GradAtpStart
 import com.example.ui.theme.GradBahanEnd
 import com.example.ui.theme.GradBahanStart
+import com.example.ui.theme.GradCpEnd
+import com.example.ui.theme.GradCpStart
 import com.example.ui.theme.GradHeroEnd
 import com.example.ui.theme.GradHeroMid
 import com.example.ui.theme.GradHeroStart
@@ -68,12 +74,17 @@ import com.example.ui.theme.GradRemedialEnd
 import com.example.ui.theme.GradRemedialStart
 import com.example.ui.theme.GradRubrikEnd
 import com.example.ui.theme.GradRubrikStart
+import com.example.ui.theme.GradTpEnd
+import com.example.ui.theme.GradTpStart
 import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletGlow
 import com.example.ui.theme.VioletPrimary
 
 fun featureIcon(type: FeatureType): ImageVector = when (type) {
     FeatureType.PAKET_LENGKAP -> Icons.Rounded.AutoAwesome
+    FeatureType.CP -> Icons.Rounded.Flag
+    FeatureType.TP -> Icons.Rounded.TrackChanges
+    FeatureType.ATP -> Icons.Rounded.Signpost
     FeatureType.CP_TP_ATP -> Icons.Rounded.Signpost
     FeatureType.PROTA -> Icons.Rounded.CalendarMonth
     FeatureType.PROSEM -> Icons.Rounded.EventAvailable
@@ -294,6 +305,9 @@ fun SoftFeatureBentoCard(
     modifier: Modifier = Modifier
 ) {
     val (orbStart, orbEnd) = when (feature) {
+        FeatureType.CP -> GradCpStart to GradCpEnd
+        FeatureType.TP -> GradTpStart to GradTpEnd
+        FeatureType.ATP -> GradAtpStart to GradAtpEnd
         FeatureType.CP_TP_ATP -> Color(0xFF7C3AED) to Color(0xFFA855F7)
         FeatureType.PROTA -> Color(0xFF4F46E5) to Color(0xFF6366F1)
         FeatureType.PROSEM -> Color(0xFFF59E0B) to Color(0xFFFBBF24)

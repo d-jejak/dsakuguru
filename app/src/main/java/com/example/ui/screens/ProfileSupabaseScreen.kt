@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -87,7 +88,9 @@ import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
 import com.example.model.UserRole
+import com.example.notification.NotificationSettings
 import com.example.ui.components.InAppUpdateDialog
+import com.example.ui.components.NotificationSettingsDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
@@ -125,9 +128,13 @@ fun ProfileSupabaseScreen(
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
+    notificationSettings: NotificationSettings = NotificationSettings(),
+    schedulesCount: Int = 0,
     onToggleTheme: () -> Unit,
     onPickUserPhotoUri: (Uri) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
+    onUpdateNotificationSettings: (NotificationSettings) -> Unit = {},
+    onSendTestNotification: () -> Unit = {},
     onSaveProfile: (TeacherProfile) -> Unit,
     onSyncNow: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
@@ -150,6 +157,7 @@ fun ProfileSupabaseScreen(
     var showCloudDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
+    var showNotificationDialog by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -385,6 +393,30 @@ fun ProfileSupabaseScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 )
 
+                val notifSubtitle = when {
+                    notificationSettings.scheduleReminderEnabled && notificationSettings.adminMessageNotifEnabled ->
+                        "Jadwal (${notificationSettings.reminderLeadMinutes} mnt) & Pesan Admin aktif"
+                    notificationSettings.scheduleReminderEnabled ->
+                        "Pengingat Jadwal aktif (${notificationSettings.reminderLeadMinutes} mnt sebelum)"
+                    notificationSettings.adminMessageNotifEnabled ->
+                        "Notifikasi Pesan Admin aktif"
+                    else -> "Nonaktif"
+                }
+
+                ProfileMenuRow(
+                    icon = Icons.Rounded.NotificationsActive,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = "Notifikasi & Pengingat HP",
+                    subtitle = notifSubtitle,
+                    onClick = { showNotificationDialog = true },
+                    modifier = Modifier.testTag("profile_notification_menu_row")
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+
                 ProfileMenuRow(
                     icon = Icons.Rounded.SystemUpdate,
                     iconTint = MenuPresensiStart,
@@ -452,6 +484,16 @@ fun ProfileSupabaseScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    if (showNotificationDialog) {
+        NotificationSettingsDialog(
+            settings = notificationSettings,
+            schedulesCount = schedulesCount,
+            onUpdateSettings = onUpdateNotificationSettings,
+            onSendTestNotification = onSendTestNotification,
+            onDismiss = { showNotificationDialog = false }
+        )
     }
 
     // Dialog 1: Popup Pembaruan Langsung di Dalam Aplikasi (auto-opens on "Cek Pembaruan")

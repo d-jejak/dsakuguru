@@ -201,6 +201,22 @@ class PerangkatAiService {
                 appendLine("- Minggu Efektif Semester: ${opts.mingguEfektifSemester}")
                 append("- Agenda Evaluasi Disertakan: ${opts.agendaEvaluasiProsem.joinToString(", ").ifBlank { "Formatif & Sumatif" }}")
             }
+            FeatureType.CP -> buildString {
+                appendLine("- Semester: ${req.semester}")
+                appendLine("- Cakupan Analisis CP: ${opts.cakupanCp}")
+                append("- Fokus Bedah CP: ${opts.fokusAnalisisCp.joinToString(", ").ifBlank { "Kompetensi & Konten Esensial" }}")
+            }
+            FeatureType.TP -> buildString {
+                appendLine("- Semester: ${req.semester}")
+                appendLine("- Target Jumlah TP: ${opts.jumlahTpTarget}")
+                appendLine("- Pendekatan Perumusan TP: ${opts.orientasiTp}")
+                append("- Kelengkapan Dokumen TP: ${opts.kelengkapanTp.joinToString(", ").ifBlank { "Kode Elemen & IKTP" }}")
+            }
+            FeatureType.ATP -> buildString {
+                appendLine("- Cakupan Alur ATP: ${opts.cakupanAtp}")
+                appendLine("- Beban Jam Pelajaran: ${opts.jpPerMinggu}")
+                append("- Pola Pengurutan Alur: ${opts.polaPengurutanAtp}")
+            }
             FeatureType.CP_TP_ATP -> buildString {
                 appendLine("- Cakupan Analisis: ${opts.cakupanAtp}")
                 appendLine("- Target Jumlah TP: ${opts.jumlahTpTarget}")
@@ -313,6 +329,49 @@ class PerangkatAiService {
                 ${if ("Pengayaan & Remedial" in bagianModul) "7. Program Pengayaan & Remedial" else ""}
                 """.trimIndent()
             }
+
+            FeatureType.CP -> {
+                val fokusCp = opts.fokusAnalisisCp.ifEmpty { setOf("Kompetensi & Kata Kerja Kunci", "Konten / Lingkup Materi Esensial") }
+                """
+                Buat **DOKUMEN ANALISIS CAPAIAN PEMBELAJARAN (CP) KURIKULUM MERDEKA $jenjangCode 2026** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) dengan cakupan **${opts.cakupanCp}**:
+                1. Identitas Dokumen CP, Rasional Mata Pelajaran & Deskripsi Umum ${req.kelas.fase}
+                2. Rumusan Resmi Capaian Pembelajaran (CP) per Elemen yang terkait dengan "${req.topik}"
+                3. Tabel Bedah / Analisis CP yang memuat secara rinci:
+                   ${if ("Kompetensi & Kata Kerja Kunci" in fokusCp) "- Kompetensi & Kata Kerja Operasional Kunci yang harus dicapai siswa" else ""}
+                   ${if ("Konten / Lingkup Materi Esensial" in fokusCp) "- Konten / Lingkup Materi Esensial beserta sub-materi untuk ${req.kelas.label}" else ""}
+                   ${if ("Keterkaitan Lintas Fase" in fokusCp) "- Pemetaan Keterkaitan Prasyarat dari Fase Sebelumnya & Kelanjutan ke Fase Berikutnya" else ""}
+                   ${if ("Pemetaan Profil Pelajar Pancasila" in fokusCp) "- Integrasi Dimensi Profil Pelajar Pancasila yang relevan pada setiap elemen" else ""}
+                4. Rekomendasi Strategi Pencapaian CP & Catatan Diferensiasi bagi Guru $jenjangCode.
+                """.trimIndent()
+            }
+
+            FeatureType.TP -> {
+                val kelengkapan = opts.kelengkapanTp.ifEmpty { setOf("Kode & Pemetaan Elemen CP", "Indikator Ketercapaian (IKTP)") }
+                """
+                Buat **DOKUMEN RUMUSAN TUJUAN PEMBELAJARAN (TP) KURIKULUM MERDEKA $jenjangCode 2026** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) ${req.semester} pada materi "${req.topik}":
+                1. Identitas Dokumen & Kutipan Singkat Capaian Pembelajaran (CP) Acuan
+                2. Rumuskan **${opts.jumlahTpTarget}** Tujuan Pembelajaran (TP) yang operasional, terukur, dan kontekstual menggunakan pendekatan **${opts.orientasiTp}**
+                3. Sajikan dalam tabel Markdown lengkap yang mencakup kolom:
+                   - Kode TP & Rumusan Tujuan Pembelajaran
+                   ${if ("Kode & Pemetaan Elemen CP" in kelengkapan) "- Elemen CP & Lingkup Materi Terkait" else ""}
+                   ${if ("Level Kognitif (LOTS–HOTS)" in kelengkapan) "- Level Kognitif Taksonomi Bloom (C1–C6 / LOTS–MOTS–HOTS)" else ""}
+                   ${if ("Indikator Ketercapaian (IKTP)" in kelengkapan) "- Indikator Ketercapaian Tujuan Pembelajaran (IKTP) terukur" else ""}
+                   ${if ("Saran Asesmen Tiap TP" in kelengkapan) "- Saran Bentuk Asesmen Formatif/Sumatif yang sesuai" else ""}
+                4. Catatan Penguatan Pemahaman Bermakna & Kesiapan Belajar Siswa ${req.kelas.label}.
+                """.trimIndent()
+            }
+
+            FeatureType.ATP -> """
+                Buat **ALUR TUJUAN PEMBELAJARAN (ATP) KURIKULUM MERDEKA $jenjangCode 2026** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) dengan cakupan **${opts.cakupanAtp}**, beban **${opts.jpPerMinggu}** (${req.jenjang.jpMinutes} menit/JP), dan pola pengurutan **${opts.polaPengurutanAtp}**:
+                1. Identitas ATP, Rasional Pengurutan Alur (${opts.polaPengurutanAtp}) & Total Estimasi JP
+                2. Tabel Alur Tujuan Pembelajaran (ATP) lengkap berurutan dari awal hingga akhir mencakup:
+                   - No / Urutan Pertemuan & Kode TP
+                   - Elemen CP & Rumusan Tujuan Pembelajaran (TP) untuk "${req.topik}"
+                   - Lingkup Materi / Subtopik & Kata Kunci / Glosarium Singkat
+                   - Alokasi Waktu (JP) & Perkiraan Minggu Pelaksanaan
+                   - Dimensi Profil Pelajar Pancasila & Rekomendasi Asesmen
+                3. Diagram Alur Ringkas (format panah berurutan Tahap 1 -> Tahap 2 -> dst.) agar guru mudah memantau progres pembelajaran.
+            """.trimIndent()
 
             FeatureType.CP_TP_ATP -> """
                 Buat **DOKUMEN ANALISIS CP, TP & ATP KURIKULUM MERDEKA $jenjangCode 2026** dengan cakupan **${opts.cakupanAtp}**:
