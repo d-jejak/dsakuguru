@@ -182,9 +182,13 @@ private fun PerangkatAppRoot(
     var showAuthGuide by remember { mutableStateOf(false) }
 
     // Keep PerangkatViewModel strictly scoped to the currently logged-in account
+    // and ensure Dashboard is always the first screen shown on launch or sign-in
     LaunchedEffect(sessionState) {
         val activeUser = (sessionState as? SessionState.SignedIn)?.user
         viewModel.setActiveUser(activeUser)
+        if (activeUser == null) {
+            suiteViewModel.closeWorkspaceToHub()
+        }
     }
 
     LaunchedEffect(snackbarMessage) {
@@ -681,7 +685,9 @@ private fun SignedInAppShell(
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onSyncNow = { syncEverything(false) },
                                     onRefreshNotifications = { suiteViewModel.syncAllDataWithCloud(silent = true) },
-                                    onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
+                                    onPickUserPhotoUri = { uri ->
+                                        viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri, currentUser.email)
+                                    },
                                     onStartInAppUpdate = { release -> viewModel.startInAppApkUpdate(currentContext, release) },
                                     onInstallDownloadedApk = { path -> viewModel.launchDownloadedApkInstall(currentContext, path) },
                                     onOpenInstallPermissionSettings = { viewModel.openInstallPermissionSettings(currentContext) },
@@ -757,7 +763,9 @@ private fun SignedInAppShell(
                                     apkDownloadState = apkDownloadState,
                                     githubUpdateRepo = githubUpdateRepo,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
-                                    onPickUserPhotoUri = { uri -> viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri) },
+                                    onPickUserPhotoUri = { uri ->
+                                        viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri, currentUser.email)
+                                    },
                                     onToggleAutoSync = viewModel::toggleAutoSync,
                                     onSaveProfile = viewModel::saveTeacherProfile,
                                     onSyncNow = { syncEverything(false) },

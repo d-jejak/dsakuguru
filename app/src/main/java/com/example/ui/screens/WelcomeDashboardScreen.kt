@@ -33,17 +33,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AddBusiness
-import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Class
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -56,6 +57,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -153,6 +157,7 @@ import com.example.ui.theme.MenuSiswaEnd
 import com.example.ui.theme.MenuSiswaStart
 import com.example.ui.theme.MenuSiswaTintDark
 import com.example.ui.theme.MenuSiswaTintLight
+import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
@@ -247,6 +252,7 @@ fun WelcomeDashboardScreen(
     var showQuickPrintAssessment by remember { mutableStateOf(false) }
     var showAnnouncementsDialog by remember { mutableStateOf(false) }
     var showComposeAnnouncement by remember { mutableStateOf(false) }
+    var showHeaderActionsMenu by remember { mutableStateOf(false) }
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
             in 4..10 -> "Selamat Pagi"
@@ -366,7 +372,7 @@ fun WelcomeDashboardScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            // Top Greeting Header with D'SAKU GURU Brand Logo & Tagline
+            // Top Greeting Header with D'SAKU GURU Brand Logo & Single Expandable Action Menu
             item(span = { GridItemSpan(columns) }) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -382,15 +388,16 @@ fun WelcomeDashboardScreen(
                                 painter = painterResource(id = R.drawable.logo_dsaku_guru),
                                 contentDescription = stringResource(id = R.string.app_display_name),
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(46.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(id = R.string.app_display_name),
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                     color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
@@ -403,60 +410,158 @@ fun WelcomeDashboardScreen(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (isSyncing) {
-                                Box(
-                                    modifier = Modifier.size(48.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.5.dp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            } else {
-                                SoftIconCircleButton(
-                                    icon = Icons.Rounded.Sync,
-                                    contentDescription = "Sinkron Cloud",
-                                    onClick = onSyncNow,
-                                    badgeColor = if (autoSyncEnabled && supabaseState is SupabaseConnectionState.Connected) {
-                                        StatusSuccessFg
-                                    } else {
-                                        null
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Box {
+                            SoftIconCircleButton(
+                                icon = if (showHeaderActionsMenu) Icons.Rounded.Close else Icons.Rounded.MoreVert,
+                                contentDescription = if (unreadAnnouncementsCount > 0) {
+                                    "Menu Cepat ($unreadAnnouncementsCount notifikasi belum dibaca)"
+                                } else {
+                                    "Menu Cepat"
+                                },
+                                onClick = { showHeaderActionsMenu = !showHeaderActionsMenu },
+                                tint = if (unreadAnnouncementsCount > 0) {
+                                    StatusErrorFg
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                badgeColor = if (unreadAnnouncementsCount > 0) {
+                                    StatusErrorFg
+                                } else if (autoSyncEnabled && supabaseState is SupabaseConnectionState.Connected) {
+                                    StatusSuccessFg
+                                } else {
+                                    null
+                                },
+                                badgeCount = unreadAnnouncementsCount,
+                                modifier = Modifier.testTag("dashboard_quick_actions_menu_button")
+                            )
+
+                            DropdownMenu(
+                                expanded = showHeaderActionsMenu,
+                                onDismissRequest = { showHeaderActionsMenu = false },
+                                shape = RoundedCornerShape(20.dp),
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isSyncing) "Menyinkronkan Cloud..." else "Sinkron Cloud",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        if (isSyncing) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Sync,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    },
+                                    trailingIcon = if (!isSyncing && autoSyncEnabled && supabaseState is SupabaseConnectionState.Connected) {
+                                        {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(StatusSuccessFg)
+                                            )
+                                        }
+                                    } else null,
+                                    enabled = !isSyncing,
+                                    onClick = {
+                                        showHeaderActionsMenu = false
+                                        onSyncNow()
                                     },
                                     modifier = Modifier.testTag("dashboard_sync_button")
                                 )
+
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isDarkTheme) "Mode Siang" else "Mode Malam",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                            contentDescription = null,
+                                            tint = if (isDarkTheme) GoldAccent else MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showHeaderActionsMenu = false
+                                        onToggleTheme()
+                                    },
+                                    modifier = Modifier.testTag("dashboard_theme_toggle")
+                                )
+
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "Notifikasi Pesan",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (unreadAnnouncementsCount > 0) {
+                                                Icons.Rounded.NotificationsActive
+                                            } else {
+                                                Icons.Rounded.Notifications
+                                            },
+                                            contentDescription = null,
+                                            tint = if (unreadAnnouncementsCount > 0) {
+                                                StatusErrorFg
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    trailingIcon = if (unreadAnnouncementsCount > 0) {
+                                        {
+                                            Surface(
+                                                color = StatusErrorBg,
+                                                shape = RoundedCornerShape(50)
+                                            ) {
+                                                Text(
+                                                    text = if (unreadAnnouncementsCount > 99) "99+" else "$unreadAnnouncementsCount",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = StatusErrorFg,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        showHeaderActionsMenu = false
+                                        onRefreshNotifications()
+                                        showAnnouncementsDialog = true
+                                    },
+                                    modifier = Modifier.testTag("dashboard_notifications_button")
+                                )
                             }
-
-                            SoftIconCircleButton(
-                                icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                contentDescription = if (isDarkTheme) "Mode Siang" else "Mode Malam",
-                                onClick = onToggleTheme,
-                                tint = if (isDarkTheme) GoldAccent else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.testTag("dashboard_theme_toggle")
-                            )
-
-                            SoftIconCircleButton(
-                                icon = if (unreadAnnouncementsCount > 0) {
-                                    Icons.Rounded.NotificationsActive
-                                } else {
-                                    Icons.Rounded.Notifications
-                                },
-                                contentDescription = if (unreadAnnouncementsCount > 0) {
-                                    "Notifikasi Pesan Admin ($unreadAnnouncementsCount belum dibaca)"
-                                } else {
-                                    "Notifikasi Pesan Admin"
-                                },
-                                onClick = {
-                                    onRefreshNotifications()
-                                    showAnnouncementsDialog = true
-                                },
-                                tint = if (unreadAnnouncementsCount > 0) StatusErrorFg else MaterialTheme.colorScheme.primary,
-                                badgeColor = StatusErrorFg,
-                                badgeCount = unreadAnnouncementsCount,
-                                modifier = Modifier.testTag("dashboard_notifications_button")
-                            )
                         }
                     }
 
@@ -518,71 +623,6 @@ fun WelcomeDashboardScreen(
                                 color = MenuPresensiStart,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
-                        }
-                    }
-                }
-            }
-
-            // Admin Dashboard Quick Banner (Only visible to Admin)
-            if (currentUser.role == UserRole.ADMIN) {
-                item(span = { GridItemSpan(columns) }) {
-                    SoftCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("dashboard_admin_card"),
-                        onClick = { onOpenWorkspace(TeacherWorkspaceDestination.ADMIN_USERS) },
-                        contentPadding = 16.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AdminPanelSettings,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Dashboard Admin Pengguna",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                                )
-                                Text(
-                                    text = if (pendingUsersCount > 0) {
-                                        "$pendingUsersCount pendaftaran guru menunggu persetujuan Anda"
-                                    } else {
-                                        "Kelola akun guru, persetujuan registrasi & kirim pesan"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (pendingUsersCount > 0) StatusWarningFg else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (pendingUsersCount > 0) {
-                                Surface(color = StatusWarningBg, shape = RoundedCornerShape(50)) {
-                                    Text(
-                                        text = "$pendingUsersCount Baru",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = StatusWarningFg,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                            } else {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
                         }
                     }
                 }

@@ -838,8 +838,12 @@ fun UserAvatarCircle(
     val darkTheme = isDarkSurface()
     val cachedImmediately = ProfilePhotoHelper.getCachedBitmap(photoPath)
     val bitmap by produceState<ImageBitmap?>(initialValue = cachedImmediately, key1 = photoPath) {
-        value = ProfilePhotoHelper.getCachedBitmap(photoPath) ?: withContext(Dispatchers.IO) {
-            ProfilePhotoHelper.loadAvatarBitmap(photoPath)
+        value = if (photoPath.isNullOrBlank()) {
+            null
+        } else {
+            ProfilePhotoHelper.getCachedBitmap(photoPath) ?: withContext(Dispatchers.IO) {
+                ProfilePhotoHelper.loadAvatarBitmap(photoPath)
+            }
         }
     }
     val initials = ProfilePhotoHelper.initialsFromName(fullName)

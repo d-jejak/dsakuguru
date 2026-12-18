@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -272,6 +273,71 @@ fun ProfileSupabaseScreen(
                 }
             }
 
+            // Admin User Management Dashboard Card (Placed exclusively in Menu Profil for Admin)
+            if (currentUser.role == UserRole.ADMIN) {
+                SoftCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_open_admin_button"),
+                    onClick = onOpenAdminDashboard,
+                    contentPadding = 16.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AdminPanelSettings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Dashboard Admin Pengguna",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (pendingUsersCount > 0) {
+                                    "$pendingUsersCount pendaftaran guru menunggu persetujuan Anda"
+                                } else {
+                                    "Kelola akun guru, persetujuan registrasi & kirim pesan"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (pendingUsersCount > 0) StatusWarningFg else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        if (pendingUsersCount > 0) {
+                            Surface(color = StatusWarningBg, shape = RoundedCornerShape(50)) {
+                                Text(
+                                    text = "$pendingUsersCount Baru",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = StatusWarningFg,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+
             // Clean Grouped Menu Actions Card (Zero Clutter)
             SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
                 ProfileMenuRow(
@@ -346,27 +412,6 @@ fun ProfileSupabaseScreen(
                     onClick = { showChangePasswordDialog = true },
                     modifier = Modifier.testTag("profile_reset_password_button")
                 )
-
-                if (currentUser.role == UserRole.ADMIN) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                    )
-
-                    ProfileMenuRow(
-                        icon = Icons.Rounded.AdminPanelSettings,
-                        iconTint = MaterialTheme.colorScheme.primary,
-                        title = "Kelola Akun Guru",
-                        subtitle = if (pendingUsersCount > 0) {
-                            "$pendingUsersCount pendaftaran menunggu persetujuan"
-                        } else {
-                            "Persetujuan, peran & reset akun guru"
-                        },
-                        badgeText = if (pendingUsersCount > 0) "$pendingUsersCount" else null,
-                        onClick = onOpenAdminDashboard,
-                        modifier = Modifier.testTag("profile_open_admin_button")
-                    )
-                }
 
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 14.dp),

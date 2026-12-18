@@ -164,7 +164,27 @@ class PerangkatViewModel(
     private val _photoPathOverrides = MutableStateFlow<Map<String, String?>>(emptyMap())
 
     fun setActiveUser(user: UserAccount?) {
+        val previousId = _activeUser.value?.id
         _activeUser.value = user
+        if (user != null && previousId != user.id) {
+            // Always land on Dashboard first when opening the app or signing in
+            _activeTab.value = MainTab.DASHBOARD
+            _destination.value = AppDestination.MainTabs
+            viewModelScope.launch {
+                val persisted = withContext(Dispatchers.IO) {
+                    profileStore.resolveUserPhotoPathNow(user.id, user.email)
+                }
+                if (persisted != null) {
+                    val emailKey = ProfilePhotoHelper.normalizeEmailKey(user.email)
+                    _photoPathOverrides.update { current ->
+                        val updated = current.toMutableMap()
+                        updated[user.id] = persisted
+                        if (emailKey.isNotBlank()) updated[emailKey] = persisted
+                        updated
+                    }
+                }
+            }
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -173,11 +193,21 @@ class PerangkatViewModel(
             if (user == null) {
                 flowOf(null)
             } else {
+                val emailKey = ProfilePhotoHelper.normalizeEmailKey(user.email)
                 combine(
-                    profileStore.userPhotoPathFlow(user.id),
+                    profileStore.userPhotoPathFlow(user.id, user.email),
                     _photoPathOverrides
                 ) { storedPath, overrides ->
-                    if (overrides.containsKey(user.id)) overrides[user.id] else storedPath
+                    val overridePath = when {
+                        overrides.containsKey(user.id) -> overrides[user.id]
+                        emailKey.isNotBlank() && overrides.containsKey(emailKey) -> overrides[emailKey]
+                        else -> null
+                    }
+                    when {
+                        ProfilePhotoHelper.isValidAvatarFile(overridePath) -> overridePath
+                        ProfilePhotoHelper.isValidAvatarFile(storedPath) -> storedPath
+                        else -> null
+                    }
                 }
             }
         }
@@ -187,14 +217,31 @@ class PerangkatViewModel(
             initialValue = null
         )
 
-    fun updateUserPhotoFromUri(context: Context, userId: String, uri: Uri) {
+    fun updateUserPhotoFromUri(
+        context: Context,
+        userId: String,
+        uri: Uri,
+        userEmail: String = ""
+    ) {
         viewModelScope.launch {
+            val resolvedEmail = userEmail.ifBlank { _activeUser.value?.email.orEmpty() }
             val savedPath = withContext(Dispatchers.IO) {
-                ProfilePhotoHelper.saveProfilePhotoFromUri(context.applicationContext, userId, uri)
+                ProfilePhotoHelper.saveProfilePhotoFromUri(
+                    context = context.applicationContext,
+                    userId = userId,
+                    uri = uri,
+                    userEmail = resolvedEmail
+                )
             }
             if (savedPath != null) {
-                _photoPathOverrides.update { it + (userId to savedPath) }
-                profileStore.saveUserPhotoPath(userId, savedPath)
+                val emailKey = ProfilePhotoHelper.normalizeEmailKey(resolvedEmail)
+                _photoPathOverrides.update { current ->
+                    val updated = current.toMutableMap()
+                    updated[userId] = savedPath
+                    if (emailKey.isNotBlank()) updated[emailKey] = savedPath
+                    updated
+                }
+                profileStore.saveUserPhotoPath(userId, savedPath, resolvedEmail)
                 showMessage("Foto profil berhasil diperbarui.")
             } else {
                 showMessage("Gagal memuat foto profil. Coba pilih foto lain (JPG/PNG).")
@@ -202,10 +249,17 @@ class PerangkatViewModel(
         }
     }
 
-    fun updateUserPhotoPath(userId: String, photoPath: String?) {
+    fun updateUserPhotoPath(userId: String, photoPath: String?, userEmail: String = "") {
         viewModelScope.launch {
-            _photoPathOverrides.update { it + (userId to photoPath) }
-            profileStore.saveUserPhotoPath(userId, photoPath)
+            val resolvedEmail = userEmail.ifBlank { _activeUser.value?.email.orEmpty() }
+            val emailKey = ProfilePhotoHelper.normalizeEmailKey(resolvedEmail)
+            _photoPathOverrides.update { current ->
+                val updated = current.toMutableMap()
+                updated[userId] = photoPath
+                if (emailKey.isNotBlank()) updated[emailKey] = photoPath
+                updated
+            }
+            profileStore.saveUserPhotoPath(userId, photoPath, resolvedEmail)
             showMessage(
                 if (photoPath != null) "Foto profil berhasil diperbarui." else "Foto profil dihapus."
             )

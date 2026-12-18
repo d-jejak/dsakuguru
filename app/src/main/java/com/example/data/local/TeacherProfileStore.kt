@@ -10,6 +10,7 @@ import com.example.BuildConfig
 import com.example.model.AppThemeMode
 import com.example.model.JenjangPendidikan
 import com.example.model.TeacherProfile
+import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -63,11 +64,37 @@ class TeacherProfileStore(private val context: Context) {
             ?: BuildConfig.GITHUB_UPDATE_REPO
     }
 
-    fun userPhotoPathFlow(userId: String): Flow<String?> {
-        val key = stringPreferencesKey("user_photo_path_$userId")
-        return context.teacherDataStore.data.map { prefs ->
-            prefs[key]?.takeIf { it.isNotBlank() }
+    fun userPhotoPathFlow(userId: String, userEmail: String = ""): Flow<String?> {
+        val idKey = stringPreferencesKey("user_photo_path_$userId")
+        val normalizedEmail = ProfilePhotoHelper.normalizeEmailKey(userEmail)
+        val emailKey = if (normalizedEmail.isNotBlank()) {
+            stringPreferencesKey("user_photo_path_email_$normalizedEmail")
+        } else {
+            null
         }
+        return context.teacherDataStore.data.map { prefs ->
+            val fromId = prefs[idKey]?.takeIf { it.isNotBlank() }
+            val fromEmail = emailKey?.let { prefs[it]?.takeIf { path -> path.isNotBlank() } }
+            val preferred = when {
+                ProfilePhotoHelper.isValidAvatarFile(fromId) -> fromId
+                ProfilePhotoHelper.isValidAvatarFile(fromEmail) -> fromEmail
+                else -> null
+            }
+            ProfilePhotoHelper.resolveSavedAvatarPath(
+                context = context,
+                userId = userId,
+                userEmail = userEmail,
+                preferredCandidate = preferred
+            )
+        }
+    }
+
+    fun resolveUserPhotoPathNow(userId: String, userEmail: String = ""): String? {
+        return ProfilePhotoHelper.resolveSavedAvatarPath(
+            context = context,
+            userId = userId,
+            userEmail = userEmail
+        )
     }
 
     fun readAnnouncementIdsFlow(userId: String): Flow<Set<String>> {
@@ -129,13 +156,22 @@ class TeacherProfileStore(private val context: Context) {
         }
     }
 
-    suspend fun saveUserPhotoPath(userId: String, photoPath: String?) {
-        val key = stringPreferencesKey("user_photo_path_$userId")
+    suspend fun saveUserPhotoPath(userId: String, photoPath: String?, userEmail: String = "") {
+        ProfilePhotoHelper.persistPhotoPathSync(context, userId, userEmail, photoPath)
+        val idKey = stringPreferencesKey("user_photo_path_$userId")
+        val normalizedEmail = ProfilePhotoHelper.normalizeEmailKey(userEmail)
+        val emailKey = if (normalizedEmail.isNotBlank()) {
+            stringPreferencesKey("user_photo_path_email_$normalizedEmail")
+        } else {
+            null
+        }
         context.teacherDataStore.edit { prefs ->
             if (photoPath.isNullOrBlank()) {
-                prefs.remove(key)
+                prefs.remove(idKey)
+                if (emailKey != null) prefs.remove(emailKey)
             } else {
-                prefs[key] = photoPath
+                prefs[idKey] = photoPath
+                if (emailKey != null) prefs[emailKey] = photoPath
             }
         }
     }

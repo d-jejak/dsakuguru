@@ -229,6 +229,7 @@ class TeacherSuiteViewModel(
             if (savedUserId != null) {
                 val user = repository.findUserById(savedUserId)
                 if (user != null && user.status == AccountStatus.APPROVED) {
+                    _workspaceDestination.value = TeacherWorkspaceDestination.HUB
                     _sessionState.value = SessionState.SignedIn(user)
                     syncAllDataWithCloud(silent = true)
                     return@launch
@@ -378,6 +379,7 @@ class TeacherSuiteViewModel(
                     profileStore.saveLoggedInUserId(result.user.id)
                     syncProfileWithUser(result.user)
                     _selectedClassroomId.value = null
+                    _workspaceDestination.value = TeacherWorkspaceDestination.HUB
                     _sessionState.value = SessionState.SignedIn(result.user)
                 }
                 is AuthResult.PendingApproval -> {

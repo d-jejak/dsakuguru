@@ -16,14 +16,15 @@ import kotlin.math.min
 
 /**
  * Zero-permission profile photo storage helper using Android Photo Picker URIs.
- * Uses ImageDecoder on API 28+ (handling HEIC, WebP, EXIF rotation, and Photo Picker URIs)
- * with single-pass BitmapFactory fallback on older Android versions, plus an in-memory cache
- * for instant, flicker-free rendering across Beranda and Profil.
+ * Persists avatars atomically to app-internal storage (`filesDir/avatars`) with `fd.sync()`,
+ * commits synchronous SharedPreferences indexes keyed by BOTH userId and normalized email
+ * (surviving force-close and cloud user-id changes), and supports direct disk recovery.
  */
 object ProfilePhotoHelper {
 
     private const val TAG = "ProfilePhotoHelper"
     private const val MAX_AVATAR_PX = 512
+    private const val AVATAR_PREFS_NAME = "dsaku_avatar_prefs"
 
     private val memoryCache = ConcurrentHashMap<String, ImageBitmap>()
 
@@ -32,10 +33,108 @@ object ProfilePhotoHelper {
         return memoryCache[path]
     }
 
-    fun saveProfilePhotoFromUri(context: Context, userId: String, uri: Uri): String? {
+    internal fun clearMemoryCache() {
+        memoryCache.clear()
+    }
+
+    fun normalizeEmailKey(email: String?): String {
+        return email.orEmpty().trim().lowercase()
+    }
+
+    private fun sanitizeFileToken(raw: String): String {
+        return raw.trim().lowercase().replace(Regex("[^a-z0-9_-]"), "_").ifBlank { "user" }
+    }
+
+    fun isValidAvatarFile(path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        val file = File(path)
+        return file.exists() && file.isFile && file.length() > 0L
+    }
+
+    fun persistPhotoPathSync(
+        context: Context,
+        userId: String,
+        userEmail: String = "",
+        path: String?
+    ) {
+        val prefs = context.applicationContext.getSharedPreferences(AVATAR_PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        val cleanId = userId.trim()
+        val cleanEmail = normalizeEmailKey(userEmail)
+        if (path.isNullOrBlank()) {
+            if (cleanId.isNotBlank()) editor.remove("id_$cleanId")
+            if (cleanEmail.isNotBlank()) editor.remove("email_$cleanEmail")
+        } else {
+            if (cleanId.isNotBlank()) editor.putString("id_$cleanId", path)
+            if (cleanEmail.isNotBlank()) editor.putString("email_$cleanEmail", path)
+        }
+        // commit() guarantees synchronous flush to disk even if app is closed immediately
+        editor.commit()
+    }
+
+    fun resolveSavedAvatarPath(
+        context: Context,
+        userId: String,
+        userEmail: String = "",
+        preferredCandidate: String? = null
+    ): String? {
+        if (isValidAvatarFile(preferredCandidate)) {
+            return preferredCandidate
+        }
+
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(AVATAR_PREFS_NAME, Context.MODE_PRIVATE)
+        val cleanId = userId.trim()
+        val cleanEmail = normalizeEmailKey(userEmail)
+
+        if (cleanId.isNotBlank()) {
+            val fromId = prefs.getString("id_$cleanId", null)
+            if (isValidAvatarFile(fromId)) return fromId
+        }
+        if (cleanEmail.isNotBlank()) {
+            val fromEmail = prefs.getString("email_$cleanEmail", null)
+            if (isValidAvatarFile(fromEmail)) return fromEmail
+        }
+
+        // Fallback: scan internal avatars directory directly for matching files
+        val avatarsDir = File(appCtx.filesDir, "avatars")
+        if (!avatarsDir.exists() || !avatarsDir.isDirectory) return null
+
+        val candidatePrefixes = buildList {
+            if (cleanEmail.isNotBlank()) {
+                add("avatar_email_${sanitizeFileToken(cleanEmail)}_")
+            }
+            if (cleanId.isNotBlank()) {
+                add("avatar_${sanitizeFileToken(cleanId)}_")
+                // Legacy mixed-case token compatibility from older versions
+                val legacyId = cleanId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "user" }
+                add("avatar_${legacyId}_")
+            }
+        }.distinct()
+
+        val matchedFile = avatarsDir.listFiles { file ->
+            file.isFile &&
+                file.length() > 0L &&
+                file.name.endsWith(".jpg", ignoreCase = true) &&
+                candidatePrefixes.any { prefix -> file.name.startsWith(prefix, ignoreCase = true) }
+        }?.maxByOrNull { it.lastModified() }
+
+        return matchedFile?.absolutePath?.also { recoveredPath ->
+            persistPhotoPathSync(appCtx, cleanId, cleanEmail, recoveredPath)
+        }
+    }
+
+    fun saveProfilePhotoFromUri(
+        context: Context,
+        userId: String,
+        uri: Uri,
+        userEmail: String = ""
+    ): String? {
         return runCatching {
-            val safeId = userId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "user" }
-            val decoded = decodeBitmapFromUri(context, uri) ?: return null
+            val appCtx = context.applicationContext
+            val cleanId = userId.trim()
+            val cleanEmail = normalizeEmailKey(userEmail)
+            val decoded = decodeBitmapFromUri(appCtx, uri) ?: return null
 
             val softwareBitmap = if (decoded.config == Bitmap.Config.ARGB_8888) {
                 decoded
@@ -59,37 +158,76 @@ object ProfilePhotoHelper {
                 cropped
             }
 
-            val avatarsDir = File(context.filesDir, "avatars").apply { mkdirs() }
+            val avatarsDir = File(appCtx.filesDir, "avatars").apply { mkdirs() }
+            val filePrefix = if (cleanEmail.isNotBlank()) {
+                "avatar_email_${sanitizeFileToken(cleanEmail)}_"
+            } else {
+                "avatar_${sanitizeFileToken(cleanId)}_"
+            }
+            val timestamp = System.currentTimeMillis()
+            val tempFile = File(avatarsDir, "${filePrefix}${timestamp}.tmp")
+            val outFile = File(avatarsDir, "${filePrefix}${timestamp}.jpg")
+
+            FileOutputStream(tempFile).use { fos ->
+                val ok = finalBitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos)
+                fos.flush()
+                runCatching { fos.fd.sync() }
+                if (!ok) {
+                    finalBitmap.recycle()
+                    runCatching { tempFile.delete() }
+                    return null
+                }
+            }
+
+            if (!tempFile.exists() || tempFile.length() == 0L) {
+                finalBitmap.recycle()
+                runCatching { tempFile.delete() }
+                return null
+            }
+
+            val targetFile = if (tempFile.renameTo(outFile)) {
+                outFile
+            } else {
+                tempFile.copyTo(outFile, overwrite = true)
+                runCatching { tempFile.delete() }
+                outFile
+            }
+
+            if (!isValidAvatarFile(targetFile.absolutePath)) {
+                finalBitmap.recycle()
+                return null
+            }
+
+            // Clean up older avatar files for this account only AFTER the new file is safely on disk
+            val oldPrefixes = buildList {
+                add(filePrefix)
+                if (cleanId.isNotBlank()) {
+                    add("avatar_${sanitizeFileToken(cleanId)}_")
+                    val legacyId = cleanId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "user" }
+                    add("avatar_${legacyId}_")
+                }
+            }.distinct()
+
             avatarsDir.listFiles { file ->
-                file.name.startsWith("avatar_${safeId}_") && file.name.endsWith(".jpg")
+                file.absolutePath != targetFile.absolutePath &&
+                    file.name.endsWith(".jpg", ignoreCase = true) &&
+                    oldPrefixes.any { prefix -> file.name.startsWith(prefix, ignoreCase = true) }
             }?.forEach { oldFile ->
                 memoryCache.remove(oldFile.absolutePath)
                 runCatching { oldFile.delete() }
             }
 
-            val outFile = File(avatarsDir, "avatar_${safeId}_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(outFile).use { fos ->
-                val ok = finalBitmap.compress(Bitmap.CompressFormat.JPEG, 90, fos)
-                fos.flush()
-                if (!ok) {
-                    finalBitmap.recycle()
-                    return null
-                }
-            }
-
-            if (!outFile.exists() || outFile.length() == 0L) {
-                finalBitmap.recycle()
-                return null
-            }
+            // Persist synchronously to SharedPreferences immediately so force-close cannot lose the path
+            persistPhotoPathSync(appCtx, cleanId, cleanEmail, targetFile.absolutePath)
 
             // Populate in-memory cache immediately with an independent copy so UI shows it right away
             val displayCopy = finalBitmap.copy(Bitmap.Config.ARGB_8888, false)
             finalBitmap.recycle()
             if (displayCopy != null) {
-                memoryCache[outFile.absolutePath] = displayCopy.asImageBitmap()
+                memoryCache[targetFile.absolutePath] = displayCopy.asImageBitmap()
             }
 
-            outFile.absolutePath
+            targetFile.absolutePath
         }.onFailure { err ->
             Log.e(TAG, "Failed to save profile photo from URI: $uri", err)
         }.getOrNull()
@@ -171,7 +309,12 @@ object ProfilePhotoHelper {
             val opts = BitmapFactory.Options().apply {
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()?.also { img ->
+            val decoded = BitmapFactory.decodeFile(file.absolutePath, opts)
+                ?: runCatching {
+                    val bytes = file.readBytes()
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                }.getOrNull()
+            decoded?.asImageBitmap()?.also { img ->
                 memoryCache[path] = img
             }
         }.onFailure { err ->
