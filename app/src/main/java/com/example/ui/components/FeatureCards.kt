@@ -16,17 +16,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Diversity3
 import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Signpost
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,9 +55,19 @@ import androidx.compose.ui.unit.sp
 import com.example.model.FeatureType
 import com.example.model.JenjangPendidikan
 import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.GradBahanEnd
+import com.example.ui.theme.GradBahanStart
 import com.example.ui.theme.GradHeroEnd
 import com.example.ui.theme.GradHeroMid
 import com.example.ui.theme.GradHeroStart
+import com.example.ui.theme.GradP5End
+import com.example.ui.theme.GradP5Start
+import com.example.ui.theme.GradRaporEnd
+import com.example.ui.theme.GradRaporStart
+import com.example.ui.theme.GradRemedialEnd
+import com.example.ui.theme.GradRemedialStart
+import com.example.ui.theme.GradRubrikEnd
+import com.example.ui.theme.GradRubrikStart
 import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletGlow
 import com.example.ui.theme.VioletPrimary
@@ -68,6 +83,11 @@ fun featureIcon(type: FeatureType): ImageVector = when (type) {
     FeatureType.RPP -> Icons.Rounded.Description
     FeatureType.SOAL -> Icons.Rounded.SmartToy
     FeatureType.MODUL_AJAR -> Icons.Rounded.AutoStories
+    FeatureType.MODUL_P5 -> Icons.Rounded.Diversity3
+    FeatureType.BAHAN_AJAR -> Icons.Rounded.LibraryBooks
+    FeatureType.RUBRIK_ASESMEN -> Icons.AutoMirrored.Rounded.FactCheck
+    FeatureType.REMEDIAL_PENGAYAAN -> Icons.AutoMirrored.Rounded.TrendingUp
+    FeatureType.DESKRIPSI_RAPOR -> Icons.Rounded.WorkspacePremium
 }
 
 /**
@@ -283,6 +303,11 @@ fun SoftFeatureBentoCard(
         FeatureType.RPP -> Color(0xFF9333EA) to Color(0xFFC084FC)
         FeatureType.SOAL -> Color(0xFFE11D48) to Color(0xFFFB7185)
         FeatureType.MODUL_AJAR -> Color(0xFF059669) to Color(0xFF34D399)
+        FeatureType.MODUL_P5 -> GradP5Start to GradP5End
+        FeatureType.BAHAN_AJAR -> GradBahanStart to GradBahanEnd
+        FeatureType.RUBRIK_ASESMEN -> GradRubrikStart to GradRubrikEnd
+        FeatureType.REMEDIAL_PENGAYAAN -> GradRemedialStart to GradRemedialEnd
+        FeatureType.DESKRIPSI_RAPOR -> GradRaporStart to GradRaporEnd
         FeatureType.PAKET_LENGKAP -> VioletPrimary to VioletBright
     }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.25f

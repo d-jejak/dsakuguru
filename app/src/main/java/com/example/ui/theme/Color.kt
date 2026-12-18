@@ -74,6 +74,21 @@ val GradSoalEnd = Color(0xFF818CF8)
 val GradModulStart = Color(0xFF7C3AED)
 val GradModulEnd = Color(0xFF9333EA)
 
+val GradP5Start = Color(0xFF0D9488)
+val GradP5End = Color(0xFF14B8A6)
+
+val GradBahanStart = Color(0xFF0284C7)
+val GradBahanEnd = Color(0xFF0EA5E9)
+
+val GradRubrikStart = Color(0xFFC026D3)
+val GradRubrikEnd = Color(0xFFE879F9)
+
+val GradRemedialStart = Color(0xFFD97706)
+val GradRemedialEnd = Color(0xFFF59E0B)
+
+val GradRaporStart = Color(0xFF2563EB)
+val GradRaporEnd = Color(0xFF3B82F6)
+
 // Status Colors (Soft Pastel)
 val StatusSuccessBg = Color(0xFFE6F8EF)
 val StatusSuccessFg = Color(0xFF15803D)

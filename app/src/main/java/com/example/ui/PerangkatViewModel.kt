@@ -21,6 +21,7 @@ import com.example.model.GenerationRequest
 import com.example.model.JenjangPendidikan
 import com.example.model.KelasJenjang
 import com.example.model.PerangkatDocument
+import com.example.model.PerangkatSpecificOptions
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
@@ -83,7 +84,8 @@ data class GeneratorFormState(
     val semester: String = CurriculumData.semesterList.first(),
     val alokasiWaktu: String = CurriculumData.alokasiWaktuFor(JenjangPendidikan.SD).first(),
     val modelPembelajaran: String = CurriculumData.modelPembelajaranList.first(),
-    val catatanKhusus: String = ""
+    val catatanKhusus: String = "",
+    val specificOptions: PerangkatSpecificOptions = PerangkatSpecificOptions()
 )
 
 class PerangkatViewModel(
@@ -460,10 +462,15 @@ class PerangkatViewModel(
     fun updateKelas(kelas: KelasJenjang) {
         _formState.update { current ->
             val suggestions = CurriculumData.topikSuggestions(current.mapel, kelas)
+            val suggestedOpsiPg = when (kelas) {
+                KelasJenjang.KELAS_1, KelasJenjang.KELAS_2, KelasJenjang.KELAS_3 -> "3 Opsi (A–C)"
+                else -> "4 Opsi (A–D)"
+            }
             current.copy(
                 jenjang = kelas.jenjang,
                 kelas = kelas,
-                topik = suggestions.first()
+                topik = suggestions.first(),
+                specificOptions = current.specificOptions.copy(jumlahOpsiPg = suggestedOpsiPg)
             )
         }
     }
@@ -495,6 +502,12 @@ class PerangkatViewModel(
         _formState.update { it.copy(catatanKhusus = catatan) }
     }
 
+    fun updateSpecificOptions(transform: (PerangkatSpecificOptions) -> PerangkatSpecificOptions) {
+        _formState.update { current ->
+            current.copy(specificOptions = transform(current.specificOptions))
+        }
+    }
+
     fun resetGeneration() {
         activeGenerationJob?.cancel()
         _generationState.value = GenerationUiState.Idle
@@ -514,17 +527,39 @@ class PerangkatViewModel(
         activeGenerationJob = viewModelScope.launch {
             _generationState.value = GenerationUiState.Loading
             val profile = teacherProfile.value
+            val opts = form.specificOptions
+            val effectiveSemester = when (form.featureType) {
+                FeatureType.PROTA -> "Semester 1 & 2 (1 Tahun Ajaran)"
+                FeatureType.SILABUS -> opts.cakupanSilabus
+                FeatureType.CP_TP_ATP -> opts.cakupanAtp
+                else -> form.semester
+            }
+            val effectiveAlokasi = when (form.featureType) {
+                FeatureType.SOAL -> "${opts.jumlahSoal} Soal • ${opts.jenisAsesmen}"
+                FeatureType.PROTA -> "${opts.jpPerMinggu} (${opts.mingguEfektifTahunan})"
+                FeatureType.PROSEM -> "${opts.jpPerMinggu} (${opts.mingguEfektifSemester})"
+                FeatureType.CP_TP_ATP -> "${opts.cakupanAtp} • ${opts.jumlahTpTarget}"
+                FeatureType.KKTP -> "${opts.pendekatanKktp} • ${opts.batasTuntasKktp}"
+                FeatureType.LKPD -> "${form.alokasiWaktu} • ${opts.formatLkpd}"
+                FeatureType.MODUL_P5 -> "${opts.durasiP5} • ${opts.temaP5}"
+                FeatureType.BAHAN_AJAR -> "${opts.kedalamanBahanAjar} • ${opts.gayaBahanAjar}"
+                FeatureType.RUBRIK_ASESMEN -> "${opts.jenisRubrik} • ${opts.skalaRubrik}"
+                FeatureType.REMEDIAL_PENGAYAAN -> opts.fokusRemedial
+                FeatureType.DESKRIPSI_RAPOR -> "${opts.gayaBahasaRapor} • ${opts.variasiRapor}"
+                else -> form.alokasiWaktu
+            }
             val request = GenerationRequest(
                 featureType = form.featureType,
                 jenjang = form.jenjang,
                 kelas = form.kelas,
                 mapel = form.mapel,
                 topik = cleanTopik,
-                semester = form.semester,
-                alokasiWaktu = form.alokasiWaktu,
+                semester = effectiveSemester,
+                alokasiWaktu = effectiveAlokasi,
                 modelPembelajaran = form.modelPembelajaran,
                 catatanKhusus = form.catatanKhusus.trim(),
-                teacherProfile = profile
+                teacherProfile = profile,
+                specificOptions = opts
             )
 
             try {
@@ -553,9 +588,9 @@ class PerangkatViewModel(
                     kelas = form.kelas.label,
                     fase = form.kelas.fase,
                     mapel = form.mapel,
-                    semester = form.semester,
+                    semester = effectiveSemester,
                     topik = cleanTopik,
-                    alokasiWaktu = form.alokasiWaktu,
+                    alokasiWaktu = effectiveAlokasi,
                     konten = fullContent,
                     namaGuru = profile.namaGuru,
                     namaSekolah = profile.namaSekolah,

@@ -62,17 +62,19 @@ import com.example.model.CurriculumData
 import com.example.model.JenjangPendidikan
 import com.example.model.KelasJenjang
 import com.example.model.PerangkatDocument
+import com.example.model.PerangkatSpecificOptions
 import com.example.model.TeacherProfile
 import com.example.ui.GenerationUiState
 import com.example.ui.GeneratorFormState
 import com.example.ui.components.FormattedDocumentContent
+import com.example.ui.components.GeneratorSpecificFields
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
+import com.example.ui.components.catatanPlaceholderFor
 import com.example.ui.components.featureIcon
-import com.example.ui.theme.GradHeroEnd
-import com.example.ui.theme.GradHeroStart
+import com.example.ui.components.topikFieldLabelFor
 import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.VioletGlow
@@ -93,6 +95,7 @@ fun GeneratorScreen(
     onSelectSemester: (String) -> Unit,
     onSelectAlokasi: (String) -> Unit,
     onSelectModel: (String) -> Unit,
+    onUpdateSpecificOptions: ((PerangkatSpecificOptions) -> PerangkatSpecificOptions) -> Unit = {},
     onCatatanChange: (String) -> Unit,
     onGenerateClick: () -> Unit,
     onResetGeneration: () -> Unit,
@@ -164,7 +167,7 @@ fun GeneratorScreen(
                         .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(GradHeroStart, GradHeroEnd),
+                                colors = listOf(feature.gradientStart, feature.gradientEnd),
                                 start = Offset(0f, 0f),
                                 end = Offset(720f, 260f)
                             )
@@ -260,7 +263,7 @@ fun GeneratorScreen(
                         }
 
                         Text(
-                            text = "4. Topik / Materi Pembelajaran",
+                            text = topikFieldLabelFor(feature),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -291,65 +294,21 @@ fun GeneratorScreen(
                             }
                         }
 
-                        Text(
-                            text = "5. Semester & Alokasi Waktu (${formState.jenjang.jpMinutes} mnt/JP)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                        // Tailored fields specifically designed for the selected Perangkat Ajar
+                        GeneratorSpecificFields(
+                            formState = formState,
+                            alokasiOptions = alokasiOptions,
+                            onSelectSemester = onSelectSemester,
+                            onSelectAlokasi = onSelectAlokasi,
+                            onSelectModel = onSelectModel,
+                            onUpdateSpecificOptions = onUpdateSpecificOptions
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            CurriculumData.semesterList.forEach { sem ->
-                                FilterChip(
-                                    selected = sem == formState.semester,
-                                    onClick = { onSelectSemester(sem) },
-                                    label = { Text(sem) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = VioletPrimary,
-                                        selectedLabelColor = Color.White
-                                    )
-                                )
-                            }
-                        }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(alokasiOptions) { alokasi ->
-                                FilterChip(
-                                    selected = alokasi == formState.alokasiWaktu,
-                                    onClick = { onSelectAlokasi(alokasi) },
-                                    label = { Text(alokasi) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = VioletPrimary,
-                                        selectedLabelColor = Color.White
-                                    )
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "6. Model / Pendekatan Pembelajaran",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(CurriculumData.modelPembelajaranList) { model ->
-                                FilterChip(
-                                    selected = model == formState.modelPembelajaran,
-                                    onClick = { onSelectModel(model) },
-                                    label = { Text(model) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = VioletPrimary,
-                                        selectedLabelColor = Color.White
-                                    )
-                                )
-                            }
-                        }
 
                         OutlinedTextField(
                             value = formState.catatanKhusus,
                             onValueChange = onCatatanChange,
                             label = { Text("Catatan Khusus (Opsional)") },
-                            placeholder = { Text("Misal: sertakan studi kasus, praktikum, atau diferensiasi...") },
+                            placeholder = { Text(catatanPlaceholderFor(feature)) },
                             maxLines = 3,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier

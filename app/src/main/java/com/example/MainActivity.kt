@@ -552,6 +552,7 @@ private fun SignedInAppShell(
                     onSelectSemester = viewModel::updateSemester,
                     onSelectAlokasi = viewModel::updateAlokasiWaktu,
                     onSelectModel = viewModel::updateModelPembelajaran,
+                    onUpdateSpecificOptions = viewModel::updateSpecificOptions,
                     onCatatanChange = viewModel::updateCatatanKhusus,
                     onGenerateClick = viewModel::generateNow,
                     onResetGeneration = viewModel::resetGeneration,

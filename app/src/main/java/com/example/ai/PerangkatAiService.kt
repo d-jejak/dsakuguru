@@ -1,6 +1,7 @@
 package com.example.ai
 
 import android.util.Log
+import com.example.model.CurriculumData
 import com.example.model.FeatureType
 import com.example.model.GenerationRequest
 import com.example.model.JenjangPendidikan
@@ -148,12 +149,107 @@ class PerangkatAiService {
 
     private fun buildPrompt(req: GenerationRequest): String {
         val p = req.teacherProfile
+        val opts = req.specificOptions
         val jenjangCode = req.jenjang.code
         val peranGuru = if (req.jenjang == JenjangPendidikan.SD) "Guru Kelas" else "Guru Mata Pelajaran"
         val karakterSiswa = if (req.jenjang == JenjangPendidikan.SD) {
             "ramah anak SD, konkret, visual, dan menyenangkan"
         } else {
             "kontekstual untuk remaja SMP Fase D, mendorong penalaran kritis, literasi-numerasi, dan pemecahan masalah nyata"
+        }
+
+        val detailKhususIdentitas = when (req.featureType) {
+            FeatureType.SOAL -> {
+                val bentukText = opts.bentukSoal.ifEmpty { setOf("Pilihan Ganda (PG)") }.joinToString(", ")
+                val kelengkapanText = opts.kelengkapanSoal.ifEmpty { setOf("Kunci Jawaban") }.joinToString(", ")
+                val hasPg = opts.bentukSoal.any { it.contains("Pilihan Ganda", ignoreCase = true) || it.contains("PG", ignoreCase = true) }
+                buildString {
+                    appendLine("- Jenis Asesmen / Ujian: ${opts.jenisAsesmen}")
+                    appendLine("- Bentuk Soal Diminta: $bentukText")
+                    appendLine("- Total Jumlah Soal: ${opts.jumlahSoal} butir soal")
+                    if (hasPg) appendLine("- Jumlah Opsi Pilihan Ganda: ${opts.jumlahOpsiPg}")
+                    appendLine("- Tingkat Kesulitan / Kognitif: ${opts.tingkatKesulitan}")
+                    append("- Kelengkapan Paket Soal: $kelengkapanText")
+                }
+            }
+            FeatureType.LKPD -> buildString {
+                appendLine("- Format Pengerjaan: ${opts.formatLkpd}")
+                appendLine("- Jenis Aktivitas: ${opts.jenisAktivitasLkpd}")
+                appendLine("- Alokasi Waktu: ${req.alokasiWaktu}")
+                append("- Kelengkapan LKPD: ${opts.kelengkapanLkpd.joinToString(", ").ifBlank { "Standar" }}")
+            }
+            FeatureType.RPP -> buildString {
+                appendLine("- Semester: ${req.semester}")
+                appendLine("- Alokasi Waktu: ${req.alokasiWaktu}")
+                appendLine("- Model / Pendekatan Pembelajaran: ${req.modelPembelajaran}")
+                append("- Fokus Strategi Utama: ${opts.fokusStrategiRpp}")
+            }
+            FeatureType.MODUL_AJAR -> buildString {
+                appendLine("- Semester: ${req.semester}")
+                appendLine("- Alokasi Waktu: ${req.alokasiWaktu}")
+                appendLine("- Model / Pendekatan Pembelajaran: ${req.modelPembelajaran}")
+                append("- Komponen Modul Wajib: ${opts.kelengkapanModul.joinToString(", ").ifBlank { "Lengkap" }}")
+            }
+            FeatureType.PROTA -> buildString {
+                appendLine("- Beban Jam Pelajaran: ${opts.jpPerMinggu}")
+                appendLine("- Minggu Efektif Setahun: ${opts.mingguEfektifTahunan}")
+                append("- Alokasi Kokurikuler / P5: ${if (opts.sertakanKokurikulerP5) "Sertakan proporsi P5/Kokurikuler" else "Fokus Intrakurikuler saja"}")
+            }
+            FeatureType.PROSEM -> buildString {
+                appendLine("- Semester: ${req.semester}")
+                appendLine("- Beban Jam Pelajaran: ${opts.jpPerMinggu}")
+                appendLine("- Minggu Efektif Semester: ${opts.mingguEfektifSemester}")
+                append("- Agenda Evaluasi Disertakan: ${opts.agendaEvaluasiProsem.joinToString(", ").ifBlank { "Formatif & Sumatif" }}")
+            }
+            FeatureType.CP_TP_ATP -> buildString {
+                appendLine("- Cakupan Analisis: ${opts.cakupanAtp}")
+                appendLine("- Target Jumlah TP: ${opts.jumlahTpTarget}")
+                append("- Orientasi Perumusan TP: ${opts.orientasiTp}")
+            }
+            FeatureType.KKTP -> buildString {
+                appendLine("- Pendekatan KKTP Diminta: ${opts.pendekatanKktp}")
+                appendLine("- Batas Kriteria Ketuntasan: ${opts.batasTuntasKktp}")
+                append("- Format Tindak Lanjut: ${opts.tindakLanjutKktp.joinToString(", ").ifBlank { "Remedial & Pengayaan" }}")
+            }
+            FeatureType.SILABUS -> buildString {
+                appendLine("- Cakupan Silabus: ${opts.cakupanSilabus}")
+                appendLine("- Model Pembelajaran Utama: ${req.modelPembelajaran}")
+                append("- Fokus Rekomendasi Media: ${opts.fokusMediaSilabus}")
+            }
+            FeatureType.PAKET_LENGKAP -> buildString {
+                appendLine("- Semester: ${req.semester}")
+                appendLine("- Alokasi Waktu: ${req.alokasiWaktu}")
+                appendLine("- Model / Pendekatan Pembelajaran: ${req.modelPembelajaran}")
+                append("- Komponen Paket Dipilih: ${opts.komponenPaket.joinToString(", ").ifBlank { "Lengkap" }}")
+            }
+            FeatureType.MODUL_P5 -> buildString {
+                appendLine("- Tema Projek P5 / Kokurikuler: ${opts.temaP5}")
+                appendLine("- Dimensi Profil Pelajar Pancasila: ${opts.dimensiP5.joinToString(", ").ifBlank { "Bergotong Royong, Kreatif" }}")
+                appendLine("- Durasi Projek: ${opts.durasiP5}")
+                append("- Produk / Aksi Nyata Akhir: ${opts.produkP5}")
+            }
+            FeatureType.BAHAN_AJAR -> buildString {
+                appendLine("- Gaya Penyajian: ${opts.gayaBahanAjar}")
+                appendLine("- Tingkat Kedalaman: ${opts.kedalamanBahanAjar}")
+                append("- Komponen Wajib: ${opts.komponenBahanAjar.joinToString(", ").ifBlank { "Uraian Materi & Rangkuman" }}")
+            }
+            FeatureType.RUBRIK_ASESMEN -> buildString {
+                appendLine("- Jenis Instrumen: ${opts.jenisRubrik}")
+                appendLine("- Skala Penilaian: ${opts.skalaRubrik}")
+                append("- Kelengkapan Instrumen: ${opts.kelengkapanRubrik.joinToString(", ").ifBlank { "Aspek & Indikator Terukur" }}")
+            }
+            FeatureType.REMEDIAL_PENGAYAAN -> buildString {
+                appendLine("- Fokus Program: ${opts.fokusRemedial}")
+                appendLine("- Strategi Remedial: ${opts.strategiRemedial}")
+                appendLine("- Tantangan Pengayaan: ${opts.tantanganPengayaan}")
+                append("- Lampiran Administrasi: ${opts.formatRemedial.joinToString(", ").ifBlank { "Standar" }}")
+            }
+            FeatureType.DESKRIPSI_RAPOR -> buildString {
+                appendLine("- Semester Rapor: ${req.semester}")
+                appendLine("- Kategori Capaian: ${opts.kategoriCapaianRapor.joinToString(", ").ifBlank { "Semua Kategori" }}")
+                appendLine("- Gaya Bahasa Rapor: ${opts.gayaBahasaRapor}")
+                append("- Jumlah Variasi: ${opts.variasiRapor}")
+            }
         }
 
         val headerIdentitas = """
@@ -165,125 +261,190 @@ class PerangkatAiService {
             - Kota & Tahun Ajaran: ${p.kota}, ${p.tahunAjaran}
             - Kelas / Fase: ${req.kelas.label} / ${req.kelas.fase}
             - Mata Pelajaran: ${req.mapel}
-            - Semester: ${req.semester}
             - Topik / Materi Pokok: ${req.topik}
-            - Alokasi Waktu: ${req.alokasiWaktu}
-            - Model / Pendekatan Pembelajaran: ${req.modelPembelajaran}
+            $detailKhususIdentitas
             ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Guru: ${req.catatanKhusus}" else ""}
         """.trimIndent()
 
         val tugasSpesifik = when (req.featureType) {
-            FeatureType.PAKET_LENGKAP -> """
-                Buat **PAKET PERANGKAT PEMBELAJARAN LENGKAP $jenjangCode (1-KLIK)** dalam satu dokumen terstruktur yang mencakup 3 bagian utama secara utuh dan operasional:
-
-                # BAGIAN 1: RPP / MODUL AJAR LENGKAP ($jenjangCode - ${req.kelas.fase})
-                - Identitas Lengkap & Kompetensi Awal
-                - Dimensi Profil Pelajar Pancasila & Target Peserta Didik
-                - Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), dan Pemahaman Bermakna
-                - Pertanyaan Pemantik yang $karakterSiswa
-                - Langkah Kegiatan Pembelajaran detail (${req.modelPembelajaran}): Pendahuluan (menit), Kegiatan Inti (menit, terintegrasi diferensiasi konten/proses/produk), Penutup & Refleksi (menit)
-                - Asesmen Formatif, Sumatif, Pengayaan & Remedial
-
-                # BAGIAN 2: SILABUS MODERN (FORMAT ATP PLUS)
-                - Rasional & Peta Alur Tujuan Pembelajaran (ATP) untuk topik ini
-                - Elemen, Tujuan Pembelajaran, Indikator Ketercapaian (IKTP), Materi Pokok, Aktivitas Pembelajaran Bermakna, Alokasi Waktu, Sumber Belajar, serta Rekomendasi Media Kreatif & Sumber Digital/Alat Peraga di kelas $jenjangCode
-
-                # BAGIAN 3: BAHAN AJAR & RINGKASAN MATERI SISWA
-                - Uraian Materi Bacaan Interaktif yang $karakterSiswa untuk ${req.kelas.label}
-                - Glosarium / Kosakata Penting & Studi Kasus / Contoh Kontekstual
-                - Mini LKPD / Aktivitas Kelompok & 5 Soal Latihan beserta Kunci Jawaban & Rubrik Penilaian
-
-                Akhiri dengan blok Pengesahan / Tanda Tangan Kepala Sekolah dan $peranGuru (${p.kota}, ${p.tahunAjaran}).
-            """.trimIndent()
+            FeatureType.PAKET_LENGKAP -> {
+                val komponen = opts.komponenPaket.ifEmpty { setOf("RPP / Modul Ajar", "Silabus ATP Plus", "Bahan Ajar Siswa") }
+                """
+                Buat **PAKET PERANGKAT PEMBELAJARAN LENGKAP $jenjangCode (1-KLIK)** dalam satu dokumen terstruktur yang memuat komponen pilihan guru berikut: ${komponen.joinToString(", ")}.
+                Susun secara utuh, rapi, dan operasional untuk ${req.kelas.label} (${req.kelas.fase}):
+                ${if ("RPP / Modul Ajar" in komponen) "- BAGIAN RPP / MODUL AJAR: Identitas, CP, TP, Pemahaman Bermakna, Pertanyaan Pemantik yang $karakterSiswa, Langkah Pembelajaran (${req.modelPembelajaran}) dengan estimasi menit & diferensiasi, serta Asesmen." else ""}
+                ${if ("Silabus ATP Plus" in komponen) "- BAGIAN SILABUS ATP PLUS: Tabel pemetaan Elemen, TP, IKTP, Materi Pokok, Aktivitas Bermakna, Alokasi Waktu, dan Rekomendasi Media Kreatif $jenjangCode." else ""}
+                ${if ("Bahan Ajar Siswa" in komponen) "- BAGIAN BAHAN AJAR & RINGKASAN MATERI: Uraian bacaan yang $karakterSiswa, contoh kontekstual, dan glosarium." else ""}
+                ${if ("Mini LKPD" in komponen) "- BAGIAN MINI LKPD KELOMPOK: Tujuan aktivitas, langkah kerja kolaboratif, dan pertanyaan diskusi." else ""}
+                ${if ("Soal Evaluasi & Kunci" in komponen) "- BAGIAN SOAL EVALUASI: 5 soal latihan + kunci jawaban + rubrik penskoran." else ""}
+                """.trimIndent()
+            }
 
             FeatureType.RPP -> """
-                Buat **RENCANA PELAKSANAAN PEMBELAJARAN (RPP) KURIKULUM MERDEKA $jenjangCode 2026** yang sangat rinci, kreatif, dan siap ajar:
+                Buat **RENCANA PELAKSANAAN PEMBELAJARAN (RPP) KURIKULUM MERDEKA $jenjangCode 2026** dengan fokus utama **${opts.fokusStrategiRpp}** yang rinci, kreatif, dan siap ajar:
                 1. Identitas RPP lengkap (${req.kelas.label} / ${req.kelas.fase})
                 2. Capaian Pembelajaran (CP) & Tujuan Pembelajaran (TP) terukur (ABCD)
                 3. Profil Pelajar Pancasila & Pemahaman Bermakna
                 4. Sarana, Prasarana, dan Media Pembelajaran Kreatif
-                5. Langkah Pembelajaran Berdiferensiasi dengan model ${req.modelPembelajaran} (Pendahuluan, Inti dengan sintaks lengkap, Penutup & Refleksi Guru/Siswa) lengkap dengan estimasi menit
+                5. Langkah Pembelajaran sesuai fokus **${opts.fokusStrategiRpp}** dengan model ${req.modelPembelajaran} (Pendahuluan, Inti dengan sintaks lengkap, Penutup & Refleksi Guru/Siswa) lengkap dalam tabel estimasi menit
                 6. Instrumen Asesmen (Diagnostik, Formatif, Sumatif) + Rubrik Penilaian Sikap, Pengetahuan, Keterampilan
-                7. Tindak Lanjut Remedial & Pengayaan
-                8. Blok Tanda Tangan $peranGuru dan Kepala Sekolah.
+                7. Tindak Lanjut Remedial & Pengayaan.
             """.trimIndent()
 
             FeatureType.SILABUS -> """
-                Buat **SILABUS MODERN BERFORMAT ATP PLUS & REKOMENDASI MEDIA KREATIF** untuk Guru $jenjangCode:
+                Buat **SILABUS MODERN BERFORMAT ATP PLUS & REKOMENDASI MEDIA KREATIF** untuk Guru $jenjangCode dengan cakupan **${opts.cakupanSilabus}**:
                 1. Identitas Silabus & Deskripsi Umum Fase (${req.kelas.fase})
-                2. Pemetaan Elemen, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), dan Alur Tujuan Pembelajaran (ATP)
-                3. Rincian Unit Pembelajaran: Materi Pokok, Indikator Pencapaian, Kegiatan Pembelajaran Aktif (${req.modelPembelajaran}), Profil Pelajar Pancasila, Jenis Asesmen, dan Alokasi Waktu
-                4. Rekomendasi Media Pembelajaran Kreatif (media konkret, visual, simulasi/digital yang sesuai jenjang $jenjangCode)
-                5. Daftar Sumber Belajar Utama & Pendukung
-                6. Blok Tanda Tangan Pengesahan.
+                2. Tabel Pemetaan Elemen, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), dan Alur Tujuan Pembelajaran (ATP)
+                3. Rincian Unit Pembelajaran dalam tabel: Materi Pokok, Indikator Pencapaian, Kegiatan Pembelajaran Aktif (${req.modelPembelajaran}), Profil Pelajar Pancasila, Jenis Asesmen, dan Alokasi Waktu
+                4. Rekomendasi Media Pembelajaran Kreatif dengan fokus **${opts.fokusMediaSilabus}** yang sesuai jenjang $jenjangCode
+                5. Daftar Sumber Belajar Utama & Pendukung.
             """.trimIndent()
 
-            FeatureType.MODUL_AJAR -> """
-                Buat **MODUL AJAR & BAHAN AJAR INTERAKTIF $jenjangCode** yang lengkap dan $karakterSiswa:
-                1. Informasi Umum & Peta Konsep Materi
-                2. Tujuan Pembelajaran & Pertanyaan Pemantik Kontekstual
-                3. Bahan Ajar / Uraian Materi Lengkap dengan pengantar kontekstual, contoh nyata, ilustrasi deskriptif, dan kotak wawasan penting
-                4. Aktivitas Interaktif Siswa (Eksplorasi, Diskusi, Eksperimen/Proyek Mini)
-                5. Glosarium (Istilah Penting untuk Siswa $jenjangCode)
-                6. Uji Pemahaman + Kunci Jawaban + Lembar Refleksi Diri Siswa
-                7. Blok Tanda Tangan $peranGuru dan Kepala Sekolah.
-            """.trimIndent()
+            FeatureType.MODUL_AJAR -> {
+                val bagianModul = opts.kelengkapanModul.ifEmpty { setOf("Bahan Bacaan Siswa", "Refleksi & Uji Pemahaman") }
+                """
+                Buat **MODUL AJAR & BAHAN AJAR INTERAKTIF $jenjangCode** yang lengkap dan $karakterSiswa menggunakan model ${req.modelPembelajaran}, wajib mencakup komponen berikut: ${bagianModul.joinToString(", ")}:
+                1. Informasi Umum, Tujuan Pembelajaran & Pertanyaan Pemantik Kontekstual
+                ${if ("Peta Konsep" in bagianModul) "2. Peta Konsep / Alur Materi terstruktur (format poin hierarki rapi)" else ""}
+                ${if ("Bahan Bacaan Siswa" in bagianModul) "3. Bahan Ajar / Uraian Materi Lengkap dengan pengantar kontekstual, contoh nyata, dan kotak wawasan penting" else ""}
+                ${if ("LKPD Mini" in bagianModul) "4. Aktivitas Interaktif / LKPD Mini Siswa (Eksplorasi, Diskusi, Proyek Mini)" else ""}
+                ${if ("Glosarium" in bagianModul) "5. Glosarium Istilah Penting untuk Siswa $jenjangCode" else ""}
+                ${if ("Refleksi & Uji Pemahaman" in bagianModul) "6. Uji Pemahaman + Kunci Jawaban + Lembar Refleksi Diri Siswa" else ""}
+                ${if ("Pengayaan & Remedial" in bagianModul) "7. Program Pengayaan & Remedial" else ""}
+                """.trimIndent()
+            }
 
             FeatureType.CP_TP_ATP -> """
-                Buat **DOKUMEN ANALISIS CP, TP & ATP KURIKULUM MERDEKA $jenjangCode 2026**:
+                Buat **DOKUMEN ANALISIS CP, TP & ATP KURIKULUM MERDEKA $jenjangCode 2026** dengan cakupan **${opts.cakupanAtp}**:
                 1. Identitas Dokumen (${req.kelas.label} / ${req.kelas.fase})
-                2. Kutipan & Analisis Capaian Pembelajaran (CP) Elemen terkait topik "${req.topik}"
+                2. Kutipan & Analisis Capaian Pembelajaran (CP) Elemen terkait "${req.topik}"
                 3. Identifikasi Kompetensi & Konten/Lingkup Materi
-                4. Rumusan Tujuan Pembelajaran (TP) yang operasional dan berurutan
-                5. Alur Tujuan Pembelajaran (ATP) lengkap dengan Kode TP, Urutan Pertemuan, Estimasi JP (${req.jenjang.jpMinutes} menit/JP), Profil Pelajar Pancasila, dan Kata Kunci
-                6. Blok Tanda Tangan Pengesahan.
+                4. Rumusan **${opts.jumlahTpTarget}** Tujuan Pembelajaran (TP) operasional menggunakan pendekatan **${opts.orientasiTp}**
+                5. Tabel Alur Tujuan Pembelajaran (ATP) lengkap dengan Kode TP, Urutan Pertemuan, Estimasi JP (${req.jenjang.jpMinutes} menit/JP), Profil Pelajar Pancasila, dan Kata Kunci.
             """.trimIndent()
 
             FeatureType.PROTA -> """
-                Buat **PROGRAM TAHUNAN (PROTA) STANDAR 2026** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}):
-                1. Identitas PROTA & Perhitungan Minggu Efektif Tahun Ajaran ${p.tahunAjaran}
-                2. Rincian Distribusi Materi & Tujuan Pembelajaran Semester 1 (Ganjil) lengkap dengan Alokasi JP (dengan penekanan detail pada topik "${req.topik}")
-                3. Rincian Distribusi Materi & Tujuan Pembelajaran Semester 2 (Genap) lengkap dengan Alokasi JP
-                4. Rekapitulasi Total Jam Pelajaran (JP) Intrakurikuler dan Kokurikuler/P5
-                5. Blok Tanda Tangan Kepala Sekolah dan $peranGuru.
+                Buat **PROGRAM TAHUNAN (PROTA) STANDAR 2026** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) dengan beban **${opts.jpPerMinggu}** dan **${opts.mingguEfektifTahunan}**:
+                1. Identitas PROTA & Perhitungan Rincian Minggu Efektif serta Total JP Tahun Ajaran ${p.tahunAjaran}
+                2. Tabel Distribusi Materi & Tujuan Pembelajaran Semester 1 (Ganjil) lengkap dengan Alokasi JP (memuat fokus "${req.topik}")
+                3. Tabel Distribusi Materi & Tujuan Pembelajaran Semester 2 (Genap) lengkap dengan Alokasi JP
+                4. Rekapitulasi Total Jam Pelajaran (JP) ${if (opts.sertakanKokurikulerP5) "Intrakurikuler dan Kokurikuler/P5 secara proporsional" else "Intrakurikuler murni"}.
             """.trimIndent()
 
             FeatureType.PROSEM -> """
-                Buat **PROGRAM SEMESTER (PROSEM) TERINTEGRASI PROTA STANDAR 2026** untuk ${req.semester} jenjang $jenjangCode:
+                Buat **PROGRAM SEMESTER (PROSEM) TERINTEGRASI PROTA STANDAR 2026** untuk ${req.semester} jenjang $jenjangCode dengan beban **${opts.jpPerMinggu}** dan **${opts.mingguEfektifSemester}**:
                 1. Identitas PROSEM & Analisis Hari/Minggu Efektif ${req.semester}
-                2. Pemetaan Tujuan Pembelajaran (TP), Topik/Subtopik (memuat "${req.topik}"), Alokasi JP, dan Distribusi Jadwal per Bulan & Minggu (M1–M4)
-                3. Jadwal Asesmen Formatif, Sumatif Lingkup Materi, Sumatif Tengah Semester (STS), dan Sumatif Akhir Semester (SAS)
-                4. Catatan Fleksibilitas Kurikulum & Pengesahan Tanda Tangan.
+                2. Tabel Pemetaan Tujuan Pembelajaran (TP), Topik/Subtopik (memuat "${req.topik}"), Alokasi JP, dan Distribusi Jadwal per Bulan & Minggu (M1–M4)
+                3. Jadwal Agenda Evaluasi khusus mencakup: ${opts.agendaEvaluasiProsem.joinToString(", ").ifBlank { "Asesmen Formatif & Sumatif" }}
+                4. Catatan Fleksibilitas Kurikulum.
             """.trimIndent()
 
             FeatureType.KKTP -> """
-                Buat **KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP) STANDAR 2026** jenjang $jenjangCode:
-                1. Identitas Dokumen & Tujuan Pembelajaran
-                2. Pendekatan Deskripsi Kriteria (Memadai / Belum Memadai)
-                3. Pendekatan Rubrik 4 Tingkat (Baru Berkembang, Layak, Cakap, Mahir) dengan deskripsi capaian siswa $jenjangCode yang sangat konkret
-                4. Pendekatan Interval Nilai (0-40%, 41-65%, 66-85%, 86-100%) lengkap dengan rekomendasi tindak lanjut (Remedial & Pengayaan)
-                5. Contoh Format Rekapitulasi KKTP Kelas & Pengesahan.
+                Buat **KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP) STANDAR 2026** jenjang $jenjangCode dengan pendekatan **${opts.pendekatanKktp}** dan batas ketuntasan **${opts.batasTuntasKktp}**:
+                1. Identitas Dokumen & Tujuan Pembelajaran terkait "${req.topik}"
+                2. Penyusunan KKTP sesuai pendekatan yang dipilih (**${opts.pendekatanKktp}**) dalam bentuk tabel yang sangat konkret dan operasional untuk siswa ${req.kelas.label}
+                3. Penetapan kriteria ketuntasan pada batas **${opts.batasTuntasKktp}**
+                4. Tindak lanjut & format pendukung: ${opts.tindakLanjutKktp.joinToString(", ").ifBlank { "Remedial & Pengayaan" }}.
             """.trimIndent()
 
-            FeatureType.LKPD -> """
-                Buat **LEMBAR KERJA PESERTA DIDIK (LKPD) KELOMPOK KREATIF** siap cetak untuk ${req.kelas.label}:
-                1. Header LKPD (Nama Kelompok, Anggota, Kelas, Tanggal, Tujuan Aktivitas)
-                2. Petunjuk Pengerjaan yang jelas dan terstruktur
-                3. Alat, Bahan, atau Sumber Data yang dibutuhkan
-                4. Tantangan / Langkah Kerja Kelompok Kolaboratif (Tahap Amati/Analisis, Diskusikan, Eksperimen/Buat Karya, Presentasikan)
-                5. Pertanyaan Pemandu Diskusi Kritis & Kotak Kesimpulan Kelompok
-                6. Rubrik Penilaian Kerja Sama Kelompok & Kunci Jawaban Guru.
-            """.trimIndent()
+            FeatureType.LKPD -> {
+                val kelengkapan = opts.kelengkapanLkpd
+                """
+                Buat **LEMBAR KERJA PESERTA DIDIK (LKPD) — ${opts.formatLkpd.uppercase()}** bertema **${opts.jenisAktivitasLkpd}** siap cetak untuk ${req.kelas.label}:
+                1. Header LKPD (${if (opts.formatLkpd.contains("Individu", ignoreCase = true)) "Nama Siswa, Kelas, Tanggal" else "Nama Kelompok, Daftar Anggota, Kelas, Tanggal"}, Tujuan Aktivitas)
+                2. Petunjuk Pengerjaan yang jelas dan $karakterSiswa
+                ${if ("Alat & Bahan" in kelengkapan) "3. Daftar Alat, Bahan, atau Sumber Data yang Dibutuhkan" else ""}
+                4. Langkah Kegiatan / Tantangan sesuai format **${opts.formatLkpd}** dan aktivitas **${opts.jenisAktivitasLkpd}** (terstruktur langkah demi langkah dengan ruang pengamatan/jawaban)
+                5. Pertanyaan Pemandu Diskusi / Refleksi & Kotak Kesimpulan
+                ${if ("Rubrik Penilaian" in kelengkapan) "6. Tabel Rubrik Penilaian Aktivitas & Kerja Sama" else ""}
+                ${if ("Kunci Jawaban Guru" in kelengkapan) "7. Kunci Jawaban / Panduan Skor Khusus Guru" else ""}
+                """.trimIndent()
+            }
 
-            FeatureType.SOAL -> """
-                Buat **INSTRUMEN EVALUASI & BANK SOAL LENGKAP (HOTS & LITERASI/NUMERASI $jenjangCode)**:
-                1. Identitas & Kisi-Kisi Soal (Nomor, TP, Indikator, Level Kognitif C1-C6, Bentuk Soal)
-                2. 10 Soal Pilihan Ganda kontekstual untuk ${req.kelas.label} (opsi A, B, C, D)
-                3. 5 Soal Isian Singkat
-                4. 3 Soal Uraian / Pemecahan Masalah HOTS
-                5. Kunci Jawaban Lengkap, Pembahasan Singkat, dan Pedoman Penskoran (Rumus Nilai 0-100)
-                6. Blok Pengesahan $peranGuru.
-            """.trimIndent()
+            FeatureType.SOAL -> {
+                val bentukDipilih = opts.bentukSoal.ifEmpty { setOf("Pilihan Ganda (PG)") }
+                val kelengkapan = opts.kelengkapanSoal
+                val hasPg = bentukDipilih.any { it.contains("Pilihan Ganda", ignoreCase = true) || it.contains("PG", ignoreCase = true) }
+                """
+                Buat **INSTRUMEN EVALUASI & PAKET SOAL (${opts.jenisAsesmen.uppercase()})** jenjang $jenjangCode (${req.kelas.label} / ${req.kelas.fase}) dengan spesifikasi WAJIB berikut:
+                - Total jumlah soal HARUS TEPAT **${opts.jumlahSoal} butir soal** yang didistribusikan secara proporsional HANYA pada bentuk soal yang dipilih guru: **${bentukDipilih.joinToString(", ")}** (JANGAN membuat bentuk soal di luar daftar yang dipilih!).
+                ${if (hasPg) "- Untuk soal Pilihan Ganda / PG Kompleks, gunakan tepat **${opts.jumlahOpsiPg}**." else ""}
+                - Tingkat kesulitan & level kognitif: **${opts.tingkatKesulitan}**.
+                - Kontekstual, bebas bias, bahasa jelas dan $karakterSiswa.
+
+                Susunan Dokumen:
+                1. Identitas Asesmen & Petunjuk Pengerjaan Siswa
+                ${if ("Kisi-Kisi Soal" in kelengkapan) "2. Tabel Kisi-Kisi Soal (No, TP, Indikator Soal, Bentuk Soal, Level Kognitif, Nomor Soal)" else ""}
+                3. Naskah Soal Lengkap (${opts.jumlahSoal} butir, dikelompokkan rapi per bentuk soal: ${bentukDipilih.joinToString(", ")})
+                ${if ("Kunci Jawaban" in kelengkapan) "4. Kunci Jawaban Lengkap untuk seluruh ${opts.jumlahSoal} butir soal" else ""}
+                ${if ("Pembahasan & Rubrik Skor" in kelengkapan) "5. Pembahasan Singkat & Pedoman Penskoran (bobot per bentuk soal + rumus Nilai 0–100)" else ""}
+                """.trimIndent()
+            }
+
+            FeatureType.MODUL_P5 -> {
+                val dimensi = opts.dimensiP5.ifEmpty { setOf("Bergotong Royong", "Kreatif") }.joinToString(", ")
+                """
+                Buat **MODUL PROJEK KOKURIKULER / P5 KURIKULUM MERDEKA $jenjangCode 2026** bertema **${opts.temaP5}** untuk ${req.kelas.label} (${req.kelas.fase}):
+                1. Identitas Modul Projek, Deskripsi Singkat & Relevansi Projek bagi Sekolah
+                2. Tabel Pemetaan Dimensi, Elemen, Sub-Elemen & Target Pencapaian Fase (${req.kelas.fase}) untuk dimensi: **$dimensi**
+                3. Tabel Alur Tahapan Projek (**${opts.durasiP5}**): Tahap Pengenalan, Kontekstualisasi, Aksi Nyata (**${opts.produkP5}**), Refleksi, dan Tindak Lanjut lengkap dengan rincian aktivitas & JP
+                4. Panduan Pelaksanaan & Aktivitas Pendampingan Guru per Pertemuan yang $karakterSiswa
+                5. Tabel Rubrik Asesmen Projek (Mulai Berkembang, Sedang Berkembang, Berkembang Sesuai Harapan, Sangat Berkembang) serta Lembar Refleksi Peserta Didik.
+                """.trimIndent()
+            }
+
+            FeatureType.BAHAN_AJAR -> {
+                val komponen = opts.komponenBahanAjar.ifEmpty { setOf("Uraian Materi & Contoh", "Rangkuman Inti") }
+                """
+                Buat **BAHAN AJAR & RINGKASAN MATERI SISWA $jenjangCode** dengan gaya penyajian **${opts.gayaBahanAjar}** dan kedalaman **${opts.kedalamanBahanAjar}** yang $karakterSiswa:
+                1. Judul Bahan Ajar, Tujuan Belajar Siswa & Pengantar Kontekstual
+                ${if ("Peta Konsep" in komponen) "2. Peta Konsep / Kerangka Materi (susun rapi dengan hierarki poin)" else ""}
+                ${if ("Uraian Materi & Contoh" in komponen) "3. Uraian Materi Lengkap yang mudah dipahami siswa ${req.kelas.label}, disertai contoh konkret kehidupan sehari-hari dan langkah penyelesaian/analisis" else ""}
+                ${if ("Fakta Menarik / Tahukah Kamu" in komponen) "4. Rubrik 'Tahukah Kamu?' berisi fakta unik dan keterkaitan materi di dunia nyata" else ""}
+                ${if ("Glosarium Kosakata" in komponen) "5. Glosarium Istilah & Kosakata Penting" else ""}
+                ${if ("Rangkuman Inti" in komponen) "6. Rangkuman Poin-Poin Penting Siap Hafal/Paham" else ""}
+                ${if ("Latihan Cepat & Kunci" in komponen) "7. Latihan Pemahaman Cepat (5 soal) beserta Kunci Jawaban Singkat" else ""}
+                """.trimIndent()
+            }
+
+            FeatureType.RUBRIK_ASESMEN -> {
+                val kelengkapan = opts.kelengkapanRubrik
+                """
+                Buat **INSTRUMEN & RUBRIK PENILAIAN (${opts.jenisRubrik.uppercase()})** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) menggunakan **${opts.skalaRubrik}**:
+                1. Identitas Instrumen, Tujuan Penilaian & Petunjuk Penggunaan bagi Guru
+                ${if ("Aspek & Indikator Terukur" in kelengkapan) "2. Tabel Rubrik Penilaian Detail (Aspek yang Dinilai, Indikator Konkret, Deskripsi tiap tingkat pada ${opts.skalaRubrik}, dan Bobot Skor)" else ""}
+                ${if ("Format Lembar Pengamatan Kelas" in kelengkapan) "3. Tabel Format Lembar Pengamatan / Rekap Nilai Siswa di Kelas (No, Nama Siswa, Skor tiap Aspek, Total Skor, Nilai Akhir, Catatan)" else ""}
+                ${if ("Rumus Konversi Nilai 0–100" in kelengkapan) "4. Pedoman Penskoran & Rumus Konversi ke Skala Nilai 0–100 beserta Predikat/Kategori" else ""}
+                ${if ("Panduan Umpan Balik Siswa" in kelengkapan) "5. Contoh Kalimat Umpan Balik Konstruktif bagi Siswa sesuai Capaian" else ""}
+                """.trimIndent()
+            }
+
+            FeatureType.REMEDIAL_PENGAYAAN -> {
+                val includeRemedial = !opts.fokusRemedial.contains("Pengayaan Saja", ignoreCase = true)
+                val includePengayaan = !opts.fokusRemedial.contains("Remedial Saja", ignoreCase = true)
+                val lampiran = opts.formatRemedial
+                """
+                Buat **PROGRAM TINDAK LANJUT (${opts.fokusRemedial.uppercase()})** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) topik "${req.topik}":
+                1. Identitas Program, Tujuan Pembelajaran & Analisis Kebutuhan Tindak Lanjut
+                ${if (includeRemedial) "2. Rencana Program Remedial menggunakan strategi **${opts.strategiRemedial}**: identifikasi miskonsepsi umum siswa, langkah pendampingan bertahap, dan target ketuntasan" else ""}
+                ${if (includeRemedial && "Soal Latihan Remedial & Kunci" in lampiran) "3. Paket Soal Latihan Remedial Terbimbing (5 butir soal esensial bertahap) + Kunci Jawaban" else ""}
+                ${if (includePengayaan) "4. Rencana Program Pengayaan berbentuk **${opts.tantanganPengayaan}**: petunjuk eksplorasi mandiri bagi siswa yang sudah melampaui KKTP" else ""}
+                ${if (includePengayaan && "Tugas Tantangan Pengayaan" in lampiran) "5. Lembar Tugas Tantangan Pengayaan (HOTS / Proyek Mini) + Kriteria Penilaian" else ""}
+                ${if ("Tabel Nilai Sebelum & Sesudah" in lampiran) "6. Tabel Format Administrasi Pelaksanaan & Rekap Nilai Sebelum–Sesudah Remedial/Pengayaan" else ""}
+                """.trimIndent()
+            }
+
+            FeatureType.DESKRIPSI_RAPOR -> {
+                val kategori = opts.kategoriCapaianRapor.ifEmpty { CurriculumData.kategoriCapaianRaporList.toSet() }.joinToString(", ")
+                """
+                Buat **BANK NARASI & DESKRIPSI RAPOR KURIKULUM MERDEKA ($jenjangCode)** untuk ${req.mapel} ${req.kelas.label} (${req.kelas.fase}) ${req.semester}:
+                - Susun deskripsi capaian kompetensi untuk materi "${req.topik}" dengan gaya bahasa **${opts.gayaBahasaRapor}**.
+                - Buat **${opts.variasiRapor}** untuk SETIAP kategori berikut: **$kategori**.
+                - Setiap variasi WAJIB memiliki 2 bagian kalimat standar Kurikulum Merdeka: (a) Kompetensi tertinggi yang sudah dikuasai siswa, dan (b) Kompetensi yang masih perlu pendampingan/peningkatan dengan kalimat positif dan membangun.
+                - Gunakan placeholder `[Nama Siswa]` agar guru tinggal menyalin langsung ke aplikasi e-Rapor.
+                - Sajikan rapi dalam tabel Markdown (Kategori Capaian | Variasi | Kalimat Deskripsi Siap Copy e-Rapor) serta sertakan 3 contoh Catatan Wali Kelas / Motivasi Akhir Semester yang relevan.
+                """.trimIndent()
+            }
         }
 
         return "$headerIdentitas\n\nINSTRUKSI PENYUSUNAN:\n$tugasSpesifik"
