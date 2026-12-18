@@ -119,17 +119,21 @@ private fun installRecaptchaProviderIfAvailable(context: Context, isDebugBuild: 
 }
 
 /**
- * Fetches or reuses the cached Firebase App Check token BEFORE invoking Firebase AI.
- * - On success: the valid token is cached by FirebaseAppCheck and reused immediately by Firebase.ai
- *   (no extra network request).
- * - On failure: captures the exact first underlying provider/server exception BEFORE FirebaseAppCheck
- *   RetryManager masks subsequent retries as "Too many attempts.".
- *
- * Returns null if a valid token is ready, or a human-readable diagnostic error if attestation failed.
+ * Non-blocking App Check preflight executed before invoking Firebase AI.
+ * - On success: the valid token is cached by FirebaseAppCheck and reused immediately by Firebase.ai.
+ * - On failure: captures the exact first underlying provider/server exception BEFORE RetryManager
+ *   masks subsequent retries as "Too many attempts.", WITHOUT blocking the Firebase.ai request
+ *   (so projects in Unenforced/Monitoring mode for sideloaded APKs still succeed cleanly).
  */
-suspend fun ensureAppCheckTokenReady(): String? {
+suspend fun checkAppCheckTokenNonBlocking(): String? {
     val mode = activeAppCheckProviderSummary
-    val probe = withTimeoutOrNull(12_000L) {
+    // If we already hit a 400/403 lockout earlier in this process, avoid hammering RetryManager again
+    val cachedFailure = firstRootAppCheckError
+    if (cachedFailure != null) {
+        return "[$mode] Detail server: $cachedFailure"
+    }
+
+    val probe = withTimeoutOrNull(10_000L) {
         suspendCancellableCoroutine<Result<String>> { cont ->
             try {
                 FirebaseAppCheck.getInstance()
@@ -153,7 +157,7 @@ suspend fun ensureAppCheckTokenReady(): String? {
     }
 
     if (probe == null) {
-        return "[$mode] Waktu pengambilan token App Check habis (>12 detik). Periksa koneksi internet atau Google Play Services."
+        return "[$mode] Waktu pengambilan token App Check habis (>10 detik)."
     }
 
     if (probe.isFailure) {
@@ -163,18 +167,10 @@ suspend fun ensureAppCheckTokenReady(): String? {
         if (!isLockout && firstRootAppCheckError == null) {
             firstRootAppCheckError = fullDetail
         }
-        Log.e(TAG, "App Check token fetch failed ($mode): $fullDetail", err)
-        val rootCause = firstRootAppCheckError
-        return if (isLockout && rootCause != null) {
-            "[$mode] Penyebab awal: $rootCause (Tutup paksa lalu buka ulang aplikasi untuk mencoba ulang)."
-        } else if (isLockout) {
-            "[$mode] App Check terkunci sementara (Too many attempts). Tutup paksa aplikasi lalu buka ulang sekali untuk melihat penyebab aslinya."
-        } else {
-            "[$mode] Detail server: $fullDetail"
-        }
+        Log.w(TAG, "App Check preflight failed ($mode): $fullDetail", err)
+        return "[$mode] Detail server: ${firstRootAppCheckError ?: fullDetail}"
     }
 
-    // Valid token obtained; clear any earlier failure marker
     firstRootAppCheckError = null
     return null
 }

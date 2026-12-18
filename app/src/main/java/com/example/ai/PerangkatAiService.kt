@@ -96,12 +96,7 @@ class PerangkatAiService {
         onReset: () -> Unit,
         onChunk: (String) -> Unit
     ): String {
-        val appCheckError = ensureAppCheckTokenReady()
-        if (appCheckError != null) {
-            throw IllegalStateException(
-                "Verifikasi keamanan Firebase App Check gagal. $appCheckError"
-            )
-        }
+        val preflightDiagnostic = checkAppCheckTokenNonBlocking()
 
         val prompt = buildPrompt(request)
         try {
@@ -117,8 +112,9 @@ class PerangkatAiService {
             if (!isTransientAiFailure(e)) {
                 val msg = e.message.orEmpty()
                 if (msg.contains("app check", ignoreCase = true)) {
+                    val detail = preflightDiagnostic ?: "[$activeAppCheckProviderSummary] $msg"
                     throw IllegalStateException(
-                        "Verifikasi keamanan Firebase App Check ditolak server [$activeAppCheckProviderSummary]: $msg",
+                        "Verifikasi keamanan Firebase App Check gagal. $detail",
                         e
                     )
                 }
