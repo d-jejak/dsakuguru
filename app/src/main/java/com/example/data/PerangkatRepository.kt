@@ -111,7 +111,7 @@ class PerangkatRepository(
         }
     }
 
-    suspend fun syncWithSupabase(): SyncResult = withContext(Dispatchers.IO) {
+    suspend fun syncWithSupabase(authorNames: List<String> = emptyList()): SyncResult = withContext(Dispatchers.IO) {
         val api = supabaseApi ?: return@withContext SyncResult(
             pushedCount = 0,
             pulledCount = 0,
@@ -135,10 +135,44 @@ class PerangkatRepository(
                 }
             }
 
-            val remoteResponse = api.getAllPerangkat()
-            if (remoteResponse.isSuccessful) {
-                val remoteItems = remoteResponse.body().orEmpty()
-                val entities = remoteItems.map { PerangkatEntity.fromDomain(it.toDomain()) }
+            val normalizedAuthors = authorNames
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+
+            val collectedById = LinkedHashMap<String, PerangkatEntity>()
+            var pullError: String? = null
+
+            if (normalizedAuthors.isEmpty()) {
+                val remoteResponse = api.getAllPerangkat()
+                if (remoteResponse.isSuccessful) {
+                    remoteResponse.body().orEmpty().forEach { dto ->
+                        collectedById[dto.id] = PerangkatEntity.fromDomain(dto.toDomain())
+                    }
+                } else {
+                    pullError = formatSupabaseError(
+                        remoteResponse.code(),
+                        remoteResponse.errorBody()?.string()
+                    )
+                }
+            } else {
+                for (author in normalizedAuthors) {
+                    val remoteResponse = api.getAllPerangkat(namaGuruFilter = "ilike.$author")
+                    if (remoteResponse.isSuccessful) {
+                        remoteResponse.body().orEmpty().forEach { dto ->
+                            collectedById[dto.id] = PerangkatEntity.fromDomain(dto.toDomain())
+                        }
+                    } else if (pullError == null) {
+                        pullError = formatSupabaseError(
+                            remoteResponse.code(),
+                            remoteResponse.errorBody()?.string()
+                        )
+                    }
+                }
+            }
+
+            if (pullError == null) {
+                val entities = collectedById.values.toList()
                 if (entities.isNotEmpty()) {
                     dao.upsertAll(entities)
                     pulled = entities.size
@@ -162,10 +196,7 @@ class PerangkatRepository(
                 SyncResult(
                     pushedCount = pushed,
                     pulledCount = 0,
-                    message = formatSupabaseError(
-                        remoteResponse.code(),
-                        remoteResponse.errorBody()?.string()
-                    ),
+                    message = pullError,
                     success = false
                 )
             }

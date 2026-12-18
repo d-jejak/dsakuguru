@@ -2,6 +2,7 @@ package com.example.notification
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.ai.AiQuotaStatus
 
 data class NotificationSettings(
     val scheduleReminderEnabled: Boolean = true,
@@ -22,6 +23,9 @@ object NotificationPrefs {
     private const val KEY_PERMISSION_PROMPTED = "permission_prompted_once"
     private const val KEY_ACTIVE_USER_ID = "active_user_id"
     private const val KEY_SCHEDULED_IDS = "scheduled_alarm_ids"
+    private const val KEY_AI_QUOTA_RESET_AT = "ai_quota_reset_at_ms"
+    private const val KEY_AI_QUOTA_IS_DAILY = "ai_quota_is_daily"
+    private const val KEY_AI_QUOTA_REASON = "ai_quota_reason"
 
     val leadMinuteOptions: List<Int> = listOf(5, 10, 15, 30)
 
@@ -67,6 +71,40 @@ object NotificationPrefs {
 
     fun setScheduledAlarmIds(context: Context, ids: Set<String>) {
         prefs(context).edit().putStringSet(KEY_SCHEDULED_IDS, ids).apply()
+    }
+
+    fun saveAiQuotaStatus(context: Context, status: AiQuotaStatus) {
+        prefs(context).edit()
+            .putLong(KEY_AI_QUOTA_RESET_AT, status.resetAtMillis)
+            .putBoolean(KEY_AI_QUOTA_IS_DAILY, status.isDailyLimit)
+            .putString(KEY_AI_QUOTA_REASON, status.reason)
+            .apply()
+    }
+
+    fun loadActiveAiQuotaStatus(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis()
+    ): AiQuotaStatus? {
+        val p = prefs(context)
+        val resetAt = p.getLong(KEY_AI_QUOTA_RESET_AT, 0L)
+        if (resetAt <= nowMillis) {
+            if (resetAt > 0L) clearAiQuotaStatus(context)
+            return null
+        }
+        return AiQuotaStatus(
+            resetAtMillis = resetAt,
+            isDailyLimit = p.getBoolean(KEY_AI_QUOTA_IS_DAILY, true),
+            reason = p.getString(KEY_AI_QUOTA_REASON, null)
+                ?: "Limit layanan Asisten AI sedang aktif sementara."
+        )
+    }
+
+    fun clearAiQuotaStatus(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_AI_QUOTA_RESET_AT)
+            .remove(KEY_AI_QUOTA_IS_DAILY)
+            .remove(KEY_AI_QUOTA_REASON)
+            .apply()
     }
 
     private fun notifiedKey(userId: String) = "notified_announcements_$userId"

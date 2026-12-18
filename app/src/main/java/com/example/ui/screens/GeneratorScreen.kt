@@ -73,6 +73,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ai.AiQuotaStatus
 import com.example.model.CurriculumData
 import com.example.model.FeatureType
 import com.example.model.JenjangPendidikan
@@ -82,6 +83,7 @@ import com.example.model.PerangkatSpecificOptions
 import com.example.model.TeacherProfile
 import com.example.ui.GenerationUiState
 import com.example.ui.GeneratorFormState
+import com.example.ui.components.AiQuotaStatusBanner
 import com.example.ui.components.FormattedDocumentContent
 import com.example.ui.components.GeneratorSpecificFields
 import com.example.ui.components.SoftCard
@@ -103,6 +105,8 @@ fun GeneratorScreen(
     formState: GeneratorFormState,
     generationState: GenerationUiState,
     teacherProfile: TeacherProfile,
+    aiQuotaStatus: AiQuotaStatus? = null,
+    onQuotaExpired: () -> Unit = {},
     onBack: () -> Unit,
     onSelectJenjang: (JenjangPendidikan) -> Unit,
     onSelectKelas: (KelasJenjang) -> Unit,
@@ -258,6 +262,15 @@ fun GeneratorScreen(
                             )
                         }
                     }
+                }
+
+                // Active AI Quota / Rate-Limit Cooldown Banner (persists across screens & restarts)
+                if (aiQuotaStatus != null && generationState !is GenerationUiState.QuotaLimited) {
+                    AiQuotaStatusBanner(
+                        status = aiQuotaStatus,
+                        onQuotaExpired = onQuotaExpired,
+                        onRetryNow = onGenerateClick
+                    )
                 }
 
                 // Plush Soft-UI Form Card
@@ -636,6 +649,14 @@ fun GeneratorScreen(
                                 Text("Coba Lagi")
                             }
                         }
+                    }
+
+                    is GenerationUiState.QuotaLimited -> {
+                        AiQuotaStatusBanner(
+                            status = generationState.status,
+                            onQuotaExpired = onQuotaExpired,
+                            onRetryNow = onGenerateClick
+                        )
                     }
 
                     is GenerationUiState.Success -> {

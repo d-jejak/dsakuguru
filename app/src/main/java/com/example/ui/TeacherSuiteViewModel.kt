@@ -258,9 +258,13 @@ class TeacherSuiteViewModel(
 
     fun syncAllDataWithCloud(silent: Boolean = false) {
         if (_isCloudSyncing.value) return
+        val signedInUser = (_sessionState.value as? SessionState.SignedIn)?.user
         viewModelScope.launch {
             _isCloudSyncing.value = true
-            val result = repository.syncAllWithCloud()
+            val result = repository.syncAllWithCloud(
+                activeUserId = signedInUser?.id,
+                isAdmin = signedInUser?.role == UserRole.ADMIN
+            )
             _isCloudSyncing.value = false
             _cloudSyncHint.value = result.message
             if (!silent) {

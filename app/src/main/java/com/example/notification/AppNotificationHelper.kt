@@ -14,19 +14,23 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.ai.AiQuotaHelper
+import com.example.ai.AiQuotaStatus
 import com.example.model.SchoolAnnouncement
 
 /**
  * Manages Android status-bar NotificationChannels and posts high-visibility
- * heads-up notifications for Teaching Schedules and Admin Messages.
+ * heads-up notifications for Teaching Schedules, Admin Messages, and AI Quota Status.
  */
 object AppNotificationHelper {
     const val CHANNEL_SCHEDULE = "dsaku_schedule_reminders"
     const val CHANNEL_ADMIN_MESSAGES = "dsaku_admin_messages"
+    const val CHANNEL_AI_QUOTA = "dsaku_ai_quota"
 
     const val EXTRA_OPEN_TARGET = "dsaku_open_target"
     const val TARGET_JADWAL = "JADWAL"
     const val TARGET_ADMIN_MESSAGES = "ADMIN_MESSAGES"
+    const val TARGET_AI_ASSISTANT = "AI_ASSISTANT"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -51,8 +55,18 @@ object AppNotificationHelper {
             enableVibration(true)
         }
 
+        val aiQuotaChannel = NotificationChannel(
+            CHANNEL_AI_QUOTA,
+            "Status Limit Asisten AI",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Pemberitahuan otomatis saat kuota Asisten AI penuh dan saat layanan aktif kembali."
+            enableVibration(true)
+        }
+
         manager.createNotificationChannel(scheduleChannel)
         manager.createNotificationChannel(adminChannel)
+        manager.createNotificationChannel(aiQuotaChannel)
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -186,6 +200,70 @@ object AppNotificationHelper {
                 )
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun showAiQuotaLimitHitNotification(
+        context: Context,
+        status: AiQuotaStatus
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannels(context)
+
+        val resetLabel = AiQuotaHelper.formatLocalResetLabel(status.resetAtMillis)
+        val title = if (status.isDailyLimit) {
+            "Limit Harian Asisten AI Habis"
+        } else {
+            "Asisten AI Sedang Padat Sementara"
+        }
+        val shortText = "Aktif kembali sekitar $resetLabel."
+        val bigText = "${status.reason} Diperkirakan aktif kembali $resetLabel. Anda akan menerima notifikasi otomatis di bilah atas HP saat Asisten AI sudah siap digunakan lagi."
+
+        val notifId = 990_101
+        val pendingIntent = createLaunchPendingIntent(context, notifId, TARGET_AI_ASSISTANT)
+        val notification = NotificationCompat.Builder(context, CHANNEL_AI_QUOTA)
+            .setSmallIcon(R.drawable.ic_stat_dsaku)
+            .setContentTitle(title)
+            .setContentText(shortText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun showAiQuotaReadyNotification(context: Context): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannels(context)
+
+        val notifId = 990_102
+        val pendingIntent = createLaunchPendingIntent(context, notifId, TARGET_AI_ASSISTANT)
+        val notification = NotificationCompat.Builder(context, CHANNEL_AI_QUOTA)
+            .setSmallIcon(R.drawable.ic_stat_dsaku)
+            .setContentTitle("Asisten AI D'Saku Guru Aktif Kembali!")
+            .setContentText("Kuota telah diperbarui. Anda sudah bisa membuat perangkat ajar kembali.")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "Kuota layanan Asisten AI D'Saku Guru sudah aktif kembali. Ketuk notifikasi ini untuk langsung membuat Modul Ajar, RPP, Soal, atau perangkat Kurikulum Merdeka lainnya."
+                )
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(pendingIntent)

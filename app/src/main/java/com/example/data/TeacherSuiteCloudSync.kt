@@ -98,28 +98,84 @@ class TeacherSuiteCloudSync(
     }
 
     /**
-     * Full bidirectional sync for Accounts + Classrooms + Students + Schedules +
-     * Attendance + Journals + Formative & Summative Assessments/Entries.
+     * Lightweight account refresh for a single signed-in teacher (`id=eq.<userId>`),
+     * avoiding downloading hundreds of other teachers' accounts on routine sync.
      */
-    suspend fun syncAllData(dao: TeacherSuiteDao): SuiteCloudSyncResult {
+    suspend fun syncSingleAccount(dao: TeacherSuiteDao, userId: String): SuiteCloudSyncResult {
         val remote = api ?: return SuiteCloudSyncResult(
             success = false,
             message = "Cloud Supabase belum terhubung (mode offline)."
         )
-        val accountRes = syncAccounts(dao)
+        return try {
+            val remoteResp = remote.getUsers(idFilter = "eq.$userId", limit = 1)
+            if (!remoteResp.isSuccessful) {
+                return handleHttpFailure(remoteResp.code(), "dsaku_users")
+            }
+            val remoteUsers = remoteResp.body().orEmpty().map { it.toEntity() }
+            if (remoteUsers.isNotEmpty()) {
+                for (cloudUser in remoteUsers) {
+                    val existingByEmail = dao.findUserByEmail(cloudUser.email)
+                    if (existingByEmail != null && existingByEmail.id != cloudUser.id) {
+                        dao.deleteUserById(existingByEmail.id)
+                    }
+                    dao.upsertUser(cloudUser)
+                }
+            } else {
+                dao.findUserById(userId)?.let { localSelf ->
+                    remote.upsertUsers(payload = listOf(SupabaseUserDto.fromEntity(localSelf)))
+                }
+            }
+            SuiteCloudSyncResult(
+                success = true,
+                message = "Akun guru tersinkron dengan Cloud Supabase.",
+                accountsCount = 1
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Single-account sync skipped (offline or error): ${e.message}")
+            SuiteCloudSyncResult(
+                success = false,
+                message = "Tidak dapat menjangkau Cloud Supabase (mode offline aktif)."
+            )
+        }
+    }
+
+    /**
+     * Per-teacher scoped bidirectional sync for Accounts + Classrooms + Students +
+     * Schedules + Attendance + Journals + Formative & Summative Assessments/Entries.
+     * Filters server-side by `owner_user_id` and parent IDs so 100+ teachers only sync
+     * their own records instead of downloading the entire database.
+     */
+    suspend fun syncAllData(
+        dao: TeacherSuiteDao,
+        activeUserId: String? = null,
+        isAdmin: Boolean = false
+    ): SuiteCloudSyncResult {
+        val remote = api ?: return SuiteCloudSyncResult(
+            success = false,
+            message = "Cloud Supabase belum terhubung (mode offline)."
+        )
+        val scopedUserId = activeUserId?.takeIf { it.isNotBlank() }
+        val accountRes = if (isAdmin || scopedUserId == null) {
+            syncAccounts(dao)
+        } else {
+            syncSingleAccount(dao, scopedUserId)
+        }
         if (!accountRes.success) {
             return accountRes
         }
 
+        val ownerFilter = scopedUserId?.let { "eq.$it" }
+
         return try {
             var restored = 0
 
-            // 1. Classrooms
+            // 1. Classrooms (scoped to active teacher)
             val localClassrooms = dao.getAllClassroomsOnce()
-            if (localClassrooms.isNotEmpty()) {
-                remote.upsertClassrooms(payload = localClassrooms.map { SupabaseClassroomDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+            localClassrooms.chunked(100).forEach { chunk ->
+                remote.upsertClassrooms(payload = chunk.map { SupabaseClassroomDto.fromEntity(it) })
             }
-            val cloudClassroomsResp = remote.getClassrooms()
+            val cloudClassroomsResp = remote.getClassrooms(ownerFilter = ownerFilter)
             if (!cloudClassroomsResp.isSuccessful) {
                 return handleHttpFailure(cloudClassroomsResp.code(), "dsaku_classrooms")
             }
@@ -128,100 +184,143 @@ class TeacherSuiteCloudSync(
                 dao.upsertClassroomsBatch(cloudClassrooms)
                 restored += cloudClassrooms.size
             }
+            val scopedClassroomIds = (localClassrooms.map { it.id } + cloudClassrooms.map { it.id }).distinct()
 
-            // 2. Students
+            // 2. Students (scoped to active teacher's classrooms)
             val localStudents = dao.getAllStudentsOnce()
-            if (localStudents.isNotEmpty()) {
-                remote.upsertStudents(payload = localStudents.map { SupabaseStudentDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.classroomId in scopedClassroomIds } else list }
+            localStudents.chunked(100).forEach { chunk ->
+                remote.upsertStudents(payload = chunk.map { SupabaseStudentDto.fromEntity(it) })
             }
-            val cloudStudents = remote.getStudents().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudStudents = if (scopedUserId != null) {
+                fetchChunkedByIds(scopedClassroomIds) { inFilter ->
+                    remote.getStudents(classroomFilter = inFilter).takeIf { it.isSuccessful }?.body().orEmpty()
+                }.map { it.toEntity() }
+            } else {
+                remote.getStudents().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            }
             if (cloudStudents.isNotEmpty()) {
                 dao.upsertStudentsBatch(cloudStudents)
                 restored += cloudStudents.size
             }
 
-            // 3. Schedules
+            // 3. Schedules (scoped to active teacher)
             val localSchedules = dao.getAllSchedulesOnce()
-            if (localSchedules.isNotEmpty()) {
-                remote.upsertSchedules(payload = localSchedules.map { SupabaseScheduleDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+            localSchedules.chunked(100).forEach { chunk ->
+                remote.upsertSchedules(payload = chunk.map { SupabaseScheduleDto.fromEntity(it) })
             }
-            val cloudSchedules = remote.getSchedules().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudSchedules = remote.getSchedules(ownerFilter = ownerFilter)
+                .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
             if (cloudSchedules.isNotEmpty()) {
                 dao.upsertSchedulesBatch(cloudSchedules)
                 restored += cloudSchedules.size
             }
 
-            // 4. Attendance
+            // 4. Attendance (scoped to active teacher's classrooms)
             val localAttendance = dao.getAllAttendanceOnce()
-            if (localAttendance.isNotEmpty()) {
-                remote.upsertAttendance(payload = localAttendance.map { SupabaseAttendanceDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.classroomId in scopedClassroomIds } else list }
+            localAttendance.chunked(200).forEach { chunk ->
+                remote.upsertAttendance(payload = chunk.map { SupabaseAttendanceDto.fromEntity(it) })
             }
-            val cloudAttendance = remote.getAttendance().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudAttendance = if (scopedUserId != null) {
+                fetchChunkedByIds(scopedClassroomIds) { inFilter ->
+                    remote.getAttendance(classroomFilter = inFilter).takeIf { it.isSuccessful }?.body().orEmpty()
+                }.map { it.toEntity() }
+            } else {
+                remote.getAttendance().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            }
             if (cloudAttendance.isNotEmpty()) {
                 dao.upsertAttendanceBatch(cloudAttendance)
                 restored += cloudAttendance.size
             }
 
-            // 5. Journals
+            // 5. Journals (scoped to active teacher)
             val localJournals = dao.getAllJournalsOnce()
-            if (localJournals.isNotEmpty()) {
-                remote.upsertJournals(payload = localJournals.map { SupabaseJournalDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+            localJournals.chunked(100).forEach { chunk ->
+                remote.upsertJournals(payload = chunk.map { SupabaseJournalDto.fromEntity(it) })
             }
-            val cloudJournals = remote.getJournals().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudJournals = remote.getJournals(ownerFilter = ownerFilter)
+                .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
             if (cloudJournals.isNotEmpty()) {
                 dao.upsertJournalsBatch(cloudJournals)
                 restored += cloudJournals.size
             }
 
-            // 6. Formative Assessments & Entries
+            // 6. Formative Assessments & Entries (scoped to active teacher)
             val localFormative = dao.getAllFormativeAssessmentsOnce()
-            if (localFormative.isNotEmpty()) {
-                remote.upsertFormativeAssessments(payload = localFormative.map { SupabaseFormativeAssessmentDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+            localFormative.chunked(100).forEach { chunk ->
+                remote.upsertFormativeAssessments(payload = chunk.map { SupabaseFormativeAssessmentDto.fromEntity(it) })
             }
-            val cloudFormative = remote.getFormativeAssessments().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudFormative = remote.getFormativeAssessments(ownerFilter = ownerFilter)
+                .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
             if (cloudFormative.isNotEmpty()) {
                 dao.upsertFormativeAssessmentsBatch(cloudFormative)
                 restored += cloudFormative.size
             }
+            val scopedFormativeIds = (localFormative.map { it.id } + cloudFormative.map { it.id }).distinct()
 
             val localFormativeEntries = dao.getAllFormativeEntriesOnce()
-            if (localFormativeEntries.isNotEmpty()) {
-                remote.upsertFormativeEntries(payload = localFormativeEntries.map { SupabaseFormativeEntryDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.assessmentId in scopedFormativeIds } else list }
+            localFormativeEntries.chunked(200).forEach { chunk ->
+                remote.upsertFormativeEntries(payload = chunk.map { SupabaseFormativeEntryDto.fromEntity(it) })
             }
-            val cloudFormativeEntries = remote.getFormativeEntries().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudFormativeEntries = if (scopedUserId != null) {
+                fetchChunkedByIds(scopedFormativeIds) { inFilter ->
+                    remote.getFormativeEntries(assessmentFilter = inFilter).takeIf { it.isSuccessful }?.body().orEmpty()
+                }.map { it.toEntity() }
+            } else {
+                remote.getFormativeEntries().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            }
             if (cloudFormativeEntries.isNotEmpty()) {
                 dao.upsertFormativeEntriesBatch(cloudFormativeEntries)
                 restored += cloudFormativeEntries.size
             }
 
-            // 7. Summative Assessments & Entries
+            // 7. Summative Assessments & Entries (scoped to active teacher)
             val localSummative = dao.getAllSummativeAssessmentsOnce()
-            if (localSummative.isNotEmpty()) {
-                remote.upsertSummativeAssessments(payload = localSummative.map { SupabaseSummativeAssessmentDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+            localSummative.chunked(100).forEach { chunk ->
+                remote.upsertSummativeAssessments(payload = chunk.map { SupabaseSummativeAssessmentDto.fromEntity(it) })
             }
-            val cloudSummative = remote.getSummativeAssessments().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudSummative = remote.getSummativeAssessments(ownerFilter = ownerFilter)
+                .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
             if (cloudSummative.isNotEmpty()) {
                 dao.upsertSummativeAssessmentsBatch(cloudSummative)
                 restored += cloudSummative.size
             }
+            val scopedSummativeIds = (localSummative.map { it.id } + cloudSummative.map { it.id }).distinct()
 
             val localSummativeEntries = dao.getAllSummativeEntriesOnce()
-            if (localSummativeEntries.isNotEmpty()) {
-                remote.upsertSummativeEntries(payload = localSummativeEntries.map { SupabaseSummativeEntryDto.fromEntity(it) })
+                .let { list -> if (scopedUserId != null) list.filter { it.assessmentId in scopedSummativeIds } else list }
+            localSummativeEntries.chunked(200).forEach { chunk ->
+                remote.upsertSummativeEntries(payload = chunk.map { SupabaseSummativeEntryDto.fromEntity(it) })
             }
-            val cloudSummativeEntries = remote.getSummativeEntries().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            val cloudSummativeEntries = if (scopedUserId != null) {
+                fetchChunkedByIds(scopedSummativeIds) { inFilter ->
+                    remote.getSummativeEntries(assessmentFilter = inFilter).takeIf { it.isSuccessful }?.body().orEmpty()
+                }.map { it.toEntity() }
+            } else {
+                remote.getSummativeEntries().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+            }
             if (cloudSummativeEntries.isNotEmpty()) {
                 dao.upsertSummativeEntriesBatch(cloudSummativeEntries)
                 restored += cloudSummativeEntries.size
             }
 
-            // 8. School Announcements & Supervision (gracefully skips if table not yet created in older SQL setups)
+            // 8. School Announcements & Supervision (push only local authored announcements + pull latest 200)
             runCatching {
                 val localAnnouncements = dao.getAllAnnouncementsOnce()
+                    .let { list -> if (scopedUserId != null) list.filter { it.authorUserId == scopedUserId } else list }
                 if (localAnnouncements.isNotEmpty()) {
-                    remote.upsertAnnouncements(payload = localAnnouncements.map { SupabaseAnnouncementDto.fromEntity(it) })
+                    localAnnouncements.chunked(50).forEach { chunk ->
+                        remote.upsertAnnouncements(payload = chunk.map { SupabaseAnnouncementDto.fromEntity(it) })
+                    }
                 }
-                val cloudAnnouncements = remote.getAnnouncements().takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+                val cloudAnnouncements = remote.getAnnouncements()
+                    .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
                 if (cloudAnnouncements.isNotEmpty()) {
                     dao.upsertAnnouncementsBatch(cloudAnnouncements)
                     restored += cloudAnnouncements.size
@@ -241,6 +340,22 @@ class TeacherSuiteCloudSync(
                 message = "Sinkronisasi data kinerja tertunda (cek koneksi internet)."
             )
         }
+    }
+
+    private suspend inline fun <T> fetchChunkedByIds(
+        ids: List<String>,
+        chunkSize: Int = 40,
+        crossinline fetcher: suspend (String) -> List<T>
+    ): List<T> {
+        if (ids.isEmpty()) return emptyList()
+        val combined = mutableListOf<T>()
+        for (chunk in ids.chunked(chunkSize)) {
+            val safeIds = chunk.filter { it.isNotBlank() && ',' !in it && ')' !in it }
+            if (safeIds.isEmpty()) continue
+            val inFilter = "in.(${safeIds.joinToString(",")})"
+            combined.addAll(fetcher(inFilter))
+        }
+        return combined
     }
 
     // --- Best-effort immediate write-through helpers (never block offline usage) ---

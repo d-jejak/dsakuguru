@@ -100,6 +100,7 @@ class PerangkatAiService {
         val preflightDiagnostic = checkAppCheckTokenNonBlocking()
 
         val prompt = buildPrompt(request)
+        var primaryQuotaError: Exception? = null
         try {
             return withTimeout(PRIMARY_TIMEOUT_MS) {
                 streamWithModel(primaryModel, prompt, onReset, onChunk)
@@ -110,6 +111,9 @@ class PerangkatAiService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (AiQuotaHelper.isQuotaOrRateLimitError(e)) {
+                primaryQuotaError = e
+            }
             if (!isTransientAiFailure(e)) {
                 val msg = e.message.orEmpty()
                 if (msg.contains("app check", ignoreCase = true)) {
@@ -124,8 +128,20 @@ class PerangkatAiService {
             Log.w(TAG, "Primary model hit transient error; falling back", e)
         }
 
-        return withTimeout(FALLBACK_TIMEOUT_MS) {
-            streamWithModel(fallbackModel, prompt, onReset, onChunk)
+        return try {
+            withTimeout(FALLBACK_TIMEOUT_MS) {
+                streamWithModel(fallbackModel, prompt, onReset, onChunk)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (AiQuotaHelper.isQuotaOrRateLimitError(e)) {
+                throw AiQuotaHelper.buildQuotaException(e)
+            }
+            if (primaryQuotaError != null) {
+                throw AiQuotaHelper.buildQuotaException(primaryQuotaError)
+            }
+            throw e
         }
     }
 

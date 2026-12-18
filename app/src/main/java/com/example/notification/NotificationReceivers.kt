@@ -129,3 +129,16 @@ class AdminMessageCheckJobService : JobService() {
         return true
     }
 }
+
+/**
+ * Fires at the scheduled AI quota reactivation time (even when the app is closed),
+ * clears the expired cooldown state, and posts a status-bar notification letting
+ * the teacher know Asisten AI is ready again.
+ */
+class AiQuotaReadyReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val appCtx = context.applicationContext
+        NotificationPrefs.clearAiQuotaStatus(appCtx)
+        AppNotificationHelper.showAiQuotaReadyNotification(appCtx)
+    }
+}

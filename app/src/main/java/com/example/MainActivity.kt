@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
             val vm: PerangkatViewModel = viewModel(
                 factory = remember {
                     PerangkatViewModel.Factory(
+                        appContext = appContext,
                         aiService = aiService,
                         repository = repository,
                         profileStore = profileStore
@@ -333,6 +334,7 @@ private fun SignedInAppShell(
     val userPhotoPath by viewModel.userPhotoPath.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
+    val aiQuotaStatus by viewModel.aiQuotaStatus.collectAsStateWithLifecycle()
     val allDocuments by viewModel.allDocuments.collectAsStateWithLifecycle()
     val filteredDocuments by viewModel.filteredDocuments.collectAsStateWithLifecycle()
     val archiveQuery by viewModel.archiveQuery.collectAsStateWithLifecycle()
@@ -427,6 +429,12 @@ private fun SignedInAppShell(
                 viewModel.selectTab(if (isAdmin) MainTab.ADMIN_MESSAGES else MainTab.DASHBOARD)
                 onConsumeNotificationTarget()
             }
+            AppNotificationHelper.TARGET_AI_ASSISTANT -> {
+                suiteViewModel.closeWorkspaceToHub()
+                viewModel.refreshAiQuotaStatus()
+                viewModel.selectTab(MainTab.HOME)
+                onConsumeNotificationTarget()
+            }
         }
     }
 
@@ -457,6 +465,7 @@ private fun SignedInAppShell(
     DisposableEffect(lifecycleOwner, autoSyncEnabled, currentContext) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshAiQuotaStatus()
                 viewModel.resumeInstallIfPermitted(currentContext)
                 viewModel.triggerAutoSyncIfEnabled()
                 if (autoSyncEnabled) {
@@ -640,6 +649,8 @@ private fun SignedInAppShell(
                     formState = formState,
                     generationState = generationState,
                     teacherProfile = teacherProfile,
+                    aiQuotaStatus = aiQuotaStatus,
+                    onQuotaExpired = viewModel::clearExpiredAiQuota,
                     onBack = { viewModel.navigateBack() },
                     onSelectJenjang = viewModel::selectJenjang,
                     onSelectKelas = viewModel::updateKelas,
@@ -807,6 +818,8 @@ private fun SignedInAppShell(
 
                                 MainTab.HOME -> HomeScreen(
                                     onFeatureClick = viewModel::openFeatureGenerator,
+                                    aiQuotaStatus = aiQuotaStatus,
+                                    onQuotaExpired = viewModel::clearExpiredAiQuota,
                                     modifier = Modifier.weight(1f)
                                 )
 
@@ -824,6 +837,8 @@ private fun SignedInAppShell(
                                 } else {
                                     HomeScreen(
                                         onFeatureClick = viewModel::openFeatureGenerator,
+                                        aiQuotaStatus = aiQuotaStatus,
+                                        onQuotaExpired = viewModel::clearExpiredAiQuota,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }

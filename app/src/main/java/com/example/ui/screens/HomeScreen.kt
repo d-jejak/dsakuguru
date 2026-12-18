@@ -19,12 +19,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiQuotaStatus
 import com.example.model.FeatureType
+import com.example.ui.components.AiQuotaStatusBanner
 import com.example.ui.components.SoftFeatureBentoCard
 
 @Composable
 fun HomeScreen(
     onFeatureClick: (FeatureType) -> Unit,
+    aiQuotaStatus: AiQuotaStatus? = null,
+    onQuotaExpired: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val generators = FeatureType.gridFeatures
@@ -59,6 +63,16 @@ fun HomeScreen(
                         text = "Pilih perangkat pembelajaran yang ingin dibuat dengan Asisten AI",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (aiQuotaStatus != null) {
+                item(span = { GridItemSpan(columns) }) {
+                    AiQuotaStatusBanner(
+                        status = aiQuotaStatus,
+                        onQuotaExpired = onQuotaExpired,
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
             }

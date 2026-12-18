@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.example.ai.AiQuotaStatus
 import com.example.data.local.AppDatabase
 import com.example.data.local.TeacherProfileStore
 import com.example.data.remote.SupabaseClientFactory
@@ -21,6 +22,7 @@ import java.util.Calendar
 
 private const val TAG = "NotificationScheduler"
 private const val ADMIN_CHECK_JOB_ID = 42_108
+private const val AI_QUOTA_ALARM_REQUEST_CODE = 42_909
 private const val ADMIN_CHECK_PERIOD_MS = 15L * 60L * 1000L // 15 minutes (Android minimum)
 
 /**
@@ -84,6 +86,50 @@ object NotificationScheduler {
             .filter { it.ownerUserId == userId }
             .map { it.toDomain() }
         syncAllForUser(appCtx, userId, schedules)
+
+        // Restore any pending AI quota reactivation alarm after reboot/timezone change
+        NotificationPrefs.loadActiveAiQuotaStatus(appCtx)?.let { activeQuota ->
+            scheduleAiQuotaReadyAlarm(appCtx, activeQuota)
+        }
+    }
+
+    fun scheduleAiQuotaReadyAlarm(
+        context: Context,
+        status: AiQuotaStatus
+    ): Boolean {
+        val appCtx = context.applicationContext
+        if (status.resetAtMillis <= System.currentTimeMillis()) return false
+        AppNotificationHelper.ensureChannels(appCtx)
+        val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        val intent = Intent(appCtx, AiQuotaReadyReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(
+            appCtx,
+            AI_QUOTA_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return runCatching {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, status.resetAtMillis, pending)
+            true
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to arm AI quota ready alarm: ${err.message}")
+        }.getOrDefault(false)
+    }
+
+    fun cancelAiQuotaReadyAlarm(context: Context) {
+        val appCtx = context.applicationContext
+        val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(appCtx, AiQuotaReadyReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(
+            appCtx,
+            AI_QUOTA_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            alarmManager.cancel(pending)
+            pending.cancel()
+        }
     }
 
     fun rescheduleSchedules(

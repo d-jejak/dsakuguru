@@ -61,8 +61,11 @@ class TeacherSuiteRepository(
         cloudSync.syncAccounts(dao)
     }
 
-    suspend fun syncAllWithCloud(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
-        cloudSync.syncAllData(dao)
+    suspend fun syncAllWithCloud(
+        activeUserId: String? = null,
+        isAdmin: Boolean = false
+    ): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
+        cloudSync.syncAllData(dao = dao, activeUserId = activeUserId, isAdmin = isAdmin)
     }
 
     suspend fun findUserById(userId: String): UserAccount? = withContext(Dispatchers.IO) {

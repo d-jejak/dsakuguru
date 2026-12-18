@@ -464,7 +464,11 @@ data class SupabaseAnnouncementDto(
 interface SupabaseSuitePostgrestApi {
     // Users
     @GET("rest/v1/dsaku_users")
-    suspend fun getUsers(@Query("select") select: String = "*", @Query("limit") limit: Int = 500): Response<List<SupabaseUserDto>>
+    suspend fun getUsers(
+        @Query("select") select: String = "*",
+        @Query("id") idFilter: String? = null,
+        @Query("limit") limit: Int = 500
+    ): Response<List<SupabaseUserDto>>
 
     @POST("rest/v1/dsaku_users")
     suspend fun upsertUsers(
@@ -480,7 +484,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Classrooms
     @GET("rest/v1/dsaku_classrooms")
-    suspend fun getClassrooms(@Query("select") select: String = "*", @Query("limit") limit: Int = 500): Response<List<SupabaseClassroomDto>>
+    suspend fun getClassrooms(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("limit") limit: Int = 500
+    ): Response<List<SupabaseClassroomDto>>
 
     @POST("rest/v1/dsaku_classrooms")
     suspend fun upsertClassrooms(
@@ -493,7 +501,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Students
     @GET("rest/v1/dsaku_students")
-    suspend fun getStudents(@Query("select") select: String = "*", @Query("limit") limit: Int = 2000): Response<List<SupabaseStudentDto>>
+    suspend fun getStudents(
+        @Query("select") select: String = "*",
+        @Query("classroom_id") classroomFilter: String? = null,
+        @Query("limit") limit: Int = 2000
+    ): Response<List<SupabaseStudentDto>>
 
     @POST("rest/v1/dsaku_students")
     suspend fun upsertStudents(
@@ -509,7 +521,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Schedules
     @GET("rest/v1/dsaku_schedules")
-    suspend fun getSchedules(@Query("select") select: String = "*", @Query("limit") limit: Int = 1000): Response<List<SupabaseScheduleDto>>
+    suspend fun getSchedules(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("limit") limit: Int = 1000
+    ): Response<List<SupabaseScheduleDto>>
 
     @POST("rest/v1/dsaku_schedules")
     suspend fun upsertSchedules(
@@ -522,7 +538,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Attendance
     @GET("rest/v1/dsaku_attendance")
-    suspend fun getAttendance(@Query("select") select: String = "*", @Query("limit") limit: Int = 5000): Response<List<SupabaseAttendanceDto>>
+    suspend fun getAttendance(
+        @Query("select") select: String = "*",
+        @Query("classroom_id") classroomFilter: String? = null,
+        @Query("limit") limit: Int = 5000
+    ): Response<List<SupabaseAttendanceDto>>
 
     @POST("rest/v1/dsaku_attendance")
     suspend fun upsertAttendance(
@@ -535,7 +555,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Journals
     @GET("rest/v1/dsaku_journals")
-    suspend fun getJournals(@Query("select") select: String = "*", @Query("limit") limit: Int = 2000): Response<List<SupabaseJournalDto>>
+    suspend fun getJournals(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("limit") limit: Int = 2000
+    ): Response<List<SupabaseJournalDto>>
 
     @POST("rest/v1/dsaku_journals")
     suspend fun upsertJournals(
@@ -548,7 +572,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Formative Assessments & Entries
     @GET("rest/v1/dsaku_formative_assessments")
-    suspend fun getFormativeAssessments(@Query("select") select: String = "*", @Query("limit") limit: Int = 1000): Response<List<SupabaseFormativeAssessmentDto>>
+    suspend fun getFormativeAssessments(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("limit") limit: Int = 1000
+    ): Response<List<SupabaseFormativeAssessmentDto>>
 
     @POST("rest/v1/dsaku_formative_assessments")
     suspend fun upsertFormativeAssessments(
@@ -560,7 +588,11 @@ interface SupabaseSuitePostgrestApi {
     suspend fun deleteFormativeAssessment(@Query("id") idFilter: String): Response<Unit>
 
     @GET("rest/v1/dsaku_formative_entries")
-    suspend fun getFormativeEntries(@Query("select") select: String = "*", @Query("limit") limit: Int = 5000): Response<List<SupabaseFormativeEntryDto>>
+    suspend fun getFormativeEntries(
+        @Query("select") select: String = "*",
+        @Query("assessment_id") assessmentFilter: String? = null,
+        @Query("limit") limit: Int = 5000
+    ): Response<List<SupabaseFormativeEntryDto>>
 
     @POST("rest/v1/dsaku_formative_entries")
     suspend fun upsertFormativeEntries(
@@ -573,7 +605,11 @@ interface SupabaseSuitePostgrestApi {
 
     // Summative Assessments & Entries
     @GET("rest/v1/dsaku_summative_assessments")
-    suspend fun getSummativeAssessments(@Query("select") select: String = "*", @Query("limit") limit: Int = 1000): Response<List<SupabaseSummativeAssessmentDto>>
+    suspend fun getSummativeAssessments(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("limit") limit: Int = 1000
+    ): Response<List<SupabaseSummativeAssessmentDto>>
 
     @POST("rest/v1/dsaku_summative_assessments")
     suspend fun upsertSummativeAssessments(
@@ -585,7 +621,11 @@ interface SupabaseSuitePostgrestApi {
     suspend fun deleteSummativeAssessment(@Query("id") idFilter: String): Response<Unit>
 
     @GET("rest/v1/dsaku_summative_entries")
-    suspend fun getSummativeEntries(@Query("select") select: String = "*", @Query("limit") limit: Int = 5000): Response<List<SupabaseSummativeEntryDto>>
+    suspend fun getSummativeEntries(
+        @Query("select") select: String = "*",
+        @Query("assessment_id") assessmentFilter: String? = null,
+        @Query("limit") limit: Int = 5000
+    ): Response<List<SupabaseSummativeEntryDto>>
 
     @POST("rest/v1/dsaku_summative_entries")
     suspend fun upsertSummativeEntries(
@@ -598,7 +638,11 @@ interface SupabaseSuitePostgrestApi {
 
     // School Announcements & Supervision Broadcasts
     @GET("rest/v1/dsaku_announcements")
-    suspend fun getAnnouncements(@Query("select") select: String = "*", @Query("limit") limit: Int = 500): Response<List<SupabaseAnnouncementDto>>
+    suspend fun getAnnouncements(
+        @Query("select") select: String = "*",
+        @Query("order") order: String = "created_at_ms.desc",
+        @Query("limit") limit: Int = 200
+    ): Response<List<SupabaseAnnouncementDto>>
 
     @POST("rest/v1/dsaku_announcements")
     suspend fun upsertAnnouncements(

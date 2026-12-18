@@ -7,12 +7,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.ai.AiQuotaHelper
+import com.example.ai.AiQuotaLimitException
+import com.example.ai.AiQuotaStatus
 import com.example.ai.PerangkatAiService
 import com.example.data.PerangkatRepository
 import com.example.data.local.TeacherProfileStore
 import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateChecker
 import com.example.data.remote.AppUpdateState
+import com.example.notification.AppNotificationHelper
+import com.example.notification.NotificationPrefs
+import com.example.notification.NotificationScheduler
 import com.example.model.AppThemeMode
 import com.example.model.CurriculumData
 import com.example.model.FeatureCategory
@@ -73,6 +79,7 @@ sealed interface GenerationUiState {
         val statusMessage: String
     ) : GenerationUiState
     data class Error(val message: String) : GenerationUiState
+    data class QuotaLimited(val status: AiQuotaStatus) : GenerationUiState
 }
 
 data class GeneratorFormState(
@@ -93,6 +100,7 @@ data class GeneratorFormState(
 )
 
 class PerangkatViewModel(
+    private val appContext: Context,
     private val aiService: PerangkatAiService,
     private val repository: PerangkatRepository,
     private val profileStore: TeacherProfileStore
@@ -115,6 +123,28 @@ class PerangkatViewModel(
 
     private val _generationState = MutableStateFlow<GenerationUiState>(GenerationUiState.Idle)
     val generationState: StateFlow<GenerationUiState> = _generationState.asStateFlow()
+
+    private val _aiQuotaStatus = MutableStateFlow<AiQuotaStatus?>(
+        NotificationPrefs.loadActiveAiQuotaStatus(appContext)
+    )
+    val aiQuotaStatus: StateFlow<AiQuotaStatus?> = _aiQuotaStatus.asStateFlow()
+
+    fun refreshAiQuotaStatus() {
+        val active = NotificationPrefs.loadActiveAiQuotaStatus(appContext)
+        _aiQuotaStatus.value = active
+        if (active == null && _generationState.value is GenerationUiState.QuotaLimited) {
+            _generationState.value = GenerationUiState.Idle
+        }
+    }
+
+    fun clearExpiredAiQuota() {
+        NotificationPrefs.clearAiQuotaStatus(appContext)
+        NotificationScheduler.cancelAiQuotaReadyAlarm(appContext)
+        _aiQuotaStatus.value = null
+        if (_generationState.value is GenerationUiState.QuotaLimited) {
+            _generationState.value = GenerationUiState.Idle
+        }
+    }
 
     private val _archiveQuery = MutableStateFlow("")
     val archiveQuery: StateFlow<String> = _archiveQuery.asStateFlow()
@@ -634,6 +664,11 @@ class PerangkatViewModel(
                     return@launch
                 }
 
+                // Clear any prior quota cooldown since generation succeeded
+                if (_aiQuotaStatus.value != null) {
+                    clearExpiredAiQuota()
+                }
+
                 val docTitle = "${form.featureType.shortLabel} ${form.mapel} ${form.kelas.label} - $cleanTopik"
                 val newDoc = PerangkatDocument(
                     id = UUID.randomUUID().toString(),
@@ -662,6 +697,15 @@ class PerangkatViewModel(
                     statusMessage = statusMsg
                 )
                 showMessage(statusMsg)
+            } catch (e: AiQuotaLimitException) {
+                Log.w(TAG, "AI quota/rate limit reached; reset at ${e.status.resetAtMillis}", e)
+                NotificationPrefs.saveAiQuotaStatus(appContext, e.status)
+                _aiQuotaStatus.value = e.status
+                AppNotificationHelper.showAiQuotaLimitHitNotification(appContext, e.status)
+                NotificationScheduler.scheduleAiQuotaReadyAlarm(appContext, e.status)
+                _generationState.value = GenerationUiState.QuotaLimited(e.status)
+                val resetLabel = AiQuotaHelper.formatLocalResetLabel(e.status.resetAtMillis)
+                showMessage("Limit Asisten AI tercapai. Aktif kembali sekitar $resetLabel.")
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI generation timed out after fallback", e)
                 _generationState.value = GenerationUiState.Error(
@@ -749,7 +793,11 @@ class PerangkatViewModel(
             if (_isSyncing.value) return@launch
             _isSyncing.value = true
             lastAutoSyncAttemptMs = System.currentTimeMillis()
-            val result = repository.syncWithSupabase()
+            val authorNames = listOfNotNull(
+                _activeUser.value?.fullName,
+                teacherProfile.value.namaGuru
+            ).filter { it.isNotBlank() }
+            val result = repository.syncWithSupabase(authorNames = authorNames)
             _isSyncing.value = false
             if (result.success) {
                 _lastSyncedAt.value = System.currentTimeMillis()
@@ -907,13 +955,14 @@ class PerangkatViewModel(
     }
 
     class Factory(
+        private val appContext: Context,
         private val aiService: PerangkatAiService,
         private val repository: PerangkatRepository,
         private val profileStore: TeacherProfileStore
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return PerangkatViewModel(aiService, repository, profileStore) as T
+            return PerangkatViewModel(appContext.applicationContext, aiService, repository, profileStore) as T
         }
     }
 }
