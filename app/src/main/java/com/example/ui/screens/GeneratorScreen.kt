@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,11 +30,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,10 +51,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.CurriculumData
+import com.example.model.FeatureType
 import com.example.model.JenjangPendidikan
 import com.example.model.KelasJenjang
 import com.example.model.PerangkatDocument
@@ -107,7 +123,45 @@ fun GeneratorScreen(
     val kelasOptions = KelasJenjang.forJenjang(formState.jenjang)
     val mapelOptions = CurriculumData.mataPelajaranFor(formState.jenjang)
     val alokasiOptions = CurriculumData.alokasiWaktuFor(formState.jenjang)
-    val suggestions = CurriculumData.topikSuggestions(formState.mapel, formState.kelas)
+    val availableTopics = CurriculumData.topikSuggestions(
+        mapel = formState.mapel,
+        kelas = formState.kelas,
+        semester = formState.semester,
+        featureType = feature,
+        temaP5 = formState.specificOptions.temaP5
+    )
+
+    var showAllTopics by remember { mutableStateOf(false) }
+    var useCustomTopic by remember { mutableStateOf(false) }
+
+    // Reset expand & manual mode automatically whenever the curriculum context changes
+    LaunchedEffect(
+        feature,
+        formState.jenjang,
+        formState.kelas,
+        formState.mapel,
+        formState.semester,
+        formState.specificOptions.temaP5
+    ) {
+        showAllTopics = false
+        useCustomTopic = false
+    }
+
+    val isCatalogSelection = formState.topik in availableTopics
+    val maxCollapsedTopics = 5
+    val displayedTopics = if (showAllTopics || availableTopics.size <= maxCollapsedTopics) {
+        availableTopics
+    } else {
+        availableTopics.take(maxCollapsedTopics)
+    }
+
+    val shortSemester = if (feature == FeatureType.PROTA) {
+        "Semester 1 & 2"
+    } else if (formState.semester.contains("1")) {
+        "Semester 1"
+    } else {
+        "Semester 2"
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
@@ -147,7 +201,7 @@ fun GeneratorScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "${formState.kelas.label} (${formState.kelas.fase}) • ${formState.mapel}",
+                            text = "${formState.kelas.label} (${formState.kelas.fase}) • ${formState.mapel} • $shortSemester",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -209,6 +263,7 @@ fun GeneratorScreen(
                 // Plush Soft-UI Form Card
                 SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // 1. Jenjang
                         Text(
                             text = "1. Jenjang Pendidikan (SD / SMP)",
                             style = MaterialTheme.typography.titleSmall,
@@ -221,6 +276,7 @@ fun GeneratorScreen(
                             onSelect = onSelectJenjang
                         )
 
+                        // 2. Kelas & Fase
                         Text(
                             text = "2. Pilih Kelas & Fase (${formState.jenjang.code})",
                             style = MaterialTheme.typography.titleSmall,
@@ -242,8 +298,13 @@ fun GeneratorScreen(
                             }
                         }
 
+                        // 3. Mata Pelajaran
                         Text(
-                            text = "3. Mata Pelajaran ${formState.jenjang.code}",
+                            text = if (feature == FeatureType.MODUL_P5) {
+                                "3. Mata Pelajaran Pengampu / Kolaborasi (${formState.jenjang.code})"
+                            } else {
+                                "3. Mata Pelajaran ${formState.jenjang.code}"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -257,48 +318,217 @@ fun GeneratorScreen(
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = VioletPrimary,
                                         selectedLabelColor = Color.White
-                                    )
+                                    ),
+                                    modifier = Modifier.testTag("mapel_chip_${mapel.lowercase().replace(" ", "_")}")
                                 )
                             }
                         }
 
+                        // 4. Semester (right before Topik so selecting Semester immediately updates Bab Kurikulum Merdeka)
                         Text(
-                            text = topikFieldLabelFor(feature),
+                            text = "4. Semester",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        OutlinedTextField(
-                            value = formState.topik,
-                            onValueChange = onTopikChange,
-                            placeholder = {
-                                Text(
-                                    if (formState.jenjang == JenjangPendidikan.SD)
-                                        "Contoh: Pecahan Senilai & Desimal"
-                                    else
-                                        "Contoh: Teorema Pythagoras & Aplikasinya"
-                                )
-                            },
-                            maxLines = 2,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("topik_input")
-                        )
+                        if (feature == FeatureType.PROTA) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CalendarMonth,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Otomatis mencakup Semester 1 & 2 (1 Tahun Ajaran Penuh)",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        } else {
+                            SoftSegmentedControl(
+                                items = CurriculumData.semesterList,
+                                selectedItem = formState.semester,
+                                labelProvider = { it },
+                                onSelect = onSelectSemester
+                            )
+                        }
 
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(suggestions) { idea ->
-                                SuggestionChip(
-                                    onClick = { onTopikChange(idea) },
-                                    label = { Text(idea, style = MaterialTheme.typography.bodySmall) }
+                        // 5. Auto-Populated Kurikulum Merdeka Topic Selector
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = topikFieldLabelFor(feature),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            // For Modul P5, place Tema Projek P5 selector right above the P5 topics so switching theme refreshes titles immediately
+                            if (feature == FeatureType.MODUL_P5) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(CurriculumData.temaP5List) { tema ->
+                                        val selected = formState.specificOptions.temaP5 == tema
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = {
+                                                onUpdateSpecificOptions { it.copy(temaP5 = tema) }
+                                            },
+                                            label = { Text(tema) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = VioletPrimary,
+                                                selectedLabelColor = Color.White
+                                            ),
+                                            modifier = Modifier.testTag("p5_tema_${tema.hashCode()}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Context badge showing automatic curriculum alignment
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.MenuBook,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (feature == FeatureType.MODUL_P5) {
+                                                "Projek P5 • ${formState.kelas.label} • ${formState.specificOptions.temaP5}"
+                                            } else {
+                                                "${formState.mapel} • ${formState.kelas.label} • $shortSemester"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${availableTopics.size} Materi",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+
+                            // Automatic selectable Kurikulum Merdeka Bab / Topik cards
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                displayedTopics.forEachIndexed { index, topicOption ->
+                                    val isSelected = !useCustomTopic && formState.topik == topicOption
+                                    KurikulumTopicOptionCard(
+                                        title = topicOption,
+                                        selected = isSelected,
+                                        onClick = {
+                                            useCustomTopic = false
+                                            onTopikChange(topicOption)
+                                        },
+                                        modifier = Modifier.testTag("topik_option_$index")
+                                    )
+                                }
+                            }
+
+                            // Expand/Collapse when there are more than 5 topics (e.g. PROTA 1 Tahun)
+                            if (availableTopics.size > maxCollapsedTopics) {
+                                TextButton(
+                                    onClick = { showAllTopics = !showAllTopics },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("toggle_all_topics_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (showAllTopics) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (showAllTopics) {
+                                            "Tampilkan lebih ringkas"
+                                        } else {
+                                            "Lihat semua ${availableTopics.size} materi kurikulum"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                }
+                            }
+
+                            // Optional custom topic fallback toggle (collapsed by default so users don't type manually)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        useCustomTopic = !useCustomTopic
+                                        if (!useCustomTopic && !isCatalogSelection && availableTopics.isNotEmpty()) {
+                                            onTopikChange(availableTopics.first())
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("toggle_custom_topik_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (useCustomTopic) {
+                                            "Gunakan Daftar Materi Otomatis"
+                                        } else {
+                                            "Tulis Topik Sendiri (Opsional)"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                }
+                            }
+
+                            AnimatedVisibility(visible = useCustomTopic || !isCatalogSelection) {
+                                OutlinedTextField(
+                                    value = formState.topik,
+                                    onValueChange = onTopikChange,
+                                    label = { Text("Topik Khusus (Opsional)") },
+                                    placeholder = {
+                                        Text(
+                                            availableTopics.firstOrNull()
+                                                ?: "Ketik judul materi atau bab khusus..."
+                                        )
+                                    },
+                                    maxLines = 2,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("topik_input")
                                 )
                             }
                         }
 
-                        // Tailored fields specifically designed for the selected Perangkat Ajar
+                        // 6+. Tailored fields specifically designed for the selected Perangkat Ajar
                         GeneratorSpecificFields(
                             formState = formState,
                             alokasiOptions = alokasiOptions,
-                            onSelectSemester = onSelectSemester,
                             onSelectAlokasi = onSelectAlokasi,
                             onSelectModel = onSelectModel,
                             onUpdateSpecificOptions = onUpdateSpecificOptions
@@ -457,6 +687,59 @@ fun GeneratorScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun KurikulumTopicOptionCard(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = if (selected) {
+        VioletPrimary.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    }
+    val borderColor = if (selected) {
+        VioletPrimary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(width = if (selected) 1.5.dp else 1.dp, color = borderColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = if (selected) "Topik terpilih" else "Pilih topik",
+                tint = if (selected) VioletPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

@@ -80,7 +80,11 @@ data class GeneratorFormState(
     val jenjang: JenjangPendidikan = JenjangPendidikan.SD,
     val kelas: KelasJenjang = KelasJenjang.KELAS_4,
     val mapel: String = CurriculumData.mapelSd.first(),
-    val topik: String = "Pecahan Senilai & Desimal",
+    val topik: String = CurriculumData.topikSuggestions(
+        mapel = CurriculumData.mapelSd.first(),
+        kelas = KelasJenjang.KELAS_4,
+        semester = CurriculumData.semesterList.first()
+    ).first(),
     val semester: String = CurriculumData.semesterList.first(),
     val alokasiWaktu: String = CurriculumData.alokasiWaktuFor(JenjangPendidikan.SD).first(),
     val modelPembelajaran: String = CurriculumData.modelPembelajaranList.first(),
@@ -388,12 +392,18 @@ class PerangkatViewModel(
         val mapelList = CurriculumData.mataPelajaranFor(jenjang)
         val defaultMapel = mapelList.first()
         val defaultAlokasi = CurriculumData.alokasiWaktuFor(jenjang).first()
-        val defaultTopik = CurriculumData.topikSuggestions(defaultMapel, defaultKelas).first()
 
         _formState.update { current ->
             if (current.jenjang == jenjang) {
                 current
             } else {
+                val defaultTopik = CurriculumData.topikSuggestions(
+                    mapel = defaultMapel,
+                    kelas = defaultKelas,
+                    semester = current.semester,
+                    featureType = current.featureType,
+                    temaP5 = current.specificOptions.temaP5
+                ).first()
                 current.copy(
                     jenjang = jenjang,
                     kelas = defaultKelas,
@@ -425,16 +435,21 @@ class PerangkatViewModel(
             val alignedMapel = if (current.mapel in mapels) current.mapel else mapels.first()
             val alokasiOptions = CurriculumData.alokasiWaktuFor(activeJenjang)
             val alignedAlokasi = if (current.alokasiWaktu in alokasiOptions) current.alokasiWaktu else alokasiOptions.first()
-            val defaultTopik = current.topik.ifBlank {
-                CurriculumData.topikSuggestions(alignedMapel, alignedKelas).first()
-            }
+            val availableTopics = CurriculumData.topikSuggestions(
+                mapel = alignedMapel,
+                kelas = alignedKelas,
+                semester = current.semester,
+                featureType = featureType,
+                temaP5 = current.specificOptions.temaP5
+            )
+            val alignedTopik = if (current.topik in availableTopics) current.topik else availableTopics.first()
             current.copy(
                 featureType = featureType,
                 jenjang = activeJenjang,
                 kelas = alignedKelas,
                 mapel = alignedMapel,
                 alokasiWaktu = alignedAlokasi,
-                topik = defaultTopik
+                topik = alignedTopik
             )
         }
         _destination.value = AppDestination.Generator(featureType)
@@ -461,7 +476,13 @@ class PerangkatViewModel(
 
     fun updateKelas(kelas: KelasJenjang) {
         _formState.update { current ->
-            val suggestions = CurriculumData.topikSuggestions(current.mapel, kelas)
+            val suggestions = CurriculumData.topikSuggestions(
+                mapel = current.mapel,
+                kelas = kelas,
+                semester = current.semester,
+                featureType = current.featureType,
+                temaP5 = current.specificOptions.temaP5
+            )
             val suggestedOpsiPg = when (kelas) {
                 KelasJenjang.KELAS_1, KelasJenjang.KELAS_2, KelasJenjang.KELAS_3 -> "3 Opsi (A–C)"
                 else -> "4 Opsi (A–D)"
@@ -477,7 +498,13 @@ class PerangkatViewModel(
 
     fun updateMapel(mapel: String) {
         _formState.update { current ->
-            val suggestion = CurriculumData.topikSuggestions(mapel, current.kelas).first()
+            val suggestion = CurriculumData.topikSuggestions(
+                mapel = mapel,
+                kelas = current.kelas,
+                semester = current.semester,
+                featureType = current.featureType,
+                temaP5 = current.specificOptions.temaP5
+            ).first()
             current.copy(mapel = mapel, topik = suggestion)
         }
     }
@@ -487,7 +514,16 @@ class PerangkatViewModel(
     }
 
     fun updateSemester(semester: String) {
-        _formState.update { it.copy(semester = semester) }
+        _formState.update { current ->
+            val suggestion = CurriculumData.topikSuggestions(
+                mapel = current.mapel,
+                kelas = current.kelas,
+                semester = semester,
+                featureType = current.featureType,
+                temaP5 = current.specificOptions.temaP5
+            ).first()
+            current.copy(semester = semester, topik = suggestion)
+        }
     }
 
     fun updateAlokasiWaktu(alokasiWaktu: String) {
@@ -504,7 +540,22 @@ class PerangkatViewModel(
 
     fun updateSpecificOptions(transform: (PerangkatSpecificOptions) -> PerangkatSpecificOptions) {
         _formState.update { current ->
-            current.copy(specificOptions = transform(current.specificOptions))
+            val updatedOpts = transform(current.specificOptions)
+            val nextTopik = if (
+                current.featureType == FeatureType.MODUL_P5 &&
+                updatedOpts.temaP5 != current.specificOptions.temaP5
+            ) {
+                CurriculumData.topikSuggestions(
+                    mapel = current.mapel,
+                    kelas = current.kelas,
+                    semester = current.semester,
+                    featureType = current.featureType,
+                    temaP5 = updatedOpts.temaP5
+                ).first()
+            } else {
+                current.topik
+            }
+            current.copy(specificOptions = updatedOpts, topik = nextTopik)
         }
     }
 

@@ -616,84 +616,19 @@ object CurriculumData {
         "5 Variasi per Kategori"
     )
 
-    fun topikSuggestions(mapel: String, kelas: KelasJenjang): List<String> {
-        if (kelas.jenjang == JenjangPendidikan.SMP) {
-            return when (mapel) {
-                "Matematika" -> when (kelas) {
-                    KelasJenjang.KELAS_7 -> listOf("Bilangan Bulat & Pecahan Aljabar", "Persamaan & Pertidaksamaan Linear Satu Variabel", "Perbandingan Senilai & Berbalik Nilai")
-                    KelasJenjang.KELAS_8 -> listOf("Teorema Pythagoras & Aplikasinya", "Sistem Persamaan Linear Dua Variabel (SPLDV)", "Statistika: Mean, Median, Modus")
-                    else -> listOf("Fungsi Kuadrat & Grafik Parabola", "Transformasi Geometri (Refleksi, Rotasi, Dilatasi)", "Bangun Ruang Sisi Lengkung & Peluang")
-                }
-                "IPA" -> listOf(
-                    "Klasifikasi Makhluk Hidup & Ekosistem",
-                    "Sistem Pencernaan & Pernapasan Manusia",
-                    "Hukum Newton, Gaya, Usaha dan Energi",
-                    "Listrik Dinamis & Kemagnetan"
-                )
-                "IPS" -> listOf(
-                    "Konektivitas Antarruang & Interaksi Sosial",
-                    "Aktivitas Ekonomi, Permintaan & Penawaran",
-                    "Keragaman Budaya & Sejarah Pergerakan Nasional",
-                    "Globalisasi & Ekonomi Kreatif Indonesia"
-                )
-                "Bahasa Indonesia" -> listOf(
-                    "Menulis Teks Deskripsi & Teks Eksposisi",
-                    "Menganalisis Struktur Teks Berita & Persuasi",
-                    "Teks Laporan Hasil Observasi & Diskusi"
-                )
-                "Bahasa Inggris" -> listOf(
-                    "Descriptive Text: Describing People & Places",
-                    "Recount Text: Unforgettable Experience",
-                    "Procedure Text & Imperative Sentences"
-                )
-                "Informatika" -> listOf(
-                    "Berpikir Komputasional, Algoritma & Dekomposisi",
-                    "Analisis Data & Pengolahan Lembar Kerja",
-                    "Keamanan Digital & Etika Bermedia Sosial"
-                )
-                "Pendidikan Pancasila" -> listOf(
-                    "Norma, UUD 1945 & Hak Kewajiban Warga Negara",
-                    "Bhinneka Tunggal Ika & Toleransi di Era Digital",
-                    "Demokrasi Pancasila & Sumpah Pemuda"
-                )
-                else -> listOf(
-                    "Eksplorasi Konsep & Proyek Kolaboratif SMP",
-                    "Analisis Studi Kasus Kontekstual Fase D",
-                    "Praktik Keterampilan & Presentasi Karya"
-                )
-            }
-        }
-
-        return when (mapel) {
-            "Matematika" -> when (kelas) {
-                KelasJenjang.KELAS_1, KelasJenjang.KELAS_2 -> listOf("Penjumlahan & Pengurangan Bilangan Cacah", "Mengenal Bangun Datar", "Pengukuran Panjang dengan Satuan Tidak Baku")
-                KelasJenjang.KELAS_3, KelasJenjang.KELAS_4 -> listOf("Pecahan Senilai & Desimal", "Keliling dan Luas Bangun Datar", "Perkalian & Pembagian Bilangan Cacah")
-                else -> listOf("Volume Kubus dan Balok", "Operasi Hitung Pecahan Campuran", "Penyajian Data Diagram Batang & Lingkaran")
-            }
-            "IPAS" -> listOf(
-                "Siklus Air dan Pelestarian Lingkungan",
-                "Bagian Tubuh Tumbuhan dan Fotosintesis",
-                "Perubahan Wujud Benda dalam Kehidupan Sehari-hari",
-                "Sistem Tata Surya dan Rotasi Bumi"
-            )
-            "Bahasa Indonesia" -> listOf(
-                "Memahami Gagasan Pokok Teks Narasi",
-                "Menulis Teks Prosedur Sederhana",
-                "Kalimat Efektif dan Kosakata Baru",
-                "Membaca Nyaring dan Cerita Fabel"
-            )
-            "Pendidikan Pancasila" -> listOf(
-                "Pengamalan Nilai Pancasila di Sekolah",
-                "Keberagaman Budaya dan Gotong Royong",
-                "Hak dan Kewajiban Anak di Rumah & Sekolah"
-            )
-            else -> listOf(
-                "Eksplorasi Konsep Dasar & Praktik Kontekstual",
-                "Proyek Kreatif Kolaboratif Siswa SD",
-                "Penerapan Materi dalam Kehidupan Sehari-hari"
-            )
-        }
-    }
+    fun topikSuggestions(
+        mapel: String,
+        kelas: KelasJenjang,
+        semester: String = semesterList.first(),
+        featureType: FeatureType = FeatureType.RPP,
+        temaP5: String = temaP5List.first()
+    ): List<String> = KurikulumMerdekaCatalog.topicsForFeature(
+        featureType = featureType,
+        kelas = kelas,
+        mapel = mapel,
+        semester = semester,
+        temaP5 = temaP5
+    )
 }
 
 data class PerangkatSpecificOptions(

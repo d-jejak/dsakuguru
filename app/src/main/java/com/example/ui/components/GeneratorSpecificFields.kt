@@ -27,26 +27,26 @@ import com.example.ui.GeneratorFormState
 import com.example.ui.theme.VioletPrimary
 
 /**
- * Tailored label & placeholder for Section 4 (Topik/Materi) according to each FeatureType.
+ * Tailored label for Section 5 (Topik / Materi Kurikulum Merdeka Otomatis) according to each FeatureType.
  */
 fun topikFieldLabelFor(featureType: FeatureType): String = when (featureType) {
-    FeatureType.SOAL -> "4. Lingkup Materi / Topik Soal"
-    FeatureType.LKPD -> "4. Topik / Judul Aktivitas LKPD"
-    FeatureType.PROTA -> "4. Fokus Materi Utama / Tema Besar"
-    FeatureType.PROSEM -> "4. Fokus Materi / Unit Utama Semester"
-    FeatureType.CP_TP_ATP -> "4. Elemen / Topik Capaian Pembelajaran"
-    FeatureType.KKTP -> "4. Tujuan Pembelajaran / Topik yang Dinilai"
-    FeatureType.SILABUS -> "4. Unit / Lingkup Materi Silabus"
-    FeatureType.MODUL_P5 -> "4. Judul / Fokus Projek Kokurikuler P5"
-    FeatureType.BAHAN_AJAR -> "4. Topik / Bab Bahan Ajar Siswa"
-    FeatureType.RUBRIK_ASESMEN -> "4. Materi / Kegiatan yang Dinilai"
-    FeatureType.REMEDIAL_PENGAYAAN -> "4. Materi / TP yang Diremedial & Diperkaya"
-    FeatureType.DESKRIPSI_RAPOR -> "4. Lingkup Materi / TP Utama Semester"
-    else -> "4. Topik / Materi Pembelajaran"
+    FeatureType.SOAL -> "5. Pilih Materi / Bab Soal (Kurikulum Merdeka)"
+    FeatureType.LKPD -> "5. Pilih Materi / Topik LKPD (Kurikulum Merdeka)"
+    FeatureType.PROTA -> "5. Pilih Cakupan Materi Tahunan (Kurikulum Merdeka)"
+    FeatureType.PROSEM -> "5. Pilih Materi Semester (Kurikulum Merdeka)"
+    FeatureType.CP_TP_ATP -> "5. Pilih Lingkup Materi CP–TP–ATP (Kurikulum Merdeka)"
+    FeatureType.KKTP -> "5. Pilih Materi / TP yang Dinilai (Kurikulum Merdeka)"
+    FeatureType.SILABUS -> "5. Pilih Unit / Bab Silabus (Kurikulum Merdeka)"
+    FeatureType.MODUL_P5 -> "5. Pilih Tema & Judul Projek P5 / Kokurikuler"
+    FeatureType.BAHAN_AJAR -> "5. Pilih Bab Bahan Ajar Siswa (Kurikulum Merdeka)"
+    FeatureType.RUBRIK_ASESMEN -> "5. Pilih Materi yang Dinilai (Kurikulum Merdeka)"
+    FeatureType.REMEDIAL_PENGAYAAN -> "5. Pilih Materi Remedial & Pengayaan (Kurikulum Merdeka)"
+    FeatureType.DESKRIPSI_RAPOR -> "5. Pilih Lingkup Materi Rapor (Kurikulum Merdeka)"
+    else -> "5. Pilih Topik / Bab Materi (Kurikulum Merdeka)"
 }
 
 fun catatanPlaceholderFor(featureType: FeatureType): String = when (featureType) {
-    FeatureType.SOAL -> "Misal: sertakan soal cerita kontekstual, tabel data, atau fokus bab tertentu..."
+    FeatureType.SOAL -> "Misal: sertakan soal cerita kontekstual, tabel data, atau fokus sub-bab tertentu..."
     FeatureType.LKPD -> "Misal: gunakan bahan ramah lingkungan di sekitar sekolah atau proyek poster..."
     FeatureType.PROTA -> "Misal: sesuaikan libur hari besar, jeda tengah semester, atau tema P5 sekolah..."
     FeatureType.PROSEM -> "Misal: cantumkan jadwal pekan projek P5 atau libur efektif daerah..."
@@ -62,14 +62,14 @@ fun catatanPlaceholderFor(featureType: FeatureType): String = when (featureType)
 }
 
 /**
- * Renders device-specific form sections (starting from section 5) tailored to each FeatureType.
+ * Renders device-specific form sections (starting from section 6) tailored to each FeatureType.
+ * Jenjang (1), Kelas (2), Mapel (3), Semester (4), and Kurikulum Merdeka Topic (5) are handled above.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GeneratorSpecificFields(
     formState: GeneratorFormState,
     alokasiOptions: List<String>,
-    onSelectSemester: (String) -> Unit,
     onSelectAlokasi: (String) -> Unit,
     onSelectModel: (String) -> Unit,
     onUpdateSpecificOptions: ((PerangkatSpecificOptions) -> PerangkatSpecificOptions) -> Unit
@@ -83,7 +83,7 @@ fun GeneratorSpecificFields(
                 it.contains("Pilihan Ganda", ignoreCase = true) || it.contains("PG", ignoreCase = true)
             }
 
-            SectionLabel("5. Jenis Asesmen / Ujian")
+            SectionLabel("6. Jenis Asesmen / Ujian")
             SingleSelectChipRow(
                 items = CurriculumData.jenisAsesmenList,
                 selected = opts.jenisAsesmen,
@@ -91,7 +91,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "soal_asesmen"
             )
 
-            SectionLabel("6. Bentuk Soal (Bisa Pilih Lebih dari Satu)")
+            SectionLabel("7. Bentuk Soal (Bisa Pilih Lebih dari Satu)")
             MultiSelectFlowChips(
                 items = CurriculumData.bentukSoalList,
                 selected = opts.bentukSoal,
@@ -105,7 +105,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "soal_bentuk"
             )
 
-            SectionLabel("7. Total Jumlah Soal")
+            SectionLabel("8. Total Jumlah Soal")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -122,7 +122,7 @@ fun GeneratorSpecificFields(
             }
 
             if (hasPgSelected) {
-                SectionLabel("8. Jumlah Opsi Pilihan Ganda")
+                SectionLabel("9. Jumlah Opsi Pilihan Ganda")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -139,7 +139,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            val levelStep = if (hasPgSelected) 9 else 8
+            val levelStep = if (hasPgSelected) 10 else 9
             SectionLabel("$levelStep. Tingkat Kesulitan & Kognitif")
             SingleSelectChipRow(
                 items = CurriculumData.tingkatKesulitanSoalList,
@@ -163,7 +163,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.LKPD -> {
-            SectionLabel("5. Format Pengerjaan LKPD")
+            SectionLabel("6. Format Pengerjaan LKPD")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -178,7 +178,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("6. Jenis Aktivitas LKPD")
+            SectionLabel("7. Jenis Aktivitas LKPD")
             SingleSelectChipRow(
                 items = CurriculumData.jenisAktivitasLkpdList,
                 selected = opts.jenisAktivitasLkpd,
@@ -186,15 +186,15 @@ fun GeneratorSpecificFields(
                 tagPrefix = "lkpd_aktivitas"
             )
 
-            SectionLabel("7. Alokasi Waktu ($jpMinutes mnt/JP)")
-            SingleSelectChipRow(
-                items = alokasiOptions,
-                selected = formState.alokasiWaktu,
-                onSelect = onSelectAlokasi,
-                tagPrefix = "lkpd_alokasi"
+            AlokasiWaktuSection(
+                stepNumber = 8,
+                jpMinutes = jpMinutes,
+                selectedAlokasi = formState.alokasiWaktu,
+                alokasiOptions = alokasiOptions,
+                onSelectAlokasi = onSelectAlokasi
             )
 
-            SectionLabel("8. Kelengkapan LKPD")
+            SectionLabel("9. Kelengkapan LKPD")
             MultiSelectFlowChips(
                 items = CurriculumData.kelengkapanLkpdList,
                 selected = opts.kelengkapanLkpd,
@@ -209,17 +209,15 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.RPP -> {
-            SemesterAndAlokasiSection(
-                stepNumber = 5,
+            AlokasiWaktuSection(
+                stepNumber = 6,
                 jpMinutes = jpMinutes,
-                selectedSemester = formState.semester,
                 selectedAlokasi = formState.alokasiWaktu,
                 alokasiOptions = alokasiOptions,
-                onSelectSemester = onSelectSemester,
                 onSelectAlokasi = onSelectAlokasi
             )
 
-            SectionLabel("6. Model / Pendekatan Pembelajaran")
+            SectionLabel("7. Model / Pendekatan Pembelajaran")
             SingleSelectChipRow(
                 items = CurriculumData.modelPembelajaranList,
                 selected = formState.modelPembelajaran,
@@ -227,7 +225,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "rpp_model"
             )
 
-            SectionLabel("7. Fokus Strategi Utama RPP")
+            SectionLabel("8. Fokus Strategi Utama RPP")
             SingleSelectChipRow(
                 items = CurriculumData.fokusStrategiRppList,
                 selected = opts.fokusStrategiRpp,
@@ -237,17 +235,15 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.MODUL_AJAR -> {
-            SemesterAndAlokasiSection(
-                stepNumber = 5,
+            AlokasiWaktuSection(
+                stepNumber = 6,
                 jpMinutes = jpMinutes,
-                selectedSemester = formState.semester,
                 selectedAlokasi = formState.alokasiWaktu,
                 alokasiOptions = alokasiOptions,
-                onSelectSemester = onSelectSemester,
                 onSelectAlokasi = onSelectAlokasi
             )
 
-            SectionLabel("6. Model / Pendekatan Pembelajaran")
+            SectionLabel("7. Model / Pendekatan Pembelajaran")
             SingleSelectChipRow(
                 items = CurriculumData.modelPembelajaranList,
                 selected = formState.modelPembelajaran,
@@ -255,7 +251,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "modul_model"
             )
 
-            SectionLabel("7. Komponen Modul Ajar (Pilih Sesuai Kebutuhan)")
+            SectionLabel("8. Komponen Modul Ajar (Pilih Sesuai Kebutuhan)")
             MultiSelectFlowChips(
                 items = CurriculumData.kelengkapanModulList,
                 selected = opts.kelengkapanModul,
@@ -270,7 +266,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.PROTA -> {
-            SectionLabel("5. Beban Jam Pelajaran ($jpMinutes mnt/JP)")
+            SectionLabel("6. Beban Jam Pelajaran ($jpMinutes mnt/JP)")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -285,7 +281,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("6. Jumlah Minggu Efektif (1 Tahun Ajaran)")
+            SectionLabel("7. Jumlah Minggu Efektif (1 Tahun Ajaran)")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -300,7 +296,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("7. Integrasi Kokurikuler / Projek P5")
+            SectionLabel("8. Integrasi Kokurikuler / Projek P5")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -320,21 +316,6 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.PROSEM -> {
-            SectionLabel("5. Pilih Semester")
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                CurriculumData.semesterList.forEach { sem ->
-                    StyledFilterChip(
-                        selected = formState.semester == sem,
-                        label = sem,
-                        onClick = { onSelectSemester(sem) }
-                    )
-                }
-            }
-
             SectionLabel("6. Jam Pelajaran & Minggu Efektif Semester")
             SingleSelectChipRow(
                 items = CurriculumData.jpPerMingguList,
@@ -371,7 +352,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.CP_TP_ATP -> {
-            SectionLabel("5. Cakupan Analisis CP, TP & ATP")
+            SectionLabel("6. Cakupan Analisis CP, TP & ATP")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -386,7 +367,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("6. Target Jumlah Tujuan Pembelajaran (TP)")
+            SectionLabel("7. Target Jumlah Tujuan Pembelajaran (TP)")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -401,7 +382,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("7. Orientasi Perumusan TP")
+            SectionLabel("8. Orientasi Perumusan TP")
             SingleSelectChipRow(
                 items = CurriculumData.orientasiTpList,
                 selected = opts.orientasiTp,
@@ -411,7 +392,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.KKTP -> {
-            SectionLabel("5. Pendekatan KKTP Kurikulum Merdeka")
+            SectionLabel("6. Pendekatan KKTP Kurikulum Merdeka")
             SingleSelectChipRow(
                 items = CurriculumData.pendekatanKktpList,
                 selected = opts.pendekatanKktp,
@@ -419,7 +400,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "kktp_pendekatan"
             )
 
-            SectionLabel("6. Batas Kriteria Ketuntasan (Tuntas)")
+            SectionLabel("7. Batas Kriteria Ketuntasan (Tuntas)")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -434,7 +415,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("7. Format Tindak Lanjut & Rekap")
+            SectionLabel("8. Format Tindak Lanjut & Rekap")
             MultiSelectFlowChips(
                 items = CurriculumData.tindakLanjutKktpList,
                 selected = opts.tindakLanjutKktp,
@@ -449,7 +430,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.SILABUS -> {
-            SectionLabel("5. Cakupan Silabus")
+            SectionLabel("6. Cakupan Silabus")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -464,7 +445,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("6. Model Pembelajaran Utama")
+            SectionLabel("7. Model Pembelajaran Utama")
             SingleSelectChipRow(
                 items = CurriculumData.modelPembelajaranList,
                 selected = formState.modelPembelajaran,
@@ -472,7 +453,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "silabus_model"
             )
 
-            SectionLabel("7. Fokus Rekomendasi Media Kreatif")
+            SectionLabel("8. Fokus Rekomendasi Media Kreatif")
             SingleSelectChipRow(
                 items = CurriculumData.fokusMediaSilabusList,
                 selected = opts.fokusMediaSilabus,
@@ -482,17 +463,15 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.PAKET_LENGKAP -> {
-            SemesterAndAlokasiSection(
-                stepNumber = 5,
+            AlokasiWaktuSection(
+                stepNumber = 6,
                 jpMinutes = jpMinutes,
-                selectedSemester = formState.semester,
                 selectedAlokasi = formState.alokasiWaktu,
                 alokasiOptions = alokasiOptions,
-                onSelectSemester = onSelectSemester,
                 onSelectAlokasi = onSelectAlokasi
             )
 
-            SectionLabel("6. Model / Pendekatan Pembelajaran")
+            SectionLabel("7. Model / Pendekatan Pembelajaran")
             SingleSelectChipRow(
                 items = CurriculumData.modelPembelajaranList,
                 selected = formState.modelPembelajaran,
@@ -500,7 +479,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "paket_model"
             )
 
-            SectionLabel("7. Komponen Paket yang Disusun")
+            SectionLabel("8. Komponen Paket yang Disusun")
             MultiSelectFlowChips(
                 items = CurriculumData.komponenPaketList,
                 selected = opts.komponenPaket,
@@ -515,14 +494,6 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.MODUL_P5 -> {
-            SectionLabel("5. Tema Projek P5 / Kokurikuler")
-            SingleSelectChipRow(
-                items = CurriculumData.temaP5List,
-                selected = opts.temaP5,
-                onSelect = { sel -> onUpdateSpecificOptions { it.copy(temaP5 = sel) } },
-                tagPrefix = "p5_tema"
-            )
-
             SectionLabel("6. Dimensi Profil Pelajar Pancasila (Pilih 1–3)")
             MultiSelectFlowChips(
                 items = CurriculumData.dimensiP5List,
@@ -554,7 +525,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.BAHAN_AJAR -> {
-            SectionLabel("5. Gaya Penyajian Bahan Ajar")
+            SectionLabel("6. Gaya Penyajian Bahan Ajar")
             SingleSelectChipRow(
                 items = CurriculumData.gayaBahanAjarList,
                 selected = opts.gayaBahanAjar,
@@ -562,7 +533,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "bahan_gaya"
             )
 
-            SectionLabel("6. Tingkat Kedalaman Materi")
+            SectionLabel("7. Tingkat Kedalaman Materi")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -577,7 +548,7 @@ fun GeneratorSpecificFields(
                 }
             }
 
-            SectionLabel("7. Komponen Bahan Ajar yang Disertakan")
+            SectionLabel("8. Komponen Bahan Ajar yang Disertakan")
             MultiSelectFlowChips(
                 items = CurriculumData.komponenBahanAjarList,
                 selected = opts.komponenBahanAjar,
@@ -592,7 +563,7 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.RUBRIK_ASESMEN -> {
-            SectionLabel("5. Jenis Instrumen & Rubrik Penilaian")
+            SectionLabel("6. Jenis Instrumen & Rubrik Penilaian")
             SingleSelectChipRow(
                 items = CurriculumData.jenisRubrikList,
                 selected = opts.jenisRubrik,
@@ -600,7 +571,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "rubrik_jenis"
             )
 
-            SectionLabel("6. Skala Penilaian")
+            SectionLabel("7. Skala Penilaian")
             SingleSelectChipRow(
                 items = CurriculumData.skalaRubrikList,
                 selected = opts.skalaRubrik,
@@ -608,7 +579,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "rubrik_skala"
             )
 
-            SectionLabel("7. Kelengkapan Instrumen Penilaian")
+            SectionLabel("8. Kelengkapan Instrumen Penilaian")
             MultiSelectFlowChips(
                 items = CurriculumData.kelengkapanRubrikList,
                 selected = opts.kelengkapanRubrik,
@@ -626,7 +597,7 @@ fun GeneratorSpecificFields(
             val includeRemedial = !opts.fokusRemedial.contains("Pengayaan Saja", ignoreCase = true)
             val includePengayaan = !opts.fokusRemedial.contains("Remedial Saja", ignoreCase = true)
 
-            SectionLabel("5. Fokus Program Tindak Lanjut")
+            SectionLabel("6. Fokus Program Tindak Lanjut")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -642,7 +613,7 @@ fun GeneratorSpecificFields(
             }
 
             if (includeRemedial) {
-                SectionLabel("6. Strategi Pendampingan Remedial")
+                SectionLabel("7. Strategi Pendampingan Remedial")
                 SingleSelectChipRow(
                     items = CurriculumData.strategiRemedialList,
                     selected = opts.strategiRemedial,
@@ -652,7 +623,7 @@ fun GeneratorSpecificFields(
             }
 
             if (includePengayaan) {
-                val pengayaanStep = if (includeRemedial) 7 else 6
+                val pengayaanStep = if (includeRemedial) 8 else 7
                 SectionLabel("$pengayaanStep. Bentuk Tantangan Pengayaan")
                 SingleSelectChipRow(
                     items = CurriculumData.tantanganPengayaanList,
@@ -662,7 +633,7 @@ fun GeneratorSpecificFields(
                 )
             }
 
-            val formatStep = if (includeRemedial && includePengayaan) 8 else 7
+            val formatStep = if (includeRemedial && includePengayaan) 9 else 8
             SectionLabel("$formatStep. Format Administrasi & Lampiran")
             MultiSelectFlowChips(
                 items = CurriculumData.formatRemedialList,
@@ -678,21 +649,6 @@ fun GeneratorSpecificFields(
         }
 
         FeatureType.DESKRIPSI_RAPOR -> {
-            SectionLabel("5. Semester Rapor")
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                CurriculumData.semesterList.forEach { sem ->
-                    StyledFilterChip(
-                        selected = formState.semester == sem,
-                        label = sem,
-                        onClick = { onSelectSemester(sem) }
-                    )
-                }
-            }
-
             SectionLabel("6. Kategori Capaian Siswa (Bisa Pilih Semua)")
             MultiSelectFlowChips(
                 items = CurriculumData.kategoriCapaianRaporList,
@@ -732,32 +688,16 @@ fun GeneratorSpecificFields(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SemesterAndAlokasiSection(
+private fun AlokasiWaktuSection(
     stepNumber: Int,
     jpMinutes: Int,
-    selectedSemester: String,
     selectedAlokasi: String,
     alokasiOptions: List<String>,
-    onSelectSemester: (String) -> Unit,
     onSelectAlokasi: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("$stepNumber. Semester & Alokasi Waktu ($jpMinutes mnt/JP)")
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            CurriculumData.semesterList.forEach { sem ->
-                StyledFilterChip(
-                    selected = sem == selectedSemester,
-                    label = sem,
-                    onClick = { onSelectSemester(sem) }
-                )
-            }
-        }
+        SectionLabel("$stepNumber. Alokasi Waktu ($jpMinutes mnt/JP)")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(alokasiOptions) { alokasi ->
                 StyledFilterChip(
