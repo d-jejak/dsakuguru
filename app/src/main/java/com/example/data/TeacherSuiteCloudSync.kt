@@ -291,7 +291,12 @@ class TeacherSuiteCloudSync(
             if (!cloudClassroomsResp.isSuccessful) {
                 return handleHttpFailure(cloudClassroomsResp.code(), "dsaku_classrooms")
             }
-            val cloudClassrooms = cloudClassroomsResp.body().orEmpty().map { it.toEntity() }
+            val localWaLinkById = localClassrooms.associate { it.id to it.waGroupLink }
+            val cloudClassrooms = cloudClassroomsResp.body().orEmpty().map { dto ->
+                val entity = dto.toEntity()
+                val existingWaLink = localWaLinkById[entity.id].orEmpty()
+                if (existingWaLink.isNotBlank()) entity.copy(waGroupLink = existingWaLink) else entity
+            }
             if (cloudClassrooms.isNotEmpty()) {
                 dao.upsertClassroomsBatch(cloudClassrooms)
                 restored += cloudClassrooms.size

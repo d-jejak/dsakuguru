@@ -579,6 +579,7 @@ private fun SignedInAppShell(
                         onOpenStudents = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.SISWA, it) },
                         onOpenAttendance = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PRESENSI, it) },
                         onOpenAssessments = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PENILAIAN, it) },
+                        onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
 
@@ -629,6 +630,7 @@ private fun SignedInAppShell(
                             suiteViewModel.setAttendanceStatus(classId, studentId, date, status)
                         },
                         onMarkAllPresent = suiteViewModel::markAllPresent,
+                        onSaveWaGroupLink = suiteViewModel::updateClassroomWaGroupLink,
                         onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
@@ -874,7 +876,9 @@ private fun SignedInAppShell(
                                     onCancelApkDownload = viewModel::cancelApkDownload,
                                     onResetApkDownload = viewModel::resetApkDownloadState,
                                     onOpenUpdateUrl = openUpdateUrl,
-                                    onQuickSaveClassroom = suiteViewModel::saveClassroom,
+                                    onQuickSaveClassroom = { id, n, j, g, s, y, t ->
+                                        suiteViewModel.saveClassroom(id, n, j, g, s, y, t)
+                                    },
                                     onQuickSaveStudent = suiteViewModel::saveStudent,
                                     onQuickImportStudents = suiteViewModel::importStudentsBatch,
                                     onPublishAnnouncement = suiteViewModel::publishAnnouncement,

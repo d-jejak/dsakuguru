@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.rounded.Class
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.AlertDialog
@@ -52,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,6 +72,9 @@ import com.example.ui.theme.MenuKelasStart
 import com.example.ui.theme.MenuNilaiStart
 import com.example.ui.theme.MenuPresensiStart
 import com.example.ui.theme.MenuSiswaStart
+import com.example.ui.theme.StatusSuccessBg
+import com.example.ui.theme.StatusSuccessFg
+import com.example.util.ParentWhatsAppHelper
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,14 +84,16 @@ fun KelasScreen(
     defaultTeacherName: String,
     defaultAcademicYear: String,
     onBack: () -> Unit,
-    onSaveClassroom: (String?, String, JenjangPendidikan, String, String, String, String) -> Unit,
+    onSaveClassroom: (String?, String, JenjangPendidikan, String, String, String, String, String) -> Unit,
     onDeleteClassroom: (String) -> Unit,
     onOpenStudents: (String) -> Unit,
     onOpenAttendance: (String) -> Unit,
     onOpenAssessments: (String) -> Unit,
+    onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
 
     var showDialog by remember { mutableStateOf(false) }
     var editingClassroom by remember { mutableStateOf<Classroom?>(null) }
@@ -229,6 +238,32 @@ fun KelasScreen(
                                 color = GoldAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            val hasWaGroup = ParentWhatsAppHelper.normalizeWhatsAppGroupLink(room.waGroupLink) != null
+                            if (hasWaGroup) {
+                                Spacer(modifier = Modifier.height(5.dp))
+                                Surface(
+                                    color = StatusSuccessBg,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Forum,
+                                            contentDescription = null,
+                                            tint = StatusSuccessFg,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "Grup WA Terhubung",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = StatusSuccessFg
+                                        )
+                                    }
+                                }
+                            }
                         }
                         IconButton(
                             onClick = {
@@ -268,6 +303,19 @@ fun KelasScreen(
                             accentColor = MenuNilaiStart,
                             onClick = { onOpenAssessments(room.id) }
                         )
+                        if (ParentWhatsAppHelper.normalizeWhatsAppGroupLink(room.waGroupLink) != null) {
+                            ColorfulClassActionPill(
+                                label = "Grup WA",
+                                icon = Icons.Rounded.Forum,
+                                accentColor = StatusSuccessFg,
+                                onClick = {
+                                    ParentWhatsAppHelper.openWhatsAppGroupOnly(context, room.waGroupLink)
+                                        .onFailure { err ->
+                                            onNotify(err.message ?: "Gagal membuka Grup WA.")
+                                        }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -281,8 +329,8 @@ fun KelasScreen(
             defaultTeacherName = defaultTeacherName,
             defaultAcademicYear = defaultAcademicYear,
             onDismiss = { showDialog = false },
-            onConfirm = { name, jenjang, grade, subject, year, teacher ->
-                onSaveClassroom(editingClassroom?.id, name, jenjang, grade, subject, year, teacher)
+            onConfirm = { name, jenjang, grade, subject, year, teacher, waGroupLink ->
+                onSaveClassroom(editingClassroom?.id, name, jenjang, grade, subject, year, teacher, waGroupLink)
                 showDialog = false
             }
         )
@@ -295,7 +343,7 @@ private fun ClassroomFormDialog(
     defaultTeacherName: String,
     defaultAcademicYear: String,
     onDismiss: () -> Unit,
-    onConfirm: (String, JenjangPendidikan, String, String, String, String) -> Unit
+    onConfirm: (String, JenjangPendidikan, String, String, String, String, String) -> Unit
 ) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var jenjang by remember { mutableStateOf(existing?.jenjang ?: JenjangPendidikan.SD) }
@@ -303,12 +351,16 @@ private fun ClassroomFormDialog(
     var subject by remember { mutableStateOf(existing?.subjectFocus ?: "Guru Kelas") }
     var year by remember { mutableStateOf(existing?.academicYear ?: defaultAcademicYear) }
     var teacher by remember { mutableStateOf(existing?.homeroomTeacher ?: defaultTeacherName) }
+    var waGroupLink by remember { mutableStateOf(existing?.waGroupLink ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Tambah Kelas Baru" else "Edit Kelas") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 SoftSegmentedControl(
                     items = JenjangPendidikan.entries,
                     selectedItem = jenjang,
@@ -355,10 +407,29 @@ private fun ClassroomFormDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = waGroupLink,
+                    onValueChange = { waGroupLink = it },
+                    label = { Text("Link Grup WA Orang Tua (Opsional)") },
+                    placeholder = { Text("https://chat.whatsapp.com/...") },
+                    supportingText = {
+                        Text("Tempel tautan undangan Grup WA kelas agar rekap presensi cepat dibuka ke grup.")
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("kelas_wa_group_link_input")
+                )
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(name, jenjang, grade, subject, year, teacher) }) {
+            Button(
+                onClick = {
+                    val normalizedOrRaw = ParentWhatsAppHelper.normalizeWhatsAppGroupLink(waGroupLink)
+                        ?: waGroupLink.trim()
+                    onConfirm(name, jenjang, grade, subject, year, teacher, normalizedOrRaw)
+                }
+            ) {
                 Text("Simpan")
             }
         },

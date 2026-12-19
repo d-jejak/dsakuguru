@@ -67,7 +67,8 @@ data class ClassroomEntity(
     val subjectFocus: String,
     val academicYear: String,
     val homeroomTeacher: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val waGroupLink: String = ""
 ) {
     fun toDomain(): Classroom = Classroom(
         id = id,
@@ -78,7 +79,8 @@ data class ClassroomEntity(
         subjectFocus = subjectFocus,
         academicYear = academicYear,
         homeroomTeacher = homeroomTeacher,
-        createdAt = createdAt
+        createdAt = createdAt,
+        waGroupLink = waGroupLink
     )
 
     companion object {
@@ -91,7 +93,8 @@ data class ClassroomEntity(
             subjectFocus = c.subjectFocus,
             academicYear = c.academicYear,
             homeroomTeacher = c.homeroomTeacher,
-            createdAt = c.createdAt
+            createdAt = c.createdAt,
+            waGroupLink = c.waGroupLink
         )
     }
 }

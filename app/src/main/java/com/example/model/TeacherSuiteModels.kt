@@ -41,7 +41,8 @@ data class Classroom(
     val subjectFocus: String,
     val academicYear: String,
     val homeroomTeacher: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val waGroupLink: String = ""
 )
 
 data class Student(

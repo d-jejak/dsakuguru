@@ -751,6 +751,10 @@ private data class AppChangelogItem(
 
 private val latestAppChangelogHighlights = listOf(
     AppChangelogItem(
+        title = "Kirim Info Kehadiran ke Grup WA Kelas",
+        detail = "Susun rekap kehadiran harian/bulanan otomatis di menu Presensi, simpan Link Grup WA per kelas, lalu kirim langsung ke Grup WA orang tua."
+    ),
+    AppChangelogItem(
         title = "Menu Titik 3 & Keluar Aplikasi Universal",
         detail = "Tombol menu cepat (Sinkron Cloud, Mode Siang/Malam, Notifikasi Pesan, dan Keluar Aplikasi) kini tersedia di semua halaman utama."
     ),

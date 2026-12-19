@@ -651,12 +651,17 @@ class TeacherSuiteViewModel(
         gradeLevel: String,
         subjectFocus: String,
         academicYear: String,
-        homeroomTeacher: String
+        homeroomTeacher: String,
+        waGroupLink: String = ""
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
             _statusMessage.value = "Nama kelas wajib diisi."
             return
+        }
+        val existingRoom = existingId?.let { id -> classrooms.value.firstOrNull { it.id == id } }
+        val resolvedWaLink = waGroupLink.trim().ifBlank {
+            if (existingId != null && waGroupLink.isEmpty()) "" else existingRoom?.waGroupLink.orEmpty()
         }
         val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
         viewModelScope.launch {
@@ -669,11 +674,25 @@ class TeacherSuiteViewModel(
                 subjectFocus = subjectFocus.trim().ifBlank { "Guru Kelas / Umum" },
                 academicYear = academicYear.trim().ifBlank { "2026/2027" },
                 homeroomTeacher = homeroomTeacher.trim().ifBlank { "-" },
-                createdAt = System.currentTimeMillis()
+                createdAt = existingRoom?.createdAt ?: System.currentTimeMillis(),
+                waGroupLink = resolvedWaLink
             )
             repository.saveClassroom(item)
             if (_selectedClassroomId.value == null) _selectedClassroomId.value = item.id
             _statusMessage.value = "Kelas ${item.name} berhasil disimpan."
+        }
+    }
+
+    fun updateClassroomWaGroupLink(classroomId: String, rawLink: String) {
+        val target = classrooms.value.firstOrNull { it.id == classroomId } ?: return
+        val cleaned = rawLink.trim()
+        viewModelScope.launch {
+            repository.saveClassroom(target.copy(waGroupLink = cleaned))
+            _statusMessage.value = if (cleaned.isNotBlank()) {
+                "Link Grup WA Kelas ${target.name} disimpan."
+            } else {
+                "Link Grup WA Kelas ${target.name} dihapus."
+            }
         }
     }
 

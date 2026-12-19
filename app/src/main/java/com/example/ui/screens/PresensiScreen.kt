@@ -31,11 +31,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -60,12 +63,14 @@ import com.example.model.Classroom
 import com.example.model.Student
 import com.example.model.StudentAttendanceRecap
 import com.example.model.TeacherProfile
+import com.example.ui.components.ClassWaGroupShareDialog
 import com.example.ui.components.QuickPrintAttendanceDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftRingProgress
 import com.example.ui.components.SoftSegmentedControl
+import com.example.util.ParentWhatsAppHelper
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.MenuKelasStart
 import com.example.ui.theme.MenuNilaiStart
@@ -103,6 +108,7 @@ fun PresensiScreen(
     onOpenStudents: () -> Unit,
     onSetAttendance: (String, String, String, AttendanceStatus) -> Unit,
     onMarkAllPresent: (String, String, List<Student>) -> Unit,
+    onSaveWaGroupLink: (String, String) -> Unit = { _, _ -> },
     onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -112,8 +118,12 @@ fun PresensiScreen(
     var dayOffset by remember { mutableIntStateOf(0) }
     var recapPeriod by remember { mutableStateOf(RecapPeriod.MONTH) }
     var showPrintDialog by remember { mutableStateOf(false) }
+    var showWaGroupShareDialog by remember { mutableStateOf(false) }
 
     val activeClassroomId = selectedClassroomId ?: classrooms.firstOrNull()?.id
+    val activeClassroom = remember(classrooms, activeClassroomId) {
+        classrooms.firstOrNull { it.id == activeClassroomId }
+    }
     val classStudents = remember(students, activeClassroomId) {
         if (activeClassroomId == null) emptyList()
         else students.filter { it.classroomId == activeClassroomId }
@@ -190,6 +200,16 @@ fun PresensiScreen(
                             color = MenuPresensiStart,
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                    if (activeClassroom != null && classStudents.isNotEmpty()) {
+                        SoftIconCircleButton(
+                            icon = Icons.Rounded.Forum,
+                            contentDescription = "Kirim Rekap Kehadiran ke Grup WA Kelas",
+                            onClick = { showWaGroupShareDialog = true },
+                            tint = StatusSuccessFg,
+                            modifier = Modifier.testTag("presensi_header_wa_group_button")
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
                     if (classrooms.isNotEmpty()) {
                         SoftIconCircleButton(
@@ -322,6 +342,30 @@ fun PresensiScreen(
                             .fillMaxWidth()
                             .testTag("presensi_mark_all_present")
                     )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = { showWaGroupShareDialog = true },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusSuccessFg),
+                        border = BorderStroke(1.2.dp, StatusSuccessFg.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("presensi_send_wa_group_daily_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Forum,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Kirim Info Kehadiran ke Grup WA Kelas",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
 
@@ -459,6 +503,30 @@ fun PresensiScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedButton(
+                        onClick = { showWaGroupShareDialog = true },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusSuccessFg),
+                        border = BorderStroke(1.2.dp, StatusSuccessFg.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("presensi_send_wa_group_recap_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Forum,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Bagikan Rekap ${recapPeriod.label} ke Grup WA Kelas",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
 
@@ -522,6 +590,42 @@ fun PresensiScreen(
             initialClassroomId = activeClassroomId,
             onDismiss = { showPrintDialog = false },
             onNotify = onNotify
+        )
+    }
+
+    if (showWaGroupShareDialog && activeClassroom != null && classStudents.isNotEmpty()) {
+        val isDaily = activeTab == PresensiTab.INPUT
+        ClassWaGroupShareDialog(
+            classroom = activeClassroom,
+            subtitle = if (isDaily) selectedDateDisplay else "Periode: ${recapPeriod.label}",
+            includeNamesLabel = if (isDaily) {
+                "Sertakan nama siswa Sakit / Izin / Alpa"
+            } else {
+                "Sertakan siswa yang perlu perhatian kehadiran"
+            },
+            buildMessage = { includeNames ->
+                if (isDaily) {
+                    ParentWhatsAppHelper.buildDailyClassAttendanceMessage(
+                        classroom = activeClassroom,
+                        dateDisplay = selectedDateDisplay,
+                        students = classStudents,
+                        dayRecordMap = dayRecordMap,
+                        teacherProfile = teacherProfile,
+                        includeAbsentNames = includeNames
+                    )
+                } else {
+                    ParentWhatsAppHelper.buildPeriodRecapClassAttendanceMessage(
+                        classroom = activeClassroom,
+                        periodLabel = recapPeriod.label,
+                        recaps = recaps,
+                        teacherProfile = teacherProfile,
+                        includeAttentionNames = includeNames
+                    )
+                }
+            },
+            onSaveWaGroupLink = onSaveWaGroupLink,
+            onNotify = onNotify,
+            onDismiss = { showWaGroupShareDialog = false }
         )
     }
 }
