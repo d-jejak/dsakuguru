@@ -59,7 +59,7 @@ export function renderAdminUsersView(state) {
             <h3 style="margin:0;">Daftar Akun Guru & Admin (${filtered.length})</h3>
             <div class="muted">Tampilan ringkas per baris untuk mengelola ratusan akun guru dengan cepat.</div>
           </div>
-          <input class="input" style="width:260px;" id="admin-user-search" placeholder="Cari nama / email / sekolah..." value="${esc(state.userSearch || "")}" />
+          <input class="input search-input" id="admin-user-search" placeholder="Cari nama / email / sekolah..." value="${esc(state.userSearch || "")}" />
         </div>
 
         <div class="table-wrap">

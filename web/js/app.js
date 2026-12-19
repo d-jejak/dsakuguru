@@ -586,13 +586,15 @@ function renderAppShell() {
 
   return `
     <div class="shell">
+      ${state.sidebarOpen ? `<div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>` : ""}
       <aside class="sidebar ${state.sidebarOpen ? "open" : ""}" id="sidebar">
         <div class="sidebar-brand">
           <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" class="sidebar-logo-img" />
-          <div>
+          <div style="min-width:0;flex:1;">
             <div class="sidebar-title">D'SAKU GURU</div>
-            <div class="sidebar-sub">Versi Web Laptop</div>
+            <div class="sidebar-sub">HP • Tablet • Laptop</div>
           </div>
+          <button type="button" class="icon-btn sidebar-close-btn" id="btn-close-sidebar" aria-label="Tutup Menu">✕</button>
         </div>
 
         <div class="nav-group-label">Menu Kinerja Guru</div>
@@ -671,6 +673,24 @@ function renderAppShell() {
           ${pageHtml}
         </main>
       </div>
+
+      <nav class="mobile-bottom-nav no-print" aria-label="Navigasi Utama Mobile">
+        <button type="button" class="mob-nav-btn ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard">
+          <span class="mob-nav-ico">🏠</span><span>Beranda</span>
+        </button>
+        <button type="button" class="mob-nav-btn ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai">
+          <span class="mob-nav-ico">✨</span><span>Asisten AI</span>
+        </button>
+        <button type="button" class="mob-nav-btn ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip">
+          <span class="mob-nav-ico">📁</span><span>Arsip</span>
+        </button>
+        <button type="button" class="mob-nav-btn ${state.activePage === "profil" ? "active" : ""}" data-nav="profil">
+          <span class="mob-nav-ico">⚙</span><span>Profil</span>
+        </button>
+        <button type="button" class="mob-nav-btn ${state.sidebarOpen ? "active" : ""}" id="btn-mob-more-menu">
+          <span class="mob-nav-ico">☰</span><span>Menu</span>
+        </button>
+      </nav>
     </div>
   `;
 }
@@ -699,6 +719,18 @@ function bindShellEvents() {
   });
   document.getElementById("btn-mobile-sidebar")?.addEventListener("click", () => {
     state.sidebarOpen = !state.sidebarOpen;
+    render();
+  });
+  document.getElementById("btn-mob-more-menu")?.addEventListener("click", () => {
+    state.sidebarOpen = !state.sidebarOpen;
+    render();
+  });
+  document.getElementById("btn-close-sidebar")?.addEventListener("click", () => {
+    state.sidebarOpen = false;
+    render();
+  });
+  document.getElementById("sidebar-backdrop")?.addEventListener("click", () => {
+    state.sidebarOpen = false;
     render();
   });
   document.getElementById("btn-overflow-menu")?.addEventListener("click", (e) => {
@@ -735,9 +767,17 @@ function bindShellEvents() {
   }
 }
 
-// Close overflow dropdown on outside click
+// Close overflow dropdown on outside click & Escape key
 document.addEventListener("click", (e) => {
   if (state.menuOpen && !e.target.closest("#overflow-dropdown") && !e.target.closest("#btn-overflow-menu")) {
+    state.menuOpen = false;
+    render();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && (state.sidebarOpen || state.menuOpen)) {
+    state.sidebarOpen = false;
     state.menuOpen = false;
     render();
   }

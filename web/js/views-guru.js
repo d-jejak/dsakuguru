@@ -391,7 +391,7 @@ export function renderSiswaView(state) {
           `).join("")}
         </div>
         <div class="toolbar-group">
-          <input class="input" style="width:210px;" id="siswa-search" placeholder="Cari nama / NISN..." value="${esc(state.studentSearch || "")}" />
+          <input class="input search-input" id="siswa-search" placeholder="Cari nama / NISN..." value="${esc(state.studentSearch || "")}" />
           <button class="btn btn-outline" id="btn-import-siswa" ${!activeClassId ? "disabled" : ""}>⬆ Import CSV/Excel</button>
           <button class="btn btn-outline" id="btn-export-siswa" ${!filtered.length ? "disabled" : ""}>⬇ Ekspor CSV</button>
           <button class="btn btn-primary" id="btn-add-siswa" ${!activeClassId ? "disabled" : ""}>+ Tambah Siswa</button>
@@ -791,7 +791,7 @@ export function renderPresensiView(state) {
       ${tab === "harian" ? `
         <div class="toolbar no-print">
           <div class="toolbar-group">
-            <input type="date" class="input" style="width:170px;" id="presensi-date" value="${esc(state.attendanceDate)}" />
+            <input type="date" class="input date-input" id="presensi-date" value="${esc(state.attendanceDate)}" />
             <button class="btn btn-primary" id="btn-all-present" ${!classStudents.length ? "disabled" : ""}>✓ Semua Hadir</button>
           </div>
           <div class="toolbar-group">
@@ -1965,7 +1965,7 @@ export function renderArsipView(state) {
           <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD & Soal yang Anda buat lewat Asisten AI di Web Laptop & HP Android siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
         </div>
         <div class="toolbar-group">
-          <input class="input" style="width:230px;" id="arsip-search" placeholder="Cari judul / mapel / kelas..." value="${esc(state.docSearch || "")}" />
+          <input class="input search-input" id="arsip-search" placeholder="Cari judul / mapel / kelas..." value="${esc(state.docSearch || "")}" />
           <button class="btn btn-primary" data-nav="asisten_ai">✨ Buat Baru (AI)</button>
         </div>
       </div>
