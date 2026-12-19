@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AcademicCalendarEvent
 import com.example.model.CalendarEventCategory
@@ -299,47 +302,7 @@ fun JadwalScreen(
                     }
                 }
 
-                if (schedules.isNotEmpty()) {
-                    item {
-                        Surface(
-                            color = MenuJadwalStart.copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, MenuJadwalStart.copy(alpha = 0.25f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Jadwal Siap Cetak (Senin–Sabtu)",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MenuJadwalStart
-                                    )
-                                    Text(
-                                        text = "Cetak PDF A4 berkop sekolah atau ekspor ke Excel (.xlsx)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedButton(
-                                    onClick = { showPrintScheduleDialog = true },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("jadwal_print_banner_button")
-                                ) {
-                                    Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Cetak")
-                                }
-                            }
-                        }
-                    }
-                }
+                // Print button is already accessible cleanly from the top header bar
 
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -395,64 +358,87 @@ fun JadwalScreen(
                         }
                     }
                 } else {
-                    items(daySchedules, key = { it.id }) { item ->
-                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(Brush.linearGradient(listOf(MenuJadwalStart, MenuJadwalEnd)))
-                                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Schedule,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = item.startTime,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = item.endTime,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.85f)
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("jadwal_slim_list")
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                daySchedules.forEachIndexed { idx, item ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 58.dp)
+                                            .clickable {
+                                                editingSchedule = item
+                                                showScheduleDialog = true
+                                            }
+                                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                                            .testTag("jadwal_row_${item.id}")
+                                    ) {
+                                        Surface(
+                                            color = MenuJadwalStart.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                            ) {
+                                                Text(
+                                                    text = item.startTime,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = MenuJadwalStart
+                                                )
+                                                Text(
+                                                    text = item.endTime,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.subject,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = buildString {
+                                                    append("Kelas ${item.classroomName}")
+                                                    if (item.room.isNotBlank()) append(" • ${item.room}")
+                                                    if (item.notes.isNotBlank()) append(" • ${item.notes}")
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                editingSchedule = item
+                                                showScheduleDialog = true
+                                            }
+                                        ) {
+                                            Icon(Icons.Rounded.Edit, contentDescription = "Edit Jadwal", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(onClick = { onDeleteSchedule(item.id) }) {
+                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Jadwal", modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    if (idx < daySchedules.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 68.dp, end = 12.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                         )
                                     }
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.subject,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                    Text(
-                                        text = "Kelas ${item.classroomName} • ${item.room}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = GoldAccent,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    if (item.notes.isNotBlank()) {
-                                        Text(
-                                            text = item.notes,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        editingSchedule = item
-                                        showScheduleDialog = true
-                                    }
-                                ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit Jadwal")
-                                }
-                                IconButton(onClick = { onDeleteSchedule(item.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Jadwal")
                                 }
                             }
                         }
@@ -595,77 +581,78 @@ fun JadwalScreen(
                         }
                     }
                 } else {
-                    items(monthEvents, key = { it.id }) { ev ->
-                        val (badgeBg, badgeFg) = when {
-                            ev.isHoliday -> StatusErrorBg to StatusErrorFg
-                            ev.category == CalendarEventCategory.PTS_STS || ev.category == CalendarEventCategory.PAS_SAS ->
-                                StatusWarningBg to StatusWarningFg
-                            else -> StatusSuccessBg to StatusSuccessFg
-                        }
-                        val dateRangeText = if (ev.endDateIso.isNotBlank() && ev.endDateIso > ev.dateIso) {
-                            "${ev.dateIso} s.d. ${ev.endDateIso}"
-                        } else {
-                            ev.dateIso
-                        }
-                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("kalender_slim_list")
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                monthEvents.forEachIndexed { idx, ev ->
+                                    val (badgeBg, badgeFg) = when {
+                                        ev.isHoliday -> StatusErrorBg to StatusErrorFg
+                                        ev.category == CalendarEventCategory.PTS_STS || ev.category == CalendarEventCategory.PAS_SAS ->
+                                            StatusWarningBg to StatusWarningFg
+                                        else -> StatusSuccessBg to StatusSuccessFg
+                                    }
+                                    val dateRangeText = if (ev.endDateIso.isNotBlank() && ev.endDateIso > ev.dateIso) {
+                                        "${ev.dateIso} s.d. ${ev.endDateIso}"
+                                    } else {
+                                        ev.dateIso
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 58.dp)
+                                            .clickable {
+                                                editingCalendarEvent = ev
+                                                showCalendarDialog = true
+                                            }
+                                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
-                                            Text(
-                                                text = ev.category.label,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = badgeFg,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                        if (ev.isHoliday) {
-                                            Surface(color = StatusErrorBg, shape = RoundedCornerShape(50)) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
+                                                    Text(
+                                                        text = ev.category.label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = badgeFg,
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    )
+                                                }
                                                 Text(
-                                                    text = "Pengingat Jeda",
+                                                    text = dateRangeText,
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = StatusErrorFg,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    color = MenuJadwalStart,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = ev.title,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(onClick = { onDeleteCalendarEvent(ev.id) }) {
+                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Agenda", modifier = Modifier.size(18.dp))
                                         }
                                     }
-                                    Text(
-                                        text = ev.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                    Text(
-                                        text = dateRangeText,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MenuJadwalStart
-                                    )
-                                    if (ev.notes.isNotBlank()) {
-                                        Text(
-                                            text = ev.notes,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    if (idx < monthEvents.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 12.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                         )
                                     }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        editingCalendarEvent = ev
-                                        showCalendarDialog = true
-                                    }
-                                ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit Agenda")
-                                }
-                                IconButton(onClick = { onDeleteCalendarEvent(ev.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Agenda")
                                 }
                             }
                         }

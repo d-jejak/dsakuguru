@@ -1,7 +1,7 @@
 package com.example.model
 
 enum class UserRole(val code: String, val label: String) {
-    ADMIN("ADMIN", "Admin Sekolah"),
+    ADMIN("ADMIN", "Admin"),
     GURU("GURU", "Guru");
 
     companion object {

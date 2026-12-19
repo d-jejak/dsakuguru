@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +72,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
@@ -116,6 +118,7 @@ fun JurnalScreen(
     var showDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var editingJournal by remember { mutableStateOf<TeachingJournal?>(null) }
+    var viewingJournal by remember { mutableStateOf<TeachingJournal?>(null) }
     var previewPhotoJournal by remember { mutableStateOf<TeachingJournal?>(null) }
     var selectedMonthPrefix by remember { mutableStateOf<String?>(null) } // null = semua periode, or "yyyy-MM"
 
@@ -241,47 +244,6 @@ fun JurnalScreen(
                 }
             }
 
-            if (filteredJournals.isNotEmpty()) {
-                item {
-                    Surface(
-                        color = MenuJurnalStart.copy(alpha = 0.09f),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MenuJurnalStart.copy(alpha = 0.22f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Rekap Jurnal Siap Cetak",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MenuJurnalStart
-                                )
-                                Text(
-                                    text = "${filteredJournals.size} pertemuan • Ekspor PDF A4 (dengan bukti foto) atau Excel (.xlsx)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = { showExportDialog = true },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("jurnal_export_banner_button")
-                            ) {
-                                Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Ekspor")
-                            }
-                        }
-                    }
-                }
-            }
 
             if (filteredJournals.isEmpty()) {
                 item {
@@ -328,105 +290,99 @@ fun JurnalScreen(
                     }
                 }
             } else {
-                items(filteredJournals, key = { it.id }) { item ->
-                    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("jurnal_slim_list")
+                    ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            filteredJournals.forEachIndexed { index, item ->
+                                val shortDate = if (item.dateIso.length >= 10) {
+                                    "${item.dateIso.substring(8, 10)}/${item.dateIso.substring(5, 7)}"
+                                } else {
+                                    item.dateIso
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { viewingJournal = item }
+                                        .heightIn(min = 64.dp)
+                                        .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        color = MenuJurnalStart.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.width(52.dp)
                                     ) {
-                                        Surface(
-                                            color = MenuJurnalStart.copy(alpha = 0.14f),
-                                            shape = RoundedCornerShape(50)
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             Text(
-                                                text = "${item.dateIso} • ${item.lessonPeriod}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                text = shortDate,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
                                                 color = MenuJurnalStart,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = item.lessonPeriod.replace("Jam ke-", "JP ").take(8),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        Surface(
-                                            color = StatusSuccessBg,
-                                            shape = RoundedCornerShape(50)
+                                    }
+
+                                    Spacer(modifier = Modifier.width(10.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = "Hadir ${item.presentCount} • Absen ${item.absentCount}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = StatusSuccessFg,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                text = "${item.subject} • Kls ${item.classroomName}",
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
-                                        }
-                                        if (item.photoPath.isNotBlank()) {
-                                            Surface(
-                                                color = MaterialTheme.colorScheme.primaryContainer,
-                                                shape = RoundedCornerShape(50)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.PhotoCamera,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text(
-                                                        text = "Bukti Foto",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
+                                            if (item.photoPath.isNotBlank()) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PhotoCamera,
+                                                    contentDescription = "Ada bukti foto",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
                                             }
                                         }
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "${item.subject} — Kelas ${item.classroomName}",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                                    )
-                                    Text(
-                                        text = "Materi/TP: ${item.topic}",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MenuJurnalStart
-                                    )
-                                    if (item.learningActivities.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Kegiatan: ${item.learningActivities}",
+                                            text = "${item.topic} • H:${item.presentCount} A:${item.absentCount}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    if (item.reflection.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Refleksi: ${item.reflection}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (item.followUp.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "Tindak Lanjut: ${item.followUp}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                Column {
+
                                     IconButton(
                                         onClick = {
                                             editingJournal = item
                                             showDialog = true
                                         }
                                     ) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit Jurnal")
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = "Edit Jurnal",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                     IconButton(
                                         onClick = {
@@ -434,24 +390,102 @@ fun JurnalScreen(
                                             onDeleteJournal(item.id)
                                         }
                                     ) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Jurnal")
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Hapus Jurnal",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
-                            }
-
-                            if (item.photoPath.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                JournalPhotoThumbnail(
-                                    photoPath = item.photoPath,
-                                    contentDescription = "Foto bukti kelas ${item.subject}",
-                                    onClick = { previewPhotoJournal = item }
-                                )
+                                if (index < filteredJournals.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    viewingJournal?.let { detail ->
+        AlertDialog(
+            onDismissRequest = { viewingJournal = null },
+            title = {
+                Column {
+                    Text(
+                        text = "${detail.subject} • Kelas ${detail.classroomName}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                    )
+                    Text(
+                        text = "${detail.dateIso} • ${detail.lessonPeriod} • Hadir ${detail.presentCount}, Absen ${detail.absentCount}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MenuJurnalStart
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Materi/TP: ${detail.topic}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    if (detail.learningActivities.isNotBlank()) {
+                        Text(
+                            text = "Kegiatan: ${detail.learningActivities}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (detail.reflection.isNotBlank()) {
+                        Text(
+                            text = "Refleksi: ${detail.reflection}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (detail.followUp.isNotBlank()) {
+                        Text(
+                            text = "Tindak Lanjut: ${detail.followUp}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (detail.photoPath.isNotBlank()) {
+                        JournalPhotoThumbnail(
+                            photoPath = detail.photoPath,
+                            contentDescription = "Foto bukti kelas ${detail.subject}",
+                            onClick = {
+                                viewingJournal = null
+                                previewPhotoJournal = detail
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        editingJournal = detail
+                        viewingJournal = null
+                        showDialog = true
+                    }
+                ) {
+                    Text("Edit Jurnal")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewingJournal = null }) {
+                    Text("Tutup")
+                }
+            }
+        )
     }
 
     if (showDialog) {

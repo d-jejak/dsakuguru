@@ -623,7 +623,7 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
     const err = new Error(
       isAdmin
         ? "Kunci API Gemini belum terpasang. Klik tombol 'Atur Kunci API' di halaman Admin atau Asisten AI terlebih dahulu."
-        : "Layanan Asisten AI belum diaktifkan oleh Admin Sekolah. Silakan hubungi Admin."
+        : "Layanan Asisten AI belum diaktifkan oleh Admin. Silakan hubungi Admin."
     );
     err.code = "NO_API_KEY";
     throw err;
@@ -662,7 +662,7 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
         throw new Error(
           isAdmin
             ? "Kunci API Gemini tidak valid atau belum aktif. Periksa kembali pengaturan Kunci API di menu Admin."
-            : "Layanan Asisten AI sedang tidak aktif. Silakan hubungi Admin Sekolah untuk memeriksa konfigurasi."
+            : "Layanan Asisten AI sedang tidak aktif. Silakan hubungi Admin untuk memeriksa konfigurasi."
         );
       }
       if (status === 429 || /quota|rate limit|resource_exhausted/.test(msg)) {

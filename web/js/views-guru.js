@@ -53,7 +53,7 @@ export function renderDashboardView(state) {
             <div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                 <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                  ${esc(u.role_code === "ADMIN" ? "🛡 Admin Sekolah" : "👩‍🏫 Guru")} • ${esc(u.jenjang_code || "SD")}
+                  ${esc(u.role_code === "ADMIN" ? "🛡 Admin" : "👩‍🏫 Guru")} • ${esc(u.jenjang_code || "SD")}
                 </span>
                 <span class="pill" style="background:rgba(245,183,39,0.28);color:#FFF5CC;">
                   TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
@@ -224,29 +224,31 @@ export function renderKelasView(state) {
 
       ${state.classrooms.length === 0
         ? `<div class="card empty-box">Belum ada data kelas. Klik <strong>+ Tambah Kelas</strong> untuk memulai.</div>`
-        : `<div class="grid-3">
+        : `<div class="slim-list">
             ${state.classrooms.map((c) => {
               const stuCount = state.students.filter((s) => s.classroom_id === c.id).length;
               const waLink = c.wa_group_link || waLinks[c.id] || "";
+              const codeBadge = String(c.name || "?").trim().slice(0, 4).toUpperCase();
               return `
-                <div class="card stack" style="gap:10px;">
-                  <div class="row-between">
-                    <div>
-                      <strong style="font-size:18px;">Kelas ${esc(c.name)}</strong>
-                      <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:5px;">
-                        <span class="pill pill-primary">${esc(c.jenjang_code)} • ${esc(c.grade_level)}</span>
-                        ${waLink ? `<span class="pill pill-green">💬 Grup WA Cloud</span>` : ""}
-                      </div>
+                <div class="slim-row wrap-mobile">
+                  <div class="slim-row-badge">
+                    <span>${esc(codeBadge)}</span>
+                    <small>${esc(c.jenjang_code || "SD")}</small>
+                  </div>
+                  <div class="slim-row-body">
+                    <div class="slim-row-title">
+                      <span>Kelas ${esc(c.name)}</span>
+                      <span class="pill pill-primary">${stuCount} siswa</span>
+                      ${waLink ? `<span class="pill pill-green">💬 WA</span>` : ""}
+                    </div>
+                    <div class="slim-row-sub">
+                      ${esc(c.grade_level)} • ${esc(c.subject_focus)} • ${esc(c.homeroom_teacher)} • TA ${esc(c.academic_year)}
                     </div>
                   </div>
-                  <div class="muted">
-                    ${esc(c.subject_focus)} • TA ${esc(c.academic_year)}<br/>
-                    Wali/Guru: <strong>${esc(c.homeroom_teacher)}</strong> • <strong>${stuCount} siswa</strong>
-                  </div>
-                  <div class="toolbar-group">
+                  <div class="slim-row-actions">
                     <button class="btn btn-outline btn-sm" data-open-class-siswa="${esc(c.id)}">👥 Siswa</button>
                     <button class="btn btn-outline btn-sm" data-open-class-presensi="${esc(c.id)}">✓ Presensi</button>
-                    ${waLink ? `<a class="btn btn-success btn-sm" href="${esc(waLink)}" target="_blank" rel="noopener">💬 Grup WA</a>` : ""}
+                    ${waLink ? `<a class="btn btn-success btn-sm" href="${esc(waLink)}" target="_blank" rel="noopener">💬 WA</a>` : ""}
                     <button class="btn btn-outline btn-sm" data-edit-kelas="${esc(c.id)}">Edit</button>
                     <button class="btn btn-danger btn-sm" data-del-kelas="${esc(c.id)}">Hapus</button>
                   </div>
@@ -408,39 +410,38 @@ export function renderSiswaView(state) {
         ? `<div class="card empty-box">Tambahkan kelas terlebih dahulu di menu <strong>Kelola Kelas</strong>.</div>`
         : filtered.length === 0
           ? `<div class="card empty-box">Belum ada siswa di kelas ini. Klik <strong>+ Tambah Siswa</strong> atau <strong>Import CSV/Excel</strong>.</div>`
-          : `<div class="table-wrap">
-              <table>
-                <thead>
-                  <tr><th>No</th><th>Nama Siswa</th><th>NISN</th><th>L/P</th><th>No. WA Orang Tua</th><th>Catatan</th><th class="no-print">Aksi</th></tr>
-                </thead>
-                <tbody>
-                  ${filtered.map((s, idx) => {
-                    const phone = normalizePhoneId(s.parent_phone);
-                    const waUrl = phone
-                      ? `https://wa.me/${phone}?text=${encodeURIComponent(`Assalamu'alaikum Bapak/Ibu orang tua dari ${s.full_name}, saya ${state.user.full_name} dari ${state.user.school_name || "sekolah"}.`)}`
-                      : null;
-                    const noteCount = state.studentNotes.filter((n) => n.student_id === s.id).length;
-                    return `
-                      <tr>
-                        <td>${idx + 1}</td>
-                        <td><strong>${esc(s.full_name)}</strong></td>
-                        <td>${esc(s.nisn || "-")}</td>
-                        <td><span class="pill ${s.gender === "P" ? "pill-rose" : "pill-blue"}">${esc(s.gender || "L")}</span></td>
-                        <td>${esc(s.parent_phone || "-")}</td>
-                        <td class="muted">${esc(s.notes || "-")}</td>
-                        <td class="no-print">
-                          <div class="toolbar-group">
-                            <button class="btn btn-outline btn-sm" data-notes-siswa="${esc(s.id)}">📝 Catatan${noteCount ? ` (${noteCount})` : ""}</button>
-                            ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 WA Ortu</a>` : ""}
-                            <button class="btn btn-outline btn-sm" data-edit-siswa="${esc(s.id)}">Edit</button>
-                            <button class="btn btn-danger btn-sm" data-del-siswa="${esc(s.id)}">Hapus</button>
-                          </div>
-                        </td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
+          : `<div class="slim-list">
+              ${filtered.map((s, idx) => {
+                const phone = normalizePhoneId(s.parent_phone);
+                const waUrl = phone
+                  ? `https://wa.me/${phone}?text=${encodeURIComponent(`Assalamu'alaikum Bapak/Ibu orang tua dari ${s.full_name}, saya ${state.user.full_name} dari ${state.user.school_name || "sekolah"}.`)}`
+                  : null;
+                const noteCount = state.studentNotes.filter((n) => n.student_id === s.id).length;
+                const isFemale = s.gender === "P";
+                return `
+                  <div class="slim-row wrap-mobile">
+                    <div class="slim-row-badge ${isFemale ? "badge-rose" : "badge-blue"}">
+                      <span>${idx + 1}</span>
+                      <small>${esc(s.gender || "L")}</small>
+                    </div>
+                    <div class="slim-row-body">
+                      <div class="slim-row-title">
+                        <span>${esc(s.full_name)}</span>
+                        ${noteCount ? `<span class="pill pill-primary">${noteCount} catatan</span>` : ""}
+                      </div>
+                      <div class="slim-row-sub">
+                        NISN: ${esc(s.nisn || "-")}${s.parent_phone ? ` • WA: ${esc(s.parent_phone)}` : ""}${s.notes ? ` • ${esc(s.notes)}` : ""}
+                      </div>
+                    </div>
+                    <div class="slim-row-actions no-print">
+                      <button class="btn btn-outline btn-sm" data-notes-siswa="${esc(s.id)}">📝 Catatan</button>
+                      ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 WA</a>` : ""}
+                      <button class="btn btn-outline btn-sm" data-edit-siswa="${esc(s.id)}">Edit</button>
+                      <button class="btn btn-danger btn-sm" data-del-siswa="${esc(s.id)}">Hapus</button>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
             </div>`
       }
     </div>
@@ -863,30 +864,28 @@ export function renderPresensiView(state) {
 
         ${!classStudents.length
           ? `<div class="card empty-box">Belum ada siswa di kelas yang dipilih.</div>`
-          : `<div class="table-wrap">
-              <table>
-                <thead><tr><th>No</th><th>Nama Siswa</th><th>NISN</th><th>Status</th><th class="no-print">Ubah Kehadiran</th></tr></thead>
-                <tbody>
-                  ${classStudents.map((s, idx) => {
-                    const st = dayMap[s.id]?.status_code || "";
-                    return `
-                      <tr>
-                        <td>${idx + 1}</td>
-                        <td><strong>${esc(s.full_name)}</strong></td>
-                        <td>${esc(s.nisn || "-")}</td>
-                        <td>${st ? `<span class="pill pill-${st === "HADIR" ? "teal" : st === "SAKIT" ? "amber" : st === "IZIN" ? "blue" : "rose"}">${esc(st)}</span>` : `<span class="muted">Belum diisi</span>`}</td>
-                        <td class="no-print">
-                          <div class="att-group">
-                            ${["HADIR", "SAKIT", "IZIN", "ALPA"].map((code) => `
-                              <button class="att-btn ${st === code ? "active-" + code : ""}" data-att-stu="${esc(s.id)}" data-att-code="${code}">${code[0]}</button>
-                            `).join("")}
-                          </div>
-                        </td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
+          : `<div class="slim-list">
+              ${classStudents.map((s, idx) => {
+                const st = dayMap[s.id]?.status_code || "";
+                return `
+                  <div class="slim-row">
+                    <div class="slim-row-body">
+                      <div class="slim-row-title">
+                        <span>${idx + 1}. ${esc(s.full_name)}</span>
+                        ${st ? `<span class="pill pill-${st === "HADIR" ? "teal" : st === "SAKIT" ? "amber" : st === "IZIN" ? "blue" : "rose"}">${esc(st)}</span>` : ""}
+                      </div>
+                      <div class="slim-row-sub">NISN: ${esc(s.nisn || "-")}</div>
+                    </div>
+                    <div class="slim-row-actions no-print">
+                      <div class="att-group">
+                        ${["HADIR", "SAKIT", "IZIN", "ALPA"].map((code) => `
+                          <button class="att-btn ${st === code ? "active-" + code : ""}" title="${code}" data-att-stu="${esc(s.id)}" data-att-code="${code}">${code[0]}</button>
+                        `).join("")}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
             </div>`
         }
       ` : `
@@ -985,29 +984,20 @@ export function renderPresensiView(state) {
                   </table>
                 </div>
               </div>`
-            : `<div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr><th>No</th><th>Nama Siswa</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>Persentase Hadir</th></tr>
-                  </thead>
-                  <tbody>
-                    ${recapRows.map((r, i) => `
-                      <tr>
-                        <td>${i + 1}</td>
-                        <td><strong>${esc(r.student.full_name)}</strong></td>
-                        <td><span class="pill pill-teal">${r.hadir}</span></td>
-                        <td><span class="pill pill-amber">${r.sakit}</span></td>
-                        <td><span class="pill pill-blue">${r.izin}</span></td>
-                        <td><span class="pill pill-rose">${r.alpa}</span></td>
-                        <td>
-                          <span class="pill ${r.total === 0 ? "pill-primary" : r.pct >= 85 ? "pill-green" : r.pct >= 70 ? "pill-amber" : "pill-rose"}">
-                            ${r.total > 0 ? `${r.pct}% (${r.hadir}/${r.total})` : "Belum ada data"}
-                          </span>
-                        </td>
-                      </tr>
-                    `).join("")}
-                  </tbody>
-                </table>
+            : `<div class="slim-list">
+                ${recapRows.map((r, i) => `
+                  <div class="slim-row">
+                    <div class="slim-row-body">
+                      <div class="slim-row-title">${i + 1}. ${esc(r.student.full_name)}</div>
+                      <div class="slim-row-sub">H: ${r.hadir} • S: ${r.sakit} • I: ${r.izin} • A: ${r.alpa}</div>
+                    </div>
+                    <div class="slim-row-actions">
+                      <span class="pill ${r.total === 0 ? "pill-primary" : r.pct >= 85 ? "pill-green" : r.pct >= 70 ? "pill-amber" : "pill-rose"}">
+                        ${r.total > 0 ? `${r.pct}%` : "-"}
+                      </span>
+                    </div>
+                  </div>
+                `).join("")}
               </div>`
         }
       `}
@@ -1312,42 +1302,55 @@ export function renderJadwalView(state) {
       ${tab === "mingguan" ? (
         ordered.length === 0
           ? `<div class="card empty-box">Belum ada jadwal mengajar. Klik <strong>+ Tambah Jadwal</strong>.</div>`
-          : `<div class="table-wrap">
-              <table>
-                <thead><tr><th>Hari</th><th>Jam</th><th>Kelas</th><th>Mata Pelajaran</th><th>Ruang</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead>
-                <tbody>
-                  ${ordered.map((s) => `
-                    <tr>
-                      <td><span class="pill pill-primary">${esc(DAYS_MAP[s.day_order] || "Senin")}</span></td>
-                      <td><strong>${esc(s.start_time)} - ${esc(s.end_time)}</strong></td>
-                      <td>Kelas ${esc(s.classroom_name)}</td>
-                      <td><strong>${esc(s.subject)}</strong></td>
-                      <td>${esc(s.room || "-")}</td>
-                      <td class="muted">${esc(s.notes || "-")}</td>
-                      <td class="no-print"><button class="btn btn-danger btn-sm" data-del-jadwal="${esc(s.id)}">Hapus</button></td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
+          : `<div class="slim-list">
+              ${ordered.map((s) => `
+                <div class="slim-row">
+                  <div class="slim-row-badge badge-amber">
+                    <span>${esc((DAYS_MAP[s.day_order] || "Sen").slice(0, 3))}</span>
+                    <small>${esc(s.start_time)}</small>
+                  </div>
+                  <div class="slim-row-body">
+                    <div class="slim-row-title">
+                      <span>${esc(s.subject)}</span>
+                      <span class="pill pill-primary">Kls ${esc(s.classroom_name)}</span>
+                    </div>
+                    <div class="slim-row-sub">
+                      ${esc(DAYS_MAP[s.day_order] || "Senin")}, ${esc(s.start_time)}–${esc(s.end_time)}${s.room ? ` • ${esc(s.room)}` : ""}${s.notes ? ` • ${esc(s.notes)}` : ""}
+                    </div>
+                  </div>
+                  <div class="slim-row-actions no-print">
+                    <button class="btn btn-danger btn-sm" data-del-jadwal="${esc(s.id)}">Hapus</button>
+                  </div>
+                </div>
+              `).join("")}
             </div>`
       ) : (
         holidays.length === 0
           ? `<div class="card empty-box">Belum ada hari libur di Kalender Pendidikan Cloud. Klik <strong>✨ Isi Libur Nasional Otomatis</strong> atau <strong>+ Tambah Agenda / Libur</strong>.</div>`
-          : `<div class="grid-3">
+          : `<div class="slim-list">
               ${holidays.map((h) => {
                 const cat = CALENDAR_CATEGORIES[h.category_code] || { label: h.category_code || "AGENDA", pill: "pill-amber" };
+                const parts = String(h.date_iso || "").split("-");
+                const shortDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : (h.date_iso || "-");
                 return `
-                  <div class="card row-between">
-                    <div>
-                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                        <span class="pill ${cat.pill}">${esc(cat.label)}</span>
-                        ${h.is_holiday ? `<span class="pill pill-rose">Jeda Pengingat</span>` : ""}
-                      </div>
-                      <div style="font-weight:900;margin-top:6px;">${esc(h.title)}</div>
-                      <div class="muted">${esc(formatDateId(h.date_iso))}${h.end_date_iso ? ` s/d ${esc(formatDateId(h.end_date_iso))}` : ""}</div>
-                      ${h.notes ? `<div class="muted" style="margin-top:3px;">${esc(h.notes)}</div>` : ""}
+                  <div class="slim-row wrap-mobile">
+                    <div class="slim-row-badge ${h.is_holiday ? "badge-rose" : "badge-amber"}">
+                      <span>${esc(shortDate)}</span>
+                      <small>${esc(parts[0] || "")}</small>
                     </div>
-                    <button class="btn btn-danger btn-sm" data-del-holiday="${esc(h.id)}">Hapus</button>
+                    <div class="slim-row-body">
+                      <div class="slim-row-title">
+                        <span>${esc(h.title)}</span>
+                        <span class="pill ${cat.pill}">${esc(cat.label)}</span>
+                        ${h.is_holiday ? `<span class="pill pill-rose">Libur</span>` : ""}
+                      </div>
+                      <div class="slim-row-sub">
+                        ${esc(formatDateId(h.date_iso))}${h.end_date_iso ? ` s/d ${esc(formatDateId(h.end_date_iso))}` : ""}${h.notes ? ` • ${esc(h.notes)}` : ""}
+                      </div>
+                    </div>
+                    <div class="slim-row-actions no-print">
+                      <button class="btn btn-danger btn-sm" data-del-holiday="${esc(h.id)}">Hapus</button>
+                    </div>
                   </div>
                 `;
               }).join("")}
@@ -1555,22 +1558,32 @@ export function renderJurnalView(state) {
 
       ${ordered.length === 0
         ? `<div class="card empty-box">Belum ada jurnal mengajar.</div>`
-        : `<div class="table-wrap">
-            <table>
-              <thead><tr><th>Tanggal</th><th>Kelas & Mapel</th><th>Materi / Topik</th><th>Kegiatan & Refleksi</th><th>Kehadiran</th><th class="no-print">Aksi</th></tr></thead>
-              <tbody>
-                ${ordered.map((j) => `
-                  <tr>
-                    <td><strong>${esc(j.date_iso)}</strong><div class="muted">${esc(j.lesson_period || "-")}</div></td>
-                    <td><strong>Kelas ${esc(j.classroom_name)}</strong><div class="muted">${esc(j.subject)}</div></td>
-                    <td><strong>${esc(j.topic)}</strong></td>
-                    <td class="muted">${esc(j.learning_activities || "-")}${j.reflection ? `<br/><em>Refleksi: ${esc(j.reflection)}</em>` : ""}</td>
-                    <td><span class="pill pill-teal">H:${j.present_count}</span> <span class="pill pill-rose">TH:${j.absent_count}</span></td>
-                    <td class="no-print"><button class="btn btn-danger btn-sm" data-del-jurnal="${esc(j.id)}">Hapus</button></td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
+        : `<div class="slim-list">
+            ${ordered.map((j) => {
+              const parts = String(j.date_iso || "").split("-");
+              const shortDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : (j.date_iso || "-");
+              return `
+                <div class="slim-row wrap-mobile">
+                  <div class="slim-row-badge badge-teal">
+                    <span>${esc(shortDate)}</span>
+                    <small>${esc(String(j.lesson_period || "JP").replace("Jam ke ", "JP ").slice(0, 7))}</small>
+                  </div>
+                  <div class="slim-row-body">
+                    <div class="slim-row-title">
+                      <span>${esc(j.subject)} • Kls ${esc(j.classroom_name)}</span>
+                      <span class="pill pill-teal">H:${j.present_count}</span>
+                      ${Number(j.absent_count) > 0 ? `<span class="pill pill-rose">TH:${j.absent_count}</span>` : ""}
+                    </div>
+                    <div class="slim-row-sub">
+                      <strong>${esc(j.topic)}</strong>${j.learning_activities ? ` — ${esc(j.learning_activities)}` : ""}${j.reflection ? ` • <em>Refleksi: ${esc(j.reflection)}</em>` : ""}
+                    </div>
+                  </div>
+                  <div class="slim-row-actions no-print">
+                    <button class="btn btn-danger btn-sm" data-del-jurnal="${esc(j.id)}">Hapus</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
           </div>`
       }
       ${renderPrintSignatureBlock(state.user, getLocalProfileExtras(state.user.id))}
@@ -1713,132 +1726,125 @@ export function renderPenilaianView(state) {
           : !activeFormative
             ? `<div class="card empty-box">Belum ada asesmen formatif KKTP di kelas ini. Klik <strong>+ Buat Formatif KKTP</strong>.</div>`
             : `
-              <div class="card row-between">
+              <div class="card-soft row-between">
                 <div>
-                  <strong>${esc(activeFormative.title)} — ${esc(activeFormative.subject)}</strong>
-                  <div class="muted">Tujuan Pembelajaran: ${esc(activeFormative.learning_objective || "-")} • Tanggal: ${esc(activeFormative.date_iso)}</div>
+                  <strong style="font-size:14px;">${esc(activeFormative.title)} — ${esc(activeFormative.subject)}</strong>
+                  <div class="muted">TP: ${esc(activeFormative.learning_objective || "-")} • ${esc(activeFormative.date_iso)}</div>
                 </div>
                 <div class="toolbar-group">
-                  <span class="pill pill-rose">BB: Belum</span>
-                  <span class="pill pill-amber">MB: Mulai</span>
-                  <span class="pill pill-blue">BSH: Sesuai</span>
-                  <span class="pill pill-teal">SB: Sangat</span>
+                  <span class="pill pill-rose">BB</span>
+                  <span class="pill pill-amber">MB</span>
+                  <span class="pill pill-blue">BSH</span>
+                  <span class="pill pill-teal">SB</span>
                 </div>
               </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>No</th><th>Nama Siswa</th><th>Level Capaian KKTP</th><th>Catatan Umpan Balik</th></tr></thead>
-                  <tbody>
-                    ${classStudents.map((stu, i) => {
-                      const entry = state.formativeEntries.find((e) => e.assessment_id === activeFormative.id && e.student_id === stu.id);
-                      const lv = entry?.level_code || "";
-                      return `
-                        <tr>
-                          <td>${i + 1}</td>
-                          <td><strong>${esc(stu.full_name)}</strong></td>
-                          <td>
-                            <div class="att-group">
-                              ${KKTP_LEVELS.map((k) => `
-                                <button class="kktp-btn ${lv === k.code ? "active-" + k.code : ""}"
-                                  title="${esc(k.full)}"
-                                  data-form-aid="${esc(activeFormative.id)}"
-                                  data-form-sid="${esc(stu.id)}"
-                                  data-form-lv="${esc(k.code)}"
-                                  data-form-eid="${esc(entry?.id || "")}">${k.label}</button>
-                              `).join("")}
-                            </div>
-                          </td>
-                          <td>
-                            <input class="input" style="padding:7px 10px;" placeholder="Catatan umpan balik..."
-                              value="${esc(entry?.feedback_note || "")}"
-                              data-form-note-aid="${esc(activeFormative.id)}"
-                              data-form-note-sid="${esc(stu.id)}"
-                              data-form-note-eid="${esc(entry?.id || "")}" />
-                          </td>
-                        </tr>
-                      `;
-                    }).join("")}
-                  </tbody>
-                </table>
+              <div class="slim-list">
+                ${classStudents.map((stu, i) => {
+                  const entry = state.formativeEntries.find((e) => e.assessment_id === activeFormative.id && e.student_id === stu.id);
+                  const lv = entry?.level_code || "";
+                  return `
+                    <div class="slim-row wrap-mobile">
+                      <div class="slim-row-body">
+                        <div class="slim-row-title">${i + 1}. ${esc(stu.full_name)}</div>
+                        <div class="slim-row-sub">${lv ? `Capaian: ${esc(lv)}` : "Pilih level KKTP"}</div>
+                      </div>
+                      <div class="slim-row-actions">
+                        <div class="att-group">
+                          ${KKTP_LEVELS.map((k) => `
+                            <button class="kktp-btn ${lv === k.code ? "active-" + k.code : ""}"
+                              title="${esc(k.full)}"
+                              data-form-aid="${esc(activeFormative.id)}"
+                              data-form-sid="${esc(stu.id)}"
+                              data-form-lv="${esc(k.code)}"
+                              data-form-eid="${esc(entry?.id || "")}">${k.label}</button>
+                          `).join("")}
+                        </div>
+                        <input class="input slim-note-input" placeholder="Catatan umpan balik..."
+                          value="${esc(entry?.feedback_note || "")}"
+                          data-form-note-aid="${esc(activeFormative.id)}"
+                          data-form-note-sid="${esc(stu.id)}"
+                          data-form-note-eid="${esc(entry?.id || "")}" />
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
               </div>
             `
         }
       ` : tab === "sumatif" ? `
         <div class="toolbar no-print">
-          <div class="muted">Klik angka pada kolom nilai untuk langsung menyimpan ke cloud Supabase.</div>
+          <div class="muted">Isi nilai di baris siswa untuk langsung tersimpan otomatis ke cloud.</div>
           <div class="toolbar-group">
-            <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor Nilai CSV</button>
+            <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor CSV</button>
             <button class="btn btn-outline" id="btn-print-nilai">🖨 Cetak A4</button>
-            <button class="btn btn-primary" id="btn-add-sumatif" ${!activeClassId ? "disabled" : ""}>+ Buat Asesmen Sumatif</button>
+            <button class="btn btn-primary" id="btn-add-sumatif" ${!activeClassId ? "disabled" : ""}>+ Buat Sumatif</button>
           </div>
         </div>
+
+        ${classSummatives.length > 0 ? `
+          <div class="chip-bar no-print">
+            ${classSummatives.map((a) => `
+              <span class="pill pill-primary" style="gap:6px;padding:5px 8px 5px 10px;">
+                <span>${esc(a.title)} • ${esc(a.subject)} (KKTP ${a.kktp_threshold})</span>
+                <button class="btn btn-danger btn-sm" style="min-height:24px;padding:1px 7px;font-size:10.5px;" data-del-sumatif="${esc(a.id)}">✕</button>
+              </span>
+            `).join("")}
+          </div>
+        ` : ""}
 
         ${!classStudents.length
           ? `<div class="card empty-box">Pilih kelas yang memiliki daftar siswa untuk melihat dan mengisi nilai.</div>`
           : classSummatives.length === 0
-            ? `<div class="card empty-box">Belum ada asesmen sumatif di kelas ini. Klik <strong>+ Buat Asesmen Sumatif</strong>.</div>`
-            : `<div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>No</th>
-                      <th>Nama Siswa</th>
-                      ${classSummatives.map((a) => `
-                        <th>
-                          ${esc(a.title)}
-                          <div class="muted" style="font-size:10px;">${esc(a.subject)} (KKTP ${a.kktp_threshold})</div>
-                          <button class="btn btn-danger btn-sm no-print" style="margin-top:4px;padding:2px 6px;font-size:10px;" data-del-sumatif="${esc(a.id)}">Hapus</button>
-                        </th>
-                      `).join("")}
-                      <th>Rata-rata</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${classStudents.map((stu, i) => {
-                      const scores = classSummatives.map((a) => ({
-                        assessment: a,
-                        entry: state.summativeEntries.find((e) => e.assessment_id === a.id && e.student_id === stu.id)
-                      }));
-                      const filled = scores.filter((x) => x.entry !== undefined);
-                      const avg = filled.length ? Math.round(filled.reduce((acc, x) => acc + Number(x.entry.score), 0) / filled.length) : null;
-                      const kktp = classSummatives[0]?.kktp_threshold || 75;
-                      return `
-                        <tr>
-                          <td>${i + 1}</td>
-                          <td><strong>${esc(stu.full_name)}</strong></td>
-                          ${scores.map(({ assessment, entry }) => `
-                            <td>
-                              <input type="number" min="0" max="100" class="input"
-                                style="width:76px;padding:6px 8px;text-align:center;font-weight:800;"
-                                value="${entry ? esc(entry.score) : ""}" placeholder="-"
-                                data-score-aid="${esc(assessment.id)}"
-                                data-score-sid="${esc(stu.id)}"
-                                data-score-eid="${esc(entry?.id || "")}" />
-                            </td>
-                          `).join("")}
-                          <td>${avg !== null ? `<span class="pill ${avg >= kktp ? "pill-green" : "pill-amber"}">${avg} ${avg >= kktp ? "Tuntas" : "Perlu Bimbingan"}</span>` : "-"}</td>
-                        </tr>
-                      `;
-                    }).join("")}
-                  </tbody>
-                </table>
+            ? `<div class="card empty-box">Belum ada asesmen sumatif di kelas ini. Klik <strong>+ Buat Sumatif</strong>.</div>`
+            : `<div class="slim-list">
+                ${classStudents.map((stu, i) => {
+                  const scores = classSummatives.map((a) => ({
+                    assessment: a,
+                    entry: state.summativeEntries.find((e) => e.assessment_id === a.id && e.student_id === stu.id)
+                  }));
+                  const filled = scores.filter((x) => x.entry !== undefined);
+                  const avg = filled.length ? Math.round(filled.reduce((acc, x) => acc + Number(x.entry.score), 0) / filled.length) : null;
+                  const kktp = classSummatives[0]?.kktp_threshold || 75;
+                  return `
+                    <div class="slim-row-block">
+                      <div class="row-between">
+                        <div class="slim-row-title">${i + 1}. ${esc(stu.full_name)}</div>
+                        ${avg !== null
+                          ? `<span class="pill ${avg >= kktp ? "pill-green" : "pill-amber"}">Rata: ${avg} ${avg >= kktp ? "• Tuntas" : "• Bimbingan"}</span>`
+                          : `<span class="pill pill-primary">Belum Dinilai</span>`}
+                      </div>
+                      <div class="slim-score-grid">
+                        ${scores.map(({ assessment, entry }) => `
+                          <label class="slim-score-chip">
+                            <span>${esc(assessment.title)}</span>
+                            <input type="number" min="0" max="100" class="input"
+                              value="${entry ? esc(entry.score) : ""}" placeholder="-"
+                              data-score-aid="${esc(assessment.id)}"
+                              data-score-sid="${esc(stu.id)}"
+                              data-score-eid="${esc(entry?.id || "")}" />
+                          </label>
+                        `).join("")}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
               </div>`
         }
       ` : `
         <div class="toolbar no-print">
           <div>
             <strong>Deskripsi Rapor Kurikulum Merdeka Otomatis</strong>
-            <div class="muted">Disusun otomatis dari nilai sumatif kelas tanpa memotong kuota AI, siap disalin ke e-Rapor atau dikirim ke WA Orang Tua.</div>
+            <div class="muted">Disusun otomatis dari nilai sumatif, siap salin ke e-Rapor atau kirim ke WA Ortu.</div>
           </div>
           <div class="toolbar-group">
-            <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor Rapor CSV</button>
+            <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor CSV</button>
             <button class="btn btn-outline" id="btn-print-nilai">🖨 Cetak A4</button>
           </div>
         </div>
 
         ${!classStudents.length || !classSummatives.length
           ? `<div class="card empty-box">Isi minimal satu Asesmen Sumatif terlebih dahulu untuk menyusun Deskripsi Rapor otomatis.</div>`
-          : `<div class="grid-2">
+          : `<div class="slim-list">
               ${classStudents.map((stu, i) => {
                 const filled = classSummatives
                   .map((a) => state.summativeEntries.find((e) => e.assessment_id === a.id && e.student_id === stu.id))
@@ -1851,18 +1857,20 @@ export function renderPenilaianView(state) {
                 const waText = `Assalamu'alaikum Bapak/Ibu orang tua *${stu.full_name}*.\n\n*Laporan Capaian ${subject}:*\nNilai Rata-rata: *${avg ?? "-"}*\nDeskripsi: ${narrative}\n\nHormat kami, ${state.user.full_name}.`;
                 const waUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waText)}` : null;
                 return `
-                  <div class="card stack" style="gap:8px;">
+                  <div class="slim-row-block">
                     <div class="row-between">
-                      <strong>${i + 1}. ${esc(stu.full_name)}</strong>
-                      ${avg !== null ? `<span class="pill ${avg >= kktp ? "pill-green" : "pill-amber"}">Rata-rata: ${avg}</span>` : `<span class="pill pill-primary">Belum Dinilai</span>`}
-                    </div>
-                    <div class="card-soft" style="font-size:13px;line-height:1.55;">${esc(narrative)}</div>
-                    ${avg !== null ? `
-                      <div class="toolbar-group no-print">
-                        <button class="btn btn-outline btn-sm" data-copy-rapor="${esc(narrative)}">📋 Salin Deskripsi</button>
-                        ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 Kirim WA Ortu</a>` : ""}
+                      <div class="slim-row-title">
+                        <span>${i + 1}. ${esc(stu.full_name)}</span>
+                        ${avg !== null ? `<span class="pill ${avg >= kktp ? "pill-green" : "pill-amber"}">${avg}</span>` : `<span class="pill pill-primary">-</span>`}
                       </div>
-                    ` : ""}
+                      ${avg !== null ? `
+                        <div class="slim-row-actions no-print">
+                          <button class="btn btn-outline btn-sm" data-copy-rapor="${esc(narrative)}">📋 Salin</button>
+                          ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 WA</a>` : ""}
+                        </div>
+                      ` : ""}
+                    </div>
+                    <div class="slim-row-sub" style="color:var(--text);font-size:12.5px;line-height:1.5;">${esc(narrative)}</div>
                   </div>
                 `;
               }).join("")}

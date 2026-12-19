@@ -51,7 +51,7 @@ object AppNotificationHelper {
             "Pesan & Pengumuman Admin",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Notifikasi pesan resmi, supervisi, dan pengumuman dari Admin Sekolah."
+            description = "Notifikasi pesan resmi, supervisi, dan pengumuman dari Admin."
             enableVibration(true)
         }
 

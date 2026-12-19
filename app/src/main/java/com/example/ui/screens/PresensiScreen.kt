@@ -377,127 +377,146 @@ fun PresensiScreen(
                         MiniBadgeCount("Alpa", alpaCount, StatusErrorFg)
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    SoftGlowingPillButton(
-                        text = "Tandai Semua Hadir (1-Klik)",
-                        icon = Icons.Rounded.DoneAll,
-                        gradientStart = MenuPresensiStart,
-                        gradientEnd = MenuPresensiEnd,
-                        onClick = { onMarkAllPresent(activeClassroomId, selectedDateIso, classStudents) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("presensi_mark_all_present")
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedButton(
-                        onClick = { showWaGroupShareDialog = true },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusSuccessFg),
-                        border = BorderStroke(1.2.dp, StatusSuccessFg.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("presensi_send_wa_group_daily_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Forum,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                        SoftGlowingPillButton(
+                            text = "Semua Hadir",
+                            icon = Icons.Rounded.DoneAll,
+                            gradientStart = MenuPresensiStart,
+                            gradientEnd = MenuPresensiEnd,
+                            onClick = { onMarkAllPresent(activeClassroomId, selectedDateIso, classStudents) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("presensi_mark_all_present")
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Kirim Info Kehadiran ke Grup WA Kelas",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                        )
+
+                        OutlinedButton(
+                            onClick = { showWaGroupShareDialog = true },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusSuccessFg),
+                            border = BorderStroke(1.2.dp, StatusSuccessFg.copy(alpha = 0.45f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("presensi_send_wa_group_daily_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Forum,
+                                contentDescription = "Kirim ke Grup WA Kelas",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Grup WA",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
 
-            items(classStudents, key = { it.id }) { student ->
-                val currentStatus = dayRecordMap[student.id]?.status
-                val statusAccent = when (currentStatus) {
-                    AttendanceStatus.HADIR -> MenuPresensiStart
-                    AttendanceStatus.SAKIT -> GoldAccent
-                    AttendanceStatus.IZIN -> MenuKelasStart
-                    AttendanceStatus.ALPA -> MenuNilaiStart
-                    null -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = student.fullName,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                            )
-                            Text(
-                                text = "NISN: ${student.nisn}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            color = statusAccent.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = currentStatus?.label ?: "Belum diisi",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = statusAccent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AttendanceStatus.entries.forEach { st ->
-                            val selected = currentStatus == st
-                            val activeColor = when (st) {
-                                AttendanceStatus.HADIR -> MenuPresensiStart
-                                AttendanceStatus.SAKIT -> GoldAccent
-                                AttendanceStatus.IZIN -> MenuKelasStart
-                                AttendanceStatus.ALPA -> MenuNilaiStart
-                            }
-                            Box(
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("presensi_slim_list")
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        classStudents.forEachIndexed { index, student ->
+                            val currentStatus = dayRecordMap[student.id]?.status
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (selected) activeColor
-                                        else activeColor.copy(alpha = 0.11f)
-                                    )
-                                    .border(
-                                        BorderStroke(
-                                            width = if (selected) 0.dp else 1.dp,
-                                            color = activeColor.copy(alpha = 0.28f)
-                                        ),
-                                        RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable {
-                                        onSetAttendance(activeClassroomId, student.id, selectedDateIso, st)
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = st.label,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = if (selected) Color.White else activeColor,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "${index + 1}. ${student.fullName}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = student.nisn.ifBlank { "Tanpa NISN" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AttendanceStatus.entries.forEach { st ->
+                                        val selected = currentStatus == st
+                                        val activeColor = when (st) {
+                                            AttendanceStatus.HADIR -> MenuPresensiStart
+                                            AttendanceStatus.SAKIT -> GoldAccent
+                                            AttendanceStatus.IZIN -> MenuKelasStart
+                                            AttendanceStatus.ALPA -> MenuNilaiStart
+                                        }
+                                        val shortCode = when (st) {
+                                            AttendanceStatus.HADIR -> "H"
+                                            AttendanceStatus.SAKIT -> "S"
+                                            AttendanceStatus.IZIN -> "I"
+                                            AttendanceStatus.ALPA -> "A"
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clickable {
+                                                    onSetAttendance(activeClassroomId, student.id, selectedDateIso, st)
+                                                }
+                                                .testTag("att_${student.id}_$shortCode"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        if (selected) activeColor
+                                                        else activeColor.copy(alpha = 0.11f)
+                                                    )
+                                                    .border(
+                                                        BorderStroke(
+                                                            width = if (selected) 0.dp else 1.dp,
+                                                            color = activeColor.copy(alpha = 0.28f)
+                                                        ),
+                                                        RoundedCornerShape(10.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = shortCode,
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = if (selected) Color.White else activeColor,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (index < classStudents.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                 )
                             }
                         }
@@ -715,48 +734,83 @@ fun PresensiScreen(
                 }
             }
 
-            items(recaps, key = { it.student.id }) { recap ->
-                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+            if (recaps.isNotEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("presensi_rekap_slim_list")
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = recap.student.fullName,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "H: ${recap.hadir}  •  S: ${recap.sakit}  •  I: ${recap.izin}  •  A: ${recap.alpa}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            color = when {
-                                recap.totalDays == 0 -> MaterialTheme.colorScheme.surfaceVariant
-                                recap.attendancePercent >= 85 -> StatusSuccessBg
-                                recap.attendancePercent >= 70 -> StatusWarningBg
-                                else -> StatusErrorBg
-                            },
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = if (recap.attendancePercent >= 85) StatusSuccessFg else StatusWarningFg,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (recap.totalDays == 0) "-" else "${recap.attendancePercent}%",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = if (recap.attendancePercent >= 85) StatusSuccessFg else StatusWarningFg
-                                )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            recaps.forEachIndexed { index, recap ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 52.dp)
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            text = "${index + 1}. ${recap.student.fullName}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "H: ${recap.hadir} • S: ${recap.sakit} • I: ${recap.izin} • A: ${recap.alpa}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Surface(
+                                        color = when {
+                                            recap.totalDays == 0 -> MaterialTheme.colorScheme.surfaceVariant
+                                            recap.attendancePercent >= 85 -> StatusSuccessBg
+                                            recap.attendancePercent >= 70 -> StatusWarningBg
+                                            else -> StatusErrorBg
+                                        },
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = when {
+                                                    recap.totalDays == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    recap.attendancePercent >= 85 -> StatusSuccessFg
+                                                    recap.attendancePercent >= 70 -> StatusWarningFg
+                                                    else -> StatusErrorFg
+                                                },
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = if (recap.totalDays == 0) "-" else "${recap.attendancePercent}%",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = when {
+                                                    recap.totalDays == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    recap.attendancePercent >= 85 -> StatusSuccessFg
+                                                    recap.attendancePercent >= 70 -> StatusWarningFg
+                                                    else -> StatusErrorFg
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (index < recaps.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                    )
+                                }
                             }
                         }
                     }

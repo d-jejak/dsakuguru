@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +35,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
@@ -290,133 +295,131 @@ fun SiswaScreen(
                         }
                     }
                 } else {
-                    items(filtered, key = { it.id }) { student ->
-                        val avatarAccent = if (student.gender == "P") MenuNilaiStart else MenuSiswaStart
-                        val myNotes = notesByStudent[student.id].orEmpty()
-                        val hasPhone = ParentWhatsAppHelper.normalizeIndonesiaPhone(student.parentPhone) != null
-                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                    Box(
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("siswa_slim_list")
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                filtered.forEachIndexed { idx, student ->
+                                    val avatarAccent = if (student.gender == "P") MenuNilaiStart else MenuSiswaStart
+                                    val myNotes = notesByStudent[student.id].orEmpty()
+                                    val hasPhone = ParentWhatsAppHelper.normalizeIndonesiaPhone(student.parentPhone) != null
+                                    var rowMenuExpanded by remember(student.id) { mutableStateOf(false) }
+
+                                    Row(
                                         modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .background(avatarAccent.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
+                                            .fillMaxWidth()
+                                            .heightIn(min = 58.dp)
+                                            .clickable { notesTargetStudent = student }
+                                            .padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp)
+                                            .testTag("siswa_row_${student.id}"),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = student.gender,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                            color = avatarAccent
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = student.fullName,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                        Text(
-                                            text = "NISN: ${student.nisn} • Kelas ${classroomNameMap[student.classroomId] ?: "-"}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        if (student.parentPhone.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(avatarAccent.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Text(
-                                                text = "WA Ortu: ${student.parentPhone}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = StatusSuccessFg,
-                                                fontWeight = FontWeight.SemiBold
+                                                text = student.gender,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = avatarAccent
                                             )
                                         }
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            editingStudent = student
-                                            showDialog = true
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${idx + 1}. ${student.fullName}",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = buildString {
+                                                    append("NISN ${student.nisn}")
+                                                    if (student.parentPhone.isNotBlank()) append(" • WA")
+                                                    if (myNotes.isNotEmpty()) append(" • ${myNotes.size} catatan")
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
-                                    ) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit Siswa")
-                                    }
-                                    IconButton(onClick = { onDeleteStudent(student.id) }) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Siswa")
-                                    }
-                                }
-
-                                // Quick Actions: WhatsApp Orang Tua & Catatan Perkembangan Siswa
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
-                                        onClick = {
-                                            if (hasPhone) {
-                                                whatsAppTargetStudent = student
-                                            } else {
-                                                onNotify("Nomor HP orang tua ${student.fullName} belum diisi. Ketuk ikon Edit untuk menambahkannya.")
-                                                editingStudent = student
-                                                showDialog = true
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (hasPhone) StatusSuccessBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (hasPhone) StatusSuccessFg.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("wa_parent_button_${student.id}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        IconButton(
+                                            onClick = {
+                                                if (hasPhone) {
+                                                    whatsAppTargetStudent = student
+                                                } else {
+                                                    onNotify("Nomor HP orang tua ${student.fullName} belum diisi. Silakan lengkapi dulu.")
+                                                    editingStudent = student
+                                                    showDialog = true
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("wa_parent_button_${student.id}")
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.Chat,
-                                                contentDescription = null,
-                                                tint = if (hasPhone) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(17.dp)
+                                                contentDescription = if (hasPhone) "WA Orang Tua ${student.fullName}" else "Isi Nomor WA Orang Tua",
+                                                tint = if (hasPhone) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                                modifier = Modifier.size(20.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = if (hasPhone) "WA Orang Tua" else "Isi No. WA Ortu",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = if (hasPhone) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                        }
+                                        Box {
+                                            IconButton(
+                                                onClick = { rowMenuExpanded = true },
+                                                modifier = Modifier.testTag("student_notes_button_${student.id}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.MoreVert,
+                                                    contentDescription = "Aksi Siswa ${student.fullName}",
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = rowMenuExpanded,
+                                                onDismissRequest = { rowMenuExpanded = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text(if (myNotes.isEmpty()) "Catatan Siswa" else "Catatan Siswa (${myNotes.size})") },
+                                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.NoteAdd, contentDescription = null, tint = MenuSiswaStart, modifier = Modifier.size(18.dp)) },
+                                                    onClick = {
+                                                        rowMenuExpanded = false
+                                                        notesTargetStudent = student
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Edit Biodata") },
+                                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                    onClick = {
+                                                        rowMenuExpanded = false
+                                                        editingStudent = student
+                                                        showDialog = true
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Hapus Siswa", color = StatusErrorFg) },
+                                                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = StatusErrorFg, modifier = Modifier.size(18.dp)) },
+                                                    onClick = {
+                                                        rowMenuExpanded = false
+                                                        onDeleteStudent(student.id)
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
-
-                                    Surface(
-                                        onClick = { notesTargetStudent = student },
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MenuSiswaStart.copy(alpha = 0.11f),
-                                        border = BorderStroke(1.dp, MenuSiswaStart.copy(alpha = 0.28f)),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("student_notes_button_${student.id}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.NoteAdd,
-                                                contentDescription = null,
-                                                tint = MenuSiswaStart,
-                                                modifier = Modifier.size(17.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = if (myNotes.isEmpty()) "Catatan Siswa" else "Catatan (${myNotes.size})",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = MenuSiswaStart
-                                            )
-                                        }
+                                    if (idx < filtered.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 56.dp, end = 12.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                        )
                                     }
                                 }
                             }

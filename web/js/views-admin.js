@@ -444,7 +444,7 @@ export function bindAdminUsersEvents(state, actions) {
               await actions.refreshAll();
               const shareText = [
                 `Halo Bapak/Ibu ${target.full_name},`,
-                `Kata sandi akun D'SAKU GURU Anda telah direset oleh Admin Sekolah.`,
+                `Kata sandi akun D'SAKU GURU Anda telah direset oleh Admin.`,
                 ``,
                 `Email: ${target.email}`,
                 `Sandi Sementara: ${pw}`,

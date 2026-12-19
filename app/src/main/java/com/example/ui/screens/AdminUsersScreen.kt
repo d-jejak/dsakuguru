@@ -1359,7 +1359,7 @@ private fun AdminTempPasswordResultDialog(
     val shareMessage = remember(user, tempPassword) {
         buildString {
             appendLine("Halo Bapak/Ibu ${user.fullName},")
-            appendLine("Kata sandi akun D'SAKU GURU Anda telah direset oleh Admin Sekolah.")
+            appendLine("Kata sandi akun D'SAKU GURU Anda telah direset oleh Admin.")
             appendLine()
             appendLine("Email: ${user.email}")
             appendLine("Sandi Sementara: $tempPassword")

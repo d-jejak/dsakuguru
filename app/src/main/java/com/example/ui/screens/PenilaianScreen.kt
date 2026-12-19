@@ -29,8 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Print
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.Classroom
 import com.example.model.FormativeAssessment
@@ -340,11 +344,11 @@ fun PenilaianScreen(
             )
         }
 
-        // Kurikulum Merdeka Purpose Banner
+        // Compact Kurikulum Merdeka info strip
         item {
             val bannerBg = when (activeTab) {
-                AssessmentMainTab.FORMATIF -> MaterialTheme.colorScheme.primaryContainer
-                AssessmentMainTab.SUMATIF -> MaterialTheme.colorScheme.secondaryContainer
+                AssessmentMainTab.FORMATIF -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                AssessmentMainTab.SUMATIF -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                 AssessmentMainTab.RAPOR -> StatusSuccessBg
             }
             val bannerIcon = when (activeTab) {
@@ -359,40 +363,31 @@ fun PenilaianScreen(
             }
             Surface(
                 color = bannerBg,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         imageVector = bannerIcon,
                         contentDescription = null,
                         tint = bannerTint,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = when (activeTab) {
-                                AssessmentMainTab.FORMATIF -> "Asesmen Formatif (Assessment for/as Learning)"
-                                AssessmentMainTab.SUMATIF -> "Asesmen Sumatif (Assessment of Learning)"
-                                AssessmentMainTab.RAPOR -> "Deskripsi Capaian Kompetensi Rapor Otomatis"
-                            },
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = when (activeTab) {
-                                AssessmentMainTab.FORMATIF ->
-                                    "Untuk memantau proses belajar & memberi umpan balik perbaikan (rubrik KKTP BB/MB/BSH/SB, observasi, atau kuis). Terpisah dari nilai rapor."
-                                AssessmentMainTab.SUMATIF ->
-                                    "Mengukur ketercapaian TP akhir lingkup materi (SLM), STS, SAS, atau proyek sebagai dasar pengolahan nilai rapor."
-                                AssessmentMainTab.RAPOR ->
-                                    "Menyusun narasi capaian tertinggi & bimbingan Kurikulum Merdeka secara otomatis dari nilai Formatif + Sumatif Anda — 100% offline & siap salin ke e-Rapor."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = when (activeTab) {
+                            AssessmentMainTab.FORMATIF -> "Formatif: Rubrik KKTP (BB/MB/BSH/SB) & umpan balik proses belajar."
+                            AssessmentMainTab.SUMATIF -> "Sumatif: Nilai SLM, STS, SAS, & Proyek untuk olah nilai rapor."
+                            AssessmentMainTab.RAPOR -> "Deskripsi Rapor otomatis dari Formatif + Sumatif, siap salin."
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -444,42 +439,79 @@ fun PenilaianScreen(
                         }
                     }
                 } else {
-                    items(classFormatives, key = { it.id }) { item ->
-                        val gradedCount = formativeEntries.count { it.assessmentId == item.id }
-                        SoftCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { activeFormativeId = item.id },
-                            contentPadding = 16.dp
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("formatif_slim_list")
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(50)
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                classFormatives.forEachIndexed { index, item ->
+                                    val gradedCount = formativeEntries.count { it.assessmentId == item.id }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { activeFormativeId = item.id }
+                                            .heightIn(min = 62.dp)
+                                            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "${item.mode.label} • ${item.dateIso}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = item.title,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                )
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                                    shape = RoundedCornerShape(50)
+                                                ) {
+                                                    Text(
+                                                        text = "$gradedCount/${classStudents.size}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = "${item.subject} • ${item.mode.label} • ${item.dateIso}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        IconButton(onClick = { onDeleteFormative(item.id) }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Hapus Formatif",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    if (index < classFormatives.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 14.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(item.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                                    Text(
-                                        text = "${item.subject} • TP: ${item.learningObjective}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Dinilai: $gradedCount / ${classStudents.size} siswa • Ketuk untuk input",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                IconButton(onClick = { onDeleteFormative(item.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Formatif")
                                 }
                             }
                         }
@@ -563,35 +595,60 @@ fun PenilaianScreen(
                 }
 
                 if (showSummativeRecap) {
-                    items(summativeSummaries, key = { it.student.id }) { sum ->
-                        val avgInt = sum.weightedAverage.toInt()
-                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                    if (summativeSummaries.isNotEmpty()) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("sumatif_recap_slim_list")
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(sum.student.fullName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                                    Text(
-                                        text = "${sum.assessmentCount} nilai sumatif • ${sum.achievedCount} tuntas KKTP",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Surface(
-                                    color = if (avgInt >= 75) StatusSuccessBg else StatusWarningBg,
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            text = if (sum.assessmentCount == 0) "-" else String.format("%.1f", sum.weightedAverage),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                            color = if (avgInt >= 75) StatusSuccessFg else StatusWarningFg
-                                        )
-                                        Text("Rapor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    summativeSummaries.forEachIndexed { index, sum ->
+                                        val avgInt = sum.weightedAverage.toInt()
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 52.dp)
+                                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text(
+                                                    text = "${index + 1}. ${sum.student.fullName}",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${sum.assessmentCount} nilai • ${sum.achievedCount} tuntas KKTP",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            Surface(
+                                                color = if (sum.assessmentCount == 0) MaterialTheme.colorScheme.surfaceVariant
+                                                else if (avgInt >= 75) StatusSuccessBg else StatusWarningBg,
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (sum.assessmentCount == 0) "-" else String.format("%.1f", sum.weightedAverage),
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = if (sum.assessmentCount == 0) MaterialTheme.colorScheme.onSurfaceVariant
+                                                    else if (avgInt >= 75) StatusSuccessFg else StatusWarningFg,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                        if (index < summativeSummaries.lastIndex) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 14.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -612,53 +669,83 @@ fun PenilaianScreen(
                         }
                     }
                 } else {
-                    items(classSummatives, key = { it.id }) { item ->
-                        val entriesFor = summativeEntries.filter { it.assessmentId == item.id }
-                        val avg = if (entriesFor.isEmpty()) null else entriesFor.map { it.score }.average()
-                        SoftCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { activeSummativeId = item.id },
-                            contentPadding = 16.dp
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("sumatif_slim_list")
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                classSummatives.forEachIndexed { index, item ->
+                                    val entriesFor = summativeEntries.filter { it.assessmentId == item.id }
+                                    val avg = if (entriesFor.isEmpty()) null else entriesFor.map { it.score }.average()
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { activeSummativeId = item.id }
+                                            .heightIn(min = 62.dp)
+                                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.width(46.dp)
+                                        ) {
                                             Text(
                                                 text = item.category.shortLabel,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                                 color = GoldAccent,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp)
                                             )
                                         }
-                                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(50)) {
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
                                             Text(
-                                                text = "KKTP ${item.kktpThreshold} • Bobot ${item.weightPercent}%",
+                                                text = item.title,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val metaText = if (avg != null) {
+                                                "${item.subject} • ${entriesFor.size}/${classStudents.size} • Rata ${String.format("%.1f", avg)}"
+                                            } else {
+                                                "${item.subject} • KKTP ${item.kktpThreshold} • Bobot ${item.weightPercent}%"
+                                            }
+                                            Text(
+                                                text = metaText,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        IconButton(onClick = { onDeleteSummative(item.id) }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Hapus Sumatif",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(item.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                                    Text(
-                                        text = "${item.subject} • ${item.dateIso}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = if (avg != null) {
-                                            "Dinilai: ${entriesFor.size}/${classStudents.size} • Rata-rata: ${String.format("%.1f", avg)}"
-                                        } else {
-                                            "Belum dinilai • Ketuk untuk input nilai siswa"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                IconButton(onClick = { onDeleteSummative(item.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Sumatif")
+                                    if (index < classSummatives.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 12.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -806,101 +893,114 @@ private fun FormativeScoringDetail(
             }
         }
 
-        items(students, key = { it.id }) { student ->
-            val current = entryMap[student.id]
-            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("formatif_scoring_slim_list")
+            ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = student.fullName,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = current?.level?.label ?: "Ketuk level capaian KKTP di bawah",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    KktpLevel.entries.forEach { lvl ->
-                        val selected = current?.level == lvl
-                        val activeBg = when (lvl) {
-                            KktpLevel.BELUM_BERKEMBANG -> MenuNilaiStart
-                            KktpLevel.MULAI_BERKEMBANG -> GoldAccent
-                            KktpLevel.BERKEMBANG_HARAPAN -> MenuKelasStart
-                            KktpLevel.SANGAT_BERKEMBANG -> MenuPresensiStart
-                        }
-                        val shortCaption = when (lvl) {
-                            KktpLevel.BELUM_BERKEMBANG -> "Belum"
-                            KktpLevel.MULAI_BERKEMBANG -> "Mulai"
-                            KktpLevel.BERKEMBANG_HARAPAN -> "Sesuai"
-                            KktpLevel.SANGAT_BERKEMBANG -> "Sangat"
-                        }
-                        Box(
+                    students.forEachIndexed { index, student ->
+                        val current = entryMap[student.id]
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .heightIn(min = 54.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) activeBg else activeBg.copy(alpha = 0.11f))
-                                .border(
-                                    BorderStroke(
-                                        width = if (selected) 0.dp else 1.dp,
-                                        color = activeBg.copy(alpha = 0.28f)
-                                    ),
-                                    RoundedCornerShape(14.dp)
-                                )
-                                .clickable {
-                                    onSaveEntry(student.id, lvl, current?.optionalScore, current?.feedbackNote.orEmpty())
-                                }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 6.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = lvl.shortCode,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = if (selected) Color.White else activeBg
-                                )
-                                Text(
-                                    text = shortCaption,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) Color.White.copy(alpha = 0.9f) else activeBg.copy(alpha = 0.85f),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                    Text(
+                                        text = "${index + 1}. ${student.fullName}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val notePreview = buildString {
+                                        current?.optionalScore?.let { append("Skor $it") }
+                                        if (!current?.feedbackNote.isNullOrBlank()) {
+                                            if (isNotEmpty()) append(" • ")
+                                            append(current?.feedbackNote.orEmpty())
+                                        }
+                                    }
+                                    Text(
+                                        text = notePreview.ifBlank { current?.level?.label ?: "Belum dinilai" },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (notePreview.isNotBlank()) MenuKelasStart else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = { feedbackStudent = student }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.EditNote,
+                                        contentDescription = "Catatan umpan balik ${student.fullName}",
+                                        tint = if (!current?.feedbackNote.isNullOrBlank()) MenuKelasStart else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 8.dp)
+                            ) {
+                                KktpLevel.entries.forEach { lvl ->
+                                    val selected = current?.level == lvl
+                                    val activeBg = when (lvl) {
+                                        KktpLevel.BELUM_BERKEMBANG -> MenuNilaiStart
+                                        KktpLevel.MULAI_BERKEMBANG -> GoldAccent
+                                        KktpLevel.BERKEMBANG_HARAPAN -> MenuKelasStart
+                                        KktpLevel.SANGAT_BERKEMBANG -> MenuPresensiStart
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable {
+                                                onSaveEntry(student.id, lvl, current?.optionalScore, current?.feedbackNote.orEmpty())
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(34.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (selected) activeBg else activeBg.copy(alpha = 0.11f))
+                                                .border(
+                                                    BorderStroke(
+                                                        width = if (selected) 0.dp else 1.dp,
+                                                        color = activeBg.copy(alpha = 0.28f)
+                                                    ),
+                                                    RoundedCornerShape(10.dp)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = lvl.shortCode,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = if (selected) Color.White else activeBg,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
+                        if (index < students.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+                        }
                     }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    onClick = { feedbackStudent = student },
-                    shape = RoundedCornerShape(50),
-                    color = MenuKelasStart.copy(alpha = 0.11f),
-                    border = BorderStroke(1.dp, MenuKelasStart.copy(alpha = 0.26f)),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (current?.feedbackNote.isNullOrBlank()) "+ Tambah Catatan Umpan Balik" else "Edit Catatan Umpan Balik",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MenuKelasStart
-                        )
-                    }
-                }
-                if (!current?.feedbackNote.isNullOrBlank() || current?.optionalScore != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val scoreLabel = current?.optionalScore?.let { "Skor Latihan: $it • " }.orEmpty()
-                    Text(
-                        text = "$scoreLabel${current?.feedbackNote.orEmpty()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MenuKelasStart
-                    )
                 }
             }
         }
@@ -982,56 +1082,78 @@ private fun SummativeScoringDetail(
             }
         }
 
-        items(students, key = { it.id }) { student ->
-            val current = entryMap[student.id]
-            val achieved = current != null && current.score >= assessment.kktpThreshold
-            SoftCard(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { editingStudent = student },
-                contentPadding = 14.dp
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("sumatif_scoring_slim_list")
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(student.fullName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                        Text(
-                            text = when {
-                                current == null -> "Ketuk untuk input nilai sumatif"
-                                achieved -> "Tercapai KKTP"
-                                else -> "Perlu Bimbingan (< ${assessment.kktpThreshold})"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = when {
-                                current == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                                achieved -> StatusSuccessFg
-                                else -> StatusErrorFg
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    students.forEachIndexed { index, student ->
+                        val current = entryMap[student.id]
+                        val achieved = current != null && current.score >= assessment.kktpThreshold
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editingStudent = student }
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = "${index + 1}. ${student.fullName}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val subtitle = when {
+                                    current == null -> "Ketuk untuk input nilai"
+                                    !current.descriptionNote.isNullOrBlank() -> current.descriptionNote
+                                    achieved -> "Tercapai KKTP"
+                                    else -> "Perlu Bimbingan (< ${assessment.kktpThreshold})"
+                                }
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = when {
+                                        current == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        achieved -> StatusSuccessFg
+                                        else -> StatusErrorFg
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        )
-                        if (!current?.descriptionNote.isNullOrBlank()) {
-                            Text(
-                                text = current?.descriptionNote.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Surface(
+                                color = when {
+                                    current == null -> MaterialTheme.colorScheme.surfaceVariant
+                                    achieved -> StatusSuccessBg
+                                    else -> StatusErrorBg
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = current?.score?.toString() ?: "—",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = when {
+                                        current == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        achieved -> StatusSuccessFg
+                                        else -> StatusErrorFg
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                        if (index < students.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                             )
                         }
-                    }
-                    Surface(
-                        color = when {
-                            current == null -> MaterialTheme.colorScheme.surfaceVariant
-                            achieved -> StatusSuccessBg
-                            else -> StatusErrorBg
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            text = current?.score?.toString() ?: "—",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = when {
-                                current == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                                achieved -> StatusSuccessFg
-                                else -> StatusErrorFg
-                            },
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
                     }
                 }
             }

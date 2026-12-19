@@ -156,7 +156,7 @@ export function openAiConfigModal(state, onSaved = null) {
     bodyHtml: `
       <form id="ai-cfg-form" class="stack" style="gap:12px;">
         <div class="card-soft" style="font-size:12.5px;line-height:1.55;">
-          <strong>Panduan Admin Sekolah:</strong>
+          <strong>Panduan Admin:</strong>
           <ol style="margin:6px 0 0;padding-left:18px;">
             <li>Dapatkan kunci gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> → klik <strong>Create API Key</strong>.</li>
             <li>Agar seluruh guru otomatis dapat menggunakan Asisten AI di HP/Tab/Laptop tanpa mengatur apa pun, pasang kunci tersebut di <strong>GitHub Repository Secrets → <code>GEMINI_API_KEY</code></strong> (atau <code>AI_PROXY_URL</code>) lalu jalankan ulang deploy web.</li>
@@ -207,7 +207,7 @@ function renderQuotaCard(quota) {
           <strong style="font-size:13.5px;">⚡ Kuota Harian Asisten AI</strong>
           <div class="muted" style="font-size:12px;">
             ${quota.isUnlimited
-              ? "Akun Anda mendapatkan akses Tanpa Batas harian (kebijakan Admin Sekolah)."
+              ? "Akun Anda mendapatkan akses Tanpa Batas harian (kebijakan Admin)."
               : quota.isExhausted
                 ? "Kuota harian Anda sudah habis. Akan aktif kembali besok pukul 00.00 WIB."
                 : `Terpakai ${quota.usedToday} dari ${quota.dailyLimit} dokumen hari ini (sisa ${quota.remaining} dokumen).`}
@@ -433,7 +433,7 @@ export function renderAsistenAiView(state) {
           <div>
             <strong style="font-size:15px;">⏳ Layanan Asisten AI Belum Diaktifkan</strong>
             <div class="muted" style="margin-top:4px;">
-              Pengaturan layanan Asisten AI dikelola terpusat oleh <strong>Admin Sekolah</strong>. Silakan hubungi Admin untuk mengaktifkan layanan ini.
+              Pengaturan layanan Asisten AI dikelola terpusat oleh <strong>Admin</strong>. Silakan hubungi Admin untuk mengaktifkan layanan ini.
             </div>
           </div>
         </div>
@@ -847,7 +847,7 @@ export function bindAsistenAiEvents(state, actions) {
       if (isAdmin) {
         openCfg();
       } else {
-        showToast("Layanan Asisten AI belum diaktifkan oleh Admin Sekolah. Silakan hubungi Admin.", "error");
+        showToast("Layanan Asisten AI belum diaktifkan oleh Admin. Silakan hubungi Admin.", "error");
       }
       return;
     }

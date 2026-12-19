@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,8 +34,10 @@ import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.Classroom
 import com.example.model.JenjangPendidikan
@@ -97,6 +100,7 @@ fun KelasScreen(
 
     var showDialog by remember { mutableStateOf(false) }
     var editingClassroom by remember { mutableStateOf<Classroom?>(null) }
+    var actionTargetClassroom by remember { mutableStateOf<Classroom?>(null) }
 
     val studentCountByClass = remember(students) {
         students.groupingBy { it.classroomId }.eachCount()
@@ -198,88 +202,136 @@ fun KelasScreen(
                 }
             }
         } else {
-            items(classrooms, key = { it.id }) { room ->
-                val count = studentCountByClass[room.id] ?: 0
-                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("kelas_slim_list")
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        classrooms.forEachIndexed { idx, room ->
+                            val count = studentCountByClass[room.id] ?: 0
+                            val hasWaGroup = ParentWhatsAppHelper.normalizeWhatsAppGroupLink(room.waGroupLink) != null
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 62.dp)
+                                    .clickable { actionTargetClassroom = room }
+                                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                                    .testTag("kelas_row_${room.id}"),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Kelas ${room.name}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Brush.linearGradient(listOf(MenuKelasStart, MenuKelasEnd))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = room.name.take(3),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(11.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Kelas ${room.name}",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(50)
+                                        ) {
+                                            Text(
+                                                text = room.jenjang.code,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        if (hasWaGroup) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Forum,
+                                                contentDescription = "Grup WA Terhubung",
+                                                tint = StatusSuccessFg,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "${room.subjectFocus} • TA ${room.academicYear}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    color = GoldAccent.copy(alpha = 0.14f),
                                     shape = RoundedCornerShape(50)
                                 ) {
                                     Text(
-                                        text = "${room.jenjang.code} • ${room.gradeLevel}",
+                                        text = "$count siswa",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = GoldAccent,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${room.subjectFocus} • TA ${room.academicYear}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Wali/Pengampu: ${room.homeroomTeacher} • $count siswa",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GoldAccent,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            val hasWaGroup = ParentWhatsAppHelper.normalizeWhatsAppGroupLink(room.waGroupLink) != null
-                            if (hasWaGroup) {
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Surface(
-                                    color = StatusSuccessBg,
-                                    shape = RoundedCornerShape(50)
+                                IconButton(
+                                    onClick = { actionTargetClassroom = room },
+                                    modifier = Modifier.testTag("kelas_more_${room.id}")
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Forum,
-                                            contentDescription = null,
-                                            tint = StatusSuccessFg,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = "Grup WA Terhubung",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = StatusSuccessFg
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = "Aksi Kelas ${room.name}",
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
-                        }
-                        IconButton(
-                            onClick = {
-                                editingClassroom = room
-                                showDialog = true
+                            if (idx < classrooms.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 61.dp, end = 12.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                )
                             }
-                        ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit Kelas")
-                        }
-                        IconButton(onClick = { onDeleteClassroom(room.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Kelas")
                         }
                     }
+                }
+            }
+        }
+    }
+    }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
+    actionTargetClassroom?.let { room ->
+        val count = studentCountByClass[room.id] ?: 0
+        val hasWaGroup = ParentWhatsAppHelper.normalizeWhatsAppGroupLink(room.waGroupLink) != null
+        AlertDialog(
+            onDismissRequest = { actionTargetClassroom = null },
+            title = {
+                Column {
+                    Text("Kelas ${room.name}", fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = "${room.jenjang.code} • ${room.gradeLevel} • $count siswa • ${room.homeroomTeacher}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -289,26 +341,36 @@ fun KelasScreen(
                             label = "Data Siswa",
                             icon = Icons.Rounded.Groups,
                             accentColor = MenuSiswaStart,
-                            onClick = { onOpenStudents(room.id) }
+                            onClick = {
+                                actionTargetClassroom = null
+                                onOpenStudents(room.id)
+                            }
                         )
                         ColorfulClassActionPill(
                             label = "Presensi",
                             icon = Icons.Rounded.FactCheck,
                             accentColor = MenuPresensiStart,
-                            onClick = { onOpenAttendance(room.id) }
+                            onClick = {
+                                actionTargetClassroom = null
+                                onOpenAttendance(room.id)
+                            }
                         )
                         ColorfulClassActionPill(
                             label = "Penilaian",
                             icon = Icons.Rounded.Grading,
                             accentColor = MenuNilaiStart,
-                            onClick = { onOpenAssessments(room.id) }
+                            onClick = {
+                                actionTargetClassroom = null
+                                onOpenAssessments(room.id)
+                            }
                         )
-                        if (ParentWhatsAppHelper.normalizeWhatsAppGroupLink(room.waGroupLink) != null) {
+                        if (hasWaGroup) {
                             ColorfulClassActionPill(
                                 label = "Grup WA",
                                 icon = Icons.Rounded.Forum,
                                 accentColor = StatusSuccessFg,
                                 onClick = {
+                                    actionTargetClassroom = null
                                     ParentWhatsAppHelper.openWhatsAppGroupOnly(context, room.waGroupLink)
                                         .onFailure { err ->
                                             onNotify(err.message ?: "Gagal membuka Grup WA.")
@@ -317,10 +379,41 @@ fun KelasScreen(
                             )
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                actionTargetClassroom = null
+                                editingClassroom = room
+                                showDialog = true
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Edit")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                actionTargetClassroom = null
+                                onDeleteClassroom(room.id)
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Hapus")
+                        }
+                    }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { actionTargetClassroom = null }) { Text("Tutup") }
             }
-        }
-    }
+        )
     }
 
     if (showDialog) {

@@ -33,7 +33,7 @@ export function renderProfilView(state) {
             <div class="hero-avatar-box">${esc(getInitials(u.full_name))}</div>
             <div>
               <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                ${esc(u.role_code === "ADMIN" ? "🛡 Admin Sekolah" : "👩‍🏫 Akun Guru")} • ${esc(u.status_code)}
+                ${esc(u.role_code === "ADMIN" ? "🛡 Admin" : "👩‍🏫 Akun Guru")} • ${esc(u.status_code)}
               </span>
               <h2 style="margin:6px 0 2px;font-size:22px;font-weight:900;">${esc(u.full_name)}</h2>
               <p>${esc(u.email)} • ${esc(u.school_name || "Sekolah belum diisi")}</p>

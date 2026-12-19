@@ -333,7 +333,7 @@ function openNotificationsModal() {
   openModal({
     title: "Notifikasi & Pengumuman Sekolah",
     bodyHtml: state.announcements.length === 0
-      ? `<div class="muted">Belum ada pengumuman dari Admin Sekolah.</div>`
+      ? `<div class="muted">Belum ada pengumuman dari Admin.</div>`
       : `<div class="stack" style="gap:10px;">
           ${state.announcements.map((a) => `
             <div class="card-soft">
@@ -470,7 +470,7 @@ function bindAuthEvents() {
   document.getElementById("btn-forgot-pw")?.addEventListener("click", () => {
     openModal({
       title: "Lupa Kata Sandi?",
-      bodyHtml: `<p class="muted" style="margin:0;">Demi keamanan akun sekolah, silakan hubungi <strong>Admin Sekolah</strong> Anda untuk melakukan <em>Reset Sandi</em> melalui menu <strong>Akun & Kuota AI</strong> di aplikasi Android atau Web D'SAKU GURU.</p>`,
+      bodyHtml: `<p class="muted" style="margin:0;">Demi keamanan akun sekolah, silakan hubungi <strong>Admin</strong> Anda untuk melakukan <em>Reset Sandi</em> melalui menu <strong>Akun & Kuota AI</strong> di aplikasi Android atau Web D'SAKU GURU.</p>`,
       footerHtml: `<button type="button" class="btn btn-primary" id="fp-ok">Mengerti</button>`,
       onMount: ({ close }) => document.getElementById("fp-ok")?.addEventListener("click", close)
     });
@@ -495,7 +495,7 @@ function bindAuthEvents() {
         return;
       }
       if (found.status_code !== "APPROVED") {
-        showToast(`Status akun Anda: ${found.status_code}. Hubungi Admin Sekolah untuk persetujuan.`, "error");
+        showToast(`Status akun Anda: ${found.status_code}. Hubungi Admin untuk persetujuan.`, "error");
         return;
       }
       const safeUser = { ...found };
@@ -536,7 +536,7 @@ function bindAuthEvents() {
         status_code: "PENDING",
         created_at_ms: Date.now()
       });
-      showToast("Pendaftaran berhasil! Tunggu persetujuan Admin Sekolah lalu masuk.", "success");
+      showToast("Pendaftaran berhasil! Tunggu persetujuan Admin lalu masuk.", "success");
       state.authTab = "login";
       render();
     } catch (err) {
