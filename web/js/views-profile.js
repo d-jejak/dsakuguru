@@ -13,6 +13,7 @@ import {
   showToast
 } from "./helpers.js";
 import { getSupabaseConfig, sb } from "./supabase.js";
+import { openAiConfigModal } from "./views-ai.js";
 
 /* ==========================================================================
    PROFIL & PENGATURAN (1:1 Android ProfileSupabaseScreen.kt)
@@ -136,6 +137,7 @@ export function renderProfilView(state) {
           <div class="toolbar-group">
             <button class="btn btn-primary" id="profil-sync-now">↻ Sinkron Sekarang</button>
             <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Supabase</button>
+            <button class="btn btn-outline" id="profil-open-ai-cfg">🔑 Kunci API Asisten AI</button>
             <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 16 Tabel</button>
           </div>
 
@@ -196,6 +198,7 @@ export function bindProfilEvents(state, actions) {
   document.getElementById("profil-toggle-theme")?.addEventListener("click", () => actions.toggleTheme());
   document.getElementById("profil-sync-now")?.addEventListener("click", () => actions.refreshAll());
   document.getElementById("profil-open-sb-cfg")?.addEventListener("click", () => actions.openSupabaseConfig());
+  document.getElementById("profil-open-ai-cfg")?.addEventListener("click", () => openAiConfigModal(() => actions.render()));
 
   document.getElementById("profil-autosync-chk")?.addEventListener("change", (e) => {
     saveLocalProfileExtras(state.user.id, { autoSync: e.target.checked });
@@ -340,11 +343,11 @@ const PANDUAN_SECTIONS = [
     ]
   },
   {
-    icon: "📁",
-    title: "6. Arsip Perangkat Ajar AI (Baca, Cetak & Unduh Word)",
+    icon: "✨",
+    title: "6. Asisten AI Perangkat Ajar & Arsip (Baca, Cetak A4 & Unduh Word)",
     items: [
-      "Semua RPP, Modul Ajar, ATP, LKPD, dan Soal yang Anda buat lewat Asisten AI di HP Android muncul di menu Arsip Perangkat.",
-      "Gunakan chip filter jenis dokumen, lalu klik Baca & Cetak A4 atau Unduh Word (.doc) untuk langsung diedit di laptop."
+      "Buka menu Asisten AI untuk menyusun RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Soal & Narasi Rapor langsung dari laptop maupun HP Android.",
+      "Semua dokumen yang dibuat otomatis tersimpan di menu Arsip Perangkat dan siap dicetak A4 atau diunduh ke Word (.doc) lengkap dengan kop surat & tanda tangan Kepala Sekolah."
     ]
   }
 ];

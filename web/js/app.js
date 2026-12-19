@@ -40,6 +40,11 @@ import {
   renderPanduanView,
   renderProfilView
 } from "./views-profile.js";
+import {
+  bindAsistenAiEvents,
+  openAiConfigModal,
+  renderAsistenAiView
+} from "./views-ai.js";
 
 const LS_SESSION_KEY = "dsaku_web_session_user";
 const LS_THEME_KEY = "dsaku_web_theme";
@@ -150,6 +155,7 @@ function clearLoadedData() {
   state.activityLogs = [];
   state.allUsers = [];
   state.appSettings = [];
+  state.ai = null;
 }
 
 function sanitizePostgrestLike(raw) {
@@ -541,13 +547,14 @@ function bindAuthEvents() {
 
 const PAGES_META = {
   dashboard: { title: "Beranda", sub: "Semua Urusan Guru, Cukup Dari Saku" },
+  asisten_ai: { title: "Asisten AI Perangkat Ajar", sub: "Susun RPP, Modul Ajar, ATP, PROTA, LKPD, Soal & Narasi Rapor Kurikulum Merdeka" },
   kelas: { title: "Kelola Kelas", sub: "Daftar kelas diampu & tautan Grup WA Orang Tua" },
   siswa: { title: "Data Siswa", sub: "Import massal CSV, catatan perkembangan & kontak WA orang tua" },
   presensi: { title: "Presensi & Grup WA", sub: "Input harian, rekap bulanan, kirim Grup WA & cetak A4" },
   jadwal: { title: "Jadwal & Kalender Pendidikan", sub: "Jadwal mengajar A4 & kalender hari libur sekolah" },
   jurnal: { title: "Jurnal Mengajar", sub: "Catatan pembelajaran harian, refleksi & cetak A4" },
   penilaian: { title: "Penilaian & Rapor", sub: "Asesmen formatif KKTP, sumatif & deskripsi rapor otomatis" },
-  arsip: { title: "Arsip Perangkat Ajar", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen AI dari Android" },
+  arsip: { title: "Arsip Perangkat Ajar", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen AI dari Web & Android" },
   profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sinkron cloud Supabase, sandi & pembaruan fitur" },
   panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
@@ -562,6 +569,7 @@ function renderAppShell() {
 
   let pageHtml = "";
   switch (state.activePage) {
+    case "asisten_ai": pageHtml = renderAsistenAiView(state); break;
     case "kelas": pageHtml = renderKelasView(state); break;
     case "siswa": pageHtml = renderSiswaView(state); break;
     case "presensi": pageHtml = renderPresensiView(state); break;
@@ -589,6 +597,7 @@ function renderAppShell() {
 
         <div class="nav-group-label">Menu Kinerja Guru</div>
         <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda</button>
+        <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI</button>
         <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelola Kelas</button>
         <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">👥</span> Data Siswa</button>
         <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Presensi & Grup WA</button>
@@ -650,6 +659,8 @@ function renderAppShell() {
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Supabase</span></button>
                 <div class="dropdown-sep"></div>
+                <button class="dropdown-item" data-action="ai-cfg"><span>🔑 Kunci API Asisten AI</span></button>
+                <div class="dropdown-sep"></div>
                 <button class="dropdown-item danger" data-action="logout"><span>↪ Keluar Aplikasi</span></button>
               </div>
             ` : ""}
@@ -704,11 +715,13 @@ function bindShellEvents() {
       else if (act === "notifs") openNotificationsModal();
       else if (act === "profil") actions.navigate("profil");
       else if (act === "sb-cfg") openSupabaseConfigModal();
+      else if (act === "ai-cfg") openAiConfigModal(() => render());
       else if (act === "logout") logout();
     });
   });
 
   switch (state.activePage) {
+    case "asisten_ai": bindAsistenAiEvents(state, actions); break;
     case "kelas": bindKelasEvents(state, actions); break;
     case "siswa": bindSiswaEvents(state, actions); break;
     case "presensi": bindPresensiEvents(state, actions); break;

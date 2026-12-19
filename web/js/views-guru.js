@@ -20,11 +20,13 @@ import {
   normalizePhoneId,
   normalizeWaGroupLink,
   openModal,
+  printOfficialDocA4,
   renderPrintSignatureBlock,
   saveWaGroupLink,
   showToast,
   todayIso
 } from "./helpers.js";
+import { markdownToHtml } from "./ai-service.js";
 import { generateUuid } from "./crypto.js";
 import { sb } from "./supabase.js";
 
@@ -178,12 +180,22 @@ export function renderDashboardView(state) {
         </div>
       </div>
 
-      <div class="card row-between">
-        <div>
-          <strong>📁 Arsip Perangkat Ajar AI (${state.documents.length} dokumen)</strong>
-          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD, dan Soal yang Anda buat di HP Android siap dibaca, diunduh Word (.doc), atau dicetak A4 di laptop.</div>
+      <div class="grid-2">
+        <div class="card row-between" style="background:linear-gradient(135deg,rgba(159,91,255,0.12),rgba(124,58,237,0.06));border-color:rgba(124,58,237,0.28);">
+          <div>
+            <strong>✨ Asisten AI Perangkat Ajar</strong>
+            <div class="muted">Buat RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Soal & Narasi Rapor langsung dari laptop.</div>
+          </div>
+          <button class="btn btn-primary" data-nav="asisten_ai">Buka Asisten AI</button>
         </div>
-        <button class="btn btn-primary" data-nav="arsip">Buka Arsip Perangkat</button>
+
+        <div class="card row-between">
+          <div>
+            <strong>📁 Arsip Perangkat Ajar (${state.documents.length} dokumen)</strong>
+            <div class="muted">Semua dokumen AI dari HP Android & Laptop Web siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
+          </div>
+          <button class="btn btn-outline" data-nav="arsip">Buka Arsip</button>
+        </div>
       </div>
     </div>
   `;
@@ -1950,9 +1962,12 @@ export function renderArsipView(state) {
       <div class="toolbar">
         <div>
           <h3 style="margin:0;">Arsip Perangkat Ajar (${filtered.length})</h3>
-          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD & Soal yang Anda buat di HP Android siap dibaca, dicetak, atau diunduh Word (.doc).</div>
+          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD & Soal yang Anda buat lewat Asisten AI di Web Laptop & HP Android siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
         </div>
-        <input class="input" style="width:260px;" id="arsip-search" placeholder="Cari judul / mapel / kelas..." value="${esc(state.docSearch || "")}" />
+        <div class="toolbar-group">
+          <input class="input" style="width:230px;" id="arsip-search" placeholder="Cari judul / mapel / kelas..." value="${esc(state.docSearch || "")}" />
+          <button class="btn btn-primary" data-nav="asisten_ai">✨ Buat Baru (AI)</button>
+        </div>
       </div>
 
       ${featureTypes.length > 0 ? `
@@ -2002,20 +2017,28 @@ export function bindArsipEvents(state, actions) {
   document.querySelectorAll("[data-word-doc]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const doc = state.documents.find((d) => d.id === btn.dataset.wordDoc);
-      if (doc) downloadWordDoc(doc.judul, doc.judul, doc.konten);
+      if (doc) {
+        downloadWordDoc(doc.judul, doc.judul, doc.konten, {
+          bodyHtml: markdownToHtml(doc.konten),
+          meta: doc,
+          user: state.user,
+          extras: getLocalProfileExtras(state.user.id)
+        });
+      }
     });
   });
   document.querySelectorAll("[data-view-doc]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const doc = state.documents.find((d) => d.id === btn.dataset.viewDoc);
       if (!doc) return;
+      const renderedHtml = markdownToHtml(doc.konten);
       openModal({
         title: doc.judul,
         bodyHtml: `
           <div class="muted" style="margin-bottom:10px;">
-            ${esc(doc.mapel)} • Kelas ${esc(doc.kelas)} • ${esc(doc.nama_guru)} (${esc(doc.nama_sekolah)})
+            ${esc(doc.mapel)} • ${esc(doc.kelas)} • ${esc(doc.nama_guru)} (${esc(doc.nama_sekolah)})
           </div>
-          <div class="doc-preview">${esc(doc.konten)}</div>
+          <div class="md-doc-preview" style="max-height:56vh;">${renderedHtml}</div>
         `,
         footerHtml: `
           <button type="button" class="btn btn-outline" id="doc-copy">📋 Salin Teks</button>
@@ -2028,14 +2051,21 @@ export function bindArsipEvents(state, actions) {
             showToast("Isi dokumen disalin!", "success");
           });
           document.getElementById("doc-print")?.addEventListener("click", () => {
-            const w = window.open("", "_blank");
-            if (!w) return;
-            w.document.write(`<!DOCTYPE html><html><head><title>${esc(doc.judul)}</title><style>body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.55;margin:2cm;}h1{font-size:14pt;text-align:center;}pre{font-family:inherit;white-space:pre-wrap;}</style></head><body><h1>${esc(doc.judul)}</h1><pre>${esc(doc.konten)}</pre></body></html>`);
-            w.document.close();
-            w.print();
+            printOfficialDocA4({
+              title: doc.judul,
+              bodyHtml: renderedHtml,
+              meta: doc,
+              user: state.user,
+              extras: getLocalProfileExtras(state.user.id)
+            });
           });
           document.getElementById("doc-word")?.addEventListener("click", () => {
-            downloadWordDoc(doc.judul, doc.judul, doc.konten);
+            downloadWordDoc(doc.judul, doc.judul, doc.konten, {
+              bodyHtml: renderedHtml,
+              meta: doc,
+              user: state.user,
+              extras: getLocalProfileExtras(state.user.id)
+            });
           });
         }
       });

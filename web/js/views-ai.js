@@ -1,0 +1,870 @@
+/**
+ * D'SAKU GURU Web — Menu Asisten AI Perangkat Ajar (1:1 Android HomeScreen + GeneratorScreen)
+ * Generates Kurikulum Merdeka SD & SMP documents via Gemini API streaming,
+ * renders formatted Markdown tables/headings live, exports Word (.doc) & A4 Print
+ * with official school letterhead & Kepala Sekolah/Guru signature block, and
+ * auto-saves to Cloud Supabase `perangkat_ajar` so it syncs straight to Android!
+ */
+import {
+  generatePerangkatStream,
+  getAiConfig,
+  getDailyQuotaSummary,
+  markdownToHtml,
+  recordLocalDailyUsage,
+  saveAiConfigOverride
+} from "./ai-service.js";
+import { generateUuid } from "./crypto.js";
+import {
+  copyText,
+  downloadWordDoc,
+  esc,
+  getLocalProfileExtras,
+  openModal,
+  printOfficialDocA4,
+  showToast
+} from "./helpers.js";
+import { sb } from "./supabase.js";
+
+export const AI_FEATURES = [
+  { code: "PAKET_LENGKAP", label: "Paket Lengkap 1-Klik", icon: "✨", cat: "SEMUA", sub: "RPP + Silabus + Bahan Ajar + LKPD + Soal sekaligus", grad: "linear-gradient(135deg,#9F5BFF,#6D28D9)" },
+  { code: "CP", label: "Analisis CP", icon: "🎯", cat: "PERENCANAAN", sub: "Analisis Capaian Pembelajaran per fase & elemen", grad: "linear-gradient(135deg,#6366F1,#4338CA)" },
+  { code: "TP", label: "Rumusan TP", icon: "🧭", cat: "PERENCANAAN", sub: "Tujuan Pembelajaran operasional & IKTP terukur", grad: "linear-gradient(135deg,#3B82F6,#1D4ED8)" },
+  { code: "ATP", label: "Alur ATP", icon: "🗺", cat: "PERENCANAAN", sub: "Alur urutan TP, estimasi JP & peta pertemuan", grad: "linear-gradient(135deg,#0EA5E9,#0369A1)" },
+  { code: "PROTA", label: "PROTA", icon: "📆", cat: "PERENCANAAN", sub: "Program Tahunan otomatis standar 2026", grad: "linear-gradient(135deg,#14B8A6,#0F766E)" },
+  { code: "PROSEM", label: "PROSEM", icon: "🗓", cat: "PERENCANAAN", sub: "Program Semester terintegrasi PROTA", grad: "linear-gradient(135deg,#10B981,#047857)" },
+  { code: "SILABUS", label: "Silabus ATP Plus", icon: "📑", cat: "PERENCANAAN", sub: "Silabus modern & rekomendasi media kreatif", grad: "linear-gradient(135deg,#22C55E,#15803D)" },
+  { code: "MODUL_P5", label: "Modul Projek P5", icon: "🌱", cat: "PERENCANAAN", sub: "Modul kokurikuler P5 & 7 Kebiasaan Hebat", grad: "linear-gradient(135deg,#84CC16,#4D7C0F)" },
+  { code: "RPP", label: "RPP Deep Learning", icon: "📘", cat: "PELAKSANAAN", sub: "RPP Kurikulum Merdeka 2026 siap ajar", grad: "linear-gradient(135deg,#8B5CF6,#6D28D9)" },
+  { code: "MODUL_AJAR", label: "Modul Ajar", icon: "📖", cat: "PELAKSANAAN", sub: "Modul lengkap, peta konsep & aktivitas siswa", grad: "linear-gradient(135deg,#A855F7,#7E22CE)" },
+  { code: "BAHAN_AJAR", label: "Bahan Ajar Siswa", icon: "📚", cat: "PELAKSANAAN", sub: "Bacaan siswa, contoh nyata & glosarium", grad: "linear-gradient(135deg,#EC4899,#BE185D)" },
+  { code: "LKPD", label: "LKPD Kreatif", icon: "📝", cat: "PELAKSANAAN", sub: "Lembar Kerja individu / kelompok siap cetak", grad: "linear-gradient(135deg,#F43F5E,#BE123C)" },
+  { code: "KKTP", label: "KKTP", icon: "📏", cat: "ASESMEN", sub: "Kriteria ketercapaian TP standar 2026", grad: "linear-gradient(135deg,#F97316,#C2410C)" },
+  { code: "SOAL", label: "Paket Soal & Kisi", icon: "📋", cat: "ASESMEN", sub: "Soal PG/Uraian, kisi-kisi, kunci & rubrik skor", grad: "linear-gradient(135deg,#F59E0B,#B45309)" },
+  { code: "RUBRIK_ASESMEN", label: "Rubrik Penilaian", icon: "⭐", cat: "ASESMEN", sub: "Rubrik praktik, proyek, presentasi & sikap", grad: "linear-gradient(135deg,#EAB308,#A16207)" },
+  { code: "REMEDIAL_PENGAYAAN", label: "Remedial & Pengayaan", icon: "🔄", cat: "ASESMEN", sub: "Program tindak lanjut & tantangan HOTS", grad: "linear-gradient(135deg,#06B6D4,#0E7490)" },
+  { code: "DESKRIPSI_RAPOR", label: "Narasi Rapor", icon: "🎓", cat: "ASESMEN", sub: "Bank kalimat deskripsi capaian siap e-Rapor", grad: "linear-gradient(135deg,#7C3AED,#4C1D95)" }
+];
+
+const KELAS_BY_JENJANG = {
+  SD: [
+    { label: "Kelas 1 SD", fase: "Fase A" },
+    { label: "Kelas 2 SD", fase: "Fase A" },
+    { label: "Kelas 3 SD", fase: "Fase B" },
+    { label: "Kelas 4 SD", fase: "Fase B" },
+    { label: "Kelas 5 SD", fase: "Fase C" },
+    { label: "Kelas 6 SD", fase: "Fase C" }
+  ],
+  SMP: [
+    { label: "Kelas 7 SMP", fase: "Fase D" },
+    { label: "Kelas 8 SMP", fase: "Fase D" },
+    { label: "Kelas 9 SMP", fase: "Fase D" }
+  ]
+};
+
+const MAPEL_BY_JENJANG = {
+  SD: ["Matematika", "Bahasa Indonesia", "IPAS", "Pendidikan Pancasila", "Seni Budaya", "PJOK", "Bahasa Inggris", "Pendidikan Agama"],
+  SMP: ["Matematika", "Bahasa Indonesia", "Bahasa Inggris", "IPA", "IPS", "Pendidikan Pancasila", "Informatika", "Seni Budaya", "PJOK", "Prakarya", "Pendidikan Agama"]
+};
+
+const ALOKASI_BY_JENJANG = {
+  SD: ["2 x 35 Menit (1 Pertemuan)", "4 x 35 Menit (2 Pertemuan)", "6 x 35 Menit (3 Pertemuan)"],
+  SMP: ["2 x 40 Menit (1 Pertemuan)", "3 x 40 Menit (1 Pertemuan)", "4 x 40 Menit (2 Pertemuan)", "6 x 40 Menit (3 Pertemuan)"]
+};
+
+const MODEL_PEMBELAJARAN = [
+  "Problem Based Learning (PBL)",
+  "Project Based Learning (PjBL)",
+  "Discovery Learning",
+  "Inquiry Learning",
+  "Cooperative Learning",
+  "Pembelajaran Mendalam (Deep Learning)",
+  "Pembelajaran Berdiferensiasi"
+];
+
+const QUICK_TOPICS = {
+  Matematika: ["Bilangan Cacah & Operasi Hitung", "Pecahan, Desimal & Persen", "Bangun Datar & Keliling Luas", "Aljabar & Persamaan Linear", "Statistika & Penyajian Data"],
+  "Bahasa Indonesia": ["Teks Narasi & Cerita Pendek", "Teks Deskripsi Lingkungan Sekitar", "Teks Prosedur & Petunjuk", "Ide Pokok & Ringkasan Paragraf", "Teks Eksposisi & Argumentasi"],
+  IPAS: ["Siklus Air & Pelestarian Lingkungan", "Fotosintesis & Bagian Tumbuhan", "Gaya, Gerak & Energi", "Rantai Makanan & Ekosistem", "Keberagaman Budaya Indonesia"],
+  IPA: ["Klasifikasi Makhluk Hidup", "Zat & Perubahannya", "Gaya, Usaha & Pesawat Sederhana", "Sistem Pencernaan & Pernapasan Manusia", "Listrik & Kemagnetan"],
+  IPS: ["Interaksi Sosial & Lembaga Sosial", "Kegiatan Ekonomi & Pasar", "Sejarah Kemerdekaan Indonesia", "Keragaman Geografis Nusantara"],
+  "Pendidikan Pancasila": ["Nilai-Nilai Pancasila dalam Kehidupan", "Hak dan Kewajiban Warga Sekolah", "Keberagaman dalam Bhinneka Tunggal Ika", "Norma & Aturan di Masyarakat"],
+  "Bahasa Inggris": ["Greeting, Introduction & Daily Routine", "Descriptive Text (People & Places)", "Recount Text (Past Experience)", "Procedure Text (How to Make)"],
+  Informatika: ["Berpikir Komputasional & Algoritma", "Literasi Digital & Keamanan Siber", "Pengolahan Data & Spreadsheet"]
+};
+
+let activeAbortController = null;
+
+function ensureAiState(state) {
+  if (!state.ai) {
+    const jenjang = state.user?.jenjang_code === "SMP" ? "SMP" : "SD";
+    const extras = getLocalProfileExtras(state.user?.id || "");
+    state.ai = {
+      category: "SEMUA",
+      selectedFeature: null,
+      jenjang,
+      kelasLabel: KELAS_BY_JENJANG[jenjang][0].label,
+      mapel: MAPEL_BY_JENJANG[jenjang][0],
+      semester: extras.semester || "Semester 1 (Ganjil)",
+      topik: "",
+      alokasiWaktu: ALOKASI_BY_JENJANG[jenjang][0],
+      modelPembelajaran: MODEL_PEMBELAJARAN[0],
+      catatanKhusus: "",
+      options: {
+        jumlahSoal: 15,
+        jenisAsesmen: "Sumatif Lingkup Materi / Ulangan Harian",
+        bentukSoal: ["Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"],
+        jumlahOpsiPg: "4 Opsi (A–D)",
+        tingkatKesulitan: "Campuran Proporsional (LOTS–HOTS)",
+        formatLkpd: "Kelompok / Kolaboratif",
+        jenisAktivitasLkpd: "Eksperimen / Eksplorasi Kontekstual",
+        fokusStrategiRpp: "Pembelajaran Mendalam (Deep Learning)",
+        jpPerMinggu: "4 JP / Minggu",
+        mingguEfektifTahunan: "36 Minggu Efektif",
+        mingguEfektifSemester: "18 Minggu Efektif",
+        pendekatanKktp: "Rubrik Penilaian (4 Level)",
+        batasTuntasKktp: "Minimal 75% (Cakap)",
+        temaP5: "Gaya Hidup Berkelanjutan",
+        durasiP5: "1 Semester (Blok Mingguan / 40–60 JP)",
+        produkP5: "Pameran Karya / Kampanye Aksi Nyata",
+        jenisRubrik: "Penilaian Praktik / Unjuk Kerja",
+        skalaRubrik: "Skala 1–4 (Perlu Bimbingan s.d. Sangat Baik)",
+        fokusRemedial: "Lengkap (Remedial + Pengayaan)",
+        gayaBahasaRapor: "Formal, Positif & Memotivasi (Standar e-Rapor)",
+        variasiRapor: "3 Variasi per Kategori"
+      },
+      generating: false,
+      activeModelLabel: "",
+      outputMarkdown: "",
+      savedDoc: null,
+      errorMsg: ""
+    };
+  }
+  return state.ai;
+}
+
+export function openAiConfigModal(onSaved = null) {
+  const cfg = getAiConfig();
+  openModal({
+    title: "🔑 Pengaturan Kunci API Asisten AI (Gemini)",
+    bodyHtml: `
+      <form id="ai-cfg-form" class="stack" style="gap:12px;">
+        <div class="card-soft" style="font-size:12.5px;line-height:1.55;">
+          <strong>Cara Mendapatkan Kunci Gemini AI Gratis (1 Menit):</strong>
+          <ol style="margin:6px 0 0;padding-left:18px;">
+            <li>Buka <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> dan masuk dengan akun Google Anda.</li>
+            <li>Klik <strong>Create API Key</strong>, lalu salin kuncinya (diawali <code>AIza...</code>).</li>
+            <li>Tempel di kolom bawah ini — kunci tersimpan aman hanya di browser laptop Anda (atau Admin dapat memasangnya di <em>GitHub Repository Secrets → GEMINI_API_KEY</em>).</li>
+          </ol>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>Gemini API Key</label>
+          <input class="input" type="password" name="apiKey" id="ai-key-input" placeholder="AIzaSy..." value="${esc(cfg.apiKey)}" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>URL Proxy AI (Opsional — kosongkan jika pakai API Key langsung)</label>
+          <input class="input" name="proxyUrl" placeholder="https://..." value="${esc(cfg.proxyUrl)}" />
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      ${cfg.source === "browser" ? `<button type="button" class="btn btn-danger" id="ai-cfg-clear">Hapus Kunci Lokal</button>` : ""}
+      <button type="button" class="btn btn-outline" id="ai-cfg-cancel">Batal</button>
+      <button type="submit" form="ai-cfg-form" class="btn btn-primary">💾 Simpan Kunci AI</button>
+    `,
+    onMount: ({ close }) => {
+      document.getElementById("ai-cfg-cancel")?.addEventListener("click", close);
+      document.getElementById("ai-cfg-clear")?.addEventListener("click", () => {
+        saveAiConfigOverride("", "");
+        showToast("Kunci AI lokal dihapus.", "info");
+        close();
+        if (onSaved) onSaved();
+      });
+      document.getElementById("ai-cfg-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        saveAiConfigOverride(fd.get("apiKey"), fd.get("proxyUrl"));
+        showToast("Pengaturan Asisten AI berhasil disimpan!", "success");
+        close();
+        if (onSaved) onSaved();
+      });
+    }
+  });
+}
+
+function renderQuotaCard(quota) {
+  const pct = quota.isUnlimited ? 100 : Math.min(100, Math.round((quota.usedToday / Math.max(1, quota.dailyLimit)) * 100));
+  return `
+    <div class="card-soft" style="padding:14px 16px;">
+      <div class="row-between" style="gap:10px;">
+        <div>
+          <strong style="font-size:13.5px;">⚡ Kuota Harian Asisten AI</strong>
+          <div class="muted" style="font-size:12px;">
+            ${quota.isUnlimited
+              ? "Akun Anda mendapatkan akses Tanpa Batas harian (kebijakan Admin Sekolah)."
+              : quota.isExhausted
+                ? "Kuota harian Anda sudah habis. Akan aktif kembali besok pukul 00.00 WIB."
+                : `Terpakai ${quota.usedToday} dari ${quota.dailyLimit} dokumen hari ini (sisa ${quota.remaining} dokumen).`}
+          </div>
+        </div>
+        <span class="pill ${quota.isUnlimited ? "pill-green" : quota.isExhausted ? "pill-rose" : "pill-primary"}">
+          ${quota.isUnlimited ? "∞ Tanpa Batas" : `${quota.usedToday}/${quota.dailyLimit} Dok`}
+        </span>
+      </div>
+      ${!quota.isUnlimited ? `
+        <div class="ai-quota-track" style="margin-top:10px;">
+          <div class="ai-quota-fill ${quota.isExhausted ? "exhausted" : ""}" style="width:${pct}%;"></div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
+function renderSpecificFieldsHtml(ai) {
+  const o = ai.options;
+  switch (ai.selectedFeature) {
+    case "SOAL":
+      return `
+        <div class="grid-3">
+          <div class="field">
+            <label>Jenis Asesmen / Ujian</label>
+            <select class="select" data-ai-opt="jenisAsesmen">
+              ${["Sumatif Lingkup Materi / Ulangan Harian", "Sumatif Tengah Semester (STS / PTS)", "Sumatif Akhir Semester (SAS / PAS)", "Asesmen Diagnostik Awal", "Latihan Pengayaan / HOTS"].map((v) => `<option value="${esc(v)}" ${o.jenisAsesmen === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Total Jumlah Soal</label>
+            <select class="select" data-ai-opt="jumlahSoal">
+              ${[5, 10, 15, 20, 25, 30, 40].map((n) => `<option value="${n}" ${Number(o.jumlahSoal) === n ? "selected" : ""}>${n} Butir Soal</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Tingkat Kesulitan</label>
+            <select class="select" data-ai-opt="tingkatKesulitan">
+              ${["Campuran Proporsional (LOTS–HOTS)", "Dasar / Pemahaman (LOTS–MOTS)", "Penalaran Tinggi (Dominan HOTS)"].map((v) => `<option value="${esc(v)}" ${o.tingkatKesulitan === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Bentuk Soal</label>
+          <div class="chip-bar">
+            ${["Pilihan Ganda (PG)", "PG Kompleks", "Isian Singkat", "Uraian / Esai", "Menjodohkan"].map((b) => `
+              <button type="button" class="chip ${(o.bentukSoal || []).includes(b) ? "active" : ""}" data-ai-toggle-bentuk="${esc(b)}">${esc(b)}</button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    case "LKPD":
+      return `
+        <div class="grid-2">
+          <div class="field">
+            <label>Format Pengerjaan</label>
+            <select class="select" data-ai-opt="formatLkpd">
+              ${["Kelompok / Kolaboratif", "Individu / Mandiri", "Berpasangan (Think-Pair-Share)"].map((v) => `<option value="${esc(v)}" ${o.formatLkpd === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Jenis Aktivitas</label>
+            <select class="select" data-ai-opt="jenisAktivitasLkpd">
+              ${["Eksperimen / Eksplorasi Kontekstual", "Studi Kasus & Diskusi Masalah", "Observasi Lingkungan Sekolah", "Proyek Kreatif Mini"].map((v) => `<option value="${esc(v)}" ${o.jenisAktivitasLkpd === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+    case "RPP":
+      return `
+        <div class="field">
+          <label>Fokus Strategi Utama RPP</label>
+          <select class="select" data-ai-opt="fokusStrategiRpp">
+            ${["Pembelajaran Mendalam (Deep Learning)", "Pembelajaran Berdiferensiasi (Konten, Proses, Produk)", "Literasi & Numerasi Kontekstual", "Penguatan Penalaran Kritis (HOTS)"].map((v) => `<option value="${esc(v)}" ${o.fokusStrategiRpp === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+          </select>
+        </div>
+      `;
+    case "PROTA":
+    case "PROSEM":
+    case "ATP":
+      return `
+        <div class="grid-2">
+          <div class="field">
+            <label>Beban Jam Pelajaran</label>
+            <select class="select" data-ai-opt="jpPerMinggu">
+              ${["2 JP / Minggu", "3 JP / Minggu", "4 JP / Minggu", "5 JP / Minggu", "6 JP / Minggu"].map((v) => `<option value="${esc(v)}" ${o.jpPerMinggu === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>${ai.selectedFeature === "PROTA" ? "Minggu Efektif Setahun" : "Minggu Efektif Semester"}</label>
+            <select class="select" data-ai-opt="${ai.selectedFeature === "PROTA" ? "mingguEfektifTahunan" : "mingguEfektifSemester"}">
+              ${(ai.selectedFeature === "PROTA"
+                ? ["34 Minggu Efektif", "36 Minggu Efektif", "38 Minggu Efektif"]
+                : ["16 Minggu Efektif", "18 Minggu Efektif", "20 Minggu Efektif"]).map((v) => {
+                  const cur = ai.selectedFeature === "PROTA" ? o.mingguEfektifTahunan : o.mingguEfektifSemester;
+                  return `<option value="${esc(v)}" ${cur === v ? "selected" : ""}>${esc(v)}</option>`;
+                }).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+    case "MODUL_P5":
+      return `
+        <div class="grid-2">
+          <div class="field">
+            <label>Tema Projek P5 / Kokurikuler</label>
+            <select class="select" data-ai-opt="temaP5">
+              ${["Gaya Hidup Berkelanjutan", "Kearifan Lokal", "Bhinneka Tunggal Ika", "Bangunlah Jiwa dan Raganya", "Kewirausahaan", "Rekayasa dan Teknologi"].map((v) => `<option value="${esc(v)}" ${o.temaP5 === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Produk / Aksi Nyata Akhir</label>
+            <select class="select" data-ai-opt="produkP5">
+              ${["Pameran Karya / Kampanye Aksi Nyata", "Produk Daur Ulang / Kerajinan", "Pentas Seni & Budaya Lokal", "Bazar Kewirausahaan Siswa"].map((v) => `<option value="${esc(v)}" ${o.produkP5 === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+    case "KKTP":
+      return `
+        <div class="grid-2">
+          <div class="field">
+            <label>Pendekatan KKTP</label>
+            <select class="select" data-ai-opt="pendekatanKktp">
+              ${["Rubrik Penilaian (4 Level)", "Deskripsi Kriteria (Memadai / Belum)", "Interval Nilai (0–100)"].map((v) => `<option value="${esc(v)}" ${o.pendekatanKktp === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Batas Ketuntasan</label>
+            <select class="select" data-ai-opt="batasTuntasKktp">
+              ${["Minimal 70% (Layak)", "Minimal 75% (Cakap)", "Minimal 80% (Sangat Cakap)"].map((v) => `<option value="${esc(v)}" ${o.batasTuntasKktp === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+    case "RUBRIK_ASESMEN":
+      return `
+        <div class="grid-2">
+          <div class="field">
+            <label>Jenis Instrumen</label>
+            <select class="select" data-ai-opt="jenisRubrik">
+              ${["Penilaian Praktik / Unjuk Kerja", "Penilaian Proyek & Produk", "Penilaian Presentasi & Diskusi", "Observasi Sikap & Profil Pelajar Pancasila"].map((v) => `<option value="${esc(v)}" ${o.jenisRubrik === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Skala Penilaian</label>
+            <select class="select" data-ai-opt="skalaRubrik">
+              ${["Skala 1–4 (Perlu Bimbingan s.d. Sangat Baik)", "Skala 1–3 (Kurang, Cukup, Baik)", "Persentase / Skor 0–100"].map((v) => `<option value="${esc(v)}" ${o.skalaRubrik === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+    case "DESKRIPSI_RAPOR":
+      return `
+        <div class="grid-2">
+          <div class="field">
+            <label>Gaya Bahasa Rapor</label>
+            <select class="select" data-ai-opt="gayaBahasaRapor">
+              ${["Formal, Positif & Memotivasi (Standar e-Rapor)", "Ringkas & Padat (≤ 250 Karakter)", "Hangat & Komunikatif untuk Orang Tua"].map((v) => `<option value="${esc(v)}" ${o.gayaBahasaRapor === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Jumlah Variasi per Kategori</label>
+            <select class="select" data-ai-opt="variasiRapor">
+              ${["2 Variasi per Kategori", "3 Variasi per Kategori", "5 Variasi per Kategori"].map((v) => `<option value="${esc(v)}" ${o.variasiRapor === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+    default:
+      return "";
+  }
+}
+
+export function renderAsistenAiView(state) {
+  const ai = ensureAiState(state);
+  const cfg = getAiConfig();
+  const quota = getDailyQuotaSummary(state);
+
+  if (ai.selectedFeature) {
+    return renderGeneratorFormView(state, ai, cfg, quota);
+  }
+
+  const heroFeat = AI_FEATURES[0];
+  const gridFeats = AI_FEATURES.slice(1).filter((f) => ai.category === "SEMUA" || f.cat === ai.category);
+
+  return `
+    <div class="stack">
+      <div class="hero-card" style="background:linear-gradient(135deg,#9F5BFF 0%,#7C3AED 55%,#4C1D95 100%);">
+        <div class="row-between" style="position:relative;z-index:1;">
+          <div>
+            <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">✨ Kurikulum Merdeka SD & SMP • Standar 2026</span>
+            <h2 style="margin:8px 0 4px;font-size:22px;font-weight:900;">Asisten AI Perangkat Ajar</h2>
+            <p>Buat RPP Deep Learning, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Soal & Narasi Rapor siap cetak A4/Word — otomatis tersimpan ke Cloud & HP Android.</p>
+          </div>
+          <div class="toolbar-group">
+            <button type="button" class="btn btn-gold" id="ai-open-paket-btn">✨ ${esc(heroFeat.label)}</button>
+            <button type="button" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" id="ai-open-cfg-btn">
+              ${cfg.configured ? "🔑 Kunci AI Aktif" : "🔑 Pasang Kunci API Gemini"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      ${!cfg.configured ? `
+        <div class="card" style="border-color:rgba(245,158,11,0.45);background:var(--surface);">
+          <div class="row-between">
+            <div>
+              <strong style="font-size:15px;">🔑 Aktifkan Asisten AI di Versi Web Laptop</strong>
+              <div class="muted" style="margin-top:4px;">
+                Versi Web berjalan di browser laptop sehingga membutuhkan <strong>Gemini API Key</strong> gratis dari Google AI Studio (atau dipasang sekali oleh Admin di <em>GitHub Secrets → GEMINI_API_KEY</em>).
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="ai-setup-banner-btn">Pasang Kunci Sekarang</button>
+          </div>
+        </div>
+      ` : ""}
+
+      ${renderQuotaCard(quota)}
+
+      <div class="toolbar">
+        <div class="chip-bar">
+          ${[
+            { id: "SEMUA", label: "Semua Perangkat (16)" },
+            { id: "PERENCANAAN", label: "Perencanaan (CP–P5)" },
+            { id: "PELAKSANAAN", label: "Pelaksanaan (RPP–LKPD)" },
+            { id: "ASESMEN", label: "Asesmen & Rapor" }
+          ].map((c) => `
+            <button type="button" class="chip ${ai.category === c.id ? "active" : ""}" data-ai-cat="${c.id}">${esc(c.label)}</button>
+          `).join("")}
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" data-nav="arsip">📁 Lihat Arsip (${state.documents.length})</button>
+      </div>
+
+      <div class="ai-feature-grid">
+        ${gridFeats.map((f) => `
+          <button type="button" class="ai-feature-card" data-ai-pick="${esc(f.code)}">
+            <div class="ai-feature-icon" style="background:${f.grad};">${f.icon}</div>
+            <div style="text-align:left;">
+              <div class="ai-feature-title">${esc(f.label)}</div>
+              <div class="ai-feature-sub">${esc(f.sub)}</div>
+            </div>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderGeneratorFormView(state, ai, cfg, quota) {
+  const feat = AI_FEATURES.find((f) => f.code === ai.selectedFeature) || AI_FEATURES[0];
+  const kelasList = KELAS_BY_JENJANG[ai.jenjang] || KELAS_BY_JENJANG.SD;
+  const currentKelas = kelasList.find((k) => k.label === ai.kelasLabel) || kelasList[0];
+  const mapelList = MAPEL_BY_JENJANG[ai.jenjang] || MAPEL_BY_JENJANG.SD;
+  const alokasiList = ALOKASI_BY_JENJANG[ai.jenjang] || ALOKASI_BY_JENJANG.SD;
+  const suggestions = QUICK_TOPICS[ai.mapel] || ["Materi Inti Semester Berjalan", "Penerapan Konsep dalam Kehidupan Sehari-hari", "Evaluasi & Refleksi Bab"];
+
+  return `
+    <div class="stack">
+      <div class="row-between">
+        <button type="button" class="btn btn-outline" id="ai-back-catalog">← Kembali ke Daftar Perangkat</button>
+        <div class="toolbar-group">
+          <button type="button" class="btn btn-outline btn-sm" id="ai-open-cfg-btn">
+            ${cfg.configured ? "🔑 Kunci AI Aktif" : "⚠ Pasang Kunci AI"}
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" data-nav="arsip">📁 Arsip (${state.documents.length})</button>
+        </div>
+      </div>
+
+      <div class="hero-card" style="background:${feat.grad};padding:20px 24px;">
+        <div style="display:flex;align-items:center;gap:14px;position:relative;z-index:1;">
+          <div class="hero-avatar-box" style="width:52px;height:52px;font-size:24px;">${feat.icon}</div>
+          <div>
+            <div style="font-size:12px;font-weight:800;opacity:0.9;">GENERATOR ASISTEN AI • ${esc(ai.jenjang)} (${esc(currentKelas.label)} / ${esc(currentKelas.fase)})</div>
+            <h2 style="margin:2px 0 0;font-size:20px;font-weight:900;">${esc(feat.label)}</h2>
+            <p style="margin:2px 0 0;">${esc(feat.sub)}</p>
+          </div>
+        </div>
+      </div>
+
+      ${renderQuotaCard(quota)}
+
+      <div class="card">
+        <form id="ai-gen-form" class="stack" style="gap:12px;">
+          <div class="grid-3">
+            <div class="field" style="margin:0;">
+              <label>Jenjang Pendidikan</label>
+              <select class="select" id="ai-jenjang">
+                <option value="SD" ${ai.jenjang === "SD" ? "selected" : ""}>SD / MI (35 menit/JP)</option>
+                <option value="SMP" ${ai.jenjang === "SMP" ? "selected" : ""}>SMP / MTs (40 menit/JP)</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Kelas & Fase</label>
+              <select class="select" id="ai-kelas">
+                ${kelasList.map((k) => `<option value="${esc(k.label)}" ${k.label === currentKelas.label ? "selected" : ""}>${esc(k.label)} (${esc(k.fase)})</option>`).join("")}
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Mata Pelajaran</label>
+              <select class="select" id="ai-mapel">
+                ${mapelList.map((m) => `<option value="${esc(m)}" ${m === ai.mapel ? "selected" : ""}>${esc(m)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field" style="margin:0;">
+              <label>Semester</label>
+              <select class="select" id="ai-semester">
+                <option value="Semester 1 (Ganjil)" ${ai.semester.includes("1") ? "selected" : ""}>Semester 1 (Ganjil)</option>
+                <option value="Semester 2 (Genap)" ${ai.semester.includes("2") ? "selected" : ""}>Semester 2 (Genap)</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Alokasi Waktu</label>
+              <select class="select" id="ai-alokasi">
+                ${alokasiList.map((a) => `<option value="${esc(a)}" ${a === ai.alokasiWaktu ? "selected" : ""}>${esc(a)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Model Pembelajaran</label>
+              <select class="select" id="ai-model">
+                ${MODEL_PEMBELAJARAN.map((m) => `<option value="${esc(m)}" ${m === ai.modelPembelajaran ? "selected" : ""}>${esc(m)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="margin:0;">
+            <label>Topik / Materi Pokok (Wajib diisi)</label>
+            <input class="input" id="ai-topik" required placeholder="Contoh: Operasi Hitung Pecahan Campuran" value="${esc(ai.topik)}" />
+            <div class="chip-bar" style="margin-top:8px;">
+              ${suggestions.map((s) => `<button type="button" class="chip" data-ai-topic-chip="${esc(s)}">+ ${esc(s)}</button>`).join("")}
+            </div>
+          </div>
+
+          ${renderSpecificFieldsHtml(ai)}
+
+          <div class="field" style="margin:0;">
+            <label>Catatan Khusus Guru (Opsional)</label>
+            <textarea class="textarea" id="ai-catatan" style="min-height:68px;" placeholder="Misal: Sertakan contoh lokal daerah, ramah siswa inklusi, atau fokus literasi numerasi...">${esc(ai.catatanKhusus)}</textarea>
+          </div>
+
+          <div class="row-between" style="flex-wrap:wrap;gap:10px;padding-top:4px;">
+            <div class="muted" style="font-size:12px;">
+              Kop surat & pengesahan otomatis memakai identitas <strong>${esc(state.user.full_name)}</strong> (${esc(state.user.school_name || "Sekolah")}).
+            </div>
+            <div class="toolbar-group">
+              ${ai.generating
+                ? `<button type="button" class="btn btn-danger" id="ai-stop-btn">⏹ Hentikan</button>`
+                : `<button type="submit" class="btn btn-primary" ${quota.isExhausted ? "disabled" : ""}>✨ Buat ${esc(feat.label)} dengan AI</button>`
+              }
+            </div>
+          </div>
+        </form>
+      </div>
+
+      ${ai.errorMsg ? `
+        <div class="card" style="border-color:rgba(225,29,72,0.45);color:var(--danger);">
+          <strong>⚠ Gagal Membuat Perangkat:</strong> ${esc(ai.errorMsg)}
+        </div>
+      ` : ""}
+
+      ${(ai.generating || ai.outputMarkdown) ? `
+        <div class="card stack" style="gap:12px;" id="ai-result-card">
+          <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong style="font-size:16px;">
+                ${ai.generating ? `⏳ Menyusun ${esc(feat.label)}...` : `✅ ${esc(ai.savedDoc?.judul || feat.label)}`}
+              </strong>
+              <div class="muted" style="font-size:12px;">
+                ${ai.generating
+                  ? `Model aktif: ${esc(ai.activeModelLabel || "Gemini AI")} • Menulis langsung secara real-time...`
+                  : `Otomatis tersimpan ke Arsip Cloud Supabase & langsung tampil di aplikasi Android Anda.`}
+              </div>
+            </div>
+            ${!ai.generating && ai.outputMarkdown ? `
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-outline btn-sm" id="ai-copy-btn">📋 Salin Teks</button>
+                <button type="button" class="btn btn-outline btn-sm" id="ai-print-btn">🖨 Cetak A4</button>
+                <button type="button" class="btn btn-primary btn-sm" id="ai-word-btn">📄 Unduh Word (.doc)</button>
+              </div>
+            ` : ""}
+          </div>
+          <div class="md-doc-preview" id="ai-stream-output">
+            ${markdownToHtml(ai.outputMarkdown) || `<div class="muted">Menghubungi Asisten AI...</div>`}
+          </div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
+export function bindAsistenAiEvents(state, actions) {
+  const ai = ensureAiState(state);
+
+  const openCfg = () => openAiConfigModal(() => actions.render());
+  document.getElementById("ai-open-cfg-btn")?.addEventListener("click", openCfg);
+  document.getElementById("ai-setup-banner-btn")?.addEventListener("click", openCfg);
+
+  document.getElementById("ai-open-paket-btn")?.addEventListener("click", () => {
+    ai.selectedFeature = "PAKET_LENGKAP";
+    ai.outputMarkdown = "";
+    ai.savedDoc = null;
+    ai.errorMsg = "";
+    actions.render();
+  });
+
+  document.querySelectorAll("[data-ai-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ai.category = btn.dataset.aiCat;
+      actions.render();
+    });
+  });
+
+  document.querySelectorAll("[data-ai-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ai.selectedFeature = btn.dataset.aiPick;
+      ai.outputMarkdown = "";
+      ai.savedDoc = null;
+      ai.errorMsg = "";
+      actions.render();
+    });
+  });
+
+  document.getElementById("ai-back-catalog")?.addEventListener("click", () => {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+    ai.generating = false;
+    ai.selectedFeature = null;
+    actions.render();
+  });
+
+  document.getElementById("ai-jenjang")?.addEventListener("change", (e) => {
+    ai.jenjang = e.target.value;
+    ai.kelasLabel = KELAS_BY_JENJANG[ai.jenjang][0].label;
+    ai.mapel = MAPEL_BY_JENJANG[ai.jenjang][0];
+    ai.alokasiWaktu = ALOKASI_BY_JENJANG[ai.jenjang][0];
+    actions.render();
+  });
+  document.getElementById("ai-kelas")?.addEventListener("change", (e) => {
+    ai.kelasLabel = e.target.value;
+    actions.render();
+  });
+  document.getElementById("ai-mapel")?.addEventListener("change", (e) => {
+    ai.mapel = e.target.value;
+    actions.render();
+  });
+  document.getElementById("ai-semester")?.addEventListener("change", (e) => {
+    ai.semester = e.target.value;
+  });
+  document.getElementById("ai-alokasi")?.addEventListener("change", (e) => {
+    ai.alokasiWaktu = e.target.value;
+  });
+  document.getElementById("ai-model")?.addEventListener("change", (e) => {
+    ai.modelPembelajaran = e.target.value;
+  });
+  document.getElementById("ai-topik")?.addEventListener("input", (e) => {
+    ai.topik = e.target.value;
+  });
+  document.getElementById("ai-catatan")?.addEventListener("input", (e) => {
+    ai.catatanKhusus = e.target.value;
+  });
+
+  document.querySelectorAll("[data-ai-topic-chip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ai.topik = btn.dataset.aiTopicChip;
+      const inp = document.getElementById("ai-topik");
+      if (inp) inp.value = ai.topik;
+    });
+  });
+
+  document.querySelectorAll("[data-ai-opt]").forEach((el) => {
+    el.addEventListener("change", (e) => {
+      const k = el.dataset.aiOpt;
+      ai.options[k] = k === "jumlahSoal" ? Number(e.target.value) : e.target.value;
+    });
+  });
+
+  document.querySelectorAll("[data-ai-toggle-bentuk]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.aiToggleBentuk;
+      const curr = new Set(ai.options.bentukSoal || []);
+      if (curr.has(val) && curr.size > 1) curr.delete(val);
+      else curr.add(val);
+      ai.options.bentukSoal = Array.from(curr);
+      actions.render();
+    });
+  });
+
+  document.getElementById("ai-stop-btn")?.addEventListener("click", () => {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+    ai.generating = false;
+    showToast("Proses pembuatan dihentikan.", "info");
+    actions.render();
+  });
+
+  document.getElementById("ai-copy-btn")?.addEventListener("click", async () => {
+    await copyText(ai.outputMarkdown);
+    showToast("Isi perangkat ajar disalin ke clipboard!", "success");
+  });
+
+  document.getElementById("ai-print-btn")?.addEventListener("click", () => {
+    const extras = getLocalProfileExtras(state.user.id);
+    const meta = ai.savedDoc || {
+      mapel: ai.mapel,
+      kelas: ai.kelasLabel,
+      semester: ai.semester,
+      topik: ai.topik,
+      nama_guru: state.user.full_name,
+      nama_sekolah: state.user.school_name
+    };
+    printOfficialDocA4({
+      title: meta.judul || `${ai.selectedFeature} ${ai.mapel}`,
+      bodyHtml: markdownToHtml(ai.outputMarkdown),
+      meta,
+      user: state.user,
+      extras
+    });
+  });
+
+  document.getElementById("ai-word-btn")?.addEventListener("click", () => {
+    const extras = getLocalProfileExtras(state.user.id);
+    const meta = ai.savedDoc || {
+      mapel: ai.mapel,
+      kelas: ai.kelasLabel,
+      semester: ai.semester,
+      topik: ai.topik,
+      nama_guru: state.user.full_name,
+      nama_sekolah: state.user.school_name
+    };
+    const title = meta.judul || `${ai.selectedFeature}_${ai.mapel}`;
+    downloadWordDoc(title, title, ai.outputMarkdown, {
+      bodyHtml: markdownToHtml(ai.outputMarkdown),
+      meta,
+      user: state.user,
+      extras
+    });
+  });
+
+  document.getElementById("ai-gen-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const topik = String(document.getElementById("ai-topik")?.value || "").trim();
+    ai.topik = topik;
+    ai.catatanKhusus = String(document.getElementById("ai-catatan")?.value || "").trim();
+    if (!topik) {
+      showToast("Mohon isi Topik / Materi Pokok terlebih dahulu.", "error");
+      return;
+    }
+
+    const cfg = getAiConfig();
+    if (!cfg.configured) {
+      openCfg();
+      return;
+    }
+
+    const quota = getDailyQuotaSummary(state);
+    if (quota.isExhausted) {
+      showToast("Kuota harian Asisten AI Anda sudah habis. Aktif kembali besok pukul 00.00 WIB.", "error");
+      return;
+    }
+
+    const feat = AI_FEATURES.find((f) => f.code === ai.selectedFeature) || AI_FEATURES[0];
+    const kelasList = KELAS_BY_JENJANG[ai.jenjang] || KELAS_BY_JENJANG.SD;
+    const kelasObj = kelasList.find((k) => k.label === ai.kelasLabel) || kelasList[0];
+    const extras = getLocalProfileExtras(state.user.id);
+
+    ai.generating = true;
+    ai.errorMsg = "";
+    ai.outputMarkdown = "";
+    ai.savedDoc = null;
+    activeAbortController = new AbortController();
+    actions.render();
+
+    setTimeout(() => {
+      document.getElementById("ai-result-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+
+    try {
+      const result = await generatePerangkatStream(
+        {
+          featureCode: feat.code,
+          featureLabel: feat.label,
+          jenjang: ai.jenjang,
+          kelasLabel: kelasObj.label,
+          fase: kelasObj.fase,
+          mapel: ai.mapel,
+          topik,
+          semester: ai.semester,
+          alokasiWaktu: ai.alokasiWaktu,
+          modelPembelajaran: ai.modelPembelajaran,
+          catatanKhusus: ai.catatanKhusus,
+          namaGuru: state.user.full_name,
+          nipGuru: state.user.nip || "-",
+          namaSekolah: state.user.school_name || "Sekolah",
+          kepalaSekolah: extras.kepalaSekolah || "-",
+          nipKepalaSekolah: extras.nipKepalaSekolah || "-",
+          kota: extras.kota || "-",
+          tahunAjaran: extras.academicYear || "2026/2027",
+          options: ai.options
+        },
+        {
+          signal: activeAbortController.signal,
+          onModelSwitch: (modelLabel) => {
+            ai.activeModelLabel = modelLabel;
+          },
+          onChunk: (md) => {
+            ai.outputMarkdown = md;
+            const box = document.getElementById("ai-stream-output");
+            if (box) box.innerHTML = markdownToHtml(md);
+          }
+        }
+      );
+
+      ai.outputMarkdown = result.text;
+      const docPayload = {
+        id: generateUuid(),
+        feature_code: feat.code,
+        judul: `${feat.label} ${ai.mapel} ${kelasObj.label} — ${topik}`.slice(0, 160),
+        mapel: ai.mapel,
+        kelas: kelasObj.label,
+        fase: kelasObj.fase,
+        semester: ai.semester,
+        topik,
+        nama_guru: state.user.full_name,
+        nama_sekolah: state.user.school_name || "Sekolah",
+        konten: result.text,
+        created_at_ms: Date.now()
+      };
+
+      await sb.upsert("perangkat_ajar", docPayload);
+      recordLocalDailyUsage(state.user.id);
+      state.documents.unshift(docPayload);
+      ai.savedDoc = docPayload;
+
+      // Best-effort activity log matching Android
+      sb.upsert("dsaku_activity_logs", {
+        id: generateUuid(),
+        user_id: state.user.id,
+        user_name: state.user.full_name,
+        user_email: state.user.email,
+        school_name: state.user.school_name || "",
+        action_code: "AI_GENERATE_WEB",
+        feature_code: feat.code,
+        detail: `${docPayload.judul} (${result.modelLabel})`,
+        created_at_ms: Date.now()
+      }).catch(() => {});
+
+      showToast("Perangkat ajar selesai dibuat & otomatis tersimpan ke Cloud!", "success");
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        ai.errorMsg = err.message || "Gagal membuat perangkat ajar.";
+        showToast(ai.errorMsg, "error");
+      }
+    } finally {
+      ai.generating = false;
+      activeAbortController = null;
+      actions.render();
+    }
+  });
+}

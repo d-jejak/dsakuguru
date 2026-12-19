@@ -437,12 +437,77 @@ export function downloadCsv(filename, headers, rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadWordDoc(filename, title, bodyText) {
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    body { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.5; margin: 2cm; }
-    h1 { font-size: 14pt; text-align: center; margin-bottom: 16pt; }
-    pre { font-family: inherit; white-space: pre-wrap; margin: 0; }
-  </style></head><body><h1>${esc(title)}</h1><pre>${esc(bodyText)}</pre></body></html>`;
+export function buildOfficialDocHtml({ title, bodyHtml, bodyText, meta = null, user = null, extras = null }) {
+  const kopSekolah = (meta?.nama_sekolah || user?.school_name || "SATUAN PENDIDIKAN").toUpperCase();
+  const kota = (extras?.kota || "").trim() || "....................";
+  const tgl = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(new Date());
+  const kepsek = (extras?.kepalaSekolah || "").trim() || "....................................";
+  const nipKepsek = (extras?.nipKepalaSekolah || "").trim() || "-";
+  const guru = (meta?.nama_guru || user?.full_name || "").trim() || "....................................";
+  const nipGuru = (user?.nip || "").trim() || "-";
+  const metaRows = meta
+    ? `<table class="meta-tbl">
+        <tr><td style="width:26%;">Satuan Pendidikan</td><td style="width:2%;">:</td><td>${esc(meta.nama_sekolah || user?.school_name || "-")}</td></tr>
+        <tr><td>Mata Pelajaran</td><td>:</td><td>${esc(meta.mapel || "-")}</td></tr>
+        <tr><td>Kelas / Fase</td><td>:</td><td>${esc(meta.kelas || "-")} ${meta.fase ? `(${esc(meta.fase)})` : ""}</td></tr>
+        <tr><td>Semester / Topik</td><td>:</td><td>${esc(meta.semester || "-")} — ${esc(meta.topik || "-")}</td></tr>
+        <tr><td>Guru Pengampu</td><td>:</td><td>${esc(guru)} (NIP. ${esc(nipGuru)})</td></tr>
+      </table>`
+    : "";
+  const contentBlock = bodyHtml || `<pre style="font-family:inherit;white-space:pre-wrap;margin:0;">${esc(bodyText || "")}</pre>`;
+
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+    body { font-family: "Times New Roman", Georgia, serif; font-size: 11.5pt; line-height: 1.5; color: #111; margin: 2cm; }
+    .kop { text-align: center; border-bottom: 3px double #111; padding-bottom: 8pt; margin-bottom: 14pt; }
+    .kop-title { font-size: 14pt; font-weight: bold; letter-spacing: 0.4px; }
+    .kop-sub { font-size: 10.5pt; margin-top: 2pt; }
+    h1.doc-title { font-size: 13pt; text-align: center; text-transform: uppercase; margin: 10pt 0 12pt; }
+    .meta-tbl { width: 100%; border-collapse: collapse; margin-bottom: 14pt; font-size: 11pt; }
+    .meta-tbl td { border: 1px solid #888; padding: 4pt 6pt; vertical-align: top; }
+    .doc-body h1 { font-size: 12.5pt; margin: 12pt 0 5pt; }
+    .doc-body h2 { font-size: 11.5pt; margin: 10pt 0 4pt; }
+    .doc-body h3, .doc-body h4 { font-size: 11pt; margin: 8pt 0 3pt; }
+    .doc-body p { margin: 4pt 0 6pt; text-align: justify; }
+    .doc-body ul, .doc-body ol { margin: 4pt 0 8pt; padding-left: 18pt; }
+    .doc-body li { margin-bottom: 3pt; }
+    .doc-body table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 10.5pt; }
+    .doc-body th, .doc-body td { border: 1px solid #333; padding: 5pt 6pt; text-align: left; vertical-align: top; }
+    .doc-body th { background: #EFEFEF; font-weight: bold; }
+    .sig-tbl { width: 100%; border: none; margin-top: 28pt; page-break-inside: avoid; }
+    .sig-tbl td { border: none; width: 50%; vertical-align: top; font-size: 11pt; }
+    .sig-space { height: 52pt; }
+    @media print { body { margin: 1.5cm; } }
+  </style></head><body>
+    <div class="kop">
+      <div class="kop-title">${esc(kopSekolah)}</div>
+      <div class="kop-sub">PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA • TAHUN AJARAN ${esc(extras?.academicYear || "2026/2027")}</div>
+    </div>
+    <h1 class="doc-title">${esc(title)}</h1>
+    ${metaRows}
+    <div class="doc-body">${contentBlock}</div>
+    <table class="sig-tbl">
+      <tr>
+        <td>
+          <div>Mengetahui,</div>
+          <div>Kepala ${esc(meta?.nama_sekolah || user?.school_name || "Sekolah")}</div>
+          <div class="sig-space"></div>
+          <div style="font-weight:bold;text-decoration:underline;">${esc(kepsek)}</div>
+          <div>NIP. ${esc(nipKepsek)}</div>
+        </td>
+        <td>
+          <div>${esc(kota)}, ${esc(tgl)}</div>
+          <div>Guru / Pengampu</div>
+          <div class="sig-space"></div>
+          <div style="font-weight:bold;text-decoration:underline;">${esc(guru)}</div>
+          <div>NIP. ${esc(nipGuru)}</div>
+        </td>
+      </tr>
+    </table>
+  </body></html>`;
+}
+
+export function downloadWordDoc(filename, title, bodyText, extraOpts = {}) {
+  const html = buildOfficialDocHtml({ title, bodyText, ...extraOpts });
   const blob = new Blob(["\uFEFF" + html], { type: "application/msword;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -450,6 +515,17 @@ export function downloadWordDoc(filename, title, bodyText) {
   a.download = filename.replace(/[^\w\-]+/g, "_") + ".doc";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function printOfficialDocA4({ title, bodyHtml, bodyText, meta = null, user = null, extras = null }) {
+  const w = window.open("", "_blank");
+  if (!w) {
+    showToast("Izinkan pop-up browser agar dapat mencetak dokumen A4.", "error");
+    return;
+  }
+  w.document.write(buildOfficialDocHtml({ title, bodyHtml, bodyText, meta, user, extras }));
+  w.document.close();
+  setTimeout(() => w.print(), 250);
 }
 
 export async function copyText(text) {

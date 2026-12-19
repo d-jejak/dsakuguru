@@ -24,11 +24,13 @@ jobs:
       - name: Checkout kode proyek
         uses: actions/checkout@v4
 
-      - name: Siapkan konfigurasi Supabase dari GitHub Secrets
+      - name: Siapkan konfigurasi Supabase & Asisten AI dari GitHub Secrets
         shell: bash
         env:
           SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
           SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          SECRET_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}
+          SECRET_AI_PROXY_URL: ${{ secrets.AI_PROXY_URL || vars.AI_PROXY_URL }}
         run: |
           node -e '
             const fs = require("fs");
@@ -40,11 +42,14 @@ jobs:
               .replace(/^["'\'']|["'\'']$/g, "");
             const cfg = {
               SUPABASE_URL: clean(process.env.SECRET_SUPABASE_URL, "SUPABASE_URL"),
-              SUPABASE_ANON_KEY: clean(process.env.SECRET_SUPABASE_ANON_KEY, "SUPABASE_ANON_KEY")
+              SUPABASE_ANON_KEY: clean(process.env.SECRET_SUPABASE_ANON_KEY, "SUPABASE_ANON_KEY"),
+              GEMINI_API_KEY: clean(process.env.SECRET_GEMINI_API_KEY, "GEMINI_API_KEY"),
+              AI_PROXY_URL: clean(process.env.SECRET_AI_PROXY_URL, "AI_PROXY_URL")
             };
             fs.writeFileSync("web/config.js", "window.DSAKU_CONFIG = " + JSON.stringify(cfg, null, 2) + ";\n");
             console.log("SUPABASE_URL:", cfg.SUPABASE_URL ? "TERPASANG" : "BELUM DIISI");
             console.log("SUPABASE_ANON_KEY:", cfg.SUPABASE_ANON_KEY ? "TERPASANG" : "BELUM DIISI");
+            console.log("GEMINI_API_KEY:", cfg.GEMINI_API_KEY ? "TERPASANG" : "OPSIONAL (bisa diisi di browser)");
           '
 
       - name: Konfigurasi GitHub Pages

@@ -1,0 +1,554 @@
+/**
+ * D'SAKU GURU Web — Asisten AI Perangkat Ajar Service
+ * Uses Gemini API streaming (SSE) with automatic model fallback,
+ * 1:1 Kurikulum Merdeka 2026 prompts matching Android PerangkatAiService.kt,
+ * safe Markdown-to-HTML renderer (headings, lists, tables), and
+ * daily per-teacher AI quota checking synchronized with Supabase dsaku_app_settings.
+ */
+import { esc } from "./helpers.js";
+
+const LS_AI_CFG_KEY = "dsaku_web_ai_cfg";
+const LS_AI_USAGE_KEY = "dsaku_web_ai_daily_usage";
+
+const GEMINI_MODELS = [
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Utama)" },
+  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Cadangan)" },
+  { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash (Alternatif)" }
+];
+
+const SYSTEM_PROMPT = `Anda adalah pakar kurikulum pendidikan dasar dan menengah pertama Indonesia (Kurikulum Merdeka SD & SMP standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
+Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP) dan Guru SMP (Kelas 7-9, Fase D, 40 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .doc dan PDF A4):
+1. Mulai langsung dari isi dokumen resmi tanpa kata pengantar percakapan (jangan tulis "Halo", "Berikut ini...", atau emoji).
+2. Gunakan struktur hierarki resmi yang rapi dengan Markdown murni: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin (-) yang sistematis.
+3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM.
+4. DILARANG KERAS menggunakan tag atau kode HTML apa pun di seluruh dokumen (JANGAN pernah menulis <br>, <br/>, <p>, <b>, <i>, <u>, <ul>, <li>, <ol>, <table>, <tr>, <td>, <div>, <span>, <hr>, <h1>-<h6>, <sup>, <sub>, maupun entitas HTML seperti &nbsp; atau &amp;). Di dalam sel tabel Markdown, pisahkan poin dengan tanda titik koma (;) atau penomoran biasa dalam satu baris tanpa <br>.
+5. JANGAN menulis ulang kop surat atau blok tanda tangan ASCII di bagian akhir karena sistem cetak A4 dan ekspor Word akan menempelkan Kop Surat Sekolah, Tabel Identitas resmi, dan Blok Pengesahan Kepala Sekolah & Guru 2 kolom secara otomatis.
+6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif).`;
+
+function cleanSecret(raw, prefix) {
+  return String(raw || "")
+    .trim()
+    .replace(new RegExp(`^${prefix}=`, "i"), "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+}
+
+export function getAiConfig() {
+  const fromWindow = window.DSAKU_CONFIG || {};
+  let fromLocal = {};
+  try {
+    fromLocal = JSON.parse(localStorage.getItem(LS_AI_CFG_KEY) || "{}");
+  } catch {
+    fromLocal = {};
+  }
+  const apiKey = cleanSecret(fromLocal.GEMINI_API_KEY || fromWindow.GEMINI_API_KEY || "", "GEMINI_API_KEY");
+  const proxyUrl = cleanSecret(fromLocal.AI_PROXY_URL || fromWindow.AI_PROXY_URL || "", "AI_PROXY_URL").replace(/\/+$/, "");
+  const configured = Boolean(apiKey || proxyUrl);
+  return {
+    apiKey,
+    proxyUrl,
+    configured,
+    source: fromLocal.GEMINI_API_KEY || fromLocal.AI_PROXY_URL ? "browser" : configured ? "deploy" : "none"
+  };
+}
+
+export function saveAiConfigOverride(apiKey, proxyUrl = "") {
+  const k = cleanSecret(apiKey, "GEMINI_API_KEY");
+  const p = cleanSecret(proxyUrl, "AI_PROXY_URL").replace(/\/+$/, "");
+  if (!k && !p) {
+    localStorage.removeItem(LS_AI_CFG_KEY);
+    return;
+  }
+  localStorage.setItem(LS_AI_CFG_KEY, JSON.stringify({ GEMINI_API_KEY: k, AI_PROXY_URL: p }));
+}
+
+/* ==========================================================================
+   DAILY QUOTA TRACKING (Synced with Android TeacherDailyQuotaManager.kt)
+   ========================================================================== */
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getLocalDailyUsage(uid) {
+  try {
+    const map = JSON.parse(localStorage.getItem(LS_AI_USAGE_KEY) || "{}");
+    const rec = map[uid];
+    if (rec && rec.date === getTodayKey()) return Number(rec.count || 0);
+  } catch {
+    // ignore
+  }
+  return 0;
+}
+
+export function recordLocalDailyUsage(uid) {
+  try {
+    const map = JSON.parse(localStorage.getItem(LS_AI_USAGE_KEY) || "{}");
+    const today = getTodayKey();
+    const prev = map[uid]?.date === today ? Number(map[uid].count || 0) : 0;
+    map[uid] = { date: today, count: prev + 1 };
+    localStorage.setItem(LS_AI_USAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function getDailyQuotaSummary(state) {
+  const u = state.user;
+  if (!u) return { usedToday: 0, dailyLimit: 10, isUnlimited: false, isAdminExempt: false, isExhausted: false, remaining: 10 };
+
+  let defaultLimit = 10;
+  let adminExempt = true;
+  let perUserLimits = {};
+
+  const androidPolicyRow = (state.appSettings || []).find((s) => s.key === "ai_quota_policy");
+  if (androidPolicyRow?.value) {
+    try {
+      const parsed = JSON.parse(androidPolicyRow.value);
+      if (parsed && typeof parsed === "object") {
+        if (Number(parsed.defaultDailyLimit) > 0) defaultLimit = Number(parsed.defaultDailyLimit);
+        if (typeof parsed.adminExempt === "boolean") adminExempt = parsed.adminExempt;
+        if (parsed.perUserLimits && typeof parsed.perUserLimits === "object") perUserLimits = parsed.perUserLimits;
+      }
+    } catch {
+      // ignore
+    }
+  } else {
+    const webQuotaRow = (state.appSettings || []).find((s) => s.key === "daily_ai_quota_per_teacher");
+    if (webQuotaRow?.value && Number(webQuotaRow.value) > 0) {
+      defaultLimit = Number(webQuotaRow.value);
+    }
+  }
+
+  const isAdmin = u.role_code === "ADMIN";
+  const override = perUserLimits[u.id];
+  const isUnlimited = (adminExempt && isAdmin) || Number(override) === -1;
+  const dailyLimit = !isUnlimited && Number(override) > 0 ? Number(override) : defaultLimit;
+
+  const startOfDayMs = new Date().setHours(0, 0, 0, 0);
+  const cloudUsedToday = (state.documents || []).filter((d) => Number(d.created_at_ms || 0) >= startOfDayMs).length;
+  const usedToday = Math.max(cloudUsedToday, getLocalDailyUsage(u.id));
+  const remaining = isUnlimited ? 9999 : Math.max(0, dailyLimit - usedToday);
+
+  return {
+    usedToday,
+    dailyLimit,
+    isUnlimited,
+    isAdminExempt: adminExempt && isAdmin,
+    isExhausted: !isUnlimited && usedToday >= dailyLimit,
+    remaining
+  };
+}
+
+/* ==========================================================================
+   MARKDOWN SANITIZER & SAFE HTML RENDERER (Tables, Headings, Lists, Bold)
+   ========================================================================== */
+export function sanitizeMarkdownHtml(raw) {
+  return String(raw || "")
+    .replace(/<br\s*\/?>/gi, "; ")
+    .replace(/<\/?(?:p|div|span|b|strong|i|em|u|ul|ol|li|table|thead|tbody|tr|th|td|hr|h[1-6]|sup|sub)[^>]*>/gi, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .trim();
+}
+
+function renderInlineMd(text) {
+  let s = esc(text);
+  s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__(.+?)__/g, "<strong>$1</strong>");
+  s = s.replace(/(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)/g, "<em>$1</em>");
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  return s;
+}
+
+export function markdownToHtml(rawMarkdown) {
+  const clean = sanitizeMarkdownHtml(rawMarkdown);
+  if (!clean) return "";
+  const lines = clean.split(/\r?\n/);
+  const out = [];
+  let i = 0;
+
+  const isTableSep = (line) => /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line);
+  const splitRow = (line) => {
+    const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    return trimmed.split("|").map((c) => c.trim());
+  };
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      out.push("<hr />");
+      i++;
+      continue;
+    }
+
+    // Markdown Table
+    if (trimmed.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const headers = splitRow(trimmed);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      out.push(
+        `<div class="md-table-wrap"><table class="md-table"><thead><tr>${headers
+          .map((h) => `<th>${renderInlineMd(h)}</th>`)
+          .join("")}</tr></thead><tbody>${rows
+          .map((r) => `<tr>${headers.map((_, idx) => `<td>${renderInlineMd(r[idx] || "")}</td>`).join("")}</tr>`)
+          .join("")}</tbody></table></div>`
+      );
+      continue;
+    }
+
+    // Headings
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      const lvl = Math.min(4, hMatch[1].length);
+      out.push(`<h${lvl}>${renderInlineMd(hMatch[2])}</h${lvl}>`);
+      i++;
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${renderInlineMd(lines[i].trim().replace(/^[-*•]\s+/, ""))}</li>`);
+        i++;
+      }
+      out.push(`<ul>${items.join("")}</ul>`);
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+[.)]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${renderInlineMd(lines[i].trim().replace(/^\d+[.)]\s+/, ""))}</li>`);
+        i++;
+      }
+      out.push(`<ol>${items.join("")}</ol>`);
+      continue;
+    }
+
+    // Paragraph
+    const pLines = [renderInlineMd(trimmed)];
+    i++;
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !/^(#{1,4}\s+|[-*•]\s+|\d+[.)]\s+|-{3,}$)/.test(lines[i].trim()) &&
+      !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))
+    ) {
+      pLines.push(renderInlineMd(lines[i].trim()));
+      i++;
+    }
+    out.push(`<p>${pLines.join("<br />")}</p>`);
+  }
+
+  return out.join("\n");
+}
+
+/* ==========================================================================
+   CURRICULUM PROMPT BUILDER (1:1 Android PerangkatAiService.kt)
+   ========================================================================== */
+export function buildPerangkatPrompt(req) {
+  const isSd = req.jenjang === "SD";
+  const jpMinutes = isSd ? 35 : 40;
+  const peranGuru = isSd ? "Guru Kelas" : "Guru Mata Pelajaran";
+  const karakterSiswa = isSd
+    ? "ramah anak SD, konkret, visual, dan menyenangkan"
+    : "kontekstual untuk remaja SMP Fase D, mendorong penalaran kritis, literasi-numerasi, dan pemecahan masalah nyata";
+  const o = req.options || {};
+
+  let detailKhusus = `- Semester: ${req.semester}\n- Alokasi Waktu: ${req.alokasiWaktu}\n- Model / Pendekatan Pembelajaran: ${req.modelPembelajaran}`;
+  let tugasSpesifik = "";
+
+  switch (req.featureCode) {
+    case "PAKET_LENGKAP": {
+      const komponen = o.komponenPaket?.length ? o.komponenPaket : ["RPP / Modul Ajar", "Silabus ATP Plus", "Bahan Ajar Siswa", "Mini LKPD", "Soal Evaluasi & Kunci"];
+      detailKhusus += `\n- Komponen Paket Dipilih: ${komponen.join(", ")}`;
+      tugasSpesifik = `Buat **PAKET PERANGKAT PEMBELAJARAN LENGKAP ${req.jenjang} (1-KLIK)** dalam satu dokumen terstruktur untuk ${req.kelasLabel} (${req.fase}) memuat komponen: ${komponen.join(", ")}. Susun utuh, rapi, operasional, ${karakterSiswa}, lengkap dengan langkah pembelajaran (${req.modelPembelajaran}), tabel alokasi waktu, materi inti, aktivitas kelompok, serta evaluasi & kunci jawaban.`;
+      break;
+    }
+    case "CP": {
+      const cakupan = o.cakupanCp || "Satu Elemen / Topik Pilihan";
+      detailKhusus = `- Semester: ${req.semester}\n- Cakupan Analisis CP: ${cakupan}`;
+      tugasSpesifik = `Buat **DOKUMEN ANALISIS CAPAIAN PEMBELAJARAN (CP) KURIKULUM MERDEKA ${req.jenjang} 2026** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) dengan cakupan **${cakupan}**:\n1. Identitas Dokumen CP, Rasional Mata Pelajaran & Deskripsi Umum ${req.fase}\n2. Rumusan Resmi Capaian Pembelajaran (CP) per Elemen terkait "${req.topik}"\n3. Tabel Bedah / Analisis CP memuat Kompetensi & Kata Kerja Operasional, Konten / Lingkup Materi Esensial, Keterkaitan Lintas Fase, dan Pemetaan Profil Pelajar Pancasila\n4. Rekomendasi Strategi Pencapaian CP & Catatan Diferensiasi bagi Guru ${req.jenjang}.`;
+      break;
+    }
+    case "TP": {
+      const target = o.jumlahTpTarget || "5–6 TP";
+      const orientasi = o.orientasiTp || "Kompetensi + Lingkup Materi (Standar)";
+      detailKhusus = `- Semester: ${req.semester}\n- Target Jumlah TP: ${target}\n- Pendekatan Perumusan TP: ${orientasi}`;
+      tugasSpesifik = `Buat **DOKUMEN RUMUSAN TUJUAN PEMBELAJARAN (TP) KURIKULUM MERDEKA ${req.jenjang} 2026** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) ${req.semester} materi "${req.topik}":\n1. Identitas Dokumen & Kutipan Singkat CP Acuan\n2. Rumuskan **${target}** Tujuan Pembelajaran operasional & terukur dengan pendekatan **${orientasi}**\n3. Sajikan dalam tabel Markdown lengkap: Kode TP, Elemen CP, Rumusan TP, Level Kognitif (LOTS–HOTS), Indikator Ketercapaian (IKTP), dan Saran Asesmen\n4. Catatan Penguatan Pemahaman Bermakna & Kesiapan Belajar Siswa.`;
+      break;
+    }
+    case "ATP": {
+      const cakupan = o.cakupanAtp || "Satu Semester Penuh";
+      const jp = o.jpPerMinggu || "4 JP / Minggu";
+      const pola = o.polaPengurutanAtp || "Konkret ke Abstrak / Mudah ke Kompleks";
+      detailKhusus = `- Cakupan Alur ATP: ${cakupan}\n- Beban Jam Pelajaran: ${jp}\n- Pola Pengurutan Alur: ${pola}`;
+      tugasSpesifik = `Buat **ALUR TUJUAN PEMBELAJARAN (ATP) KURIKULUM MERDEKA ${req.jenjang} 2026** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) cakupan **${cakupan}**, beban **${jp}** (${jpMinutes} menit/JP), pola **${pola}**:\n1. Identitas ATP, Rasional Pengurutan & Total Estimasi JP\n2. Tabel Alur Tujuan Pembelajaran lengkap berurutan: No/Urutan, Kode TP, Elemen CP & Rumusan TP terkait "${req.topik}", Lingkup Materi & Kata Kunci, Alokasi Waktu (JP), Minggu Pelaksanaan, Profil Pelajar Pancasila, dan Asesmen\n3. Diagram Alur Ringkas (Tahap 1 -> Tahap 2 -> dst.).`;
+      break;
+    }
+    case "PROTA": {
+      const jp = o.jpPerMinggu || "4 JP / Minggu";
+      const minggu = o.mingguEfektifTahunan || "36 Minggu Efektif";
+      const p5 = o.sertakanKokurikulerP5 !== false;
+      detailKhusus = `- Beban Jam Pelajaran: ${jp}\n- Minggu Efektif Setahun: ${minggu}\n- Alokasi Kokurikuler / P5: ${p5 ? "Sertakan proporsi P5/Kokurikuler" : "Fokus Intrakurikuler saja"}`;
+      tugasSpesifik = `Buat **PROGRAM TAHUNAN (PROTA) STANDAR 2026** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) beban **${jp}** dan **${minggu}**:\n1. Identitas PROTA & Perhitungan Rincian Minggu Efektif serta Total JP Tahun Ajaran ${req.tahunAjaran}\n2. Tabel Distribusi Materi & TP Semester 1 (Ganjil) lengkap Alokasi JP (memuat fokus "${req.topik}")\n3. Tabel Distribusi Materi & TP Semester 2 (Genap) lengkap Alokasi JP\n4. Rekapitulasi Total Jam Pelajaran (JP) ${p5 ? "Intrakurikuler dan Kokurikuler/P5 secara proporsional" : "Intrakurikuler murni"}.`;
+      break;
+    }
+    case "PROSEM": {
+      const jp = o.jpPerMinggu || "4 JP / Minggu";
+      const minggu = o.mingguEfektifSemester || "18 Minggu Efektif";
+      detailKhusus = `- Semester: ${req.semester}\n- Beban Jam Pelajaran: ${jp}\n- Minggu Efektif Semester: ${minggu}`;
+      tugasSpesifik = `Buat **PROGRAM SEMESTER (PROSEM) TERINTEGRASI PROTA STANDAR 2026** untuk ${req.semester} jenjang ${req.jenjang} beban **${jp}** dan **${minggu}**:\n1. Identitas PROSEM & Analisis Hari/Minggu Efektif ${req.semester}\n2. Tabel Pemetaan TP, Topik/Subtopik (memuat "${req.topik}"), Alokasi JP, dan Distribusi Jadwal per Bulan & Minggu (M1–M4)\n3. Jadwal Agenda Evaluasi (Asesmen Formatif, Sumatif Lingkup Materi, STS/PTS, SAS/PAS)\n4. Catatan Fleksibilitas Kurikulum.`;
+      break;
+    }
+    case "SILABUS": {
+      const cakupan = o.cakupanSilabus || "Satu Semester Penuh";
+      const media = o.fokusMediaSilabus || "Kombinasi Digital & Alat Peraga Konkret";
+      detailKhusus = `- Cakupan Silabus: ${cakupan}\n- Model Pembelajaran Utama: ${req.modelPembelajaran}\n- Fokus Rekomendasi Media: ${media}`;
+      tugasSpesifik = `Buat **SILABUS MODERN BERFORMAT ATP PLUS & REKOMENDASI MEDIA KREATIF** untuk Guru ${req.jenjang} cakupan **${cakupan}**:\n1. Identitas Silabus & Deskripsi Umum ${req.fase}\n2. Tabel Pemetaan Elemen, CP, TP, dan ATP\n3. Rincian Unit Pembelajaran dalam tabel: Materi Pokok, Indikator Pencapaian, Kegiatan Pembelajaran Aktif (${req.modelPembelajaran}), Profil Pelajar Pancasila, Asesmen, dan Alokasi Waktu\n4. Rekomendasi Media Pembelajaran Kreatif fokus **${media}** & Daftar Sumber Belajar.`;
+      break;
+    }
+    case "RPP": {
+      const fokus = o.fokusStrategiRpp || "Pembelajaran Mendalam (Deep Learning)";
+      detailKhusus += `\n- Fokus Strategi Utama: ${fokus}`;
+      tugasSpesifik = `Buat **RENCANA PELAKSANAAN PEMBELAJARAN (RPP) KURIKULUM MERDEKA ${req.jenjang} 2026** dengan fokus utama **${fokus}** yang rinci, kreatif, dan siap ajar:\n1. Identitas RPP lengkap (${req.kelasLabel} / ${req.fase})\n2. Capaian Pembelajaran (CP) & Tujuan Pembelajaran (TP) terukur (ABCD)\n3. Profil Pelajar Pancasila & Pemahaman Bermakna\n4. Sarana, Prasarana, dan Media Pembelajaran Kreatif\n5. Langkah Pembelajaran fokus **${fokus}** dengan model ${req.modelPembelajaran} (Pendahuluan, Inti dengan sintaks lengkap, Penutup & Refleksi Guru/Siswa) lengkap dalam tabel estimasi menit\n6. Instrumen Asesmen (Diagnostik, Formatif, Sumatif) + Rubrik Penilaian Sikap, Pengetahuan, Keterampilan\n7. Tindak Lanjut Remedial & Pengayaan.`;
+      break;
+    }
+    case "MODUL_AJAR": {
+      const bag = o.kelengkapanModul?.length ? o.kelengkapanModul : ["Peta Konsep", "Bahan Bacaan Siswa", "LKPD Mini", "Glosarium", "Refleksi & Uji Pemahaman"];
+      detailKhusus += `\n- Komponen Modul Wajib: ${bag.join(", ")}`;
+      tugasSpesifik = `Buat **MODUL AJAR & BAHAN AJAR INTERAKTIF ${req.jenjang}** yang lengkap dan ${karakterSiswa} menggunakan model ${req.modelPembelajaran}, mencakup: ${bag.join(", ")}. Sertakan Informasi Umum, TP, Pertanyaan Pemantik, Langkah Pembelajaran, Uraian Materi + contoh nyata, LKPD Mini, Glosarium, Uji Pemahaman + Kunci Jawaban, serta Refleksi & Remedial/Pengayaan.`;
+      break;
+    }
+    case "BAHAN_AJAR": {
+      const gaya = o.gayaBahanAjar || "Narasi Ringkas & Contoh Nyata";
+      const dalam = o.kedalamanBahanAjar || "Menengah / Standar Kurikulum";
+      detailKhusus = `- Gaya Penyajian: ${gaya}\n- Tingkat Kedalaman: ${dalam}`;
+      tugasSpesifik = `Buat **BAHAN AJAR & RINGKASAN MATERI SISWA ${req.jenjang}** gaya **${gaya}** dan kedalaman **${dalam}** yang ${karakterSiswa}:\n1. Judul Bahan Ajar, Tujuan Belajar & Pengantar Kontekstual\n2. Peta Konsep / Kerangka Materi terstruktur\n3. Uraian Materi Lengkap disertai contoh konkret kehidupan sehari-hari\n4. Rubrik 'Tahukah Kamu?' berisi fakta menarik\n5. Glosarium Istilah Penting & Rangkuman Poin Inti\n6. Latihan Pemahaman Cepat (5 soal) + Kunci Jawaban Singkat.`;
+      break;
+    }
+    case "LKPD": {
+      const format = o.formatLkpd || "Kelompok / Kolaboratif";
+      const akt = o.jenisAktivitasLkpd || "Eksperimen / Eksplorasi Kontekstual";
+      detailKhusus = `- Format Pengerjaan: ${format}\n- Jenis Aktivitas: ${akt}\n- Alokasi Waktu: ${req.alokasiWaktu}`;
+      tugasSpesifik = `Buat **LEMBAR KERJA PESERTA DIDIK (LKPD) — ${format.toUpperCase()}** bertema **${akt}** siap cetak untuk ${req.kelasLabel}:\n1. Header LKPD (${format.toLowerCase().includes("individu") ? "Nama Siswa, Kelas, Tanggal" : "Nama Kelompok, Anggota, Kelas, Tanggal"}, Tujuan Aktivitas)\n2. Petunjuk Pengerjaan yang jelas dan ${karakterSiswa}\n3. Daftar Alat, Bahan, atau Sumber Data yang Dibutuhkan\n4. Langkah Kegiatan / Tantangan terstruktur dengan ruang pengamatan/jawaban\n5. Pertanyaan Pemandu Diskusi / Refleksi & Kotak Kesimpulan\n6. Tabel Rubrik Penilaian Aktivitas & Kunci Jawaban Panduan Guru.`;
+      break;
+    }
+    case "KKTP": {
+      const pend = o.pendekatanKktp || "Rubrik Penilaian (4 Level)";
+      const batas = o.batasTuntasKktp || "Minimal 75% (Cakap)";
+      detailKhusus = `- Pendekatan KKTP: ${pend}\n- Batas Ketuntasan: ${batas}`;
+      tugasSpesifik = `Buat **KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP) STANDAR 2026** jenjang ${req.jenjang} dengan pendekatan **${pend}** dan batas ketuntasan **${batas}**:\n1. Identitas Dokumen & Tujuan Pembelajaran terkait "${req.topik}"\n2. Penyusunan KKTP sesuai pendekatan **${pend}** dalam tabel yang sangat konkret dan operasional untuk ${req.kelasLabel}\n3. Penetapan kriteria ketuntasan pada batas **${batas}**\n4. Tindak lanjut Remedial, Pengayaan, dan Format Rekapitulasi Nilai Kelas.`;
+      break;
+    }
+    case "SOAL": {
+      const jenis = o.jenisAsesmen || "Sumatif Lingkup Materi / Ulangan Harian";
+      const bentuk = o.bentukSoal?.length ? o.bentukSoal : ["Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"];
+      const jumlah = Number(o.jumlahSoal) || 15;
+      const opsiPg = o.jumlahOpsiPg || (isSd ? "4 Opsi (A–D)" : "4 Opsi (A–D)");
+      const tingkat = o.tingkatKesulitan || "Campuran Proporsional (LOTS–HOTS)";
+      const hasPg = bentuk.some((b) => /pilihan ganda|pg/i.test(b));
+      detailKhusus = `- Jenis Asesmen: ${jenis}\n- Bentuk Soal: ${bentuk.join(", ")}\n- Total Jumlah Soal: ${jumlah} butir\n${hasPg ? `- Jumlah Opsi PG: ${opsiPg}\n` : ""}- Tingkat Kesulitan: ${tingkat}`;
+      tugasSpesifik = `Buat **INSTRUMEN EVALUASI & PAKET SOAL (${jenis.toUpperCase()})** jenjang ${req.jenjang} (${req.kelasLabel} / ${req.fase}):\n- Total HARUS TEPAT **${jumlah} butir soal** yang didistribusikan proporsional HANYA pada bentuk soal: **${bentuk.join(", ")}**.\n${hasPg ? `- Untuk Pilihan Ganda, gunakan tepat **${opsiPg}**.\n` : ""}- Tingkat kognitif: **${tingkat}**, kontekstual, bebas bias, dan ${karakterSiswa}.\n\nSusunan Dokumen:\n1. Identitas Asesmen & Petunjuk Pengerjaan Siswa\n2. Tabel Kisi-Kisi Soal (No, TP, Indikator Soal, Bentuk Soal, Level Kognitif, Nomor Soal)\n3. Naskah Soal Lengkap (${jumlah} butir, rapi per bentuk soal)\n4. Kunci Jawaban Lengkap seluruh ${jumlah} butir soal\n5. Pembahasan Singkat & Pedoman Penskoran (rumus Nilai 0–100).`;
+      break;
+    }
+    case "MODUL_P5": {
+      const tema = o.temaP5 || "Gaya Hidup Berkelanjutan";
+      const dimensi = o.dimensiP5?.length ? o.dimensiP5 : ["Bergotong Royong", "Bernalar Kritis", "Kreatif"];
+      const durasi = o.durasiP5 || "1 Semester (Blok Mingguan / 40–60 JP)";
+      const produk = o.produkP5 || "Pameran Karya / Kampanye Aksi Nyata";
+      detailKhusus = `- Tema Projek P5 / Kokurikuler: ${tema}\n- Dimensi Profil Pelajar Pancasila: ${dimensi.join(", ")}\n- Durasi Projek: ${durasi}\n- Produk / Aksi Nyata Akhir: ${produk}`;
+      tugasSpesifik = `Buat **MODUL PROJEK KOKURIKULER / P5 KURIKULUM MERDEKA ${req.jenjang} 2026** bertema **${tema}** untuk ${req.kelasLabel} (${req.fase}):\n1. Identitas Modul Projek, Deskripsi Singkat & Relevansi bagi Sekolah\n2. Tabel Pemetaan Dimensi, Elemen, Sub-Elemen & Target Pencapaian ${req.fase} untuk dimensi: **${dimensi.join(", ")}**\n3. Tabel Alur Tahapan Projek (**${durasi}**): Pengenalan, Kontekstualisasi, Aksi Nyata (**${produk}**), Refleksi, dan Tindak Lanjut lengkap rincian JP\n4. Panduan Aktivitas Pendampingan Guru yang ${karakterSiswa}\n5. Tabel Rubrik Asesmen Projek (MB, SB, BSH, SAB) & Lembar Refleksi Siswa.`;
+      break;
+    }
+    case "RUBRIK_ASESMEN": {
+      const jenis = o.jenisRubrik || "Penilaian Praktik / Unjuk Kerja";
+      const skala = o.skalaRubrik || "Skala 1–4 (Perlu Bimbingan s.d. Sangat Baik)";
+      detailKhusus = `- Jenis Instrumen: ${jenis}\n- Skala Penilaian: ${skala}`;
+      tugasSpesifik = `Buat **INSTRUMEN & RUBRIK PENILAIAN (${jenis.toUpperCase()})** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) menggunakan **${skala}**:\n1. Identitas Instrumen, Tujuan Penilaian & Petunjuk Penggunaan\n2. Tabel Rubrik Penilaian Detail (Aspek, Indikator Konkret, Deskripsi tiap level pada ${skala}, Bobot Skor)\n3. Tabel Format Lembar Pengamatan / Rekap Nilai Kelas\n4. Pedoman Penskoran & Rumus Konversi Nilai 0–100 + Contoh Kalimat Umpan Balik Konstruktif.`;
+      break;
+    }
+    case "REMEDIAL_PENGAYAAN": {
+      const fokus = o.fokusRemedial || "Lengkap (Remedial + Pengayaan)";
+      const strat = o.strategiRemedial || "Bimbingan Perorangan / Kelompok Kecil";
+      const peng = o.tantanganPengayaan || "Proyek Mini & Soal HOTS";
+      detailKhusus = `- Fokus Program: ${fokus}\n- Strategi Remedial: ${strat}\n- Tantangan Pengayaan: ${peng}`;
+      tugasSpesifik = `Buat **PROGRAM TINDAK LANJUT (${fokus.toUpperCase()})** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) topik "${req.topik}":\n1. Identitas Program, TP & Analisis Kebutuhan Tindak Lanjut\n2. Rencana Program Remedial dengan strategi **${strat}**, identifikasi miskonsepsi & 5 Soal Latihan Remedial Terbimbing + Kunci\n3. Rencana Program Pengayaan berbentuk **${peng}** beserta Lembar Tantangan HOTS & Kriteria Penilaian\n4. Tabel Format Administrasi & Rekap Nilai Sebelum–Sesudah.`;
+      break;
+    }
+    case "DESKRIPSI_RAPOR": {
+      const gaya = o.gayaBahasaRapor || "Formal, Positif & Memotivasi (Standar e-Rapor)";
+      const variasi = o.variasiRapor || "3 Variasi per Kategori";
+      detailKhusus = `- Semester Rapor: ${req.semester}\n- Gaya Bahasa: ${gaya}\n- Jumlah Variasi: ${variasi}`;
+      tugasSpesifik = `Buat **BANK NARASI & DESKRIPSI RAPOR KURIKULUM MERDEKA (${req.jenjang})** untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) ${req.semester} materi "${req.topik}" dengan gaya bahasa **${gaya}**:\n- Buat **${variasi}** untuk tiap kategori: Sangat Baik (90–100), Baik (80–89), Cukup (70–79), dan Perlu Bimbingan (<70).\n- Setiap variasi wajib memuat kompetensi tertinggi yang dikuasai & kompetensi yang perlu pendampingan secara positif.\n- Gunakan placeholder [Nama Siswa] agar siap salin ke e-Rapor.\n- Sajikan rapi dalam tabel Markdown (Kategori Capaian | Variasi | Kalimat Deskripsi Siap Copy e-Rapor) + 3 contoh Catatan Wali Kelas.`;
+      break;
+    }
+    default: {
+      tugasSpesifik = `Buat dokumen perangkat pembelajaran **${req.featureLabel}** Kurikulum Merdeka ${req.jenjang} 2026 yang sangat lengkap, sistematis, dan siap cetak untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) topik "${req.topik}".`;
+    }
+  }
+
+  return `IDENTITAS PERANGKAT:
+- Satuan Pendidikan: ${req.namaSekolah || "Sekolah"}
+- Jenjang Pendidikan: ${isSd ? "Sekolah Dasar (SD/MI)" : "Sekolah Menengah Pertama (SMP/MTs)"} (${jpMinutes} menit/JP)
+- Nama ${peranGuru}: ${req.namaGuru} (NIP: ${req.nipGuru || "-"})
+- Kepala Sekolah: ${req.kepalaSekolah || "-"} (NIP: ${req.nipKepalaSekolah || "-"})
+- Kota & Tahun Ajaran: ${req.kota || "-"}, ${req.tahunAjaran || "2026/2027"}
+- Kelas / Fase: ${req.kelasLabel} / ${req.fase}
+- Mata Pelajaran: ${req.mapel}
+- Topik / Materi Pokok: ${req.topik}
+${detailKhusus}
+${req.catatanKhusus ? `- Catatan Khusus Guru: ${req.catatanKhusus}` : ""}
+
+INSTRUKSI PENYUSUNAN:
+${tugasSpesifik}`;
+}
+
+/* ==========================================================================
+   GEMINI API SSE STREAMING WITH AUTOMATIC MODEL FALLBACK
+   ========================================================================== */
+async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onChunk, signal }) {
+  const endpoint = proxyUrl
+    ? `${proxyUrl}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`;
+
+  const headers = { "Content-Type": "application/json" };
+  if (!proxyUrl && apiKey) {
+    headers["x-goog-api-key"] = apiKey;
+  }
+
+  const body = {
+    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.65 }
+  };
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
+    signal
+  });
+
+  if (!res.ok) {
+    let errMsg = `HTTP ${res.status}`;
+    try {
+      const j = await res.json();
+      errMsg = j?.error?.message || j?.message || errMsg;
+    } catch {
+      const txt = await res.text().catch(() => "");
+      if (txt) errMsg = txt.slice(0, 200);
+    }
+    const err = new Error(errMsg);
+    err.status = res.status;
+    throw err;
+  }
+
+  if (!res.body) {
+    const data = await res.json();
+    const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+    const cleaned = sanitizeMarkdownHtml(txt);
+    if (cleaned && onChunk) onChunk(cleaned);
+    return cleaned;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let accumulated = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) continue;
+      const jsonStr = line.slice(5).trim();
+      if (!jsonStr || jsonStr === "[DONE]") continue;
+      try {
+        const chunk = JSON.parse(jsonStr);
+        const parts = chunk?.candidates?.[0]?.content?.parts || [];
+        let delta = "";
+        for (const p of parts) {
+          if (typeof p.text === "string") delta += p.text;
+        }
+        if (delta) {
+          accumulated += delta;
+          if (onChunk) onChunk(sanitizeMarkdownHtml(accumulated));
+        }
+      } catch {
+        // ignore partial SSE JSON frames
+      }
+    }
+  }
+
+  const finalClean = sanitizeMarkdownHtml(accumulated);
+  if (!finalClean) {
+    throw new Error("Respons AI kosong. Silakan coba lagi.");
+  }
+  return finalClean;
+}
+
+export async function generatePerangkatStream(req, { onChunk, onModelSwitch, signal } = {}) {
+  const cfg = getAiConfig();
+  if (!cfg.configured) {
+    const err = new Error("Kunci API Gemini belum terpasang. Klik tombol 'Pasang Kunci API Gemini' terlebih dahulu.");
+    err.code = "NO_API_KEY";
+    throw err;
+  }
+
+  const prompt = buildPerangkatPrompt(req);
+  let lastError = null;
+
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    const model = GEMINI_MODELS[i];
+    if (onModelSwitch) onModelSwitch(model.label);
+    try {
+      const text = await streamSingleGeminiModel({
+        apiKey: cfg.apiKey,
+        proxyUrl: cfg.proxyUrl,
+        modelId: model.id,
+        prompt,
+        onChunk,
+        signal
+      });
+      return { text, modelLabel: model.label };
+    } catch (err) {
+      if (err.name === "AbortError") throw err;
+      lastError = err;
+      const status = Number(err.status || 0);
+      const msg = String(err.message || "").toLowerCase();
+      // Do not retry on invalid API key (401/403/invalid key)
+      if (status === 401 || status === 403 || msg.includes("api key not valid") || msg.includes("api_key_invalid")) {
+        throw new Error("Kunci API Gemini tidak valid atau belum aktif. Periksa kembali Kunci API Anda di Pengaturan Asisten AI.");
+      }
+      // Retry fallback models on 404/429/500/503/quota/overloaded
+      if (i < GEMINI_MODELS.length - 1) continue;
+    }
+  }
+
+  const msg = String(lastError?.message || "Gagal menghubungi layanan Gemini AI.");
+  if (Number(lastError?.status) === 429 || /quota|rate limit|resource_exhausted/i.test(msg)) {
+    throw new Error("Kuota API Gemini sedang padat/tercapai. Tunggu beberapa menit atau gunakan Kunci API Google AI Studio lainnya.");
+  }
+  throw new Error(msg);
+}

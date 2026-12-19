@@ -5,5 +5,7 @@
 // "Pengaturan Koneksi Supabase" di halaman masuk tanpa mengedit kode.
 window.DSAKU_CONFIG = {
   SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_ANON_KEY: "",
+  GEMINI_API_KEY: "",
+  AI_PROXY_URL: ""
 };
