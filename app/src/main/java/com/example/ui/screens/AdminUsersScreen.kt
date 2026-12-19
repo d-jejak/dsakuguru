@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -28,18 +34,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,12 +78,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.security.SecureRandom
 import com.example.ai.AiQuotaStatus
 import com.example.ai.DailyAiQuotaPolicy
 import com.example.model.AccountStatus
@@ -550,6 +565,9 @@ fun AdminUsersScreen(
         )
     }
 
+    // One-time temporary password display state (in-memory only, never stored in plaintext)
+    var resetSuccessPreview by remember { mutableStateOf<Pair<UserAccount, String>?>(null) }
+
     // Per-User Reset Password / Restore Dialog
     resetTargetUser?.let { target ->
         AdminResetUserDialog(
@@ -558,7 +576,18 @@ fun AdminUsersScreen(
             onConfirm = { newPassword, restoreApproved ->
                 resetTargetUser = null
                 onResetUserAccount(target.id, newPassword, restoreApproved)
+                if (!newPassword.isNullOrBlank()) {
+                    resetSuccessPreview = target to newPassword
+                }
             }
+        )
+    }
+
+    resetSuccessPreview?.let { (target, tempPassword) ->
+        AdminTempPasswordResultDialog(
+            user = target,
+            tempPassword = tempPassword,
+            onDismiss = { resetSuccessPreview = null }
         )
     }
 
@@ -852,6 +881,22 @@ private fun AdminUserManageDialog(
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = VioletPrimary
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Sandi: Terenkripsi satu arah (gunakan Reset Sandi untuk bantuan login)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (!isSelf) {
@@ -1170,6 +1215,15 @@ private fun AdminTeacherCustomQuotaDialog(
     )
 }
 
+private fun generateSecureTempPassword(): String {
+    val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    val rng = SecureRandom()
+    val code = buildString {
+        repeat(6) { append(alphabet[rng.nextInt(alphabet.length)]) }
+    }
+    return "DSK-$code"
+}
+
 @Composable
 private fun AdminResetUserDialog(
     user: UserAccount,
@@ -1177,6 +1231,7 @@ private fun AdminResetUserDialog(
     onConfirm: (newPassword: String?, restoreApproved: Boolean) -> Unit
 ) {
     var newPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(true) }
     var restoreApproved by remember { mutableStateOf(user.status != AccountStatus.APPROVED) }
     var localError by remember { mutableStateOf<String?>(null) }
 
@@ -1187,22 +1242,46 @@ private fun AdminResetUserDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Atur ulang kata sandi sementara untuk ${user.email} dan/atau aktifkan kembali status akun.",
+                    text = "Demi keamanan privasi, sandi lama guru terenkripsi satu arah dan tidak dapat dilihat. Buat sandi sementara baru untuk ${user.email} lalu kirim ke guru.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = newPassword,
                     onValueChange = { newPassword = it; localError = null },
-                    label = { Text("Kata Sandi Baru (min. 6 karakter, opsional)") },
+                    label = { Text("Sandi Sementara Baru (min. 6 karakter)") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showPassword) "Sembunyikan sandi" else "Lihat sandi"
+                            )
+                        }
+                    },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("admin_reset_password_input")
                 )
+                OutlinedButton(
+                    onClick = {
+                        newPassword = generateSecureTempPassword()
+                        showPassword = true
+                        localError = null
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_generate_temp_pw_button")
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Buat Sandi Sementara Otomatis")
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -1246,6 +1325,112 @@ private fun AdminResetUserDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Batal")
+            }
+        }
+    )
+}
+
+@Composable
+private fun AdminTempPasswordResultDialog(
+    user: UserAccount,
+    tempPassword: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val shareMessage = remember(user, tempPassword) {
+        buildString {
+            appendLine("Halo Bapak/Ibu ${user.fullName},")
+            appendLine("Kata sandi akun D'SAKU GURU Anda telah direset oleh Admin Sekolah.")
+            appendLine()
+            appendLine("Email: ${user.email}")
+            appendLine("Sandi Sementara: $tempPassword")
+            appendLine()
+            append("Silakan masuk lalu segera ganti kata sandi Anda di menu Profil & Pengaturan.")
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = StatusSuccessFg) },
+        title = { Text("Sandi Sementara Tersimpan", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Sandi ini hanya ditampilkan sekali di layar ini (tersimpan terenkripsi di server). Segera salin atau bagikan ke guru:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = user.fullName,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "Email: ${user.email}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Sandi Sementara: $tempPassword",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = VioletPrimary
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Info Login D'SAKU GURU", shareMessage))
+                        Toast.makeText(context, "Info login sementara disalin!", Toast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_copy_temp_pw_button")
+                ) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Salin Info Login")
+                }
+                Button(
+                    onClick = {
+                        val waIntent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://api.whatsapp.com/send?text=${Uri.encode(shareMessage)}")
+                        )
+                        runCatching { context.startActivity(waIntent) }
+                            .onFailure {
+                                val fallback = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareMessage)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(fallback, "Kirim Info Login")) }
+                            }
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccessFg, contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("admin_share_temp_pw_wa_button")
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Kirim via WhatsApp")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Selesai")
             }
         }
     )

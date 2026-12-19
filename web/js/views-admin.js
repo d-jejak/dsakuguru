@@ -1,6 +1,17 @@
-import { esc, formatShortDate, openModal, showToast } from "./helpers.js";
+import { copyText, esc, formatShortDate, openModal, showToast } from "./helpers.js";
 import { generateUuid, hashPassword } from "./crypto.js";
 import { sb } from "./supabase.js";
+
+function generateTempPasswordWeb() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let code = "";
+  for (let i = 0; i < bytes.length; i++) {
+    code += chars[bytes[i] % chars.length];
+  }
+  return `DSK-${code}`;
+}
 
 /* ==========================================================================
    ADMIN: KELOLA AKUN, KUOTA AI & LOG AKTIVITAS GURU (1:1 Android Admin)
@@ -61,7 +72,10 @@ export function renderAdminUsersView(state) {
                 return `
                   <tr>
                     <td><strong>${esc(u.full_name)}</strong><div class="muted">${esc(u.school_name || "-")} • ${esc(u.jenjang_code || "SD")}</div></td>
-                    <td>${esc(u.email)}</td>
+                    <td>
+                      <div>${esc(u.email)}</div>
+                      <div class="muted" style="font-size:11px;">🔒 Sandi terenkripsi (PBKDF2)</div>
+                    </td>
                     <td><span class="pill pill-primary">${esc(u.role_code)}</span></td>
                     <td><span class="pill ${badge}">${esc(u.status_code)}</span></td>
                     <td>
@@ -159,19 +173,38 @@ export function bindAdminUsersEvents(state, actions) {
       openModal({
         title: `Reset Sandi: ${target.full_name}`,
         bodyHtml: `
-          <form id="reset-pw-form">
-            <div class="field">
-              <label>Kata Sandi Baru (minimal 6 karakter)</label>
-              <input class="input" type="password" name="new_pw" minlength="6" required />
+          <form id="reset-pw-form" class="stack" style="gap:10px;">
+            <div class="card-soft" style="font-size:12.5px;line-height:1.5;">
+              🔒 <strong>Keamanan Privasi:</strong> Kata sandi lama guru tersimpan dalam bentuk <em>hash</em> satu arah sehingga tidak dapat dilihat siapa pun. Buat sandi sementara baru di bawah lalu bagikan ke guru.
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Kata Sandi Sementara Baru (min. 6 karakter)</label>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <div class="pw-wrap" style="flex:1;">
+                  <input class="input" type="text" name="new_pw" id="admin-reset-pw-input" minlength="6" required placeholder="Ketik atau klik Buat Otomatis" />
+                  <button type="button" class="pw-toggle-btn" id="admin-toggle-reset-pw" aria-label="Lihat/Sembunyikan Sandi">👁</button>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="admin-gen-temp-pw">🎲 Buat Otomatis</button>
+              </div>
             </div>
           </form>
         `,
-        footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="reset-pw-form" class="btn btn-primary">Simpan Sandi Baru</button>`,
+        footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="reset-pw-form" class="btn btn-primary">💾 Simpan Sandi Baru</button>`,
         onMount: ({ close }) => {
+          const inp = document.getElementById("admin-reset-pw-input");
           document.getElementById("m-cancel")?.addEventListener("click", close);
+          document.getElementById("admin-toggle-reset-pw")?.addEventListener("click", () => {
+            if (!inp) return;
+            inp.type = inp.type === "password" ? "text" : "password";
+          });
+          document.getElementById("admin-gen-temp-pw")?.addEventListener("click", () => {
+            if (!inp) return;
+            inp.type = "text";
+            inp.value = generateTempPasswordWeb();
+          });
           document.getElementById("reset-pw-form")?.addEventListener("submit", async (e) => {
             e.preventDefault();
-            const pw = String(new FormData(e.target).get("new_pw") || "");
+            const pw = String(new FormData(e.target).get("new_pw") || "").trim();
             if (pw.length < 6) {
               showToast("Kata sandi minimal 6 karakter.", "error");
               return;
@@ -179,9 +212,44 @@ export function bindAdminUsersEvents(state, actions) {
             try {
               const hashed = await hashPassword(pw);
               await sb.patchEq("dsaku_users", "id", target.id, { password_hash: hashed });
-              showToast(`Kata sandi ${target.full_name} berhasil direset.`, "success");
-              close();
               await actions.refreshAll();
+              const shareText = [
+                `Halo Bapak/Ibu ${target.full_name},`,
+                `Kata sandi akun D'SAKU GURU Anda telah direset oleh Admin Sekolah.`,
+                ``,
+                `Email: ${target.email}`,
+                `Sandi Sementara: ${pw}`,
+                ``,
+                `Silakan masuk lalu segera ganti kata sandi Anda di menu Profil & Pengaturan.`
+              ].join("\n");
+              openModal({
+                title: "✅ Sandi Sementara Berhasil Disimpan",
+                bodyHtml: `
+                  <div class="stack" style="gap:10px;">
+                    <div class="muted">Sandi ini hanya ditampilkan <strong>sekali</strong> di layar ini dan tersimpan terenkripsi di server. Segera salin atau kirim ke guru:</div>
+                    <div class="card-soft stack" style="gap:6px;">
+                      <div><span class="muted">Nama:</span> <strong>${esc(target.full_name)}</strong></div>
+                      <div><span class="muted">Email:</span> <strong>${esc(target.email)}</strong></div>
+                      <div><span class="muted">Sandi Sementara:</span> <strong style="font-size:16px;letter-spacing:0.6px;color:var(--primary);">${esc(pw)}</strong></div>
+                    </div>
+                  </div>
+                `,
+                footerHtml: `
+                  <button type="button" class="btn btn-outline" id="res-copy-btn">📋 Salin Info Login</button>
+                  <button type="button" class="btn btn-success" id="res-wa-btn">💬 Kirim via WhatsApp</button>
+                  <button type="button" class="btn btn-primary" id="res-done-btn">Selesai</button>
+                `,
+                onMount: ({ close: closeResult }) => {
+                  document.getElementById("res-copy-btn")?.addEventListener("click", async () => {
+                    await copyText(shareText);
+                    showToast("Info login sementara disalin ke clipboard!", "success");
+                  });
+                  document.getElementById("res-wa-btn")?.addEventListener("click", () => {
+                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, "_blank", "noopener");
+                  });
+                  document.getElementById("res-done-btn")?.addEventListener("click", closeResult);
+                }
+              });
             } catch (err) {
               showToast(err.message, "error");
             }
