@@ -1,80 +1,153 @@
 import {
   DAYS_MAP,
+  KKTP_LEVELS,
+  addStudentNote,
   buildDailyAttendanceWaText,
   buildRaporNarrative,
+  buildRecapAttendanceWaText,
   copyText,
+  currentMonthPrefix,
+  deleteStudentNote,
   downloadCsv,
   downloadWordDoc,
   esc,
   formatDateId,
   formatShortDate,
+  getGreetingId,
+  getIndonesianNationalHolidaysSeed,
+  getInitials,
+  getLocalProfileExtras,
   getSavedWaGroupLinks,
+  getSchoolHolidays,
+  getStudentNotes,
   normalizePhoneId,
   normalizeWaGroupLink,
   openModal,
+  saveSchoolHolidays,
   saveWaGroupLink,
-  showToast
+  showToast,
+  todayIso
 } from "./helpers.js";
 import { generateUuid } from "./crypto.js";
 import { sb } from "./supabase.js";
 
-export function renderDashboardView(state, actions) {
+/* ==========================================================================
+   1. BERANDA — Plush Violet Profile Hero + 6 Colorful Menu Kinerja Guru
+   ========================================================================== */
+export function renderDashboardView(state) {
   const u = state.user;
+  const extras = getLocalProfileExtras(u.id);
   const todayDow = new Date().getDay(); // 1..6 (0=Sun)
   const todaySchedules = state.schedules
     .filter((s) => Number(s.day_order) === todayDow)
     .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
   const todayAtt = state.attendance.filter((a) => a.date_iso === state.attendanceDate);
   const hadirToday = todayAtt.filter((a) => a.status_code === "HADIR").length;
+  const totalAssessments = state.formativeAssessments.length + state.summativeAssessments.length;
 
   return `
     <div class="stack">
       <div class="hero-card">
-        <div class="row-between">
-          <div>
-            <span class="pill" style="background:rgba(255,255,255,0.2);color:#fff;">
-              ${esc(u.role_code === "ADMIN" ? "Admin Sekolah" : "Guru")} • ${esc(u.jenjang_code || "SD")}
-            </span>
-            <h2 style="margin:10px 0 2px;font-size:24px;font-weight:900;">Selamat datang, ${esc(u.full_name)}</h2>
-            <p>${esc(u.school_name || "Sekolah Anda")} • Data tersinkron real-time dengan HP Android melalui Supabase</p>
+        <div class="row-between" style="position:relative;z-index:1;">
+          <div style="display:flex;align-items:center;gap:16px;min-width:0;">
+            <div class="hero-avatar-box">${esc(getInitials(u.full_name))}</div>
+            <div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
+                  ${esc(u.role_code === "ADMIN" ? "🛡 Admin Sekolah" : "👩‍🏫 Guru")} • ${esc(u.jenjang_code || "SD")}
+                </span>
+                <span class="pill" style="background:rgba(245,183,39,0.28);color:#FFF5CC;">
+                  TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
+                </span>
+              </div>
+              <h2 style="margin:8px 0 2px;font-size:23px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name)}</h2>
+              <p>${esc(u.school_name || "Sekolah Anda")} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Sinkron langsung dengan Android</p>
+            </div>
           </div>
           <div class="toolbar-group no-print">
-            <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-action="sync">↻ Sinkron Sekarang</button>
-            <button class="btn" style="background:#fff;color:#4c3fd1;" data-nav="presensi">✓ Presensi Hari Ini</button>
+            <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-action="sync">↻ Sinkron Cloud</button>
+            <button class="btn btn-gold" data-nav="profil">⚙ Profil & Pengaturan</button>
           </div>
         </div>
       </div>
 
-      <div class="grid-4">
-        <div class="card stat-card" data-nav="kelas">
-          <div class="stat-icon" style="background:var(--primary-soft);color:var(--primary);">🏫</div>
-          <div><div class="stat-value">${state.classrooms.length}</div><div class="stat-label">Kelas Diampu</div></div>
+      <div>
+        <div class="row-between" style="margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0;font-size:17px;font-weight:900;">Menu Kinerja Guru</h3>
+            <div class="muted">Seluruh fitur utama D'SAKU GURU Android — siap kelola dari layar laptop</div>
+          </div>
+          <button class="btn btn-outline btn-sm no-print" data-nav="panduan">📖 Panduan Aplikasi</button>
         </div>
-        <div class="card stat-card" data-nav="siswa">
-          <div class="stat-icon" style="background:var(--blue-soft);color:var(--blue);">👥</div>
-          <div><div class="stat-value">${state.students.length}</div><div class="stat-label">Total Siswa</div></div>
-        </div>
-        <div class="card stat-card" data-nav="presensi">
-          <div class="stat-icon" style="background:var(--teal-soft);color:var(--teal);">✓</div>
-          <div><div class="stat-value">${hadirToday}/${todayAtt.length || state.students.length}</div><div class="stat-label">Hadir (${esc(state.attendanceDate)})</div></div>
-        </div>
-        <div class="card stat-card" data-nav="arsip">
-          <div class="stat-icon" style="background:var(--amber-soft);color:var(--amber);">📄</div>
-          <div><div class="stat-value">${state.documents.length}</div><div class="stat-label">Arsip Perangkat Ajar</div></div>
+
+        <div class="bento-menu-grid">
+          <button class="bento-tile tile-kelas" data-nav="kelas">
+            <div class="bento-icon">🏫</div>
+            <div>
+              <div class="bento-title">Kelola Kelas</div>
+              <div class="bento-sub">Kelas & Link Grup WA</div>
+            </div>
+            <div class="bento-count">${state.classrooms.length}</div>
+          </button>
+
+          <button class="bento-tile tile-siswa" data-nav="siswa">
+            <div class="bento-icon">👥</div>
+            <div>
+              <div class="bento-title">Data Siswa</div>
+              <div class="bento-sub">Import CSV, WA & Catatan</div>
+            </div>
+            <div class="bento-count">${state.students.length}</div>
+          </button>
+
+          <button class="bento-tile tile-jadwal" data-nav="jadwal">
+            <div class="bento-icon">📅</div>
+            <div>
+              <div class="bento-title">Jadwal & Kalender</div>
+              <div class="bento-sub">Cetak A4 & Hari Libur</div>
+            </div>
+            <div class="bento-count">${state.schedules.length}</div>
+          </button>
+
+          <button class="bento-tile tile-presensi" data-nav="presensi">
+            <div class="bento-icon">✓</div>
+            <div>
+              <div class="bento-title">Presensi Harian</div>
+              <div class="bento-sub">Rekap & Kirim Grup WA</div>
+            </div>
+            <div class="bento-count">${hadirToday}/${todayAtt.length || state.students.length}</div>
+          </button>
+
+          <button class="bento-tile tile-jurnal" data-nav="jurnal">
+            <div class="bento-icon">📘</div>
+            <div>
+              <div class="bento-title">Jurnal Mengajar</div>
+              <div class="bento-sub">Refleksi & Cetak A4</div>
+            </div>
+            <div class="bento-count">${state.journals.length}</div>
+          </button>
+
+          <button class="bento-tile tile-nilai" data-nav="penilaian">
+            <div class="bento-icon">📊</div>
+            <div>
+              <div class="bento-title">Penilaian & Rapor</div>
+              <div class="bento-sub">Formatif KKTP & Sumatif</div>
+            </div>
+            <div class="bento-count">${totalAssessments}</div>
+          </button>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="card">
           <div class="row-between" style="margin-bottom:12px;">
-            <h3 style="margin:0;font-size:16px;">📅 Jadwal Mengajar Hari Ini</h3>
+            <h3 style="margin:0;font-size:16px;font-weight:900;">📅 Jadwal Mengajar Hari Ini</h3>
             <button class="btn btn-outline btn-sm" data-nav="jadwal">Lihat Semua</button>
           </div>
           ${todaySchedules.length === 0
             ? `<div class="muted">Tidak ada jadwal tercatat untuk hari ini.</div>`
             : `<div class="stack" style="gap:8px;">
                 ${todaySchedules.map((s) => `
-                  <div style="padding:10px 12px;border-radius:12px;background:var(--surface-alt);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div class="card-soft row-between">
                     <div>
                       <div style="font-weight:800;">${esc(s.subject)} • Kelas ${esc(s.classroom_name)}</div>
                       <div class="muted">${esc(s.room || "Ruang Kelas")} ${s.notes ? "• " + esc(s.notes) : ""}</div>
@@ -88,14 +161,14 @@ export function renderDashboardView(state, actions) {
 
         <div class="card">
           <div class="row-between" style="margin-bottom:12px;">
-            <h3 style="margin:0;font-size:16px;">📢 Pesan & Pengumuman Sekolah</h3>
+            <h3 style="margin:0;font-size:16px;font-weight:900;">📢 Pesan & Pengumuman Sekolah</h3>
             ${u.role_code === "ADMIN" ? `<button class="btn btn-outline btn-sm" data-nav="admin_messages">Kirim Pesan</button>` : ""}
           </div>
           ${state.announcements.length === 0
-            ? `<div class="muted">Belum ada pengumuman sekolah.</div>`
+            ? `<div class="muted">Belum ada pengumuman atau pesan untuk Anda.</div>`
             : `<div class="stack" style="gap:8px;">
                 ${state.announcements.slice(0, 4).map((a) => `
-                  <div style="padding:10px 12px;border-radius:12px;background:var(--surface-alt);">
+                  <div class="card-soft">
                     <div class="row-between">
                       <strong style="font-size:13.5px;">${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
                       <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
@@ -107,18 +180,29 @@ export function renderDashboardView(state, actions) {
           }
         </div>
       </div>
+
+      <div class="card row-between">
+        <div>
+          <strong>📁 Arsip Perangkat Ajar AI (${state.documents.length} dokumen)</strong>
+          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD, dan Soal yang Anda buat di HP Android siap dibaca, diunduh Word (.doc), atau dicetak A4 di laptop.</div>
+        </div>
+        <button class="btn btn-primary" data-nav="arsip">Buka Arsip Perangkat</button>
+      </div>
     </div>
   `;
 }
 
+/* ==========================================================================
+   2. KELOLA KELAS
+   ========================================================================== */
 export function renderKelasView(state) {
   const waLinks = getSavedWaGroupLinks();
   return `
     <div class="stack">
       <div class="toolbar">
         <div>
-          <h3 style="margin:0;">Daftar Kelas (${state.classrooms.length})</h3>
-          <div class="muted">Tambahkan kelas & simpan Link Grup WA Orang Tua agar rekap kehadiran mudah dibagikan.</div>
+          <h3 style="margin:0;">Daftar Kelas Diampu (${state.classrooms.length})</h3>
+          <div class="muted">Tambahkan kelas & simpan Link Grup WA Orang Tua agar info kehadiran harian langsung siap dikirim.</div>
         </div>
         <button class="btn btn-primary" id="btn-add-kelas">+ Tambah Kelas</button>
       </div>
@@ -133,10 +217,10 @@ export function renderKelasView(state) {
                 <div class="card stack" style="gap:10px;">
                   <div class="row-between">
                     <div>
-                      <strong style="font-size:17px;">Kelas ${esc(c.name)}</strong>
-                      <div style="margin-top:4px;">
+                      <strong style="font-size:18px;">Kelas ${esc(c.name)}</strong>
+                      <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:5px;">
                         <span class="pill pill-primary">${esc(c.jenjang_code)} • ${esc(c.grade_level)}</span>
-                        ${waLink ? `<span class="pill pill-green">Grup WA Terhubung</span>` : ""}
+                        ${waLink ? `<span class="pill pill-green">💬 Grup WA Terhubung</span>` : ""}
                       </div>
                     </div>
                   </div>
@@ -145,9 +229,9 @@ export function renderKelasView(state) {
                     Wali/Guru: <strong>${esc(c.homeroom_teacher)}</strong> • <strong>${stuCount} siswa</strong>
                   </div>
                   <div class="toolbar-group">
-                    <button class="btn btn-outline btn-sm" data-open-class-siswa="${esc(c.id)}">Siswa</button>
-                    <button class="btn btn-outline btn-sm" data-open-class-presensi="${esc(c.id)}">Presensi</button>
-                    ${waLink ? `<a class="btn btn-success btn-sm" href="${esc(waLink)}" target="_blank" rel="noopener">Grup WA</a>` : ""}
+                    <button class="btn btn-outline btn-sm" data-open-class-siswa="${esc(c.id)}">👥 Siswa</button>
+                    <button class="btn btn-outline btn-sm" data-open-class-presensi="${esc(c.id)}">✓ Presensi</button>
+                    ${waLink ? `<a class="btn btn-success btn-sm" href="${esc(waLink)}" target="_blank" rel="noopener">💬 Grup WA</a>` : ""}
                     <button class="btn btn-outline btn-sm" data-edit-kelas="${esc(c.id)}">Edit</button>
                     <button class="btn btn-danger btn-sm" data-del-kelas="${esc(c.id)}">Hapus</button>
                   </div>
@@ -164,6 +248,7 @@ export function bindKelasEvents(state, actions) {
   const openKelasForm = (existing = null) => {
     const waLinks = getSavedWaGroupLinks();
     const existingWa = existing ? (waLinks[existing.id] || "") : "";
+    const extras = getLocalProfileExtras(state.user.id);
     openModal({
       title: existing ? `Edit Kelas ${existing.name}` : "Tambah Kelas Baru",
       bodyHtml: `
@@ -179,14 +264,14 @@ export function bindKelasEvents(state, actions) {
           </div>
           <div class="grid-2">
             <div class="field"><label>Tingkat</label><input class="input" name="grade_level" value="${esc(existing?.grade_level || "Kelas 4")}" /></div>
-            <div class="field"><label>Tahun Ajaran</label><input class="input" name="academic_year" value="${esc(existing?.academic_year || "2026/2027")}" /></div>
+            <div class="field"><label>Tahun Ajaran</label><input class="input" name="academic_year" value="${esc(existing?.academic_year || extras.academicYear)}" /></div>
           </div>
           <div class="grid-2">
             <div class="field"><label>Mapel / Fokus Ampu</label><input class="input" name="subject_focus" value="${esc(existing?.subject_focus || "Guru Kelas")}" /></div>
             <div class="field"><label>Wali / Pengampu</label><input class="input" name="homeroom_teacher" value="${esc(existing?.homeroom_teacher || state.user.full_name)}" /></div>
           </div>
           <div class="field">
-            <label>Link Grup WA Orang Tua (Opsional)</label>
+            <label>Link Undangan Grup WA Orang Tua (Opsional)</label>
             <input class="input" name="wa_link" placeholder="https://chat.whatsapp.com/..." value="${esc(existingWa)}" />
           </div>
         </form>
@@ -205,7 +290,7 @@ export function bindKelasEvents(state, actions) {
             jenjang_code: String(fd.get("jenjang_code") || "SD"),
             grade_level: String(fd.get("grade_level") || "Kelas 4").trim(),
             subject_focus: String(fd.get("subject_focus") || "Guru Kelas").trim(),
-            academic_year: String(fd.get("academic_year") || "2026/2027").trim(),
+            academic_year: String(fd.get("academic_year") || extras.academicYear).trim(),
             homeroom_teacher: String(fd.get("homeroom_teacher") || state.user.full_name).trim(),
             created_at_ms: existing?.created_at_ms || Date.now()
           };
@@ -263,6 +348,9 @@ export function bindKelasEvents(state, actions) {
   });
 }
 
+/* ==========================================================================
+   3. DATA SISWA — Import CSV/Excel Massal + Catatan Perkembangan + WA Ortu
+   ========================================================================== */
 export function renderSiswaView(state) {
   const activeClassId = state.selectedClassId || state.classrooms[0]?.id || "";
   const q = (state.studentSearch || "").toLowerCase();
@@ -281,8 +369,9 @@ export function renderSiswaView(state) {
           `).join("")}
         </div>
         <div class="toolbar-group">
-          <input class="input" style="width:220px;" id="siswa-search" placeholder="Cari nama / NISN..." value="${esc(state.studentSearch || "")}" />
-          <button class="btn btn-outline" id="btn-export-siswa">⬇ Ekspor CSV</button>
+          <input class="input" style="width:210px;" id="siswa-search" placeholder="Cari nama / NISN..." value="${esc(state.studentSearch || "")}" />
+          <button class="btn btn-outline" id="btn-import-siswa" ${!activeClassId ? "disabled" : ""}>⬆ Import CSV/Excel</button>
+          <button class="btn btn-outline" id="btn-export-siswa" ${!filtered.length ? "disabled" : ""}>⬇ Ekspor CSV</button>
           <button class="btn btn-primary" id="btn-add-siswa" ${!activeClassId ? "disabled" : ""}>+ Tambah Siswa</button>
         </div>
       </div>
@@ -290,7 +379,7 @@ export function renderSiswaView(state) {
       ${!activeClassId
         ? `<div class="card empty-box">Tambahkan kelas terlebih dahulu di menu <strong>Kelola Kelas</strong>.</div>`
         : filtered.length === 0
-          ? `<div class="card empty-box">Belum ada siswa di kelas ini.</div>`
+          ? `<div class="card empty-box">Belum ada siswa di kelas ini. Klik <strong>+ Tambah Siswa</strong> atau <strong>Import CSV/Excel</strong>.</div>`
           : `<div class="table-wrap">
               <table>
                 <thead>
@@ -302,6 +391,7 @@ export function renderSiswaView(state) {
                     const waUrl = phone
                       ? `https://wa.me/${phone}?text=${encodeURIComponent(`Assalamu'alaikum Bapak/Ibu orang tua dari ${s.full_name}, saya ${state.user.full_name} dari ${state.user.school_name || "sekolah"}.`)}`
                       : null;
+                    const noteCount = getStudentNotes(state.user.id, s.id).length;
                     return `
                       <tr>
                         <td>${idx + 1}</td>
@@ -312,7 +402,8 @@ export function renderSiswaView(state) {
                         <td class="muted">${esc(s.notes || "-")}</td>
                         <td class="no-print">
                           <div class="toolbar-group">
-                            ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">WA Ortu</a>` : ""}
+                            <button class="btn btn-outline btn-sm" data-notes-siswa="${esc(s.id)}">📝 Catatan${noteCount ? ` (${noteCount})` : ""}</button>
+                            ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 WA Ortu</a>` : ""}
                             <button class="btn btn-outline btn-sm" data-edit-siswa="${esc(s.id)}">Edit</button>
                             <button class="btn btn-danger btn-sm" data-del-siswa="${esc(s.id)}">Hapus</button>
                           </div>
@@ -348,6 +439,180 @@ export function bindSiswaEvents(state, actions) {
       ["No", "Nama Lengkap", "NISN", "L/P", "WA Orang Tua", "Catatan"],
       list.map((s, i) => [i + 1, s.full_name, s.nisn, s.gender, s.parent_phone, s.notes])
     );
+  });
+
+  // Import CSV / Paste Excel Massal
+  document.getElementById("btn-import-siswa")?.addEventListener("click", () => {
+    const room = state.classrooms.find((c) => c.id === activeClassId);
+    openModal({
+      title: `Import Massal Siswa — Kelas ${room?.name || ""}`,
+      bodyHtml: `
+        <div class="stack">
+          <p class="muted" style="margin:0;">
+            Unggah file <strong>.csv</strong> atau tempel daftar dari Excel (1 baris per siswa). Format kolom: <code>Nama Lengkap, NISN, L/P, No WA Ortu</code> (dipisah koma, titik koma, atau tab).
+          </p>
+          <div class="field">
+            <label>Pilih File CSV (Opsional)</label>
+            <input type="file" accept=".csv,.txt" class="input" id="csv-file-input" />
+          </div>
+          <div class="field">
+            <label>Atau Tempel Langsung Daftar Siswa</label>
+            <textarea class="textarea" id="csv-paste-area" style="min-height:150px;" placeholder="Ahmad Fauzi, 0123456789, L, 081234567890&#10;Siti Aisyah, 0123456790, P, 081298765432"></textarea>
+          </div>
+        </div>
+      `,
+      footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="button" class="btn btn-primary" id="btn-run-import">Import Sekarang</button>`,
+      onMount: ({ close }) => {
+        const area = document.getElementById("csv-paste-area");
+        document.getElementById("m-cancel")?.addEventListener("click", close);
+        document.getElementById("csv-file-input")?.addEventListener("change", (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => { area.value = String(reader.result || ""); };
+          reader.readAsText(file, "utf-8");
+        });
+        document.getElementById("btn-run-import")?.addEventListener("click", async () => {
+          const raw = String(area.value || "").trim();
+          if (!raw) {
+            showToast("Masukkan minimal 1 baris data siswa.", "error");
+            return;
+          }
+          const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const rows = [];
+          const now = Date.now();
+          lines.forEach((line, idx) => {
+            const cols = line.split(/[,\t;]/).map((c) => c.replace(/^"|"$/g, "").trim());
+            const first = (cols[0] || "").toLowerCase();
+            if (idx === 0 && (first.includes("nama") || first === "no")) return; // skip header
+            const isNumbered = /^\d+$/.test(cols[0]) && cols.length >= 2;
+            const name = isNumbered ? cols[1] : cols[0];
+            if (!name) return;
+            const nisn = (isNumbered ? cols[2] : cols[1]) || "-";
+            const gRaw = ((isNumbered ? cols[3] : cols[2]) || "L").toUpperCase();
+            const gender = gRaw.startsWith("P") || gRaw.startsWith("W") ? "P" : "L";
+            const phone = (isNumbered ? cols[4] : cols[3]) || "";
+            rows.push({
+              id: generateUuid(),
+              classroom_id: activeClassId,
+              nisn,
+              full_name: name,
+              gender,
+              parent_phone: phone,
+              notes: "",
+              created_at_ms: now + idx
+            });
+          });
+          if (!rows.length) {
+            showToast("Tidak ada baris siswa valid yang terdeteksi.", "error");
+            return;
+          }
+          try {
+            await sb.upsert("dsaku_students", rows);
+            showToast(`Berhasil mengimpor ${rows.length} siswa ke Kelas ${room?.name || ""}!`, "success");
+            close();
+            await actions.refreshAll();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+      }
+    });
+  });
+
+  // Catatan Perkembangan Siswa (Prestasi / Sikap / Akademik / Konseling + WA Ortu)
+  const openStudentNotesModal = (student) => {
+    const notes = getStudentNotes(state.user.id, student.id);
+    const phone = normalizePhoneId(student.parent_phone);
+    openModal({
+      title: `Catatan Perkembangan: ${student.full_name}`,
+      bodyHtml: `
+        <div class="stack">
+          <form id="student-note-form" class="card-soft">
+            <div class="grid-2">
+              <div class="field" style="margin-bottom:8px;">
+                <label>Kategori</label>
+                <select class="select" name="category">
+                  <option value="PRESTASI">🏆 Prestasi</option>
+                  <option value="SIKAP">💚 Sikap / Karakter</option>
+                  <option value="AKADEMIK">📘 Akademik</option>
+                  <option value="KONSELING">🤝 Konseling / Perhatian</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label>Tanggal</label>
+                <input class="input" type="date" name="dateIso" value="${esc(todayIso())}" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label>Judul Singkat</label>
+              <input class="input" name="title" required placeholder="cth: Juara 1 Lomba Membaca / Aktif berdiskusi" />
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label>Keterangan Perkembangan</label>
+              <textarea class="textarea" name="content" required style="min-height:70px;" placeholder="Tuliskan catatan perkembangan siswa..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">+ Simpan Catatan</button>
+          </form>
+
+          <div>
+            <strong style="font-size:13.5px;">Riwayat Catatan (${notes.length})</strong>
+            ${notes.length === 0
+              ? `<div class="muted" style="margin-top:6px;">Belum ada catatan perkembangan untuk siswa ini.</div>`
+              : `<div class="stack" style="gap:8px;margin-top:8px;">
+                  ${notes.map((n) => {
+                    const waText = `Assalamu'alaikum Bapak/Ibu orang tua dari *${student.full_name}*.\n\n*Catatan Perkembangan (${n.category}) — ${n.dateIso}:*\n*${n.title}*\n${n.content}\n\nHormat kami, ${state.user.full_name} (${state.user.school_name || "Sekolah"}).`;
+                    const waHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waText)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`;
+                    return `
+                      <div class="card-soft">
+                        <div class="row-between">
+                          <span class="pill pill-primary">${esc(n.category)}</span>
+                          <span class="muted" style="font-size:11px;">${esc(n.dateIso)}</span>
+                        </div>
+                        <div style="font-weight:800;margin-top:5px;">${esc(n.title)}</div>
+                        <div class="muted" style="margin-top:3px;white-space:pre-line;">${esc(n.content)}</div>
+                        <div class="toolbar-group" style="margin-top:8px;">
+                          <a class="btn btn-success btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">💬 Kabari WA Ortu</a>
+                          <button type="button" class="btn btn-danger btn-sm" data-del-stu-note="${esc(n.id)}">Hapus</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>`
+            }
+          </div>
+        </div>
+      `,
+      onMount: () => {
+        document.getElementById("student-note-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          addStudentNote(state.user.id, student.id, {
+            category: fd.get("category"),
+            title: fd.get("title"),
+            content: fd.get("content"),
+            dateIso: fd.get("dateIso")
+          });
+          showToast("Catatan perkembangan tersimpan.", "success");
+          actions.render();
+          openStudentNotesModal(student);
+        });
+        document.querySelectorAll("[data-del-stu-note]").forEach((b) => {
+          b.addEventListener("click", () => {
+            deleteStudentNote(state.user.id, student.id, b.dataset.delStuNote);
+            actions.render();
+            openStudentNotesModal(student);
+          });
+        });
+      }
+    });
+  };
+
+  document.querySelectorAll("[data-notes-siswa]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const s = state.students.find((x) => x.id === btn.dataset.notesSiswa);
+      if (s) openStudentNotesModal(s);
+    });
   });
 
   const openSiswaForm = (existing = null) => {
@@ -419,10 +684,36 @@ export function bindSiswaEvents(state, actions) {
   });
 }
 
+/* ==========================================================================
+   4. PRESENSI — 2 Sub-Tab Android: Input Harian + Rekap Presensi + Grup WA
+   ========================================================================== */
+function computeAttendanceRecap(state, classId, period) {
+  const students = state.students.filter((s) => s.classroom_id === classId);
+  const monthPrefix = currentMonthPrefix();
+  const records = state.attendance.filter((a) => {
+    if (a.classroom_id !== classId) return false;
+    if (period === "month") return String(a.date_iso || "").startsWith(monthPrefix);
+    return true;
+  });
+  return students.map((student) => {
+    const mine = records.filter((r) => r.student_id === student.id);
+    const hadir = mine.filter((r) => r.status_code === "HADIR").length;
+    const sakit = mine.filter((r) => r.status_code === "SAKIT").length;
+    const izin = mine.filter((r) => r.status_code === "IZIN").length;
+    const alpa = mine.filter((r) => r.status_code === "ALPA").length;
+    const total = hadir + sakit + izin + alpa;
+    const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
+    return { student, hadir, sakit, izin, alpa, total, pct };
+  });
+}
+
 export function renderPresensiView(state) {
   const activeClassId = state.selectedClassId || state.classrooms[0]?.id || "";
   const activeClass = state.classrooms.find((c) => c.id === activeClassId);
   const classStudents = state.students.filter((s) => s.classroom_id === activeClassId);
+  const tab = state.presensiTab || "harian";
+  const period = state.presensiRecapPeriod || "month";
+
   const dayMap = {};
   state.attendance
     .filter((a) => a.classroom_id === activeClassId && a.date_iso === state.attendanceDate)
@@ -433,68 +724,189 @@ export function renderPresensiView(state) {
   const iz = classStudents.filter((s) => dayMap[s.id]?.status_code === "IZIN").length;
   const al = classStudents.filter((s) => dayMap[s.id]?.status_code === "ALPA").length;
 
+  const recapRows = tab === "rekap" ? computeAttendanceRecap(state, activeClassId, period) : [];
+
   return `
     <div class="stack">
-      <div class="toolbar no-print">
+      <div class="row-between no-print">
+        <div class="subtab-bar">
+          <button class="subtab-btn ${tab === "harian" ? "active" : ""}" data-presensi-tab="harian">✓ Input Harian</button>
+          <button class="subtab-btn ${tab === "rekap" ? "active" : ""}" data-presensi-tab="rekap">📊 Rekap Presensi</button>
+        </div>
         <div class="chip-bar">
           ${state.classrooms.map((c) => `
             <button class="chip ${c.id === activeClassId ? "active" : ""}" data-select-class="${esc(c.id)}">Kelas ${esc(c.name)}</button>
           `).join("")}
         </div>
-        <div class="toolbar-group">
-          <input type="date" class="input" style="width:170px;" id="presensi-date" value="${esc(state.attendanceDate)}" />
-          <button class="btn btn-primary" id="btn-all-present" ${!classStudents.length ? "disabled" : ""}>✓ Semua Hadir</button>
-          <button class="btn btn-success" id="btn-wa-group-presensi" ${!classStudents.length ? "disabled" : ""}>💬 Kirim Grup WA</button>
-          <button class="btn btn-outline" id="btn-export-presensi" ${!classStudents.length ? "disabled" : ""}>⬇ CSV</button>
-          <button class="btn btn-outline" id="btn-print-page">🖨 Cetak A4</button>
-        </div>
       </div>
 
-      ${activeClass ? `
-        <div class="card row-between">
-          <div>
-            <strong>Presensi Kelas ${esc(activeClass.name)}</strong>
-            <div class="muted">${esc(formatDateId(state.attendanceDate))} (${esc(state.attendanceDate)})</div>
+      ${tab === "harian" ? `
+        <div class="toolbar no-print">
+          <div class="toolbar-group">
+            <input type="date" class="input" style="width:170px;" id="presensi-date" value="${esc(state.attendanceDate)}" />
+            <button class="btn btn-primary" id="btn-all-present" ${!classStudents.length ? "disabled" : ""}>✓ Semua Hadir</button>
           </div>
           <div class="toolbar-group">
-            <span class="pill pill-teal">Hadir: ${h}</span>
-            <span class="pill pill-amber">Sakit: ${sa}</span>
-            <span class="pill pill-blue">Izin: ${iz}</span>
-            <span class="pill pill-rose">Alpa: ${al}</span>
+            <button class="btn btn-success" id="btn-wa-group-presensi" ${!classStudents.length ? "disabled" : ""}>💬 Kirim Grup WA Kelas</button>
+            <button class="btn btn-outline" id="btn-export-presensi" ${!classStudents.length ? "disabled" : ""}>⬇ CSV</button>
+            <button class="btn btn-outline" id="btn-print-page">🖨 Cetak A4</button>
           </div>
         </div>
-      ` : ""}
 
-      ${!classStudents.length
-        ? `<div class="card empty-box">Belum ada siswa di kelas yang dipilih.</div>`
-        : `<div class="table-wrap">
-            <table>
-              <thead><tr><th>No</th><th>Nama Siswa</th><th>NISN</th><th>Status</th><th class="no-print">Ubah Kehadiran</th></tr></thead>
-              <tbody>
-                ${classStudents.map((s, idx) => {
-                  const st = dayMap[s.id]?.status_code || "";
-                  return `
+        ${activeClass ? `
+          <div class="card row-between">
+            <div>
+              <strong>Presensi Kelas ${esc(activeClass.name)}</strong>
+              <div class="muted">${esc(formatDateId(state.attendanceDate))} (${esc(state.attendanceDate)})</div>
+            </div>
+            <div class="toolbar-group">
+              <span class="pill pill-teal">Hadir: ${h}</span>
+              <span class="pill pill-amber">Sakit: ${sa}</span>
+              <span class="pill pill-blue">Izin: ${iz}</span>
+              <span class="pill pill-rose">Alpa: ${al}</span>
+            </div>
+          </div>
+        ` : ""}
+
+        ${!classStudents.length
+          ? `<div class="card empty-box">Belum ada siswa di kelas yang dipilih.</div>`
+          : `<div class="table-wrap">
+              <table>
+                <thead><tr><th>No</th><th>Nama Siswa</th><th>NISN</th><th>Status</th><th class="no-print">Ubah Kehadiran</th></tr></thead>
+                <tbody>
+                  ${classStudents.map((s, idx) => {
+                    const st = dayMap[s.id]?.status_code || "";
+                    return `
+                      <tr>
+                        <td>${idx + 1}</td>
+                        <td><strong>${esc(s.full_name)}</strong></td>
+                        <td>${esc(s.nisn || "-")}</td>
+                        <td>${st ? `<span class="pill pill-${st === "HADIR" ? "teal" : st === "SAKIT" ? "amber" : st === "IZIN" ? "blue" : "rose"}">${esc(st)}</span>` : `<span class="muted">Belum diisi</span>`}</td>
+                        <td class="no-print">
+                          <div class="att-group">
+                            ${["HADIR", "SAKIT", "IZIN", "ALPA"].map((code) => `
+                              <button class="att-btn ${st === code ? "active-" + code : ""}" data-att-stu="${esc(s.id)}" data-att-code="${code}">${code[0]}</button>
+                            `).join("")}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>`
+        }
+      ` : `
+        <div class="toolbar no-print">
+          <div class="chip-bar">
+            <button class="chip ${period === "month" ? "active" : ""}" data-recap-period="month">Bulan Ini (${esc(currentMonthPrefix())})</button>
+            <button class="chip ${period === "all" ? "active" : ""}" data-recap-period="all">Semua Waktu</button>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn btn-success" id="btn-wa-group-recap" ${!recapRows.length ? "disabled" : ""}>💬 Bagikan Rekap ke Grup WA</button>
+            <button class="btn btn-outline" id="btn-export-recap" ${!recapRows.length ? "disabled" : ""}>⬇ Ekspor Rekap CSV</button>
+            <button class="btn btn-outline" id="btn-print-page">🖨 Cetak Rekap A4</button>
+          </div>
+        </div>
+
+        ${!recapRows.length
+          ? `<div class="card empty-box">Belum ada siswa di kelas ini.</div>`
+          : `<div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>No</th><th>Nama Siswa</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>Persentase Hadir</th></tr>
+                </thead>
+                <tbody>
+                  ${recapRows.map((r, i) => `
                     <tr>
-                      <td>${idx + 1}</td>
-                      <td><strong>${esc(s.full_name)}</strong></td>
-                      <td>${esc(s.nisn || "-")}</td>
-                      <td>${st ? `<span class="pill pill-${st === "HADIR" ? "teal" : st === "SAKIT" ? "amber" : st === "IZIN" ? "blue" : "rose"}">${esc(st)}</span>` : `<span class="muted">Belum diisi</span>`}</td>
-                      <td class="no-print">
-                        <div class="att-group">
-                          ${["HADIR", "SAKIT", "IZIN", "ALPA"].map((code) => `
-                            <button class="att-btn ${st === code ? "active-" + code : ""}" data-att-stu="${esc(s.id)}" data-att-code="${code}">${code[0]}</button>
-                          `).join("")}
-                        </div>
+                      <td>${i + 1}</td>
+                      <td><strong>${esc(r.student.full_name)}</strong></td>
+                      <td><span class="pill pill-teal">${r.hadir}</span></td>
+                      <td><span class="pill pill-amber">${r.sakit}</span></td>
+                      <td><span class="pill pill-blue">${r.izin}</span></td>
+                      <td><span class="pill pill-rose">${r.alpa}</span></td>
+                      <td>
+                        <span class="pill ${r.total === 0 ? "pill-primary" : r.pct >= 85 ? "pill-green" : r.pct >= 70 ? "pill-amber" : "pill-rose"}">
+                          ${r.total > 0 ? `${r.pct}% (${r.hadir}/${r.total})` : "Belum ada data"}
+                        </span>
                       </td>
                     </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>`
-      }
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>`
+        }
+      `}
     </div>
   `;
+}
+
+function openWaGroupShareModal({ classroom, title, buildMessageFn, checkboxLabel }) {
+  const savedLink = getSavedWaGroupLinks()[classroom.id] || "";
+  const initialMsg = buildMessageFn(true);
+  openModal({
+    title,
+    bodyHtml: `
+      <div class="stack">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
+          <input type="checkbox" id="wa-inc-opt" checked /> ${esc(checkboxLabel)}
+        </label>
+        <div class="field">
+          <label>Isi Pesan (Bisa diedit sebelum dikirim)</label>
+          <textarea class="textarea" id="wa-msg-box" style="min-height:190px;">${esc(initialMsg)}</textarea>
+        </div>
+        <div class="field">
+          <label>Link Grup WA Kelas (Opsional — buka langsung Grup WA di browser/desktop)</label>
+          <div style="display:flex;gap:8px;">
+            <input class="input" id="wa-group-link-box" placeholder="https://chat.whatsapp.com/..." value="${esc(savedLink)}" />
+            <button type="button" class="btn btn-outline" id="wa-save-link-btn">Simpan</button>
+          </div>
+        </div>
+      </div>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-outline" id="wa-copy-btn">📋 Salin Teks</button>
+      <button type="button" class="btn btn-primary" id="wa-web-share-btn">💬 Buka WhatsApp Web</button>
+      <button type="button" class="btn btn-success" id="wa-open-group-btn">🔗 Salin & Buka Grup WA</button>
+    `,
+    onMount: ({ close }) => {
+      const msgBox = document.getElementById("wa-msg-box");
+      const linkBox = document.getElementById("wa-group-link-box");
+      document.getElementById("wa-inc-opt")?.addEventListener("change", (e) => {
+        msgBox.value = buildMessageFn(e.target.checked);
+      });
+      document.getElementById("wa-save-link-btn")?.addEventListener("click", () => {
+        const norm = normalizeWaGroupLink(linkBox.value);
+        if (linkBox.value.trim() && !norm) {
+          showToast("Link Grup WA harus mengandung chat.whatsapp.com/...", "error");
+          return;
+        }
+        saveWaGroupLink(classroom.id, norm || "");
+        linkBox.value = norm || "";
+        showToast("Link Grup WA kelas disimpan.", "success");
+      });
+      document.getElementById("wa-copy-btn")?.addEventListener("click", async () => {
+        await copyText(msgBox.value);
+        showToast("Teks rekap disalin ke clipboard!", "success");
+      });
+      document.getElementById("wa-web-share-btn")?.addEventListener("click", () => {
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msgBox.value)}`, "_blank", "noopener");
+        close();
+      });
+      document.getElementById("wa-open-group-btn")?.addEventListener("click", async () => {
+        const norm = normalizeWaGroupLink(linkBox.value);
+        if (!norm) {
+          showToast("Masukkan Link Grup WA kelas terlebih dahulu.", "error");
+          return;
+        }
+        saveWaGroupLink(classroom.id, norm);
+        await copyText(msgBox.value);
+        showToast("Teks disalin! Tinggal Tempel (Ctrl+V) lalu Kirim di Grup WA.", "success");
+        window.open(norm, "_blank", "noopener");
+        close();
+      });
+    }
+  });
 }
 
 export function bindPresensiEvents(state, actions) {
@@ -506,6 +918,18 @@ export function bindPresensiEvents(state, actions) {
     .filter((a) => a.classroom_id === activeClassId && a.date_iso === state.attendanceDate)
     .forEach((a) => { dayMap[a.student_id] = a; });
 
+  document.querySelectorAll("[data-presensi-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.presensiTab = btn.dataset.presensiTab;
+      actions.render();
+    });
+  });
+  document.querySelectorAll("[data-recap-period]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.presensiRecapPeriod = btn.dataset.recapPeriod;
+      actions.render();
+    });
+  });
   document.querySelectorAll("[data-select-class]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.selectedClassId = btn.dataset.selectClass;
@@ -574,132 +998,131 @@ export function bindPresensiEvents(state, actions) {
 
   document.getElementById("btn-wa-group-presensi")?.addEventListener("click", () => {
     if (!activeClass) return;
-    const savedLink = getSavedWaGroupLinks()[activeClass.id] || "";
-    const initialMsg = buildDailyAttendanceWaText({
+    openWaGroupShareModal({
       classroom: activeClass,
-      dateIso: state.attendanceDate,
-      students: classStudents,
-      dayMap,
-      user: state.user,
-      includeNames: true
+      title: `Kirim Info Kehadiran Harian ke Grup WA Kelas ${activeClass.name}`,
+      checkboxLabel: "Sertakan nama siswa Sakit / Izin / Alpa",
+      buildMessageFn: (includeNames) => buildDailyAttendanceWaText({
+        classroom: activeClass,
+        dateIso: state.attendanceDate,
+        students: classStudents,
+        dayMap,
+        user: state.user,
+        includeNames
+      })
     });
-    openModal({
-      title: `Kirim Info Kehadiran ke Grup WA Kelas ${activeClass.name}`,
-      bodyHtml: `
-        <div class="stack">
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
-            <input type="checkbox" id="wa-inc-names" checked /> Sertakan nama siswa Sakit / Izin / Alpa
-          </label>
-          <div class="field">
-            <label>Isi Pesan (Bisa diedit sebelum dikirim)</label>
-            <textarea class="textarea" id="wa-msg-box" style="min-height:190px;">${esc(initialMsg)}</textarea>
-          </div>
-          <div class="field">
-            <label>Link Grup WA Kelas (Opsional — untuk buka grup langsung di WhatsApp Web)</label>
-            <div style="display:flex;gap:8px;">
-              <input class="input" id="wa-group-link-box" placeholder="https://chat.whatsapp.com/..." value="${esc(savedLink)}" />
-              <button type="button" class="btn btn-outline" id="wa-save-link-btn">Simpan</button>
-            </div>
-          </div>
-        </div>
-      `,
-      footerHtml: `
-        <button type="button" class="btn btn-outline" id="wa-copy-btn">📋 Salin Teks</button>
-        <button type="button" class="btn btn-primary" id="wa-web-share-btn">💬 Buka WhatsApp Web</button>
-        <button type="button" class="btn btn-success" id="wa-open-group-btn">🔗 Salin & Buka Grup WA</button>
-      `,
-      onMount: ({ close }) => {
-        const msgBox = document.getElementById("wa-msg-box");
-        const linkBox = document.getElementById("wa-group-link-box");
-        document.getElementById("wa-inc-names")?.addEventListener("change", (e) => {
-          msgBox.value = buildDailyAttendanceWaText({
-            classroom: activeClass,
-            dateIso: state.attendanceDate,
-            students: classStudents,
-            dayMap,
-            user: state.user,
-            includeNames: e.target.checked
-          });
-        });
-        document.getElementById("wa-save-link-btn")?.addEventListener("click", () => {
-          const norm = normalizeWaGroupLink(linkBox.value);
-          if (linkBox.value.trim() && !norm) {
-            showToast("Link Grup WA harus mengandung chat.whatsapp.com/...", "error");
-            return;
-          }
-          saveWaGroupLink(activeClass.id, norm || "");
-          linkBox.value = norm || "";
-          showToast("Link Grup WA kelas disimpan di browser ini.", "success");
-        });
-        document.getElementById("wa-copy-btn")?.addEventListener("click", async () => {
-          await copyText(msgBox.value);
-          showToast("Teks rekap disalin ke clipboard!", "success");
-        });
-        document.getElementById("wa-web-share-btn")?.addEventListener("click", () => {
-          window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msgBox.value)}`, "_blank", "noopener");
-          close();
-        });
-        document.getElementById("wa-open-group-btn")?.addEventListener("click", async () => {
-          const norm = normalizeWaGroupLink(linkBox.value);
-          if (!norm) {
-            showToast("Masukkan Link Grup WA kelas terlebih dahulu.", "error");
-            return;
-          }
-          saveWaGroupLink(activeClass.id, norm);
-          await copyText(msgBox.value);
-          showToast("Teks disalin! Tinggal Tempel (Ctrl+V) lalu Kirim di Grup WA.", "success");
-          window.open(norm, "_blank", "noopener");
-          close();
-        });
-      }
+  });
+
+  document.getElementById("btn-export-recap")?.addEventListener("click", () => {
+    const period = state.presensiRecapPeriod || "month";
+    const rows = computeAttendanceRecap(state, activeClassId, period);
+    downloadCsv(
+      `Rekap_Presensi_Kelas_${activeClass?.name || ""}_${period}`,
+      ["No", "Nama Siswa", "Hadir", "Sakit", "Izin", "Alpa", "Persentase"],
+      rows.map((r, i) => [i + 1, r.student.full_name, r.hadir, r.sakit, r.izin, r.alpa, `${r.pct}%`])
+    );
+  });
+
+  document.getElementById("btn-wa-group-recap")?.addEventListener("click", () => {
+    if (!activeClass) return;
+    const period = state.presensiRecapPeriod || "month";
+    const periodLabel = period === "month" ? `Bulan ${currentMonthPrefix()}` : "Semua Waktu";
+    const recapRows = computeAttendanceRecap(state, activeClassId, period);
+    openWaGroupShareModal({
+      classroom: activeClass,
+      title: `Bagikan Rekap Kehadiran ke Grup WA Kelas ${activeClass.name}`,
+      checkboxLabel: "Sertakan daftar siswa yang perlu perhatian kehadiran",
+      buildMessageFn: (includeAttention) => buildRecapAttendanceWaText({
+        classroom: activeClass,
+        periodLabel,
+        recapRows,
+        user: state.user,
+        includeAttention
+      })
     });
   });
 }
 
+/* ==========================================================================
+   5. JADWAL — 2 Sub-Tab Android: Jadwal Mingguan + Kalender Pendidikan & Libur
+   ========================================================================== */
 export function renderJadwalView(state) {
+  const tab = state.jadwalTab || "mingguan";
   const ordered = [...state.schedules].sort(
     (a, b) => (Number(a.day_order) - Number(b.day_order)) || String(a.start_time).localeCompare(String(b.start_time))
   );
+  const holidays = getSchoolHolidays(state.user.id);
+
   return `
     <div class="stack">
-      <div class="toolbar no-print">
-        <div>
-          <h3 style="margin:0;">Jadwal Mengajar Mingguan (${ordered.length} sesi)</h3>
-          <div class="muted">Sinkron otomatis dengan pengingat HP Android. Siap cetak A4 atau ekspor Excel/CSV.</div>
+      <div class="row-between no-print">
+        <div class="subtab-bar">
+          <button class="subtab-btn ${tab === "mingguan" ? "active" : ""}" data-jadwal-tab="mingguan">📅 Jadwal Mingguan (${ordered.length})</button>
+          <button class="subtab-btn ${tab === "libur" ? "active" : ""}" data-jadwal-tab="libur">🗓 Kalender Pendidikan & Libur (${holidays.length})</button>
         </div>
-        <div class="toolbar-group">
-          <button class="btn btn-outline" id="btn-export-jadwal">⬇ Ekspor CSV</button>
-          <button class="btn btn-outline" id="btn-print-jadwal">🖨 Cetak Jadwal A4</button>
-          <button class="btn btn-primary" id="btn-add-jadwal">+ Tambah Jadwal</button>
-        </div>
+        ${tab === "mingguan" ? `
+          <div class="toolbar-group">
+            <button class="btn btn-outline" id="btn-export-jadwal">⬇ Ekspor CSV</button>
+            <button class="btn btn-outline" id="btn-print-jadwal">🖨 Cetak Jadwal A4</button>
+            <button class="btn btn-primary" id="btn-add-jadwal">+ Tambah Jadwal</button>
+          </div>
+        ` : `
+          <div class="toolbar-group">
+            <button class="btn btn-outline" id="btn-seed-holidays">✨ Isi Libur Nasional Otomatis</button>
+            <button class="btn btn-primary" id="btn-add-holiday">+ Tambah Hari Libur</button>
+          </div>
+        `}
       </div>
 
-      ${ordered.length === 0
-        ? `<div class="card empty-box">Belum ada jadwal mengajar.</div>`
-        : `<div class="table-wrap">
-            <table>
-              <thead><tr><th>Hari</th><th>Jam</th><th>Kelas</th><th>Mata Pelajaran</th><th>Ruang</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead>
-              <tbody>
-                ${ordered.map((s) => `
-                  <tr>
-                    <td><span class="pill pill-primary">${esc(DAYS_MAP[s.day_order] || "Senin")}</span></td>
-                    <td><strong>${esc(s.start_time)} - ${esc(s.end_time)}</strong></td>
-                    <td>Kelas ${esc(s.classroom_name)}</td>
-                    <td><strong>${esc(s.subject)}</strong></td>
-                    <td>${esc(s.room || "-")}</td>
-                    <td class="muted">${esc(s.notes || "-")}</td>
-                    <td class="no-print"><button class="btn btn-danger btn-sm" data-del-jadwal="${esc(s.id)}">Hapus</button></td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>`
-      }
+      ${tab === "mingguan" ? (
+        ordered.length === 0
+          ? `<div class="card empty-box">Belum ada jadwal mengajar. Klik <strong>+ Tambah Jadwal</strong>.</div>`
+          : `<div class="table-wrap">
+              <table>
+                <thead><tr><th>Hari</th><th>Jam</th><th>Kelas</th><th>Mata Pelajaran</th><th>Ruang</th><th>Catatan</th><th class="no-print">Aksi</th></tr></thead>
+                <tbody>
+                  ${ordered.map((s) => `
+                    <tr>
+                      <td><span class="pill pill-primary">${esc(DAYS_MAP[s.day_order] || "Senin")}</span></td>
+                      <td><strong>${esc(s.start_time)} - ${esc(s.end_time)}</strong></td>
+                      <td>Kelas ${esc(s.classroom_name)}</td>
+                      <td><strong>${esc(s.subject)}</strong></td>
+                      <td>${esc(s.room || "-")}</td>
+                      <td class="muted">${esc(s.notes || "-")}</td>
+                      <td class="no-print"><button class="btn btn-danger btn-sm" data-del-jadwal="${esc(s.id)}">Hapus</button></td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>`
+      ) : (
+        holidays.length === 0
+          ? `<div class="card empty-box">Belum ada hari libur di Kalender Pendidikan. Klik <strong>✨ Isi Libur Nasional Otomatis</strong> atau <strong>+ Tambah Hari Libur</strong>.</div>`
+          : `<div class="grid-3">
+              ${holidays.map((h) => `
+                <div class="card row-between">
+                  <div>
+                    <span class="pill ${h.category === "NASIONAL" ? "pill-rose" : "pill-amber"}">${esc(h.category || "LIBUR")}</span>
+                    <div style="font-weight:900;margin-top:6px;">${esc(h.name)}</div>
+                    <div class="muted">${esc(formatDateId(h.dateIso))}</div>
+                  </div>
+                  <button class="btn btn-danger btn-sm" data-del-holiday="${esc(h.id)}">Hapus</button>
+                </div>
+              `).join("")}
+            </div>`
+      )}
     </div>
   `;
 }
 
 export function bindJadwalEvents(state, actions) {
+  document.querySelectorAll("[data-jadwal-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.jadwalTab = btn.dataset.jadwalTab;
+      actions.render();
+    });
+  });
+
   document.getElementById("btn-print-jadwal")?.addEventListener("click", () => window.print());
   document.getElementById("btn-export-jadwal")?.addEventListener("click", () => {
     downloadCsv(
@@ -708,6 +1131,7 @@ export function bindJadwalEvents(state, actions) {
       state.schedules.map((s) => [DAYS_MAP[s.day_order] || s.day_order, s.start_time, s.end_time, s.classroom_name, s.subject, s.room, s.notes])
     );
   });
+
   document.getElementById("btn-add-jadwal")?.addEventListener("click", () => {
     openModal({
       title: "Tambah Jadwal Mengajar",
@@ -770,6 +1194,7 @@ export function bindJadwalEvents(state, actions) {
       }
     });
   });
+
   document.querySelectorAll("[data-del-jadwal]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       if (!confirm("Hapus sesi jadwal ini?")) return;
@@ -782,8 +1207,68 @@ export function bindJadwalEvents(state, actions) {
       }
     });
   });
+
+  // Holidays
+  document.getElementById("btn-seed-holidays")?.addEventListener("click", () => {
+    const existing = getSchoolHolidays(state.user.id);
+    const seed = getIndonesianNationalHolidaysSeed();
+    const map = new Map(existing.map((h) => [h.dateIso, h]));
+    seed.forEach((h) => { if (!map.has(h.dateIso)) map.set(h.dateIso, h); });
+    saveSchoolHolidays(state.user.id, Array.from(map.values()));
+    showToast("Hari libur nasional berhasil ditambahkan!", "success");
+    actions.render();
+  });
+
+  document.getElementById("btn-add-holiday")?.addEventListener("click", () => {
+    openModal({
+      title: "Tambah Hari Libur / Agenda Kalender Pendidikan",
+      bodyHtml: `
+        <form id="holiday-form">
+          <div class="field"><label>Tanggal</label><input class="input" type="date" name="dateIso" value="${esc(todayIso())}" required /></div>
+          <div class="field"><label>Nama Hari Libur / Kegiatan</label><input class="input" name="name" required placeholder="cth: Libur Awal Ramadhan / Rapat Sekolah" /></div>
+          <div class="field"><label>Kategori</label>
+            <select class="select" name="category">
+              <option value="NASIONAL">Libur Nasional</option>
+              <option value="SEKOLAH">Agenda / Libur Sekolah</option>
+              <option value="CUTI">Cuti Bersama</option>
+            </select>
+          </div>
+        </form>
+      `,
+      footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="holiday-form" class="btn btn-primary">Simpan</button>`,
+      onMount: ({ close }) => {
+        document.getElementById("m-cancel")?.addEventListener("click", close);
+        document.getElementById("holiday-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const list = getSchoolHolidays(state.user.id);
+          list.push({
+            id: `hol_${Date.now()}`,
+            dateIso: String(fd.get("dateIso") || todayIso()),
+            name: String(fd.get("name") || "").trim(),
+            category: String(fd.get("category") || "SEKOLAH")
+          });
+          saveSchoolHolidays(state.user.id, list);
+          showToast("Hari libur ditambahkan ke Kalender Pendidikan.", "success");
+          close();
+          actions.render();
+        });
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-del-holiday]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = getSchoolHolidays(state.user.id).filter((h) => h.id !== btn.dataset.delHoliday);
+      saveSchoolHolidays(state.user.id, next);
+      actions.render();
+    });
+  });
 }
 
+/* ==========================================================================
+   6. JURNAL MENGAJAR
+   ========================================================================== */
 export function renderJurnalView(state) {
   const ordered = [...state.journals].sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)));
   return `
@@ -791,7 +1276,7 @@ export function renderJurnalView(state) {
       <div class="toolbar no-print">
         <div>
           <h3 style="margin:0;">Jurnal Mengajar (${ordered.length} catatan)</h3>
-          <div class="muted">Catat materi, kegiatan, dan refleksi kelas lalu cetak A4 atau ekspor CSV.</div>
+          <div class="muted">Catat materi, kegiatan, dan refleksi kelas lalu cetak A4 atau ekspor Excel/CSV.</div>
         </div>
         <div class="toolbar-group">
           <button class="btn btn-outline" id="btn-export-jurnal">⬇ Ekspor CSV</button>
@@ -911,83 +1396,210 @@ export function bindJurnalEvents(state, actions) {
   });
 }
 
+/* ==========================================================================
+   7. PENILAIAN & RAPOR — 3 Sub-Tab Android:
+      Formatif (KKTP) + Sumatif + Deskripsi Rapor Otomatis
+   ========================================================================== */
 export function renderPenilaianView(state) {
   const activeClassId = state.selectedClassId || state.classrooms[0]?.id || "";
   const classStudents = state.students.filter((s) => s.classroom_id === activeClassId);
+  const classFormatives = state.formativeAssessments.filter((a) => a.classroom_id === activeClassId);
   const classSummatives = state.summativeAssessments.filter((a) => a.classroom_id === activeClassId);
+  const tab = state.penilaianTab || "sumatif";
+  const activeFormId = state.selectedFormativeId && classFormatives.some((f) => f.id === state.selectedFormativeId)
+    ? state.selectedFormativeId
+    : (classFormatives[0]?.id || "");
+  const activeFormative = classFormatives.find((f) => f.id === activeFormId);
 
   return `
     <div class="stack">
-      <div class="toolbar no-print">
+      <div class="row-between no-print">
+        <div class="subtab-bar">
+          <button class="subtab-btn ${tab === "formatif" ? "active" : ""}" data-penilaian-tab="formatif">🎯 Formatif KKTP (${classFormatives.length})</button>
+          <button class="subtab-btn ${tab === "sumatif" ? "active" : ""}" data-penilaian-tab="sumatif">📊 Asesmen Sumatif (${classSummatives.length})</button>
+          <button class="subtab-btn ${tab === "rapor" ? "active" : ""}" data-penilaian-tab="rapor">📝 Deskripsi Rapor</button>
+        </div>
         <div class="chip-bar">
           ${state.classrooms.map((c) => `
             <button class="chip ${c.id === activeClassId ? "active" : ""}" data-select-class="${esc(c.id)}">Kelas ${esc(c.name)}</button>
           `).join("")}
         </div>
-        <div class="toolbar-group">
-          <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor Nilai & Deskripsi Rapor CSV</button>
-          <button class="btn btn-outline" id="btn-print-nilai">🖨 Cetak A4</button>
-          <button class="btn btn-primary" id="btn-add-sumatif" ${!activeClassId ? "disabled" : ""}>+ Buat Asesmen Sumatif</button>
-        </div>
       </div>
 
-      ${!classStudents.length
-        ? `<div class="card empty-box">Pilih kelas yang memiliki daftar siswa untuk melihat dan mengisi nilai.</div>`
-        : classSummatives.length === 0
-          ? `<div class="card empty-box">Belum ada asesmen sumatif di kelas ini. Klik <strong>+ Buat Asesmen Sumatif</strong>.</div>`
-          : `<div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>No</th>
-                    <th>Nama Siswa</th>
-                    ${classSummatives.map((a) => `<th>${esc(a.title)}<div class="muted" style="font-size:10px;">${esc(a.subject)} (KKTP ${a.kktp_threshold})</div></th>`).join("")}
-                    <th>Rata-rata</th>
-                    <th>Deskripsi Rapor Otomatis</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${classStudents.map((stu, i) => {
-                    const scores = classSummatives.map((a) => {
-                      const entry = state.summativeEntries.find((e) => e.assessment_id === a.id && e.student_id === stu.id);
-                      return { assessment: a, entry };
-                    });
-                    const filled = scores.filter((x) => x.entry !== undefined);
-                    const avg = filled.length ? Math.round(filled.reduce((acc, x) => acc + Number(x.entry.score), 0) / filled.length) : null;
-                    const primarySubject = classSummatives[0]?.subject || "Pelajaran";
-                    const narrative = avg !== null ? buildRaporNarrative(stu.full_name, primarySubject, avg, classSummatives[0]?.kktp_threshold || 75) : "-";
-                    return `
-                      <tr>
-                        <td>${i + 1}</td>
-                        <td><strong>${esc(stu.full_name)}</strong></td>
-                        ${scores.map(({ assessment, entry }) => `
+      ${tab === "formatif" ? `
+        <div class="toolbar no-print">
+          <div class="chip-bar">
+            ${classFormatives.map((f) => `
+              <button class="chip ${f.id === activeFormId ? "active" : ""}" data-select-formative="${esc(f.id)}">${esc(f.title)} (${esc(f.subject)})</button>
+            `).join("")}
+          </div>
+          <div class="toolbar-group">
+            ${activeFormative ? `<button class="btn btn-danger btn-sm" id="btn-del-formatif">Hapus Formatif</button>` : ""}
+            <button class="btn btn-primary" id="btn-add-formatif" ${!activeClassId ? "disabled" : ""}>+ Buat Formatif KKTP</button>
+          </div>
+        </div>
+
+        ${!classStudents.length
+          ? `<div class="card empty-box">Pilih kelas yang memiliki daftar siswa terlebih dahulu.</div>`
+          : !activeFormative
+            ? `<div class="card empty-box">Belum ada asesmen formatif KKTP di kelas ini. Klik <strong>+ Buat Formatif KKTP</strong>.</div>`
+            : `
+              <div class="card row-between">
+                <div>
+                  <strong>${esc(activeFormative.title)} — ${esc(activeFormative.subject)}</strong>
+                  <div class="muted">Tujuan Pembelajaran: ${esc(activeFormative.learning_objective || "-")} • Tanggal: ${esc(activeFormative.date_iso)}</div>
+                </div>
+                <div class="toolbar-group">
+                  <span class="pill pill-rose">BB: Belum</span>
+                  <span class="pill pill-amber">MB: Mulai</span>
+                  <span class="pill pill-blue">BSH: Sesuai</span>
+                  <span class="pill pill-teal">SB: Sangat</span>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>No</th><th>Nama Siswa</th><th>Level Capaian KKTP</th><th>Catatan Umpan Balik</th></tr></thead>
+                  <tbody>
+                    ${classStudents.map((stu, i) => {
+                      const entry = state.formativeEntries.find((e) => e.assessment_id === activeFormative.id && e.student_id === stu.id);
+                      const lv = entry?.level_code || "";
+                      return `
+                        <tr>
+                          <td>${i + 1}</td>
+                          <td><strong>${esc(stu.full_name)}</strong></td>
                           <td>
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              class="input"
-                              style="width:76px;padding:6px 8px;text-align:center;font-weight:700;"
-                              value="${entry ? esc(entry.score) : ""}"
-                              placeholder="-"
-                              data-score-aid="${esc(assessment.id)}"
-                              data-score-sid="${esc(stu.id)}"
-                              data-score-eid="${esc(entry?.id || "")}"
-                            />
+                            <div class="att-group">
+                              ${KKTP_LEVELS.map((k) => `
+                                <button class="kktp-btn ${lv === k.code ? "active-" + k.code : ""}"
+                                  title="${esc(k.full)}"
+                                  data-form-aid="${esc(activeFormative.id)}"
+                                  data-form-sid="${esc(stu.id)}"
+                                  data-form-lv="${esc(k.code)}"
+                                  data-form-eid="${esc(entry?.id || "")}">${k.label}</button>
+                              `).join("")}
+                            </div>
                           </td>
-                        `).join("")}
-                        <td>${avg !== null ? `<span class="pill ${avg >= 75 ? "pill-green" : "pill-amber"}">${avg}</span>` : "-"}</td>
-                        <td style="min-width:260px;font-size:12.5px;">
-                          ${esc(narrative)}
-                          ${avg !== null ? `<br/><button class="btn btn-outline btn-sm no-print" style="margin-top:4px;" data-copy-rapor="${esc(narrative)}">📋 Salin</button>` : ""}
-                        </td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
+                          <td>
+                            <input class="input" style="padding:7px 10px;" placeholder="Catatan umpan balik..."
+                              value="${esc(entry?.feedback_note || "")}"
+                              data-form-note-aid="${esc(activeFormative.id)}"
+                              data-form-note-sid="${esc(stu.id)}"
+                              data-form-note-eid="${esc(entry?.id || "")}" />
+                          </td>
+                        </tr>
+                      `;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `
+        }
+      ` : tab === "sumatif" ? `
+        <div class="toolbar no-print">
+          <div class="muted">Klik angka pada kolom nilai untuk langsung menyimpan ke cloud Supabase.</div>
+          <div class="toolbar-group">
+            <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor Nilai CSV</button>
+            <button class="btn btn-outline" id="btn-print-nilai">🖨 Cetak A4</button>
+            <button class="btn btn-primary" id="btn-add-sumatif" ${!activeClassId ? "disabled" : ""}>+ Buat Asesmen Sumatif</button>
+          </div>
+        </div>
+
+        ${!classStudents.length
+          ? `<div class="card empty-box">Pilih kelas yang memiliki daftar siswa untuk melihat dan mengisi nilai.</div>`
+          : classSummatives.length === 0
+            ? `<div class="card empty-box">Belum ada asesmen sumatif di kelas ini. Klik <strong>+ Buat Asesmen Sumatif</strong>.</div>`
+            : `<div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>No</th>
+                      <th>Nama Siswa</th>
+                      ${classSummatives.map((a) => `
+                        <th>
+                          ${esc(a.title)}
+                          <div class="muted" style="font-size:10px;">${esc(a.subject)} (KKTP ${a.kktp_threshold})</div>
+                          <button class="btn btn-danger btn-sm no-print" style="margin-top:4px;padding:2px 6px;font-size:10px;" data-del-sumatif="${esc(a.id)}">Hapus</button>
+                        </th>
+                      `).join("")}
+                      <th>Rata-rata</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${classStudents.map((stu, i) => {
+                      const scores = classSummatives.map((a) => ({
+                        assessment: a,
+                        entry: state.summativeEntries.find((e) => e.assessment_id === a.id && e.student_id === stu.id)
+                      }));
+                      const filled = scores.filter((x) => x.entry !== undefined);
+                      const avg = filled.length ? Math.round(filled.reduce((acc, x) => acc + Number(x.entry.score), 0) / filled.length) : null;
+                      const kktp = classSummatives[0]?.kktp_threshold || 75;
+                      return `
+                        <tr>
+                          <td>${i + 1}</td>
+                          <td><strong>${esc(stu.full_name)}</strong></td>
+                          ${scores.map(({ assessment, entry }) => `
+                            <td>
+                              <input type="number" min="0" max="100" class="input"
+                                style="width:76px;padding:6px 8px;text-align:center;font-weight:800;"
+                                value="${entry ? esc(entry.score) : ""}" placeholder="-"
+                                data-score-aid="${esc(assessment.id)}"
+                                data-score-sid="${esc(stu.id)}"
+                                data-score-eid="${esc(entry?.id || "")}" />
+                            </td>
+                          `).join("")}
+                          <td>${avg !== null ? `<span class="pill ${avg >= kktp ? "pill-green" : "pill-amber"}">${avg} ${avg >= kktp ? "Tuntas" : "Perlu Bimbingan"}</span>` : "-"}</td>
+                        </tr>
+                      `;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      ` : `
+        <div class="toolbar no-print">
+          <div>
+            <strong>Deskripsi Rapor Kurikulum Merdeka Otomatis</strong>
+            <div class="muted">Disusun otomatis dari nilai sumatif kelas tanpa memotong kuota AI, siap disalin ke e-Rapor atau dikirim ke WA Orang Tua.</div>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn btn-outline" id="btn-export-rapor" ${!classStudents.length ? "disabled" : ""}>⬇ Ekspor Rapor CSV</button>
+            <button class="btn btn-outline" id="btn-print-nilai">🖨 Cetak A4</button>
+          </div>
+        </div>
+
+        ${!classStudents.length || !classSummatives.length
+          ? `<div class="card empty-box">Isi minimal satu Asesmen Sumatif terlebih dahulu untuk menyusun Deskripsi Rapor otomatis.</div>`
+          : `<div class="grid-2">
+              ${classStudents.map((stu, i) => {
+                const filled = classSummatives
+                  .map((a) => state.summativeEntries.find((e) => e.assessment_id === a.id && e.student_id === stu.id))
+                  .filter(Boolean);
+                const avg = filled.length ? Math.round(filled.reduce((acc, e) => acc + Number(e.score), 0) / filled.length) : null;
+                const subject = classSummatives[0]?.subject || "Mata Pelajaran";
+                const kktp = classSummatives[0]?.kktp_threshold || 75;
+                const narrative = avg !== null ? buildRaporNarrative(stu.full_name, subject, avg, kktp) : "Belum ada nilai sumatif tercatat.";
+                const phone = normalizePhoneId(stu.parent_phone);
+                const waText = `Assalamu'alaikum Bapak/Ibu orang tua *${stu.full_name}*.\n\n*Laporan Capaian ${subject}:*\nNilai Rata-rata: *${avg ?? "-"}*\nDeskripsi: ${narrative}\n\nHormat kami, ${state.user.full_name}.`;
+                const waUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waText)}` : null;
+                return `
+                  <div class="card stack" style="gap:8px;">
+                    <div class="row-between">
+                      <strong>${i + 1}. ${esc(stu.full_name)}</strong>
+                      ${avg !== null ? `<span class="pill ${avg >= kktp ? "pill-green" : "pill-amber"}">Rata-rata: ${avg}</span>` : `<span class="pill pill-primary">Belum Dinilai</span>`}
+                    </div>
+                    <div class="card-soft" style="font-size:13px;line-height:1.55;">${esc(narrative)}</div>
+                    ${avg !== null ? `
+                      <div class="toolbar-group no-print">
+                        <button class="btn btn-outline btn-sm" data-copy-rapor="${esc(narrative)}">📋 Salin Deskripsi</button>
+                        ${waUrl ? `<a class="btn btn-success btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener">💬 Kirim WA Ortu</a>` : ""}
+                      </div>
+                    ` : ""}
+                  </div>
+                `;
+              }).join("")}
             </div>`
-      }
+        }
+      `}
     </div>
   `;
 }
@@ -998,9 +1610,21 @@ export function bindPenilaianEvents(state, actions) {
   const classStudents = state.students.filter((s) => s.classroom_id === activeClassId);
   const classSummatives = state.summativeAssessments.filter((a) => a.classroom_id === activeClassId);
 
+  document.querySelectorAll("[data-penilaian-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.penilaianTab = btn.dataset.penilaianTab;
+      actions.render();
+    });
+  });
   document.querySelectorAll("[data-select-class]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.selectedClassId = btn.dataset.selectClass;
+      actions.render();
+    });
+  });
+  document.querySelectorAll("[data-select-formative]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedFormativeId = btn.dataset.selectFormative;
       actions.render();
     });
   });
@@ -1013,6 +1637,121 @@ export function bindPenilaianEvents(state, actions) {
     });
   });
 
+  // Formative KKTP toggle
+  document.querySelectorAll("[data-form-aid]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const aid = btn.dataset.formAid;
+      const sid = btn.dataset.formSid;
+      const lv = btn.dataset.formLv;
+      const existing = state.formativeEntries.find((e) => e.assessment_id === aid && e.student_id === sid);
+      const payload = {
+        id: existing?.id || `${aid}_${sid}`,
+        assessment_id: aid,
+        student_id: sid,
+        level_code: lv,
+        optional_score: existing?.optional_score ?? null,
+        feedback_note: existing?.feedback_note || "",
+        updated_at_ms: Date.now()
+      };
+      try {
+        await sb.upsert("dsaku_formative_entries", payload);
+        const idx = state.formativeEntries.findIndex((e) => e.id === payload.id);
+        if (idx >= 0) state.formativeEntries[idx] = payload;
+        else state.formativeEntries.push(payload);
+        actions.render();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  // Formative Feedback Note blur/change
+  document.querySelectorAll("[data-form-note-aid]").forEach((inp) => {
+    inp.addEventListener("change", async () => {
+      const aid = inp.dataset.formNoteAid;
+      const sid = inp.dataset.formNoteSid;
+      const existing = state.formativeEntries.find((e) => e.assessment_id === aid && e.student_id === sid);
+      const payload = {
+        id: existing?.id || `${aid}_${sid}`,
+        assessment_id: aid,
+        student_id: sid,
+        level_code: existing?.level_code || "BSH",
+        optional_score: existing?.optional_score ?? null,
+        feedback_note: inp.value.trim(),
+        updated_at_ms: Date.now()
+      };
+      try {
+        await sb.upsert("dsaku_formative_entries", payload);
+        const idx = state.formativeEntries.findIndex((e) => e.id === payload.id);
+        if (idx >= 0) state.formativeEntries[idx] = payload;
+        else state.formativeEntries.push(payload);
+        showToast("Catatan formatif tersimpan.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  document.getElementById("btn-add-formatif")?.addEventListener("click", () => {
+    openModal({
+      title: `Buat Asesmen Formatif KKTP (Kelas ${activeClass?.name || ""})`,
+      bodyHtml: `
+        <form id="formatif-form">
+          <div class="field"><label>Judul Asesmen Formatif</label><input class="input" name="title" required placeholder="cth: Observasi Diskusi Bab 2" /></div>
+          <div class="grid-2">
+            <div class="field"><label>Mata Pelajaran</label><input class="input" name="subject" required value="${esc(activeClass?.subject_focus || "")}" /></div>
+            <div class="field"><label>Tanggal</label><input class="input" type="date" name="date_iso" value="${esc(state.attendanceDate)}" /></div>
+          </div>
+          <div class="field"><label>Tujuan Pembelajaran (TP)</label><textarea class="textarea" name="learning_objective" placeholder="Peserta didik mampu..."></textarea></div>
+        </form>
+      `,
+      footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="formatif-form" class="btn btn-primary">Simpan Formatif</button>`,
+      onMount: ({ close }) => {
+        document.getElementById("m-cancel")?.addEventListener("click", close);
+        document.getElementById("formatif-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const id = generateUuid();
+          const payload = {
+            id,
+            owner_user_id: state.user.id,
+            classroom_id: activeClassId,
+            classroom_name: activeClass?.name || "",
+            subject: String(fd.get("subject") || "").trim(),
+            title: String(fd.get("title") || "").trim(),
+            learning_objective: String(fd.get("learning_objective") || "-").trim() || "-",
+            mode_code: "RUBRIK_KKTP",
+            date_iso: String(fd.get("date_iso") || state.attendanceDate),
+            created_at_ms: Date.now()
+          };
+          try {
+            await sb.upsert("dsaku_formative_assessments", payload);
+            state.selectedFormativeId = id;
+            showToast("Asesmen formatif KKTP dibuat.", "success");
+            close();
+            await actions.refreshAll();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+      }
+    });
+  });
+
+  document.getElementById("btn-del-formatif")?.addEventListener("click", async () => {
+    const classFormatives = state.formativeAssessments.filter((a) => a.classroom_id === activeClassId);
+    const id = state.selectedFormativeId || classFormatives[0]?.id;
+    if (!id || !confirm("Hapus asesmen formatif ini?")) return;
+    try {
+      await sb.deleteEq("dsaku_formative_assessments", "id", id);
+      showToast("Asesmen formatif dihapus.", "success");
+      await actions.refreshAll();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  // Summative score input
   document.querySelectorAll("[data-score-aid]").forEach((inp) => {
     inp.addEventListener("change", async () => {
       const val = Math.max(0, Math.min(100, parseInt(inp.value, 10) || 0));
@@ -1035,6 +1774,19 @@ export function bindPenilaianEvents(state, actions) {
         else state.summativeEntries.push(payload);
         showToast("Nilai tersimpan ke Supabase.", "success");
         actions.render();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-del-sumatif]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Hapus asesmen sumatif ini?")) return;
+      try {
+        await sb.deleteEq("dsaku_summative_assessments", "id", btn.dataset.delSumatif);
+        showToast("Asesmen sumatif dihapus.", "success");
+        await actions.refreshAll();
       } catch (err) {
         showToast(err.message, "error");
       }
@@ -1099,9 +1851,15 @@ export function bindPenilaianEvents(state, actions) {
   });
 }
 
+/* ==========================================================================
+   8. ARSIP PERANGKAT AJAR — Filter Chip per Jenis Dokumen (Matching Android)
+   ========================================================================== */
 export function renderArsipView(state) {
   const q = (state.docSearch || "").toLowerCase();
+  const activeType = state.docTypeFilter || "ALL";
+  const featureTypes = Array.from(new Set(state.documents.map((d) => d.feature_code).filter(Boolean)));
   const filtered = state.documents.filter((d) => {
+    if (activeType !== "ALL" && d.feature_code !== activeType) return false;
     if (!q) return true;
     return `${d.judul} ${d.mapel} ${d.kelas} ${d.topik} ${d.feature_code}`.toLowerCase().includes(q);
   });
@@ -1111,13 +1869,22 @@ export function renderArsipView(state) {
       <div class="toolbar">
         <div>
           <h3 style="margin:0;">Arsip Perangkat Ajar (${filtered.length})</h3>
-          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD & Soal yang dibuat di HP Android siap dibaca, dicetak, atau diunduh ke Word (.doc) di laptop.</div>
+          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD & Soal yang Anda buat di HP Android siap dibaca, dicetak, atau diunduh Word (.doc).</div>
         </div>
         <input class="input" style="width:260px;" id="arsip-search" placeholder="Cari judul / mapel / kelas..." value="${esc(state.docSearch || "")}" />
       </div>
 
+      ${featureTypes.length > 0 ? `
+        <div class="chip-bar">
+          <button class="chip ${activeType === "ALL" ? "active" : ""}" data-doc-type="ALL">Semua (${state.documents.length})</button>
+          ${featureTypes.map((ft) => `
+            <button class="chip ${activeType === ft ? "active" : ""}" data-doc-type="${esc(ft)}">${esc(ft)}</button>
+          `).join("")}
+        </div>
+      ` : ""}
+
       ${filtered.length === 0
-        ? `<div class="card empty-box">Belum ada dokumen perangkat ajar di cloud Supabase.</div>`
+        ? `<div class="card empty-box">Belum ada dokumen perangkat ajar yang cocok di cloud Supabase.</div>`
         : `<div class="grid-2">
             ${filtered.map((d) => `
               <div class="card stack" style="gap:8px;">
@@ -1145,6 +1912,12 @@ export function bindArsipEvents(state, actions) {
     state.docSearch = e.target.value;
     actions.render();
   });
+  document.querySelectorAll("[data-doc-type]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.docTypeFilter = btn.dataset.docType;
+      actions.render();
+    });
+  });
   document.querySelectorAll("[data-word-doc]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const doc = state.documents.find((d) => d.id === btn.dataset.wordDoc);
@@ -1165,12 +1938,20 @@ export function bindArsipEvents(state, actions) {
         `,
         footerHtml: `
           <button type="button" class="btn btn-outline" id="doc-copy">📋 Salin Teks</button>
+          <button type="button" class="btn btn-outline" id="doc-print">🖨 Cetak A4</button>
           <button type="button" class="btn btn-primary" id="doc-word">📄 Unduh Word (.doc)</button>
         `,
         onMount: () => {
           document.getElementById("doc-copy")?.addEventListener("click", async () => {
             await copyText(doc.konten);
             showToast("Isi dokumen disalin!", "success");
+          });
+          document.getElementById("doc-print")?.addEventListener("click", () => {
+            const w = window.open("", "_blank");
+            if (!w) return;
+            w.document.write(`<!DOCTYPE html><html><head><title>${esc(doc.judul)}</title><style>body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.55;margin:2cm;}h1{font-size:14pt;text-align:center;}pre{font-family:inherit;white-space:pre-wrap;}</style></head><body><h1>${esc(doc.judul)}</h1><pre>${esc(doc.konten)}</pre></body></html>`);
+            w.document.close();
+            w.print();
           });
           document.getElementById("doc-word")?.addEventListener("click", () => {
             downloadWordDoc(doc.judul, doc.judul, doc.konten);

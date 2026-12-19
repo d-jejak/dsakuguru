@@ -1,7 +1,64 @@
 /**
  * Safe HTML escaping, CSV/Word export, WhatsApp Web helpers,
- * and automatic Kurikulum Merdeka Rapor narrative generator.
+ * Kurikulum Merdeka Rapor narrative generator, local preference storage,
+ * Android Changelog highlights, and 14-table Supabase SQL reference.
  */
+
+export const APP_VERSION_LABEL = "v1.6 • Sinkron Android & Web";
+
+export const LATEST_CHANGELOG_HIGHLIGHTS = [
+  {
+    icon: "💬",
+    title: "Kirim Info Kehadiran ke Grup WA Kelas",
+    detail: "Susun rekap kehadiran harian/bulanan otomatis di menu Presensi, simpan Link Grup WA per kelas, lalu kirim langsung ke Grup WA orang tua."
+  },
+  {
+    icon: "⋮",
+    title: "Menu Titik 3 & Keluar Aplikasi Universal",
+    detail: "Tombol menu cepat (Sinkron Cloud, Mode Siang/Malam, Notifikasi Pesan, Pengaturan Supabase, dan Keluar Aplikasi) tersedia di semua halaman."
+  },
+  {
+    icon: "📅",
+    title: "Cetak Jadwal Mengajar & Kalender Pendidikan",
+    detail: "Cetak jadwal mengajar mingguan A4, ekspor ke CSV/Excel, serta kelola hari libur nasional & kalender pendidikan sekolah."
+  },
+  {
+    icon: "📊",
+    title: "Asesmen Formatif KKTP, Sumatif & Deskripsi Rapor Otomatis",
+    detail: "Catat capaian KKTP (BB/MB/BSH/SB), input nilai sumatif, dan susun deskripsi rapor Kurikulum Merdeka otomatis siap salin & cetak."
+  },
+  {
+    icon: "📘",
+    title: "Jurnal Mengajar A4/Excel & Arsip Perangkat Ajar",
+    detail: "Catat jurnal harian siap cetak A4 dan buka, cetak, atau unduh dokumen AI (RPP, Modul Ajar, ATP, LKPD, Soal) ke format Word (.doc)."
+  },
+  {
+    icon: "👨‍👩‍👧",
+    title: "Hubungi Orang Tua via WhatsApp, Import Siswa & Catatan Perkembangan",
+    detail: "Import daftar siswa massal dari Excel/CSV, simpan catatan prestasi/sikap/konseling, dan kirim kabar langsung ke WhatsApp wali murid."
+  },
+  {
+    icon: "🛡",
+    title: "Kuota AI Harian, Pesan Guru Tertentu & Log Aktivitas Admin",
+    detail: "Admin dapat mengatur kuota AI harian, mengirim pesan khusus ke guru tertentu, serta memantau aktivitas penggunaan aplikasi."
+  }
+];
+
+export const KKTP_LEVELS = [
+  { code: "BB", label: "BB", full: "Belum Berkembang" },
+  { code: "MB", label: "MB", full: "Mulai Berkembang" },
+  { code: "BSH", label: "BSH", full: "Berkembang Sesuai Harapan" },
+  { code: "SB", label: "SB", full: "Sangat Berkembang" }
+];
+
+export const DAYS_MAP = {
+  1: "Senin",
+  2: "Selasa",
+  3: "Rabu",
+  4: "Kamis",
+  5: "Jumat",
+  6: "Sabtu"
+};
 
 export function esc(value) {
   return String(value ?? "")
@@ -12,12 +69,31 @@ export function esc(value) {
     .replace(/'/g, "&#39;");
 }
 
+export function getGreetingId() {
+  const h = new Date().getHours();
+  if (h < 11) return "Selamat Pagi";
+  if (h < 15) return "Selamat Siang";
+  if (h < 18) return "Selamat Sore";
+  return "Selamat Malam";
+}
+
+export function getInitials(name) {
+  const parts = String(name || "DG").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "DG";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 export function todayIso() {
   const d = new Date();
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+export function currentMonthPrefix() {
+  return todayIso().slice(0, 7); // YYYY-MM
 }
 
 export function formatDateId(isoOrMs) {
@@ -45,15 +121,6 @@ export function formatShortDate(ms) {
   }).format(d);
 }
 
-export const DAYS_MAP = {
-  1: "Senin",
-  2: "Selasa",
-  3: "Rabu",
-  4: "Kamis",
-  5: "Jumat",
-  6: "Sabtu"
-};
-
 export function showToast(message, type = "info") {
   const root = document.getElementById("toast-root");
   if (!root) return;
@@ -63,7 +130,7 @@ export function showToast(message, type = "info") {
   root.appendChild(el);
   setTimeout(() => {
     el.remove();
-  }, 3400);
+  }, 3500);
 }
 
 export function openModal({ title, bodyHtml, footerHtml = "", onMount = null }) {
@@ -122,6 +189,107 @@ export function saveWaGroupLink(classroomId, link) {
   localStorage.setItem(LS_WA_GROUPS_KEY, JSON.stringify(map));
 }
 
+/* Saved Quick-Login Accounts (Remember Me — matches Android AuthScreen.kt) */
+const LS_SAVED_ACCOUNTS = "dsaku_web_saved_accounts";
+export function getSavedLoginAccounts() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_SAVED_ACCOUNTS) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberLoginAccount(email, fullName) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanEmail) return;
+  const list = getSavedLoginAccounts().filter((a) => a.email !== cleanEmail);
+  list.unshift({ email: cleanEmail, fullName: fullName || cleanEmail, savedAt: Date.now() });
+  localStorage.setItem(LS_SAVED_ACCOUNTS, JSON.stringify(list.slice(0, 5)));
+}
+
+/* Local Profile Extras per User (Tahun Ajaran, Semester, Auto-Sync, Last Sync) */
+export function getLocalProfileExtras(uid) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(`dsaku_web_profile_extras_${uid}`) || "{}");
+    return {
+      academicYear: parsed.academicYear || "2026/2027",
+      semester: parsed.semester || "Semester 1 (Ganjil)",
+      autoSync: parsed.autoSync !== false,
+      lastSyncMs: parsed.lastSyncMs || 0
+    };
+  } catch {
+    return { academicYear: "2026/2027", semester: "Semester 1 (Ganjil)", autoSync: true, lastSyncMs: 0 };
+  }
+}
+
+export function saveLocalProfileExtras(uid, patch) {
+  const next = { ...getLocalProfileExtras(uid), ...patch };
+  localStorage.setItem(`dsaku_web_profile_extras_${uid}`, JSON.stringify(next));
+  return next;
+}
+
+/* Student Development Notes (per-user localStorage matching Android Room StudentNote) */
+export function getAllStudentNotes(uid) {
+  try {
+    return JSON.parse(localStorage.getItem(`dsaku_web_student_notes_${uid}`) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function getStudentNotes(uid, studentId) {
+  const all = getAllStudentNotes(uid);
+  return Array.isArray(all[studentId]) ? all[studentId] : [];
+}
+
+export function addStudentNote(uid, studentId, { category, title, content, dateIso }) {
+  const all = getAllStudentNotes(uid);
+  const list = Array.isArray(all[studentId]) ? all[studentId] : [];
+  list.unshift({
+    id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    category: category || "AKADEMIK",
+    title: String(title || "").trim(),
+    content: String(content || "").trim(),
+    dateIso: dateIso || todayIso(),
+    createdAt: Date.now()
+  });
+  all[studentId] = list;
+  localStorage.setItem(`dsaku_web_student_notes_${uid}`, JSON.stringify(all));
+}
+
+export function deleteStudentNote(uid, studentId, noteId) {
+  const all = getAllStudentNotes(uid);
+  all[studentId] = (all[studentId] || []).filter((n) => n.id !== noteId);
+  localStorage.setItem(`dsaku_web_student_notes_${uid}`, JSON.stringify(all));
+}
+
+/* School Holidays / Kalender Pendidikan (per-user localStorage matching Android SchoolHoliday) */
+export function getSchoolHolidays(uid) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(`dsaku_web_holidays_${uid}`) || "[]");
+    return Array.isArray(arr) ? arr.sort((a, b) => String(a.dateIso).localeCompare(String(b.dateIso))) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSchoolHolidays(uid, list) {
+  localStorage.setItem(`dsaku_web_holidays_${uid}`, JSON.stringify(list));
+}
+
+export function getIndonesianNationalHolidaysSeed(year = new Date().getFullYear()) {
+  const y = String(year);
+  return [
+    { id: `hol_${y}_0101`, dateIso: `${y}-01-01`, name: "Tahun Baru Masehi", category: "NASIONAL" },
+    { id: `hol_${y}_0501`, dateIso: `${y}-05-01`, name: "Hari Buruh Internasional", category: "NASIONAL" },
+    { id: `hol_${y}_0601`, dateIso: `${y}-06-01`, name: "Hari Lahir Pancasila", category: "NASIONAL" },
+    { id: `hol_${y}_0817`, dateIso: `${y}-08-17`, name: "Hari Kemerdekaan RI", category: "NASIONAL" },
+    { id: `hol_${y}_1225`, dateIso: `${y}-12-25`, name: "Hari Raya Natal", category: "NASIONAL" },
+    { id: `hol_${y}_1226`, dateIso: `${y}-12-26`, name: "Cuti Bersama / Libur Semester", category: "SEKOLAH" }
+  ];
+}
+
 export function buildDailyAttendanceWaText({ classroom, dateIso, students, dayMap, user, includeNames = true }) {
   const hadir = students.filter((s) => dayMap[s.id]?.status_code === "HADIR");
   const sakit = students.filter((s) => dayMap[s.id]?.status_code === "SAKIT");
@@ -155,6 +323,42 @@ export function buildDailyAttendanceWaText({ classroom, dateIso, students, dayMa
   }
 
   lines.push("", `Terima kasih atas perhatian dan kerja sama Bapak/Ibu. Hormat kami, *${user.full_name}*.`);
+  return lines.join("\n");
+}
+
+export function buildRecapAttendanceWaText({ classroom, periodLabel, recapRows, user, includeAttention = true }) {
+  const totalH = recapRows.reduce((a, r) => a + r.hadir, 0);
+  const totalS = recapRows.reduce((a, r) => a + r.sakit, 0);
+  const totalI = recapRows.reduce((a, r) => a + r.izin, 0);
+  const totalA = recapRows.reduce((a, r) => a + r.alpa, 0);
+  const grand = totalH + totalS + totalI + totalA;
+  const avgPct = grand > 0 ? Math.round((totalH / grand) * 100) : 0;
+
+  const lines = [
+    `Assalamu'alaikum Bapak/Ibu orang tua/wali siswa *Kelas ${classroom.name}*.`,
+    "",
+    `*REKAP KEHADIRAN SISWA (${periodLabel.toUpperCase()})*`,
+    `Sekolah : ${user.school_name || "Sekolah"}`,
+    `Kelas   : ${classroom.name} (${classroom.jenjang_code})`,
+    `Total Siswa : ${recapRows.length} siswa`,
+    "",
+    `*Ringkasan Kehadiran Kelas:*`,
+    `• Persentase Hadir : *${avgPct}%*`,
+    `• Total Hadir : ${totalH} kali`,
+    `• Total Sakit : ${totalS} kali`,
+    `• Total Izin  : ${totalI} kali`,
+    `• Total Alpa  : ${totalA} kali`
+  ];
+
+  const needAttention = recapRows.filter((r) => r.alpa > 0 || (r.total > 0 && r.pct < 85));
+  if (includeAttention && needAttention.length > 0) {
+    lines.push("", "*Perlu Perhatian Kehadiran:*");
+    needAttention.slice(0, 12).forEach((r) => {
+      lines.push(`• ${r.student.full_name} (H:${r.hadir}, S:${r.sakit}, I:${r.izin}, A:${r.alpa} — ${r.pct}%)`);
+    });
+  }
+
+  lines.push("", `Terima kasih atas pendampingan Bapak/Ibu. Hormat kami, *${user.full_name}*.`);
   return lines.join("\n");
 }
 
@@ -214,3 +418,174 @@ export async function copyText(text) {
     return ok;
   }
 }
+
+export const SUPABASE_14_TABLES_SQL = `-- D'SAKU GURU — Skrip SQL Lengkap 14 Tabel Cloud Supabase
+-- Salin dan jalankan di Supabase Dashboard > SQL Editor
+
+create table if not exists public.perangkat_ajar (
+  id text primary key,
+  feature_code text not null,
+  judul text not null,
+  mapel text not null,
+  kelas text not null,
+  fase text not null,
+  semester text not null,
+  topik text not null,
+  nama_guru text not null,
+  nama_sekolah text not null,
+  konten text not null,
+  created_at_ms bigint not null
+);
+
+create table if not exists public.dsaku_users (
+  id text primary key,
+  full_name text not null,
+  email text not null unique,
+  password_hash text not null,
+  nip text not null default '-',
+  school_name text not null default '',
+  jenjang_code text not null default 'SD',
+  role_code text not null default 'GURU',
+  status_code text not null default 'PENDING',
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_classrooms (
+  id text primary key,
+  owner_user_id text not null,
+  name text not null,
+  jenjang_code text not null,
+  grade_level text not null,
+  subject_focus text not null,
+  academic_year text not null,
+  homeroom_teacher text not null,
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_students (
+  id text primary key,
+  classroom_id text not null,
+  nisn text not null default '-',
+  full_name text not null,
+  gender text not null default 'L',
+  parent_phone text not null default '',
+  notes text not null default '',
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_schedules (
+  id text primary key,
+  owner_user_id text not null,
+  classroom_id text not null,
+  classroom_name text not null,
+  day_order integer not null,
+  start_time text not null,
+  end_time text not null,
+  subject text not null,
+  room text not null default '',
+  notes text not null default ''
+);
+
+create table if not exists public.dsaku_attendance (
+  id text primary key,
+  classroom_id text not null,
+  student_id text not null,
+  date_iso text not null,
+  status_code text not null,
+  note text not null default '',
+  updated_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_journals (
+  id text primary key,
+  owner_user_id text not null,
+  classroom_id text not null,
+  classroom_name text not null,
+  date_iso text not null,
+  lesson_period text not null,
+  subject text not null,
+  topic text not null,
+  learning_activities text not null default '',
+  reflection text not null default '',
+  follow_up text not null default '',
+  present_count integer not null default 0,
+  absent_count integer not null default 0,
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_formative_assessments (
+  id text primary key,
+  owner_user_id text not null,
+  classroom_id text not null,
+  classroom_name text not null,
+  subject text not null,
+  title text not null,
+  learning_objective text not null default '-',
+  mode_code text not null,
+  date_iso text not null,
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_formative_entries (
+  id text primary key,
+  assessment_id text not null,
+  student_id text not null,
+  level_code text not null,
+  optional_score integer,
+  feedback_note text not null default '',
+  updated_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_summative_assessments (
+  id text primary key,
+  owner_user_id text not null,
+  classroom_id text not null,
+  classroom_name text not null,
+  subject text not null,
+  title text not null,
+  category_code text not null,
+  kktp_threshold integer not null default 75,
+  weight_percent integer not null default 100,
+  date_iso text not null,
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_summative_entries (
+  id text primary key,
+  assessment_id text not null,
+  student_id text not null,
+  score integer not null default 0,
+  description_note text not null default '',
+  updated_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_announcements (
+  id text primary key,
+  school_name text not null default '',
+  author_user_id text not null,
+  author_name text not null,
+  title text not null,
+  message text not null,
+  category_code text not null default 'PENGUMUMAN',
+  pinned boolean not null default false,
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_activity_logs (
+  id text primary key,
+  user_id text not null,
+  user_name text not null,
+  user_email text not null default '',
+  school_name text not null default '',
+  action_type text not null default 'GENERATE_AI',
+  action_title text not null default '',
+  detail text not null default '',
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_app_settings (
+  key text primary key,
+  value text not null,
+  updated_by text not null default '',
+  updated_at_ms bigint not null default 0
+);`;

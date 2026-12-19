@@ -1,5 +1,15 @@
 import { generateUuid, hashPassword, verifyPassword } from "./crypto.js";
-import { esc, formatShortDate, openModal, showToast, todayIso } from "./helpers.js";
+import {
+  esc,
+  formatShortDate,
+  getInitials,
+  getSavedLoginAccounts,
+  openModal,
+  rememberLoginAccount,
+  saveLocalProfileExtras,
+  showToast,
+  todayIso
+} from "./helpers.js";
 import { getSupabaseConfig, saveSupabaseConfigOverride, sb } from "./supabase.js";
 import {
   bindArsipEvents,
@@ -24,6 +34,12 @@ import {
   renderAdminMessagesView,
   renderAdminUsersView
 } from "./views-admin.js";
+import {
+  bindProfilEvents,
+  openPanduanModal,
+  renderPanduanView,
+  renderProfilView
+} from "./views-profile.js";
 
 const LS_SESSION_KEY = "dsaku_web_session_user";
 const LS_THEME_KEY = "dsaku_web_theme";
@@ -36,7 +52,15 @@ const state = {
   menuOpen: false,
   sidebarOpen: false,
   selectedClassId: null,
+  selectedFormativeId: null,
   attendanceDate: todayIso(),
+  presensiTab: "harian",
+  presensiRecapPeriod: "month",
+  jadwalTab: "mingguan",
+  penilaianTab: "sumatif",
+  adminUsersTab: "accounts",
+  adminMsgScope: "ALL",
+  docTypeFilter: "ALL",
   studentSearch: "",
   docSearch: "",
   userSearch: "",
@@ -45,10 +69,13 @@ const state = {
   schedules: [],
   attendance: [],
   journals: [],
+  formativeAssessments: [],
+  formativeEntries: [],
   summativeAssessments: [],
   summativeEntries: [],
   documents: [],
   announcements: [],
+  activityLogs: [],
   allUsers: [],
   appSettings: []
 };
@@ -98,6 +125,54 @@ function openSupabaseConfigModal() {
   });
 }
 
+function clearLoadedData() {
+  state.selectedClassId = null;
+  state.selectedFormativeId = null;
+  state.docTypeFilter = "ALL";
+  state.studentSearch = "";
+  state.docSearch = "";
+  state.userSearch = "";
+  state.classrooms = [];
+  state.students = [];
+  state.schedules = [];
+  state.attendance = [];
+  state.journals = [];
+  state.formativeAssessments = [];
+  state.formativeEntries = [];
+  state.summativeAssessments = [];
+  state.summativeEntries = [];
+  state.documents = [];
+  state.announcements = [];
+  state.activityLogs = [];
+  state.allUsers = [];
+  state.appSettings = [];
+}
+
+function sanitizePostgrestLike(raw) {
+  return String(raw || "").trim().replace(/[*%,()]/g, "");
+}
+
+function isAnnouncementVisibleToUser(item, user) {
+  if (user.role_code === "ADMIN") return true;
+  const target = String(item.school_name || "").trim();
+  if (target.startsWith("USER:")) {
+    const recipientUid = target.slice(5).split("|")[0].trim();
+    return recipientUid === user.id;
+  }
+  if (!target) return true;
+  const userSchool = String(user.school_name || "").trim().toLowerCase();
+  if (!userSchool) return true;
+  return target.toLowerCase() === userSchool;
+}
+
+async function safeSelect(table, params) {
+  try {
+    return await sb.select(table, params);
+  } catch {
+    return [];
+  }
+}
+
 async function refreshAll() {
   if (!state.user) return;
   state.loading = true;
@@ -105,31 +180,56 @@ async function refreshAll() {
   try {
     const uid = state.user.id;
     const isAdmin = state.user.role_code === "ADMIN";
-    const ownerFilter = isAdmin ? {} : { owner_user_id: `eq.${uid}` };
+    // Isolasi ketat per akun: SEMUA user (termasuk Admin) hanya menarik kelas/siswa/presensi/penilaian miliknya sendiri
+    const ownerFilter = { owner_user_id: `eq.${uid}` };
+    const safeAuthorName = sanitizePostgrestLike(state.user.full_name);
 
-    const [classrooms, schedules, journals, summatives, documents, announcements, allUsers, settings] =
-      await Promise.all([
-        sb.select("dsaku_classrooms", { ...ownerFilter, order: "created_at_ms.desc" }),
-        sb.select("dsaku_schedules", { ...ownerFilter, order: "day_order.asc" }),
-        sb.select("dsaku_journals", { ...ownerFilter, order: "date_iso.desc" }),
-        sb.select("dsaku_summative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
-        sb.select("perangkat_ajar", { order: "created_at_ms.desc", limit: 150 }),
-        sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 60 }),
-        isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
-        sb.select("dsaku_app_settings")
-      ]);
+    const [
+      classrooms,
+      schedules,
+      journals,
+      formatives,
+      summatives,
+      documents,
+      announcements,
+      allUsers,
+      settings,
+      activityLogs
+    ] = await Promise.all([
+      sb.select("dsaku_classrooms", { ...ownerFilter, order: "created_at_ms.desc" }),
+      sb.select("dsaku_schedules", { ...ownerFilter, order: "day_order.asc" }),
+      sb.select("dsaku_journals", { ...ownerFilter, order: "date_iso.desc" }),
+      safeSelect("dsaku_formative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
+      sb.select("dsaku_summative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
+      safeAuthorName
+        ? sb.select("perangkat_ajar", { nama_guru: `ilike.${safeAuthorName}`, order: "created_at_ms.desc", limit: 150 })
+        : Promise.resolve([]),
+      sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 100 }),
+      isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
+      sb.select("dsaku_app_settings"),
+      isAdmin ? safeSelect("dsaku_activity_logs", { order: "created_at_ms.desc", limit: 80 }) : Promise.resolve([])
+    ]);
 
-    state.classrooms = Array.isArray(classrooms) ? classrooms : [];
-    state.schedules = Array.isArray(schedules) ? schedules : [];
-    state.journals = Array.isArray(journals) ? journals : [];
-    state.summativeAssessments = Array.isArray(summatives) ? summatives : [];
-    state.documents = Array.isArray(documents) ? documents : [];
-    state.announcements = Array.isArray(announcements) ? announcements : [];
+    const normalizedName = String(state.user.full_name || "").trim().toLowerCase();
+
+    state.classrooms = (Array.isArray(classrooms) ? classrooms : []).filter((c) => c.owner_user_id === uid);
+    state.schedules = (Array.isArray(schedules) ? schedules : []).filter((s) => s.owner_user_id === uid);
+    state.journals = (Array.isArray(journals) ? journals : []).filter((j) => j.owner_user_id === uid);
+    state.formativeAssessments = (Array.isArray(formatives) ? formatives : []).filter((f) => f.owner_user_id === uid);
+    state.summativeAssessments = (Array.isArray(summatives) ? summatives : []).filter((a) => a.owner_user_id === uid);
+    state.documents = (Array.isArray(documents) ? documents : []).filter(
+      (d) => normalizedName && String(d.nama_guru || "").trim().toLowerCase() === normalizedName
+    );
+    state.announcements = (Array.isArray(announcements) ? announcements : []).filter((a) =>
+      isAnnouncementVisibleToUser(a, state.user)
+    );
     state.allUsers = Array.isArray(allUsers) ? allUsers : [];
     state.appSettings = Array.isArray(settings) ? settings : [];
+    state.activityLogs = Array.isArray(activityLogs) ? activityLogs : [];
 
-    const classIds = state.classrooms.map((c) => c.id);
-    if (!state.selectedClassId || !classIds.includes(state.selectedClassId)) {
+    const classIdSet = new Set(state.classrooms.map((c) => c.id));
+    const classIds = Array.from(classIdSet);
+    if (!state.selectedClassId || !classIdSet.has(state.selectedClassId)) {
       state.selectedClassId = classIds[0] || null;
     }
 
@@ -139,21 +239,34 @@ async function refreshAll() {
         sb.select("dsaku_students", { classroom_id: inClasses, order: "full_name.asc" }),
         sb.select("dsaku_attendance", { classroom_id: inClasses, order: "date_iso.desc", limit: 1500 })
       ]);
-      state.students = Array.isArray(students) ? students : [];
-      state.attendance = Array.isArray(attendance) ? attendance : [];
+      state.students = (Array.isArray(students) ? students : []).filter((s) => classIdSet.has(s.classroom_id));
+      state.attendance = (Array.isArray(attendance) ? attendance : []).filter((a) => classIdSet.has(a.classroom_id));
     } else {
       state.students = [];
       state.attendance = [];
     }
 
-    const sumIds = state.summativeAssessments.map((a) => a.id);
+    const formIdSet = new Set(state.formativeAssessments.map((f) => f.id));
+    const formIds = Array.from(formIdSet);
+    if (formIds.length > 0) {
+      const inForms = `in.(${formIds.map((id) => `"${id}"`).join(",")})`;
+      const fEntries = await safeSelect("dsaku_formative_entries", { assessment_id: inForms });
+      state.formativeEntries = (Array.isArray(fEntries) ? fEntries : []).filter((e) => formIdSet.has(e.assessment_id));
+    } else {
+      state.formativeEntries = [];
+    }
+
+    const sumIdSet = new Set(state.summativeAssessments.map((a) => a.id));
+    const sumIds = Array.from(sumIdSet);
     if (sumIds.length > 0) {
       const inSums = `in.(${sumIds.map((id) => `"${id}"`).join(",")})`;
       const entries = await sb.select("dsaku_summative_entries", { assessment_id: inSums });
-      state.summativeEntries = Array.isArray(entries) ? entries : [];
+      state.summativeEntries = (Array.isArray(entries) ? entries : []).filter((e) => sumIdSet.has(e.assessment_id));
     } else {
       state.summativeEntries = [];
     }
+
+    saveLocalProfileExtras(uid, { lastSyncMs: Date.now() });
   } catch (err) {
     showToast(err.message || "Gagal menyinkronkan data dari Supabase.", "error");
   } finally {
@@ -173,6 +286,8 @@ function logout() {
         close();
         state.user = null;
         state.menuOpen = false;
+        state.activePage = "dashboard";
+        clearLoadedData();
         localStorage.removeItem(LS_SESSION_KEY);
         render();
       });
@@ -187,7 +302,7 @@ function openNotificationsModal() {
       ? `<div class="muted">Belum ada pengumuman dari Admin Sekolah.</div>`
       : `<div class="stack" style="gap:10px;">
           ${state.announcements.map((a) => `
-            <div style="padding:12px;border-radius:12px;background:var(--surface-alt);">
+            <div class="card-soft">
               <div class="row-between">
                 <strong>${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
                 <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
@@ -200,71 +315,130 @@ function openNotificationsModal() {
   });
 }
 
+/* ==========================================================================
+   AUTH SCREEN (1:1 Android AuthScreen.kt — Official Logo + Claymorphic Hero)
+   ========================================================================== */
 function renderAuthScreen() {
   const cfg = getSupabaseConfig();
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  const savedAccounts = getSavedLoginAccounts();
 
   return `
     <div class="auth-page">
-      <div class="auth-card">
-        <div class="row-between" style="margin-bottom:8px;">
-          <span class="pill ${cfg.configured ? "pill-green" : "pill-amber"}">
-            ${cfg.configured ? "● Cloud Siap" : "⚠ Koneksi Belum Diisi"}
-          </span>
+      <div class="auth-wrap">
+        <div class="auth-topbar">
+          <button type="button" class="panduan-pill-btn" id="auth-panduan-btn">📖 Panduan Aplikasi</button>
           <div class="toolbar-group">
-            <button class="icon-btn" id="auth-theme-btn" title="Mode Siang/Malam">${isDark ? "☀" : "🌙"}</button>
-            <button class="icon-btn" id="auth-sb-cfg-btn" title="Pengaturan Supabase">⚙</button>
+            <span class="pill ${cfg.configured ? "pill-green" : "pill-amber"}">
+              ${cfg.configured ? "● Cloud Siap" : "⚠ Cloud"}
+            </span>
+            <button type="button" class="icon-btn" id="auth-theme-btn" title="Mode Siang/Malam">${isDark ? "☀" : "🌙"}</button>
+            <button type="button" class="icon-btn" id="auth-sb-cfg-btn" title="Pengaturan Supabase">⚙</button>
           </div>
         </div>
 
-        <div class="auth-brand">
-          <div class="brand-logo">DG</div>
-          <h1 class="brand-title-gradient">D'SAKU GURU</h1>
-          <p class="brand-tagline-gradient">Semua Urusan Guru, Cukup Dari Saku • Versi Web Laptop</p>
+        <div class="auth-brand-hero">
+          <div class="auth-logo-frame">
+            <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
+          </div>
+          <h1 class="brand-title-gold">D'SAKU GURU</h1>
+          <div class="brand-tagline-pill">Semua Urusan Guru, Cukup Dari Saku</div>
         </div>
 
-        <div class="auth-tabs">
-          <button class="auth-tab ${state.authTab === "login" ? "active" : ""}" data-auth-tab="login">Masuk Akun</button>
-          <button class="auth-tab ${state.authTab === "register" ? "active" : ""}" data-auth-tab="register">Daftar Guru</button>
-        </div>
+        <div class="auth-card">
+          <div class="auth-tabs">
+            <button class="auth-tab ${state.authTab === "login" ? "active" : ""}" data-auth-tab="login">Masuk Akun</button>
+            <button class="auth-tab ${state.authTab === "register" ? "active" : ""}" data-auth-tab="register">Daftar Guru</button>
+          </div>
 
-        ${state.authTab === "login" ? `
-          <form id="login-form">
-            <div class="field"><label>Email Terdaftar</label><input class="input" type="email" name="email" required placeholder="nama@sekolah.sch.id" /></div>
-            <div class="field"><label>Kata Sandi</label><input class="input" type="password" name="password" required placeholder="••••••••" /></div>
-            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Masuk ke D'SAKU GURU Web</button>
-          </form>
-        ` : `
-          <form id="register-form">
-            <div class="field"><label>Nama Lengkap & Gelar</label><input class="input" name="full_name" required placeholder="cth: Budi Santoso, S.Pd." /></div>
-            <div class="field"><label>Nama Sekolah</label><input class="input" name="school_name" required placeholder="cth: SDN 01 Nusantara" /></div>
-            <div class="grid-2">
-              <div class="field"><label>Jenjang</label>
-                <select class="select" name="jenjang_code"><option value="SD">SD / MI</option><option value="SMP">SMP / MTs</option></select>
+          ${state.authTab === "login" ? `
+            ${savedAccounts.length > 0 ? `
+              <div class="muted" style="margin-bottom:6px;font-weight:700;">Akun tersimpan di perangkat ini:</div>
+              <div class="saved-account-chips">
+                ${savedAccounts.map((acc) => `
+                  <button type="button" class="saved-account-chip" data-fill-email="${esc(acc.email)}">
+                    👤 ${esc(acc.fullName || acc.email)}
+                  </button>
+                `).join("")}
               </div>
-              <div class="field"><label>NIP (Opsional)</label><input class="input" name="nip" placeholder="-" /></div>
-            </div>
-            <div class="field"><label>Email</label><input class="input" type="email" name="email" required /></div>
-            <div class="field"><label>Kata Sandi (min. 6 karakter)</label><input class="input" type="password" name="password" minlength="6" required /></div>
-            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Daftar Akun Guru</button>
-          </form>
-        `}
+            ` : ""}
+            <form id="login-form">
+              <div class="field">
+                <label>Email Terdaftar</label>
+                <input class="input" type="email" name="email" id="login-email-input" required placeholder="nama@sekolah.sch.id" value="${esc(savedAccounts[0]?.email || "")}" />
+              </div>
+              <div class="field">
+                <label>Kata Sandi</label>
+                <div class="pw-wrap">
+                  <input class="input" type="password" name="password" id="login-pw-input" required placeholder="••••••••" />
+                  <button type="button" class="pw-toggle-btn" id="toggle-login-pw" aria-label="Lihat Sandi">👁</button>
+                </div>
+              </div>
+              <div class="row-between" style="margin-bottom:14px;">
+                <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;cursor:pointer;">
+                  <input type="checkbox" name="remember" checked /> Ingat akun saya
+                </label>
+                <button type="button" class="btn btn-sm" style="background:transparent;color:var(--primary);padding:4px 6px;" id="btn-forgot-pw">Lupa sandi?</button>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Masuk ke D'SAKU GURU</button>
+            </form>
+          ` : `
+            <form id="register-form">
+              <div class="field"><label>Nama Lengkap & Gelar</label><input class="input" name="full_name" required placeholder="cth: Budi Santoso, S.Pd." /></div>
+              <div class="field"><label>Nama Sekolah</label><input class="input" name="school_name" required placeholder="cth: SDN 01 Nusantara" /></div>
+              <div class="grid-2">
+                <div class="field"><label>Jenjang</label>
+                  <select class="select" name="jenjang_code"><option value="SD">SD / MI</option><option value="SMP">SMP / MTs</option></select>
+                </div>
+                <div class="field"><label>NIP (Opsional)</label><input class="input" name="nip" placeholder="-" /></div>
+              </div>
+              <div class="field"><label>Email</label><input class="input" type="email" name="email" required /></div>
+              <div class="field"><label>Kata Sandi (min. 6 karakter)</label><input class="input" type="password" name="password" minlength="6" required /></div>
+              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Daftar Akun Guru</button>
+            </form>
+          `}
 
-        <p class="muted" style="text-align:center;margin-top:16px;font-size:12px;">
-          Gunakan email & kata sandi yang sama dengan aplikasi Android D'SAKU GURU.
-        </p>
+          <p class="muted" style="text-align:center;margin:14px 0 0;font-size:12px;">
+            Akun & data tersinkron langsung dengan aplikasi Android D'SAKU GURU.
+          </p>
+        </div>
       </div>
     </div>
   `;
 }
 
 function bindAuthEvents() {
+  document.getElementById("auth-panduan-btn")?.addEventListener("click", openPanduanModal);
   document.getElementById("auth-theme-btn")?.addEventListener("click", toggleTheme);
   document.getElementById("auth-sb-cfg-btn")?.addEventListener("click", openSupabaseConfigModal);
+
   document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.authTab = btn.dataset.authTab;
       render();
+    });
+  });
+
+  document.querySelectorAll("[data-fill-email]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inp = document.getElementById("login-email-input");
+      if (inp) inp.value = btn.dataset.fillEmail;
+      document.getElementById("login-pw-input")?.focus();
+    });
+  });
+
+  document.getElementById("toggle-login-pw")?.addEventListener("click", () => {
+    const inp = document.getElementById("login-pw-input");
+    if (!inp) return;
+    inp.type = inp.type === "password" ? "text" : "password";
+  });
+
+  document.getElementById("btn-forgot-pw")?.addEventListener("click", () => {
+    openModal({
+      title: "Lupa Kata Sandi?",
+      bodyHtml: `<p class="muted" style="margin:0;">Demi keamanan akun sekolah, silakan hubungi <strong>Admin Sekolah</strong> Anda untuk melakukan <em>Reset Sandi</em> melalui menu <strong>Akun & Kuota AI</strong> di aplikasi Android atau Web D'SAKU GURU.</p>`,
+      footerHtml: `<button type="button" class="btn btn-primary" id="fp-ok">Mengerti</button>`,
+      onMount: ({ close }) => document.getElementById("fp-ok")?.addEventListener("click", close)
     });
   });
 
@@ -273,6 +447,7 @@ function bindAuthEvents() {
     const fd = new FormData(e.target);
     const email = String(fd.get("email") || "").trim().toLowerCase();
     const password = String(fd.get("password") || "");
+    const remember = fd.get("remember") === "on";
     try {
       const rows = await sb.select("dsaku_users", { email: `eq.${email}`, limit: 1 });
       const found = Array.isArray(rows) ? rows[0] : null;
@@ -291,8 +466,11 @@ function bindAuthEvents() {
       }
       const safeUser = { ...found };
       delete safeUser.password_hash;
+      clearLoadedData();
+      state.activePage = "dashboard";
       state.user = safeUser;
       localStorage.setItem(LS_SESSION_KEY, JSON.stringify(safeUser));
+      if (remember) rememberLoginAccount(safeUser.email, safeUser.full_name);
       showToast(`Selamat datang, ${safeUser.full_name}!`, "success");
       await refreshAll();
     } catch (err) {
@@ -334,16 +512,18 @@ function bindAuthEvents() {
 }
 
 const PAGES_META = {
-  dashboard: { title: "Beranda", sub: "Ringkasan kegiatan mengajar & sinkronisasi cloud" },
+  dashboard: { title: "Beranda", sub: "Semua Urusan Guru, Cukup Dari Saku" },
   kelas: { title: "Kelola Kelas", sub: "Daftar kelas diampu & tautan Grup WA Orang Tua" },
-  siswa: { title: "Data Siswa", sub: "Daftar peserta didik & kontak WhatsApp orang tua" },
-  presensi: { title: "Presensi Harian", sub: "Input kehadiran, kirim ke Grup WA Kelas & cetak A4" },
-  jadwal: { title: "Jadwal Mengajar", sub: "Jadwal mingguan siap cetak A4 & ekspor CSV" },
+  siswa: { title: "Data Siswa", sub: "Import massal CSV, catatan perkembangan & kontak WA orang tua" },
+  presensi: { title: "Presensi & Grup WA", sub: "Input harian, rekap bulanan, kirim Grup WA & cetak A4" },
+  jadwal: { title: "Jadwal & Kalender Pendidikan", sub: "Jadwal mengajar A4 & kalender hari libur sekolah" },
   jurnal: { title: "Jurnal Mengajar", sub: "Catatan pembelajaran harian, refleksi & cetak A4" },
-  penilaian: { title: "Penilaian & Rapor", sub: "Input nilai sumatif & deskripsi rapor otomatis" },
-  arsip: { title: "Arsip Perangkat Ajar", sub: "Baca, cetak, dan unduh dokumen AI dari HP Android" },
-  admin_users: { title: "Kelola Akun & Kuota AI", sub: "Persetujuan guru, reset sandi & batas kuota harian" },
-  admin_messages: { title: "Pesan & Pengumuman Admin", sub: "Kirim informasi ke seluruh guru sekolah" }
+  penilaian: { title: "Penilaian & Rapor", sub: "Asesmen formatif KKTP, sumatif & deskripsi rapor otomatis" },
+  arsip: { title: "Arsip Perangkat Ajar", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen AI dari Android" },
+  profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sinkron cloud Supabase, sandi & pembaruan fitur" },
+  panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
+  admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
+  admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman ke semua guru, sekolah, atau guru tertentu" }
 };
 
 function renderAppShell() {
@@ -361,6 +541,8 @@ function renderAppShell() {
     case "jurnal": pageHtml = renderJurnalView(state); break;
     case "penilaian": pageHtml = renderPenilaianView(state); break;
     case "arsip": pageHtml = renderArsipView(state); break;
+    case "profil": pageHtml = renderProfilView(state); break;
+    case "panduan": pageHtml = renderPanduanView(); break;
     case "admin_users": pageHtml = isAdmin ? renderAdminUsersView(state) : renderDashboardView(state); break;
     case "admin_messages": pageHtml = isAdmin ? renderAdminMessagesView(state) : renderDashboardView(state); break;
     default: pageHtml = renderDashboardView(state); break;
@@ -370,31 +552,43 @@ function renderAppShell() {
     <div class="shell">
       <aside class="sidebar ${state.sidebarOpen ? "open" : ""}" id="sidebar">
         <div class="sidebar-brand">
-          <div class="sidebar-logo">DG</div>
+          <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" class="sidebar-logo-img" />
           <div>
             <div class="sidebar-title">D'SAKU GURU</div>
             <div class="sidebar-sub">Versi Web Laptop</div>
           </div>
         </div>
 
-        <div class="nav-group-label">Utama</div>
-        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard">🏠 Beranda</button>
-        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas">🏫 Kelola Kelas</button>
-        <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa">👥 Data Siswa</button>
-        <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi">✓ Presensi & Grup WA</button>
-        <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal">📅 Jadwal Mengajar</button>
-        <button class="nav-item ${state.activePage === "jurnal" ? "active" : ""}" data-nav="jurnal">📘 Jurnal Mengajar</button>
-        <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian">📊 Penilaian & Rapor</button>
-        <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip">📁 Arsip Perangkat</button>
+        <div class="nav-group-label">Menu Kinerja Guru</div>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda</button>
+        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelola Kelas</button>
+        <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">👥</span> Data Siswa</button>
+        <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Presensi & Grup WA</button>
+        <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Jadwal & Kalender</button>
+        <button class="nav-item ${state.activePage === "jurnal" ? "active" : ""}" data-nav="jurnal"><span class="nav-icon-dot">📘</span> Jurnal Mengajar</button>
+        <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian"><span class="nav-icon-dot">📊</span> Penilaian & Rapor</button>
+        <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Perangkat</button>
 
         ${isAdmin ? `
           <div class="nav-group-label">Administrasi</div>
           <button class="nav-item ${state.activePage === "admin_users" ? "active" : ""}" data-nav="admin_users">
-            🛡 Akun & Kuota AI
+            <span class="nav-icon-dot">🛡</span> Akun & Kuota AI
             ${pendingCount > 0 ? `<span class="nav-badge">${pendingCount}</span>` : ""}
           </button>
-          <button class="nav-item ${state.activePage === "admin_messages" ? "active" : ""}" data-nav="admin_messages">📢 Kirim Pesan</button>
+          <button class="nav-item ${state.activePage === "admin_messages" ? "active" : ""}" data-nav="admin_messages"><span class="nav-icon-dot">📢</span> Kirim Pesan</button>
         ` : ""}
+
+        <div class="nav-group-label">Pengaturan & Bantuan</div>
+        <button class="nav-item ${state.activePage === "profil" ? "active" : ""}" data-nav="profil"><span class="nav-icon-dot">⚙</span> Profil & Pengaturan</button>
+        <button class="nav-item ${state.activePage === "panduan" ? "active" : ""}" data-nav="panduan"><span class="nav-icon-dot">📖</span> Panduan Aplikasi</button>
+
+        <div class="sidebar-footer-card" data-nav="profil" title="Buka Profil & Pengaturan">
+          <div class="avatar-circle">${esc(getInitials(state.user.full_name))}</div>
+          <div style="min-width:0;">
+            <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(state.user.full_name)}</div>
+            <div class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(state.user.school_name || state.user.role_code)}</div>
+          </div>
+        </div>
       </aside>
 
       <div class="main-area">
@@ -424,7 +618,9 @@ function renderAppShell() {
                   ${state.announcements.length ? `<span class="pill pill-rose">${state.announcements.length}</span>` : ""}
                 </button>
                 <div class="dropdown-sep"></div>
-                <button class="dropdown-item" data-action="sb-cfg"><span>⚙ Koneksi Supabase</span></button>
+                <button class="dropdown-item" data-action="profil"><span>⚙ Profil & Pengaturan</span></button>
+                <div class="dropdown-sep"></div>
+                <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Supabase</span></button>
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item danger" data-action="logout"><span>↪ Keluar Aplikasi</span></button>
               </div>
@@ -443,6 +639,13 @@ function renderAppShell() {
 const actions = {
   render,
   refreshAll,
+  toggleTheme,
+  openSupabaseConfig: openSupabaseConfigModal,
+  updateCurrentUser(patch) {
+    state.user = { ...state.user, ...patch };
+    localStorage.setItem(LS_SESSION_KEY, JSON.stringify(state.user));
+    render();
+  },
   navigate(page) {
     state.activePage = page;
     state.sidebarOpen = false;
@@ -471,6 +674,7 @@ function bindShellEvents() {
       if (act === "sync") refreshAll();
       else if (act === "theme") toggleTheme();
       else if (act === "notifs") openNotificationsModal();
+      else if (act === "profil") actions.navigate("profil");
       else if (act === "sb-cfg") openSupabaseConfigModal();
       else if (act === "logout") logout();
     });
@@ -484,10 +688,19 @@ function bindShellEvents() {
     case "jurnal": bindJurnalEvents(state, actions); break;
     case "penilaian": bindPenilaianEvents(state, actions); break;
     case "arsip": bindArsipEvents(state, actions); break;
+    case "profil": bindProfilEvents(state, actions); break;
     case "admin_users": bindAdminUsersEvents(state, actions); break;
     case "admin_messages": bindAdminMessagesEvents(state, actions); break;
   }
 }
+
+// Close overflow dropdown on outside click
+document.addEventListener("click", (e) => {
+  if (state.menuOpen && !e.target.closest("#overflow-dropdown") && !e.target.closest("#btn-overflow-menu")) {
+    state.menuOpen = false;
+    render();
+  }
+});
 
 function render() {
   const root = document.getElementById("app");

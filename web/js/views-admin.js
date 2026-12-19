@@ -2,7 +2,11 @@ import { esc, formatShortDate, openModal, showToast } from "./helpers.js";
 import { generateUuid, hashPassword } from "./crypto.js";
 import { sb } from "./supabase.js";
 
+/* ==========================================================================
+   ADMIN: KELOLA AKUN, KUOTA AI & LOG AKTIVITAS GURU (1:1 Android Admin)
+   ========================================================================== */
 export function renderAdminUsersView(state) {
+  const tab = state.adminUsersTab || "accounts";
   const q = (state.userSearch || "").toLowerCase();
   const filtered = state.allUsers.filter((u) => {
     if (!q) return true;
@@ -11,60 +15,110 @@ export function renderAdminUsersView(state) {
 
   const quotaSetting = state.appSettings.find((s) => s.key === "daily_ai_quota_per_teacher");
   const currentQuota = quotaSetting?.value || "10";
+  const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
+  const approvedCount = state.allUsers.filter((u) => u.status_code === "APPROVED").length;
 
   return `
     <div class="stack">
-      <div class="card row-between">
-        <div>
-          <strong>⚡ Kuota Harian Asisten AI per Guru</strong>
-          <div class="muted">Mengatur batas maksimal dokumen AI per guru per hari (sinkron ke semua HP Android).</div>
+      <div class="row-between">
+        <div class="subtab-bar">
+          <button class="subtab-btn ${tab === "accounts" ? "active" : ""}" data-admin-utab="accounts">🛡 Akun & Kuota AI (${state.allUsers.length})</button>
+          <button class="subtab-btn ${tab === "logs" ? "active" : ""}" data-admin-utab="logs">📈 Log Aktivitas Guru (${state.activityLogs.length})</button>
         </div>
         <div class="toolbar-group">
-          <input type="number" min="1" max="200" class="input" style="width:90px;" id="admin-quota-input" value="${esc(currentQuota)}" />
-          <button class="btn btn-primary" id="btn-save-quota">Simpan Kuota</button>
+          <span class="pill pill-green">Aktif: ${approvedCount}</span>
+          ${pendingCount > 0 ? `<span class="pill pill-amber">Menunggu: ${pendingCount}</span>` : ""}
         </div>
       </div>
 
-      <div class="toolbar">
-        <div>
-          <h3 style="margin:0;">Daftar Akun Guru & Admin (${filtered.length})</h3>
-          <div class="muted">Tampilan ringkas per baris untuk memudahkan pencarian & manajemen ratusan akun.</div>
+      ${tab === "accounts" ? `
+        <div class="card row-between">
+          <div>
+            <strong>⚡ Kuota Harian Asisten AI per Guru</strong>
+            <div class="muted">Mengatur batas maksimal dokumen AI per guru per hari (sinkron ke seluruh HP Android).</div>
+          </div>
+          <div class="toolbar-group">
+            <input type="number" min="1" max="200" class="input" style="width:90px;" id="admin-quota-input" value="${esc(currentQuota)}" />
+            <button class="btn btn-primary" id="btn-save-quota">Simpan Kuota</button>
+          </div>
         </div>
-        <input class="input" style="width:260px;" id="admin-user-search" placeholder="Cari nama / email / sekolah..." value="${esc(state.userSearch || "")}" />
-      </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Nama & Sekolah</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
-          <tbody>
-            ${filtered.map((u) => {
-              const badge = u.status_code === "APPROVED" ? "pill-green" : u.status_code === "PENDING" ? "pill-amber" : "pill-rose";
-              const isSelf = u.id === state.user.id;
-              return `
-                <tr>
-                  <td><strong>${esc(u.full_name)}</strong><div class="muted">${esc(u.school_name || "-")} • ${esc(u.jenjang_code || "SD")}</div></td>
-                  <td>${esc(u.email)}</td>
-                  <td><span class="pill pill-primary">${esc(u.role_code)}</span></td>
-                  <td><span class="pill ${badge}">${esc(u.status_code)}</span></td>
-                  <td>
-                    <div class="toolbar-group">
-                      ${u.status_code !== "APPROVED" ? `<button class="btn btn-success btn-sm" data-u-status="${esc(u.id)}" data-val="APPROVED">Setujui</button>` : ""}
-                      ${!isSelf && u.status_code === "APPROVED" ? `<button class="btn btn-outline btn-sm" data-u-status="${esc(u.id)}" data-val="SUSPENDED">Nonaktifkan</button>` : ""}
-                      <button class="btn btn-outline btn-sm" data-u-reset="${esc(u.id)}">Reset Sandi</button>
-                      ${!isSelf ? `<button class="btn btn-danger btn-sm" data-u-del="${esc(u.id)}">Hapus</button>` : ""}
-                    </div>
-                  </td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
+        <div class="toolbar">
+          <div>
+            <h3 style="margin:0;">Daftar Akun Guru & Admin (${filtered.length})</h3>
+            <div class="muted">Tampilan ringkas per baris untuk mengelola ratusan akun guru dengan cepat.</div>
+          </div>
+          <input class="input" style="width:260px;" id="admin-user-search" placeholder="Cari nama / email / sekolah..." value="${esc(state.userSearch || "")}" />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nama & Sekolah</th><th>Email</th><th>Peran</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${filtered.map((u) => {
+                const badge = u.status_code === "APPROVED" ? "pill-green" : u.status_code === "PENDING" ? "pill-amber" : "pill-rose";
+                const isSelf = u.id === state.user.id;
+                return `
+                  <tr>
+                    <td><strong>${esc(u.full_name)}</strong><div class="muted">${esc(u.school_name || "-")} • ${esc(u.jenjang_code || "SD")}</div></td>
+                    <td>${esc(u.email)}</td>
+                    <td><span class="pill pill-primary">${esc(u.role_code)}</span></td>
+                    <td><span class="pill ${badge}">${esc(u.status_code)}</span></td>
+                    <td>
+                      <div class="toolbar-group">
+                        ${u.status_code !== "APPROVED" ? `<button class="btn btn-success btn-sm" data-u-status="${esc(u.id)}" data-val="APPROVED">Setujui</button>` : ""}
+                        ${!isSelf && u.status_code === "APPROVED" ? `<button class="btn btn-outline btn-sm" data-u-status="${esc(u.id)}" data-val="SUSPENDED">Nonaktifkan</button>` : ""}
+                        <button class="btn btn-outline btn-sm" data-u-reset="${esc(u.id)}">Reset Sandi</button>
+                        ${!isSelf ? `<button class="btn btn-danger btn-sm" data-u-del="${esc(u.id)}">Hapus</button>` : ""}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : `
+        <div class="card">
+          <div class="row-between" style="margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0;font-size:16px;font-weight:900;">📈 Riwayat Aktivitas Guru Terbaru</h3>
+              <div class="muted">Memantau pembuatan perangkat ajar AI dan aktivitas guru yang tersinkron dari Android.</div>
+            </div>
+            <button class="btn btn-outline btn-sm" data-action="sync">↻ Segarkan Log</button>
+          </div>
+          ${state.activityLogs.length === 0
+            ? `<div class="empty-box">Belum ada catatan aktivitas di tabel <code>dsaku_activity_logs</code>.</div>`
+            : `<div class="table-wrap">
+                <table>
+                  <thead><tr><th>Waktu</th><th>Guru & Sekolah</th><th>Jenis Aktivitas</th><th>Judul & Detail</th></tr></thead>
+                  <tbody>
+                    ${state.activityLogs.map((log) => `
+                      <tr>
+                        <td class="muted" style="white-space:nowrap;">${esc(formatShortDate(log.created_at_ms))}</td>
+                        <td><strong>${esc(log.user_name)}</strong><div class="muted">${esc(log.school_name || log.user_email || "-")}</div></td>
+                        <td><span class="pill pill-primary">${esc(log.action_type || "AKTIVITAS")}</span></td>
+                        <td><strong>${esc(log.action_title || "-")}</strong><div class="muted">${esc(log.detail || "")}</div></td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>`
+          }
+        </div>
+      `}
     </div>
   `;
 }
 
 export function bindAdminUsersEvents(state, actions) {
+  document.querySelectorAll("[data-admin-utab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.adminUsersTab = btn.dataset.adminUtab;
+      actions.render();
+    });
+  });
+
   document.getElementById("admin-user-search")?.addEventListener("input", (e) => {
     state.userSearch = e.target.value;
     actions.render();
@@ -151,42 +205,85 @@ export function bindAdminUsersEvents(state, actions) {
   });
 }
 
+/* ==========================================================================
+   ADMIN: KIRIM PESAN — Semua Sekolah, Sekolah Ini, atau Guru Tertentu
+   ========================================================================== */
+function formatRecipientBadge(schoolName) {
+  const s = String(schoolName || "").trim();
+  if (!s) return `<span class="pill pill-primary">Semua Guru</span>`;
+  if (s.startsWith("USER:")) {
+    const parts = s.slice(5).split("|");
+    const name = parts[1] || parts[0];
+    return `<span class="pill pill-gold">👤 Khusus: ${esc(name)}</span>`;
+  }
+  return `<span class="pill pill-blue">🏫 ${esc(s)}</span>`;
+}
+
 export function renderAdminMessagesView(state) {
+  const scope = state.adminMsgScope || "ALL";
+  const teachers = state.allUsers.filter((u) => u.id !== state.user.id);
+
   return `
     <div class="stack">
       <div class="card">
-        <h3 style="margin:0 0 12px;">📢 Kirim Pesan / Pengumuman ke Guru</h3>
+        <h3 style="margin:0 0 12px;font-weight:900;">📢 Kirim Pesan / Pengumuman ke Guru</h3>
         <form id="admin-msg-form" class="stack" style="gap:10px;">
           <div class="grid-2">
-            <div class="field"><label>Judul Pesan</label><input class="input" name="title" required placeholder="cth: Rapat Dewan Guru Jumat" /></div>
-            <div class="field"><label>Tujuan</label>
-              <select class="select" name="scope">
-                <option value="ALL">Semua Sekolah</option>
-                <option value="SCHOOL">Sekolah Ini (${esc(state.user.school_name || "-")})</option>
+            <div class="field" style="margin:0;"><label>Judul Pesan</label><input class="input" name="title" required placeholder="cth: Rapat Dewan Guru Jumat" /></div>
+            <div class="field" style="margin:0;"><label>Kategori</label>
+              <select class="select" name="category_code">
+                <option value="PENGUMUMAN">📢 Pengumuman</option>
+                <option value="PENTING">⚠ Penting / Mendesak</option>
+                <option value="INFORMASI">ℹ Informasi Umum</option>
+                <option value="TUGAS">📋 Tugas / Administrasi</option>
               </select>
             </div>
           </div>
-          <div class="field"><label>Isi Pesan</label><textarea class="textarea" name="message" required placeholder="Tulis informasi untuk guru..."></textarea></div>
+
+          <div class="grid-2">
+            <div class="field" style="margin:0;"><label>Tujuan Penerima</label>
+              <select class="select" name="scope" id="admin-msg-scope">
+                <option value="ALL" ${scope === "ALL" ? "selected" : ""}>🌐 Semua Guru (Semua Sekolah)</option>
+                <option value="SCHOOL" ${scope === "SCHOOL" ? "selected" : ""}>🏫 Sekolah Ini (${esc(state.user.school_name || "-")})</option>
+                <option value="USER" ${scope === "USER" ? "selected" : ""}>👤 Guru Tertentu (Pesan Pribadi)</option>
+              </select>
+            </div>
+            ${scope === "USER" ? `
+              <div class="field" style="margin:0;"><label>Pilih Guru Penerima</label>
+                <select class="select" name="target_user" required>
+                  ${teachers.length === 0
+                    ? `<option value="">Belum ada akun guru lain</option>`
+                    : teachers.map((t) => `<option value="${esc(t.id)}|${esc(t.full_name)}">${esc(t.full_name)} (${esc(t.school_name || t.email)})</option>`).join("")}
+                </select>
+              </div>
+            ` : `<div></div>`}
+          </div>
+
+          <div class="field" style="margin:0;"><label>Isi Pesan</label><textarea class="textarea" name="message" required placeholder="Tulis informasi untuk guru..."></textarea></div>
           <div class="row-between">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
               <input type="checkbox" name="pinned" /> Sematkan di bagian atas (Pin)
             </label>
-            <button type="submit" class="btn btn-primary">Kirim Pesan Sekarang</button>
+            <button type="submit" class="btn btn-primary">📨 Kirim Pesan Sekarang</button>
           </div>
         </form>
       </div>
 
       <div class="card">
-        <h3 style="margin:0 0 12px;">Riwayat Pesan Terkirim (${state.announcements.length})</h3>
+        <h3 style="margin:0 0 12px;font-weight:900;">Riwayat Pesan Terkirim (${state.announcements.length})</h3>
         ${state.announcements.length === 0
           ? `<div class="muted">Belum ada pesan terkirim.</div>`
           : `<div class="stack" style="gap:10px;">
               ${state.announcements.map((a) => `
-                <div style="padding:12px 14px;border-radius:12px;background:var(--surface-alt);display:flex;justify-content:space-between;gap:12px;">
+                <div class="card-soft" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">
                   <div>
-                    <strong>${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
-                    <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
-                    <div class="muted" style="font-size:11.5px;margin-top:4px;">Oleh ${esc(a.author_name)} • ${esc(formatShortDate(a.created_at_ms))}</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;">
+                      <strong>${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
+                      <span class="pill pill-primary">${esc(a.category_code || "PENGUMUMAN")}</span>
+                      ${formatRecipientBadge(a.school_name)}
+                    </div>
+                    <div class="muted" style="white-space:pre-line;">${esc(a.message)}</div>
+                    <div class="muted" style="font-size:11.5px;margin-top:5px;">Oleh ${esc(a.author_name)} • ${esc(formatShortDate(a.created_at_ms))}</div>
                   </div>
                   <button class="btn btn-danger btn-sm" data-del-msg="${esc(a.id)}">Hapus</button>
                 </div>
@@ -199,23 +296,41 @@ export function renderAdminMessagesView(state) {
 }
 
 export function bindAdminMessagesEvents(state, actions) {
+  document.getElementById("admin-msg-scope")?.addEventListener("change", (e) => {
+    state.adminMsgScope = e.target.value;
+    actions.render();
+  });
+
   document.getElementById("admin-msg-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const scope = String(fd.get("scope") || "ALL");
+    let targetSchoolName = "";
+    if (scope === "SCHOOL") {
+      targetSchoolName = state.user.school_name || "";
+    } else if (scope === "USER") {
+      const targetUser = String(fd.get("target_user") || "").trim();
+      if (!targetUser) {
+        showToast("Pilih guru penerima terlebih dahulu.", "error");
+        return;
+      }
+      targetSchoolName = `USER:${targetUser}`;
+    }
+
     const payload = {
       id: generateUuid(),
-      school_name: fd.get("scope") === "ALL" ? "" : (state.user.school_name || ""),
+      school_name: targetSchoolName,
       author_user_id: state.user.id,
       author_name: state.user.full_name,
       title: String(fd.get("title") || "").trim(),
       message: String(fd.get("message") || "").trim(),
-      category_code: "PENGUMUMAN",
+      category_code: String(fd.get("category_code") || "PENGUMUMAN"),
       pinned: fd.get("pinned") === "on",
       created_at_ms: Date.now()
     };
     try {
       await sb.upsert("dsaku_announcements", payload);
-      showToast("Pesan berhasil dikirim ke seluruh guru.", "success");
+      showToast("Pesan berhasil dikirim!", "success");
       await actions.refreshAll();
     } catch (err) {
       showToast(err.message, "error");
