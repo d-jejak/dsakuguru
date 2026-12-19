@@ -144,27 +144,32 @@ function ensureAiState(state) {
   return state.ai;
 }
 
-export function openAiConfigModal(onSaved = null) {
+export function openAiConfigModal(state, onSaved = null) {
+  if (state?.user?.role_code !== "ADMIN") {
+    showToast("Pengaturan Kunci API Asisten AI hanya dapat diakses oleh Admin.", "error");
+    return;
+  }
   const cfg = getAiConfig();
+  const isDeployKey = cfg.source === "deploy";
   openModal({
-    title: "🔑 Pengaturan Kunci API Asisten AI (Gemini)",
+    title: "🔑 Pengaturan Kunci API Asisten AI (Khusus Admin)",
     bodyHtml: `
       <form id="ai-cfg-form" class="stack" style="gap:12px;">
         <div class="card-soft" style="font-size:12.5px;line-height:1.55;">
-          <strong>Cara Mendapatkan Kunci Gemini AI Gratis (1 Menit):</strong>
+          <strong>Panduan Admin Sekolah:</strong>
           <ol style="margin:6px 0 0;padding-left:18px;">
-            <li>Buka <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> dan masuk dengan akun Google Anda.</li>
-            <li>Klik <strong>Create API Key</strong>, lalu salin kuncinya (diawali <code>AIza...</code>).</li>
-            <li>Tempel di kolom bawah ini — kunci tersimpan aman hanya di browser laptop Anda (atau Admin dapat memasangnya di <em>GitHub Repository Secrets → GEMINI_API_KEY</em>).</li>
+            <li>Dapatkan kunci gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> → klik <strong>Create API Key</strong>.</li>
+            <li>Agar seluruh guru otomatis dapat menggunakan Asisten AI di HP/Tab/Laptop tanpa mengatur apa pun, pasang kunci tersebut di <strong>GitHub Repository Secrets → <code>GEMINI_API_KEY</code></strong> (atau <code>AI_PROXY_URL</code>) lalu jalankan ulang deploy web.</li>
+            <li>Kolom di bawah digunakan untuk menyimpan/menguji kunci langsung di perangkat Admin ini. Akun guru biasa tidak dapat melihat atau mengubah pengaturan ini.</li>
           </ol>
         </div>
         <div class="field" style="margin:0;">
-          <label>Gemini API Key</label>
-          <input class="input" type="password" name="apiKey" id="ai-key-input" placeholder="AIzaSy..." value="${esc(cfg.apiKey)}" />
+          <label>Gemini API Key ${isDeployKey ? `<span class="pill pill-green" style="margin-left:6px;">Aktif dari GitHub Secrets</span>` : ""}</label>
+          <input class="input" type="password" name="apiKey" id="ai-key-input" autocomplete="off" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa di browser Admin)" : "AIzaSy..."}" value="${isDeployKey ? "" : esc(cfg.apiKey)}" />
         </div>
         <div class="field" style="margin:0;">
-          <label>URL Proxy AI (Opsional — kosongkan jika pakai API Key langsung)</label>
-          <input class="input" name="proxyUrl" placeholder="https://..." value="${esc(cfg.proxyUrl)}" />
+          <label>URL Proxy AI (Opsional — direkomendasikan untuk produksi)</label>
+          <input class="input" name="proxyUrl" autocomplete="off" placeholder="https://..." value="${isDeployKey ? "" : esc(cfg.proxyUrl)}" />
         </div>
       </form>
     `,
@@ -382,6 +387,7 @@ export function renderAsistenAiView(state) {
   const ai = ensureAiState(state);
   const cfg = getAiConfig();
   const quota = getDailyQuotaSummary(state);
+  const isAdmin = state.user?.role_code === "ADMIN";
 
   if (ai.selectedFeature) {
     return renderGeneratorFormView(state, ai, cfg, quota);
@@ -401,26 +407,37 @@ export function renderAsistenAiView(state) {
           </div>
           <div class="toolbar-group">
             <button type="button" class="btn btn-gold" id="ai-open-paket-btn">✨ ${esc(heroFeat.label)}</button>
-            <button type="button" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" id="ai-open-cfg-btn">
-              ${cfg.configured ? "🔑 Kunci AI Aktif" : "🔑 Pasang Kunci API Gemini"}
-            </button>
+            ${isAdmin ? `
+              <button type="button" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" id="ai-open-cfg-btn">
+                ${cfg.configured ? "🔑 Kunci AI Aktif" : "🔑 Atur Kunci API (Admin)"}
+              </button>
+            ` : ""}
           </div>
         </div>
       </div>
 
-      ${!cfg.configured ? `
+      ${!cfg.configured ? (isAdmin ? `
         <div class="card" style="border-color:rgba(245,158,11,0.45);background:var(--surface);">
           <div class="row-between">
             <div>
-              <strong style="font-size:15px;">🔑 Aktifkan Asisten AI di Versi Web Laptop</strong>
+              <strong style="font-size:15px;">🔑 Aktifkan Asisten AI Web (Khusus Admin)</strong>
               <div class="muted" style="margin-top:4px;">
-                Versi Web berjalan di browser laptop sehingga membutuhkan <strong>Gemini API Key</strong> gratis dari Google AI Studio (atau dipasang sekali oleh Admin di <em>GitHub Secrets → GEMINI_API_KEY</em>).
+                Pasang <strong>Gemini API Key</strong> / <strong>AI Proxy URL</strong> melalui <em>GitHub Secrets → GEMINI_API_KEY</em> (agar aktif untuk semua guru) atau atur sementara di perangkat Admin ini.
               </div>
             </div>
-            <button type="button" class="btn btn-primary" id="ai-setup-banner-btn">Pasang Kunci Sekarang</button>
+            <button type="button" class="btn btn-primary" id="ai-setup-banner-btn">Atur Kunci Sekarang</button>
           </div>
         </div>
-      ` : ""}
+      ` : `
+        <div class="card" style="border-color:rgba(245,158,11,0.45);background:var(--surface);">
+          <div>
+            <strong style="font-size:15px;">⏳ Layanan Asisten AI Belum Diaktifkan</strong>
+            <div class="muted" style="margin-top:4px;">
+              Pengaturan layanan Asisten AI dikelola terpusat oleh <strong>Admin Sekolah</strong>. Silakan hubungi Admin untuk mengaktifkan layanan ini.
+            </div>
+          </div>
+        </div>
+      `) : ""}
 
       ${renderQuotaCard(quota)}
 
@@ -454,6 +471,7 @@ export function renderAsistenAiView(state) {
 }
 
 function renderGeneratorFormView(state, ai, cfg, quota) {
+  const isAdmin = state.user?.role_code === "ADMIN";
   const feat = AI_FEATURES.find((f) => f.code === ai.selectedFeature) || AI_FEATURES[0];
   const kelasList = KELAS_BY_JENJANG[ai.jenjang] || KELAS_BY_JENJANG.SD;
   const currentKelas = kelasList.find((k) => k.label === ai.kelasLabel) || kelasList[0];
@@ -466,9 +484,11 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
       <div class="row-between">
         <button type="button" class="btn btn-outline" id="ai-back-catalog">← Kembali ke Daftar Perangkat</button>
         <div class="toolbar-group">
-          <button type="button" class="btn btn-outline btn-sm" id="ai-open-cfg-btn">
-            ${cfg.configured ? "🔑 Kunci AI Aktif" : "⚠ Pasang Kunci AI"}
-          </button>
+          ${isAdmin ? `
+            <button type="button" class="btn btn-outline btn-sm" id="ai-open-cfg-btn">
+              ${cfg.configured ? "🔑 Kunci AI Aktif" : "⚠ Atur Kunci AI (Admin)"}
+            </button>
+          ` : ""}
           <button type="button" class="btn btn-outline btn-sm" data-nav="arsip">📁 Arsip (${state.documents.length})</button>
         </div>
       </div>
@@ -613,10 +633,16 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
 
 export function bindAsistenAiEvents(state, actions) {
   const ai = ensureAiState(state);
+  const isAdmin = state.user?.role_code === "ADMIN";
 
-  const openCfg = () => openAiConfigModal(() => actions.render());
-  document.getElementById("ai-open-cfg-btn")?.addEventListener("click", openCfg);
-  document.getElementById("ai-setup-banner-btn")?.addEventListener("click", openCfg);
+  const openCfg = () => {
+    if (!isAdmin) return;
+    openAiConfigModal(state, () => actions.render());
+  };
+  if (isAdmin) {
+    document.getElementById("ai-open-cfg-btn")?.addEventListener("click", openCfg);
+    document.getElementById("ai-setup-banner-btn")?.addEventListener("click", openCfg);
+  }
 
   document.getElementById("ai-open-paket-btn")?.addEventListener("click", () => {
     ai.selectedFeature = "PAKET_LENGKAP";
@@ -818,7 +844,11 @@ export function bindAsistenAiEvents(state, actions) {
 
     const cfg = getAiConfig();
     if (!cfg.configured) {
-      openCfg();
+      if (isAdmin) {
+        openCfg();
+      } else {
+        showToast("Layanan Asisten AI belum diaktifkan oleh Admin Sekolah. Silakan hubungi Admin.", "error");
+      }
       return;
     }
 
@@ -871,6 +901,7 @@ export function bindAsistenAiEvents(state, actions) {
           options: ai.options
         },
         {
+          isAdmin,
           signal: activeAbortController.signal,
           onModelSwitch: (modelLabel) => {
             ai.activeModelLabel = modelLabel;

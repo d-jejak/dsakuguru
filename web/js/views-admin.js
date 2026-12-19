@@ -1,6 +1,8 @@
 import { copyText, esc, formatShortDate, openModal, showToast } from "./helpers.js";
 import { generateUuid, hashPassword } from "./crypto.js";
 import { sb } from "./supabase.js";
+import { getAiConfig } from "./ai-service.js";
+import { openAiConfigModal } from "./views-ai.js";
 
 function generateTempPasswordWeb() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -26,6 +28,7 @@ export function renderAdminUsersView(state) {
 
   const quotaSetting = state.appSettings.find((s) => s.key === "daily_ai_quota_per_teacher");
   const currentQuota = quotaSetting?.value || "10";
+  const aiCfg = getAiConfig();
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
   const approvedCount = state.allUsers.filter((u) => u.status_code === "APPROVED").length;
 
@@ -51,6 +54,19 @@ export function renderAdminUsersView(state) {
           <div class="toolbar-group">
             <input type="number" min="1" max="200" class="input" style="width:90px;" id="admin-quota-input" value="${esc(currentQuota)}" />
             <button class="btn btn-primary" id="btn-save-quota">Simpan Kuota</button>
+          </div>
+        </div>
+
+        <div class="card row-between">
+          <div>
+            <strong>🔑 Pengaturan Kunci API Asisten AI (Khusus Admin)</strong>
+            <div class="muted">Hanya Admin yang dapat melihat &amp; mengatur kunci API Gemini / Proxy AI. Pengaturan ini disembunyikan dari seluruh akun guru.</div>
+          </div>
+          <div class="toolbar-group">
+            <span class="pill ${aiCfg.configured ? "pill-green" : "pill-amber"}">
+              ${aiCfg.source === "deploy" ? "● Aktif (GitHub Secrets)" : aiCfg.source === "browser" ? "● Aktif (Perangkat Admin)" : "⚠ Belum Diatur"}
+            </span>
+            <button class="btn btn-outline" id="btn-admin-open-ai-cfg">⚙ Atur Kunci API</button>
           </div>
         </div>
 
@@ -136,6 +152,12 @@ export function bindAdminUsersEvents(state, actions) {
   document.getElementById("admin-user-search")?.addEventListener("input", (e) => {
     state.userSearch = e.target.value;
     actions.render();
+  });
+
+  document.getElementById("btn-admin-open-ai-cfg")?.addEventListener("click", () => {
+    if (state.user?.role_code === "ADMIN") {
+      openAiConfigModal(state, () => actions.render());
+    }
   });
 
   document.getElementById("btn-save-quota")?.addEventListener("click", async () => {

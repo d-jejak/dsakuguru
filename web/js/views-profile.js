@@ -137,7 +137,7 @@ export function renderProfilView(state) {
           <div class="toolbar-group">
             <button class="btn btn-primary" id="profil-sync-now">↻ Sinkron Sekarang</button>
             <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Supabase</button>
-            <button class="btn btn-outline" id="profil-open-ai-cfg">🔑 Kunci API Asisten AI</button>
+            ${u.role_code === "ADMIN" ? `<button class="btn btn-outline" id="profil-open-ai-cfg">🔑 Kunci API Asisten AI (Admin)</button>` : ""}
             <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 16 Tabel</button>
           </div>
 
@@ -198,7 +198,9 @@ export function bindProfilEvents(state, actions) {
   document.getElementById("profil-toggle-theme")?.addEventListener("click", () => actions.toggleTheme());
   document.getElementById("profil-sync-now")?.addEventListener("click", () => actions.refreshAll());
   document.getElementById("profil-open-sb-cfg")?.addEventListener("click", () => actions.openSupabaseConfig());
-  document.getElementById("profil-open-ai-cfg")?.addEventListener("click", () => openAiConfigModal(() => actions.render()));
+  document.getElementById("profil-open-ai-cfg")?.addEventListener("click", () => {
+    if (state.user?.role_code === "ADMIN") openAiConfigModal(state, () => actions.render());
+  });
 
   document.getElementById("profil-autosync-chk")?.addEventListener("change", (e) => {
     saveLocalProfileExtras(state.user.id, { autoSync: e.target.checked });

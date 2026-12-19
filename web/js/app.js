@@ -660,8 +660,10 @@ function renderAppShell() {
                 <button class="dropdown-item" data-action="profil"><span>⚙ Profil & Pengaturan</span></button>
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Supabase</span></button>
-                <div class="dropdown-sep"></div>
-                <button class="dropdown-item" data-action="ai-cfg"><span>🔑 Kunci API Asisten AI</span></button>
+                ${isAdmin ? `
+                  <div class="dropdown-sep"></div>
+                  <button class="dropdown-item" data-action="ai-cfg"><span>🔑 Kunci API Asisten AI (Admin)</span></button>
+                ` : ""}
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item danger" data-action="logout"><span>↪ Keluar Aplikasi</span></button>
               </div>
@@ -747,7 +749,7 @@ function bindShellEvents() {
       else if (act === "notifs") openNotificationsModal();
       else if (act === "profil") actions.navigate("profil");
       else if (act === "sb-cfg") openSupabaseConfigModal();
-      else if (act === "ai-cfg") openAiConfigModal(() => render());
+      else if (act === "ai-cfg" && state.user?.role_code === "ADMIN") openAiConfigModal(state, () => render());
       else if (act === "logout") logout();
     });
   });

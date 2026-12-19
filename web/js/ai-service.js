@@ -617,10 +617,14 @@ async function discoverAvailableGeminiModels(apiKey, signal) {
   }
 }
 
-export async function generatePerangkatStream(req, { onChunk, onModelSwitch, signal } = {}) {
+export async function generatePerangkatStream(req, { onChunk, onModelSwitch, signal, isAdmin = false } = {}) {
   const cfg = getAiConfig();
   if (!cfg.configured) {
-    const err = new Error("Kunci API Gemini belum terpasang. Klik tombol 'Pasang Kunci API Gemini' terlebih dahulu.");
+    const err = new Error(
+      isAdmin
+        ? "Kunci API Gemini belum terpasang. Klik tombol 'Atur Kunci API' di halaman Admin atau Asisten AI terlebih dahulu."
+        : "Layanan Asisten AI belum diaktifkan oleh Admin Sekolah. Silakan hubungi Admin."
+    );
     err.code = "NO_API_KEY";
     throw err;
   }
@@ -655,7 +659,11 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
       const msg = String(err.message || "").toLowerCase();
       // Do not retry on invalid API key (401/403/invalid key)
       if (status === 401 || status === 403 || msg.includes("api key not valid") || msg.includes("api_key_invalid")) {
-        throw new Error("Kunci API Gemini tidak valid atau belum aktif. Periksa kembali Kunci API Anda di Pengaturan Asisten AI.");
+        throw new Error(
+          isAdmin
+            ? "Kunci API Gemini tidak valid atau belum aktif. Periksa kembali pengaturan Kunci API di menu Admin."
+            : "Layanan Asisten AI sedang tidak aktif. Silakan hubungi Admin Sekolah untuk memeriksa konfigurasi."
+        );
       }
       if (status === 429 || /quota|rate limit|resource_exhausted/.test(msg)) {
         quotaError = err;
@@ -672,8 +680,8 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
   }
 
   if (quotaError) {
-    throw new Error("Kuota API Gemini sedang padat/tercapai. Tunggu beberapa menit atau gunakan Kunci API Google AI Studio lainnya.");
+    throw new Error("Layanan Asisten AI sedang padat atau kuota sementara tercapai. Silakan tunggu beberapa menit lalu coba lagi.");
   }
-  const msg = String(lastError?.message || "Gagal menghubungi layanan Gemini AI.");
+  const msg = String(lastError?.message || "Gagal menghubungi layanan Asisten AI.");
   throw new Error(msg);
 }
