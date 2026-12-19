@@ -1,6 +1,7 @@
 package com.example.ai
 
 import android.util.Log
+import com.example.model.AiHealthCheckState
 import com.example.model.CurriculumData
 import com.example.model.FeatureType
 import com.example.model.GenerationRequest
@@ -75,6 +76,95 @@ class PerangkatAiService {
 
     private val fallbackModel by lazy {
         createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
+    }
+
+    private fun createHealthProbeModel(modelName: String): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                temperature = 0f
+                maxOutputTokens = 8
+            }
+        )
+
+    private val primaryProbeModel by lazy { createHealthProbeModel("gemini-4-hydrogen") }
+    private val fallbackProbeModel by lazy { createHealthProbeModel("gemini-3.5-flash-lite") }
+
+    /**
+     * Ultra-lightweight on-demand probe for Admin to verify whether Asisten AI
+     * is currently available, in fallback mode, hitting a per-minute rate limit,
+     * or out of daily quota.
+     */
+    suspend fun checkAiQuotaHealth(): AiHealthCheckState {
+        val checkedAt = System.currentTimeMillis()
+        val startMs = System.currentTimeMillis()
+        var primaryQuotaErr: Exception? = null
+
+        try {
+            withTimeout(12_000L) {
+                primaryProbeModel.generateContent("Balas singkat: OK")
+            }
+            val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+            return AiHealthCheckState.Available(
+                modelLabel = "Model Utama (Aktif)",
+                latencyMs = elapsed,
+                checkedAtMillis = System.currentTimeMillis(),
+                primaryLimitedFallbackActive = false,
+                note = "Layanan Asisten AI normal dan siap digunakan guru untuk menyusun perangkat ajar."
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (AiQuotaHelper.isQuotaOrRateLimitError(e)) {
+                primaryQuotaErr = e
+            } else if (!isTransientAiFailure(e)) {
+                return AiHealthCheckState.Error(
+                    message = e.localizedMessage ?: "Gagal menghubungi server AI. Periksa koneksi internet.",
+                    checkedAtMillis = checkedAt
+                )
+            }
+            Log.w(TAG, "Admin AI health probe primary failed; probing fallback", e)
+        }
+
+        val fallbackStartMs = System.currentTimeMillis()
+        return try {
+            withTimeout(12_000L) {
+                fallbackProbeModel.generateContent("Balas singkat: OK")
+            }
+            val elapsed = (System.currentTimeMillis() - fallbackStartMs).coerceAtLeast(1L)
+            AiHealthCheckState.Available(
+                modelLabel = "Mode Cadangan (Aktif)",
+                latencyMs = elapsed,
+                checkedAtMillis = System.currentTimeMillis(),
+                primaryLimitedFallbackActive = primaryQuotaErr != null,
+                note = if (primaryQuotaErr != null) {
+                    "Model utama sedang penuh/limit, namun model cadangan otomatis aktif sehingga guru tetap dapat membuat perangkat ajar."
+                } else {
+                    "Model cadangan merespons normal dan siap digunakan."
+                }
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (AiQuotaHelper.isQuotaOrRateLimitError(e)) {
+                val quotaEx = AiQuotaHelper.buildQuotaException(e)
+                AiHealthCheckState.Limited(
+                    status = quotaEx.status,
+                    checkedAtMillis = System.currentTimeMillis()
+                )
+            } else if (primaryQuotaErr != null) {
+                val quotaEx = AiQuotaHelper.buildQuotaException(primaryQuotaErr)
+                AiHealthCheckState.Limited(
+                    status = quotaEx.status,
+                    checkedAtMillis = System.currentTimeMillis()
+                )
+            } else {
+                AiHealthCheckState.Error(
+                    message = e.localizedMessage ?: "Tidak dapat memeriksa status AI. Cek koneksi internet Anda.",
+                    checkedAtMillis = System.currentTimeMillis()
+                )
+            }
+        }
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {

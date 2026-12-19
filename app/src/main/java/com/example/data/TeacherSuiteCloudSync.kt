@@ -32,7 +32,8 @@ data class SuiteCloudSyncResult(
     val message: String,
     val accountsCount: Int = 0,
     val totalRecordsRestored: Int = 0,
-    val tablesMissing: Boolean = false
+    val tablesMissing: Boolean = false,
+    val accountRevokedMessage: String? = null
 )
 
 class TeacherSuiteCloudSync(
@@ -98,14 +99,100 @@ class TeacherSuiteCloudSync(
     }
 
     /**
+     * Privacy-preserving cloud check before sign-in: fetches ONLY Admin presence
+     * (`role_code=eq.ADMIN&limit=5`) so hundreds of teacher emails/hashes are never
+     * downloaded onto unauthenticated devices.
+     */
+    suspend fun syncAdminExistenceOnly(dao: TeacherSuiteDao): SuiteCloudSyncResult {
+        val remote = api ?: return SuiteCloudSyncResult(
+            success = false,
+            message = "Cloud Supabase belum terhubung (mode offline)."
+        )
+        return try {
+            val remoteResp = remote.getUsers(roleFilter = "eq.ADMIN", limit = 5)
+            if (!remoteResp.isSuccessful) {
+                return handleHttpFailure(remoteResp.code(), "dsaku_users")
+            }
+            val remoteAdmins = remoteResp.body().orEmpty().map { it.toEntity() }
+            for (admin in remoteAdmins) {
+                val existingByEmail = dao.findUserByEmail(admin.email)
+                if (existingByEmail != null && existingByEmail.id != admin.id) {
+                    dao.deleteUserById(existingByEmail.id)
+                }
+                dao.upsertUser(admin)
+            }
+            SuiteCloudSyncResult(
+                success = true,
+                message = if (remoteAdmins.isNotEmpty()) {
+                    "Terhubung ke Cloud Supabase (portal login siap digunakan)."
+                } else {
+                    "Terhubung ke Cloud Supabase (belum ada akun Admin terdaftar)."
+                },
+                accountsCount = remoteAdmins.size
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Admin existence sync skipped (offline or error): ${e.message}")
+            SuiteCloudSyncResult(
+                success = false,
+                message = "Tidak dapat menjangkau Cloud Supabase (mode offline aktif)."
+            )
+        }
+    }
+
+    /**
+     * Scoped single-email lookup (`email=eq.<email>&limit=1`) used during login,
+     * teacher registration duplicate check, and self-service password reset so a
+     * teacher's device only ever syncs their own account record.
+     */
+    suspend fun syncAccountByEmail(dao: TeacherSuiteDao, email: String): SuiteCloudSyncResult {
+        val remote = api ?: return SuiteCloudSyncResult(
+            success = false,
+            message = "Cloud Supabase belum terhubung (mode offline)."
+        )
+        val cleanEmail = email.trim().lowercase()
+        if (!isSafeEmailFilter(cleanEmail)) {
+            return SuiteCloudSyncResult(success = false, message = "Format email tidak valid.")
+        }
+        return try {
+            val remoteResp = remote.getUsers(emailFilter = "eq.$cleanEmail", limit = 1)
+            if (!remoteResp.isSuccessful) {
+                return handleHttpFailure(remoteResp.code(), "dsaku_users")
+            }
+            val remoteUsers = remoteResp.body().orEmpty().map { it.toEntity() }
+            for (cloudUser in remoteUsers) {
+                val existingByEmail = dao.findUserByEmail(cloudUser.email)
+                if (existingByEmail != null && existingByEmail.id != cloudUser.id) {
+                    dao.deleteUserById(existingByEmail.id)
+                }
+                dao.upsertUser(cloudUser)
+            }
+            SuiteCloudSyncResult(
+                success = true,
+                message = if (remoteUsers.isNotEmpty()) "Akun ditemukan di Cloud." else "Akun belum terdaftar di Cloud.",
+                accountsCount = remoteUsers.size
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Single-email account sync skipped (offline): ${e.message}")
+            SuiteCloudSyncResult(
+                success = false,
+                message = "Tidak dapat menjangkau Cloud Supabase (mode offline aktif)."
+            )
+        }
+    }
+
+    /**
      * Lightweight account refresh for a single signed-in teacher (`id=eq.<userId>`),
-     * avoiding downloading hundreds of other teachers' accounts on routine sync.
+     * enforcing real-time Admin suspension/rejection/deletion without downloading
+     * hundreds of other teachers' accounts.
      */
     suspend fun syncSingleAccount(dao: TeacherSuiteDao, userId: String): SuiteCloudSyncResult {
         val remote = api ?: return SuiteCloudSyncResult(
             success = false,
             message = "Cloud Supabase belum terhubung (mode offline)."
         )
+        if (!isSafeIdFilter(userId)) {
+            return SuiteCloudSyncResult(success = false, message = "ID pengguna tidak valid.")
+        }
         return try {
             val remoteResp = remote.getUsers(idFilter = "eq.$userId", limit = 1)
             if (!remoteResp.isSuccessful) {
@@ -113,16 +200,41 @@ class TeacherSuiteCloudSync(
             }
             val remoteUsers = remoteResp.body().orEmpty().map { it.toEntity() }
             if (remoteUsers.isNotEmpty()) {
-                for (cloudUser in remoteUsers) {
-                    val existingByEmail = dao.findUserByEmail(cloudUser.email)
-                    if (existingByEmail != null && existingByEmail.id != cloudUser.id) {
-                        dao.deleteUserById(existingByEmail.id)
-                    }
-                    dao.upsertUser(cloudUser)
+                val cloudUser = remoteUsers.first()
+                val existingByEmail = dao.findUserByEmail(cloudUser.email)
+                if (existingByEmail != null && existingByEmail.id != cloudUser.id) {
+                    dao.deleteUserById(existingByEmail.id)
                 }
+                dao.upsertUser(cloudUser)
+                val revokedMsg = when (cloudUser.statusCode) {
+                    "SUSPENDED" -> "Sesi diakhiri: akun Anda dinonaktifkan sementara oleh Admin."
+                    "REJECTED" -> "Sesi diakhiri: akun Anda ditolak oleh Admin."
+                    "PENDING" -> "Sesi diakhiri: akun Anda menunggu persetujuan ulang Admin."
+                    else -> null
+                }
+                return SuiteCloudSyncResult(
+                    success = true,
+                    message = revokedMsg ?: "Akun guru tersinkron dengan Cloud Supabase.",
+                    accountsCount = 1,
+                    accountRevokedMessage = revokedMsg
+                )
             } else {
-                dao.findUserById(userId)?.let { localSelf ->
-                    remote.upsertUsers(payload = listOf(SupabaseUserDto.fromEntity(localSelf)))
+                // Verify whether cloud table actually has accounts (meaning this account was deleted by Admin)
+                // versus a brand-new empty cloud table where offline account should be pushed.
+                val anyUserResp = remote.getUsers(select = "id", limit = 1)
+                val cloudHasOtherAccounts = anyUserResp.isSuccessful && !anyUserResp.body().isNullOrEmpty()
+                if (cloudHasOtherAccounts) {
+                    dao.deleteUserById(userId)
+                    return SuiteCloudSyncResult(
+                        success = true,
+                        message = "Akun telah dihapus oleh Admin.",
+                        accountsCount = 0,
+                        accountRevokedMessage = "Sesi diakhiri: akun Anda telah dihapus oleh Admin."
+                    )
+                } else {
+                    dao.findUserById(userId)?.let { localSelf ->
+                        remote.upsertUsers(payload = listOf(SupabaseUserDto.fromEntity(localSelf)))
+                    }
                 }
             }
             SuiteCloudSyncResult(
@@ -160,7 +272,7 @@ class TeacherSuiteCloudSync(
         } else {
             syncSingleAccount(dao, scopedUserId)
         }
-        if (!accountRes.success) {
+        if (!accountRes.success || accountRes.accountRevokedMessage != null) {
             return accountRes
         }
 
@@ -484,6 +596,15 @@ class TeacherSuiteCloudSync(
             )
         }
     }
+
+    private fun isSafeEmailFilter(email: String): Boolean =
+        email.length in 5..120 &&
+            email.contains('@') &&
+            email.substringAfter('@').contains('.') &&
+            email.all { it.isLetterOrDigit() || it in "@._+-" }
+
+    private fun isSafeIdFilter(id: String): Boolean =
+        id.isNotBlank() && id.length <= 80 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
     private companion object {
         const val TAG = "TeacherSuiteCloudSync"

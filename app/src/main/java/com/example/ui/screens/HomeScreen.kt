@@ -20,14 +20,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ai.AiQuotaStatus
+import com.example.ai.TeacherDailyQuotaSummary
 import com.example.model.FeatureType
 import com.example.ui.components.AiQuotaStatusBanner
 import com.example.ui.components.SoftFeatureBentoCard
+import com.example.ui.components.TeacherDailyQuotaCard
 
 @Composable
 fun HomeScreen(
     onFeatureClick: (FeatureType) -> Unit,
     aiQuotaStatus: AiQuotaStatus? = null,
+    teacherDailyQuota: TeacherDailyQuotaSummary? = null,
     onQuotaExpired: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -51,7 +54,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = 10.dp)
                 ) {
                     Text(
                         text = "Generator Perangkat Ajar",
@@ -63,6 +66,15 @@ fun HomeScreen(
                         text = "Pilih perangkat pembelajaran yang ingin dibuat dengan Asisten AI",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (teacherDailyQuota != null) {
+                item(span = { GridItemSpan(columns) }) {
+                    TeacherDailyQuotaCard(
+                        summary = teacherDailyQuota,
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
             }

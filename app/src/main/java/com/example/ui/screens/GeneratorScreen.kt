@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ai.AiQuotaStatus
+import com.example.ai.TeacherDailyQuotaSummary
 import com.example.model.CurriculumData
 import com.example.model.FeatureType
 import com.example.model.JenjangPendidikan
@@ -90,6 +91,7 @@ import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
+import com.example.ui.components.TeacherDailyQuotaCard
 import com.example.ui.components.catatanPlaceholderFor
 import com.example.ui.components.featureIcon
 import com.example.ui.components.topikFieldLabelFor
@@ -106,6 +108,7 @@ fun GeneratorScreen(
     generationState: GenerationUiState,
     teacherProfile: TeacherProfile,
     aiQuotaStatus: AiQuotaStatus? = null,
+    teacherDailyQuota: TeacherDailyQuotaSummary? = null,
     onQuotaExpired: () -> Unit = {},
     onBack: () -> Unit,
     onSelectJenjang: (JenjangPendidikan) -> Unit,
@@ -262,6 +265,11 @@ fun GeneratorScreen(
                             )
                         }
                     }
+                }
+
+                // Per-Teacher Daily AI Quota Summary Card
+                if (teacherDailyQuota != null) {
+                    TeacherDailyQuotaCard(summary = teacherDailyQuota)
                 }
 
                 // Active AI Quota / Rate-Limit Cooldown Banner (persists across screens & restarts)
@@ -561,11 +569,16 @@ fun GeneratorScreen(
 
                         val isBusy = generationState is GenerationUiState.Loading ||
                             generationState is GenerationUiState.Streaming
+                        val isDailyExhausted = teacherDailyQuota?.isExhausted == true
 
                         SoftGlowingPillButton(
-                            text = if (isBusy) "Menyusun ${feature.shortLabel}..." else "Generate ${feature.shortLabel} ${formState.jenjang.code}",
-                            icon = if (isBusy) null else Icons.Rounded.AutoAwesome,
-                            enabled = !isBusy,
+                            text = when {
+                                isBusy -> "Menyusun ${feature.shortLabel}..."
+                                isDailyExhausted -> "Kuota Harian Habis (${teacherDailyQuota?.usedToday ?: 0}/${teacherDailyQuota?.dailyLimit ?: 10})"
+                                else -> "Generate ${feature.shortLabel} ${formState.jenjang.code}"
+                            },
+                            icon = if (isBusy || isDailyExhausted) null else Icons.Rounded.AutoAwesome,
+                            enabled = !isBusy && !isDailyExhausted,
                             onClick = onGenerateClick,
                             modifier = Modifier
                                 .fillMaxWidth()

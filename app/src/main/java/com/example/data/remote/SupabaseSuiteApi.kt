@@ -11,6 +11,8 @@ import com.example.data.local.SummativeEntryEntity
 import com.example.data.local.TeachingJournalEntity
 import com.example.data.local.TeachingScheduleEntity
 import com.example.data.local.UserAccountEntity
+import com.example.model.UserActivityItem
+import com.example.model.UserActivityType
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import retrofit2.Response
@@ -461,12 +463,61 @@ data class SupabaseAnnouncementDto(
     }
 }
 
+@JsonClass(generateAdapter = true)
+data class SupabaseActivityLogDto(
+    @Json(name = "id") val id: String,
+    @Json(name = "user_id") val userId: String,
+    @Json(name = "user_name") val userName: String,
+    @Json(name = "user_email") val userEmail: String = "",
+    @Json(name = "school_name") val schoolName: String = "",
+    @Json(name = "action_type") val actionType: String = "GENERATE_AI",
+    @Json(name = "action_title") val actionTitle: String = "",
+    @Json(name = "detail") val detail: String = "",
+    @Json(name = "created_at_ms") val createdAtMs: Long = 0L
+) {
+    fun toDomain(): UserActivityItem = UserActivityItem(
+        id = id,
+        userId = userId,
+        userName = userName,
+        userEmail = userEmail,
+        schoolName = schoolName,
+        type = UserActivityType.fromCode(actionType),
+        title = actionTitle,
+        detail = detail,
+        createdAt = createdAtMs
+    )
+
+    companion object {
+        fun fromDomain(item: UserActivityItem): SupabaseActivityLogDto = SupabaseActivityLogDto(
+            id = item.id,
+            userId = item.userId,
+            userName = item.userName,
+            userEmail = item.userEmail,
+            schoolName = item.schoolName,
+            actionType = item.type.code,
+            actionTitle = item.title,
+            detail = item.detail,
+            createdAtMs = item.createdAt
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class SupabaseAppSettingDto(
+    @Json(name = "key") val key: String,
+    @Json(name = "value") val value: String,
+    @Json(name = "updated_by") val updatedBy: String = "",
+    @Json(name = "updated_at_ms") val updatedAtMs: Long = 0L
+)
+
 interface SupabaseSuitePostgrestApi {
     // Users
     @GET("rest/v1/dsaku_users")
     suspend fun getUsers(
         @Query("select") select: String = "*",
         @Query("id") idFilter: String? = null,
+        @Query("email") emailFilter: String? = null,
+        @Query("role_code") roleFilter: String? = null,
         @Query("limit") limit: Int = 500
     ): Response<List<SupabaseUserDto>>
 
@@ -652,4 +703,35 @@ interface SupabaseSuitePostgrestApi {
 
     @DELETE("rest/v1/dsaku_announcements")
     suspend fun deleteAnnouncement(@Query("id") idFilter: String): Response<Unit>
+
+    // User Activity Audit Log (for Admin Monitor & Cross-Device Daily Quota Sync)
+    @GET("rest/v1/dsaku_activity_logs")
+    suspend fun getActivityLogs(
+        @Query("select") select: String = "*",
+        @Query("user_id") userIdFilter: String? = null,
+        @Query("action_type") actionTypeFilter: String? = null,
+        @Query("created_at_ms") createdAtFilter: String? = null,
+        @Query("order") order: String = "created_at_ms.desc",
+        @Query("limit") limit: Int = 200
+    ): Response<List<SupabaseActivityLogDto>>
+
+    @POST("rest/v1/dsaku_activity_logs")
+    suspend fun upsertActivityLogs(
+        @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=minimal",
+        @Body payload: List<SupabaseActivityLogDto>
+    ): Response<Unit>
+
+    // App-Wide Admin Settings (e.g., Per-Teacher Daily AI Quota Policy)
+    @GET("rest/v1/dsaku_app_settings")
+    suspend fun getAppSettings(
+        @Query("select") select: String = "*",
+        @Query("key") keyFilter: String? = null,
+        @Query("limit") limit: Int = 20
+    ): Response<List<SupabaseAppSettingDto>>
+
+    @POST("rest/v1/dsaku_app_settings")
+    suspend fun upsertAppSettings(
+        @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=minimal",
+        @Body payload: List<SupabaseAppSettingDto>
+    ): Response<Unit>
 }

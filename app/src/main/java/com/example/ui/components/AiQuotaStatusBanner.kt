@@ -113,11 +113,27 @@ fun AiQuotaStatusBanner(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = StatusWarningFg.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = if (status.isDailyLimit) {
+                                "KUOTA HARIAN HABIS"
+                            } else {
+                                "LIMIT SEMENTARA (PER MENIT)"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = StatusWarningFg,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (status.isDailyLimit) {
-                            "Limit Harian Asisten AI Habis"
+                            "Kuota Harian Asisten AI Habis"
                         } else {
-                            "Asisten AI Sedang Padat Sementara"
+                            "Limit Sementara (Per Menit) Tercapai"
                         },
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = StatusWarningFg
@@ -144,7 +160,7 @@ fun AiQuotaStatusBanner(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Aktif kembali sekitar $resetLabel",
+                        text = "Perkiraan aktif kembali: $resetLabel",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -152,6 +168,15 @@ fun AiQuotaStatusBanner(
                         text = "Hitung mundur: $countdownText",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = StatusWarningFg
+                    )
+                    Text(
+                        text = if (status.isDailyLimit) {
+                            "Reset harian kuota AI Google terjadi pukul 00.00 waktu Pasifik (sekitar pukul 14.00–15.00 WIB)."
+                        } else {
+                            "Antrean permintaan per menit akan pulih otomatis dalam beberapa menit tanpa menunggu besok."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

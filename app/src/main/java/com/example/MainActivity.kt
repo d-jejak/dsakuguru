@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
         val appContext = applicationContext
         val db by lazy { AppDatabase.getInstance(appContext) }
         val repository by lazy { PerangkatRepository(dao = db.perangkatDao()) }
-        val suiteRepository by lazy { TeacherSuiteRepository(dao = db.teacherSuiteDao()) }
+        val suiteRepository by lazy { TeacherSuiteRepository(dao = db.teacherSuiteDao(), appContext = appContext) }
         val profileStore by lazy { TeacherProfileStore(appContext) }
         val savedLoginVault by lazy { SavedLoginVault(appContext) }
         val aiService by lazy { PerangkatAiService() }
@@ -335,6 +335,10 @@ private fun SignedInAppShell(
     val formState by viewModel.formState.collectAsStateWithLifecycle()
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
     val aiQuotaStatus by viewModel.aiQuotaStatus.collectAsStateWithLifecycle()
+    val aiHealthCheckState by viewModel.aiHealthCheckState.collectAsStateWithLifecycle()
+    val dailyQuotaPolicy by viewModel.dailyQuotaPolicy.collectAsStateWithLifecycle()
+    val isSavingQuotaPolicy by viewModel.isSavingQuotaPolicy.collectAsStateWithLifecycle()
+    val teacherDailyQuota by viewModel.teacherDailyQuota.collectAsStateWithLifecycle()
     val allDocuments by viewModel.allDocuments.collectAsStateWithLifecycle()
     val filteredDocuments by viewModel.filteredDocuments.collectAsStateWithLifecycle()
     val archiveQuery by viewModel.archiveQuery.collectAsStateWithLifecycle()
@@ -363,6 +367,8 @@ private fun SignedInAppShell(
     val announcements by suiteViewModel.announcements.collectAsStateWithLifecycle()
     val readAnnouncementIds by suiteViewModel.readAnnouncementIds.collectAsStateWithLifecycle()
     val unreadAnnouncementsCount by suiteViewModel.unreadAnnouncementsCount.collectAsStateWithLifecycle()
+    val adminActivitySnapshot by suiteViewModel.adminActivitySnapshot.collectAsStateWithLifecycle()
+    val isLoadingAdminActivity by suiteViewModel.isLoadingAdminActivity.collectAsStateWithLifecycle()
     val isAdmin = currentUser.role == UserRole.ADMIN
 
     // Ensure non-Admin users never land on the Admin-only messaging tab
@@ -453,6 +459,7 @@ private fun SignedInAppShell(
     val combinedSyncing = isSyncing || isSuiteCloudSyncing
     val syncEverything: (Boolean) -> Unit = { silent ->
         viewModel.syncSupabase(silent = silent)
+        viewModel.refreshDailyQuotaPolicyAndUsage()
         suiteViewModel.syncAllDataWithCloud(silent = silent)
     }
 
@@ -466,6 +473,7 @@ private fun SignedInAppShell(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshAiQuotaStatus()
+                viewModel.refreshDailyQuotaPolicyAndUsage()
                 viewModel.resumeInstallIfPermitted(currentContext)
                 viewModel.triggerAutoSyncIfEnabled()
                 if (autoSyncEnabled) {
@@ -530,6 +538,17 @@ private fun SignedInAppShell(
                         onPublishAnnouncement = suiteViewModel::publishAnnouncement,
                         onDeleteAnnouncement = suiteViewModel::deleteAnnouncement,
                         onRefreshAnnouncements = { suiteViewModel.syncAllDataWithCloud(silent = true) },
+                        aiQuotaStatus = aiQuotaStatus,
+                        aiHealthCheckState = aiHealthCheckState,
+                        onCheckAiLimitNow = viewModel::checkAiQuotaHealthNow,
+                        onQuotaExpired = viewModel::clearExpiredAiQuota,
+                        dailyQuotaPolicy = dailyQuotaPolicy,
+                        isSavingQuotaPolicy = isSavingQuotaPolicy,
+                        onSaveGlobalQuotaPolicy = viewModel::saveGlobalDailyQuotaPolicy,
+                        onSaveTeacherCustomQuota = viewModel::saveTeacherCustomDailyLimit,
+                        activitySnapshot = adminActivitySnapshot,
+                        isLoadingActivities = isLoadingAdminActivity,
+                        onRefreshActivities = suiteViewModel::refreshAdminActivities,
                         modifier = subModifier
                     )
 
@@ -650,6 +669,7 @@ private fun SignedInAppShell(
                     generationState = generationState,
                     teacherProfile = teacherProfile,
                     aiQuotaStatus = aiQuotaStatus,
+                    teacherDailyQuota = teacherDailyQuota,
                     onQuotaExpired = viewModel::clearExpiredAiQuota,
                     onBack = { viewModel.navigateBack() },
                     onSelectJenjang = viewModel::selectJenjang,
@@ -819,6 +839,7 @@ private fun SignedInAppShell(
                                 MainTab.HOME -> HomeScreen(
                                     onFeatureClick = viewModel::openFeatureGenerator,
                                     aiQuotaStatus = aiQuotaStatus,
+                                    teacherDailyQuota = teacherDailyQuota,
                                     onQuotaExpired = viewModel::clearExpiredAiQuota,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -838,6 +859,7 @@ private fun SignedInAppShell(
                                     HomeScreen(
                                         onFeatureClick = viewModel::openFeatureGenerator,
                                         aiQuotaStatus = aiQuotaStatus,
+                                        teacherDailyQuota = teacherDailyQuota,
                                         onQuotaExpired = viewModel::clearExpiredAiQuota,
                                         modifier = Modifier.weight(1f)
                                     )

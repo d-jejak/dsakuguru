@@ -267,6 +267,25 @@ object SupabaseClientFactory {
           created_at_ms bigint not null default 0
         );
 
+        create table if not exists public.dsaku_activity_logs (
+          id text primary key,
+          user_id text not null,
+          user_name text not null,
+          user_email text not null default '',
+          school_name text not null default '',
+          action_type text not null default 'GENERATE_AI',
+          action_title text not null default '',
+          detail text not null default '',
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_app_settings (
+          key text primary key,
+          value text not null,
+          updated_by text not null default '',
+          updated_at_ms bigint not null default 0
+        );
+
         -- Indeks performa untuk ratusan guru & multi-sekolah
         create index if not exists idx_dsaku_users_school on public.dsaku_users (school_name);
         create index if not exists idx_dsaku_classrooms_owner on public.dsaku_classrooms (owner_user_id);
@@ -277,8 +296,10 @@ object SupabaseClientFactory {
         create index if not exists idx_dsaku_formative_owner on public.dsaku_formative_assessments (owner_user_id);
         create index if not exists idx_dsaku_summative_owner on public.dsaku_summative_assessments (owner_user_id);
         create index if not exists idx_dsaku_announcements_school on public.dsaku_announcements (school_name, created_at_ms desc);
+        create index if not exists idx_dsaku_activity_logs_created on public.dsaku_activity_logs (created_at_ms desc);
+        create index if not exists idx_dsaku_activity_logs_user_type on public.dsaku_activity_logs (user_id, action_type, created_at_ms desc);
 
-        -- Berikan izin Data API & aktifkan RLS untuk seluruh 12 tabel D'SAKU GURU
+        -- Berikan izin Data API & aktifkan RLS untuk seluruh 14 tabel D'SAKU GURU
         grant usage on schema public to anon, authenticated;
         do ${'$'}${'$'}
         declare
@@ -295,7 +316,9 @@ object SupabaseClientFactory {
             'dsaku_formative_entries',
             'dsaku_summative_assessments',
             'dsaku_summative_entries',
-            'dsaku_announcements'
+            'dsaku_announcements',
+            'dsaku_activity_logs',
+            'dsaku_app_settings'
           ];
         begin
           foreach t in array tables loop

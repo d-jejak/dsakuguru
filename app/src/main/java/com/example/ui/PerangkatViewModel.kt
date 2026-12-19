@@ -10,7 +10,11 @@ import com.example.BuildConfig
 import com.example.ai.AiQuotaHelper
 import com.example.ai.AiQuotaLimitException
 import com.example.ai.AiQuotaStatus
+import com.example.ai.DailyAiQuotaPolicy
 import com.example.ai.PerangkatAiService
+import com.example.ai.TeacherDailyQuotaManager
+import com.example.ai.TeacherDailyQuotaSummary
+import com.example.data.AdminActivityMonitor
 import com.example.data.PerangkatRepository
 import com.example.data.local.TeacherProfileStore
 import com.example.data.remote.AppReleaseInfo
@@ -19,6 +23,7 @@ import com.example.data.remote.AppUpdateState
 import com.example.notification.AppNotificationHelper
 import com.example.notification.NotificationPrefs
 import com.example.notification.NotificationScheduler
+import com.example.model.AiHealthCheckState
 import com.example.model.AppThemeMode
 import com.example.model.CurriculumData
 import com.example.model.FeatureCategory
@@ -31,6 +36,8 @@ import com.example.model.PerangkatSpecificOptions
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
+import com.example.model.UserActivityItem
+import com.example.model.UserActivityType
 import com.example.util.ApkDownloadState
 import com.example.util.InAppApkUpdater
 import com.example.util.ProfilePhotoHelper
@@ -52,6 +59,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 private const val TAG = "PerangkatViewModel"
@@ -129,6 +137,121 @@ class PerangkatViewModel(
     )
     val aiQuotaStatus: StateFlow<AiQuotaStatus?> = _aiQuotaStatus.asStateFlow()
 
+    private val _aiHealthCheckState = MutableStateFlow<AiHealthCheckState>(AiHealthCheckState.Idle)
+    val aiHealthCheckState: StateFlow<AiHealthCheckState> = _aiHealthCheckState.asStateFlow()
+
+    private val _dailyQuotaPolicy = MutableStateFlow(TeacherDailyQuotaManager.loadPolicy(appContext))
+    val dailyQuotaPolicy: StateFlow<DailyAiQuotaPolicy> = _dailyQuotaPolicy.asStateFlow()
+
+    private val _isSavingQuotaPolicy = MutableStateFlow(false)
+    val isSavingQuotaPolicy: StateFlow<Boolean> = _isSavingQuotaPolicy.asStateFlow()
+
+    private val _dailyUsageRefreshTick = MutableStateFlow(0L)
+
+    fun refreshDailyQuotaPolicyAndUsage() {
+        viewModelScope.launch {
+            val syncedPolicy = TeacherDailyQuotaManager.syncPolicyFromCloud(appContext)
+            _dailyQuotaPolicy.value = syncedPolicy
+            val user = _activeUser.value
+            if (user != null) {
+                TeacherDailyQuotaManager.syncTeacherUsageTodayFromCloud(appContext, user)
+            }
+            _dailyUsageRefreshTick.value = System.currentTimeMillis()
+        }
+    }
+
+    fun saveGlobalDailyQuotaPolicy(defaultDailyLimit: Int, adminExempt: Boolean) {
+        val actor = _activeUser.value ?: return
+        if (_isSavingQuotaPolicy.value) return
+        viewModelScope.launch {
+            _isSavingQuotaPolicy.value = true
+            val nextPolicy = _dailyQuotaPolicy.value.copy(
+                defaultDailyLimit = defaultDailyLimit.coerceIn(
+                    DailyAiQuotaPolicy.MIN_DAILY_LIMIT,
+                    DailyAiQuotaPolicy.MAX_DAILY_LIMIT
+                ),
+                adminExempt = adminExempt
+            )
+            val result = TeacherDailyQuotaManager.savePolicyByAdmin(appContext, actor, nextPolicy)
+            _isSavingQuotaPolicy.value = false
+            result.onSuccess { (savedPolicy, msg) ->
+                _dailyQuotaPolicy.value = savedPolicy
+                _dailyUsageRefreshTick.value = System.currentTimeMillis()
+                showMessage(msg)
+            }.onFailure { err ->
+                showMessage(err.message ?: "Gagal menyimpan pengaturan kuota harian AI.")
+            }
+        }
+    }
+
+    fun saveTeacherCustomDailyLimit(
+        targetUserId: String,
+        targetUserName: String,
+        customLimitOrNull: Int?
+    ) {
+        val actor = _activeUser.value ?: return
+        if (_isSavingQuotaPolicy.value) return
+        viewModelScope.launch {
+            _isSavingQuotaPolicy.value = true
+            val current = _dailyQuotaPolicy.value
+            val updatedOverrides = current.perUserLimits.toMutableMap()
+            if (customLimitOrNull == null) {
+                updatedOverrides.remove(targetUserId)
+            } else {
+                updatedOverrides[targetUserId] = customLimitOrNull
+            }
+            val nextPolicy = current.copy(perUserLimits = updatedOverrides)
+            val result = TeacherDailyQuotaManager.savePolicyByAdmin(appContext, actor, nextPolicy)
+            _isSavingQuotaPolicy.value = false
+            result.onSuccess { (savedPolicy, _) ->
+                _dailyQuotaPolicy.value = savedPolicy
+                _dailyUsageRefreshTick.value = System.currentTimeMillis()
+                val label = when (customLimitOrNull) {
+                    null -> "mengikuti standar sekolah (${savedPolicy.defaultDailyLimit} dok/hari)"
+                    DailyAiQuotaPolicy.UNLIMITED_OVERRIDE -> "tanpa batas harian"
+                    else -> "$customLimitOrNull dokumen/hari"
+                }
+                showMessage("Kuota AI $targetUserName diatur menjadi $label.")
+            }.onFailure { err ->
+                showMessage(err.message ?: "Gagal mengatur kuota khusus guru.")
+            }
+        }
+    }
+
+    fun checkAiQuotaHealthNow() {
+        if (_aiHealthCheckState.value is AiHealthCheckState.Checking) return
+        viewModelScope.launch {
+            _aiHealthCheckState.value = AiHealthCheckState.Checking
+            val result = aiService.checkAiQuotaHealth()
+            _aiHealthCheckState.value = result
+            when (result) {
+                is AiHealthCheckState.Limited -> {
+                    NotificationPrefs.saveAiQuotaStatus(appContext, result.status)
+                    _aiQuotaStatus.value = result.status
+                    NotificationScheduler.scheduleAiQuotaReadyAlarm(appContext, result.status)
+                    val resetLabel = AiQuotaHelper.formatLocalResetLabel(result.status.resetAtMillis)
+                    showMessage(
+                        if (result.status.isDailyLimit) {
+                            "Kuota harian AI habis. Perkiraan aktif kembali $resetLabel."
+                        } else {
+                            "Limit sementara (per menit) tercapai. Aktif kembali $resetLabel."
+                        }
+                    )
+                }
+                is AiHealthCheckState.Available -> {
+                    if (!result.primaryLimitedFallbackActive && _aiQuotaStatus.value != null) {
+                        clearExpiredAiQuota()
+                    }
+                    showMessage("Cek Limit AI: ${result.modelLabel} (${result.latencyMs} ms).")
+                }
+                is AiHealthCheckState.Error -> {
+                    showMessage(result.message)
+                }
+                else -> Unit
+            }
+        }
+    }
+
     fun refreshAiQuotaStatus() {
         val active = NotificationPrefs.loadActiveAiQuotaStatus(appContext)
         _aiQuotaStatus.value = active
@@ -143,6 +266,9 @@ class PerangkatViewModel(
         _aiQuotaStatus.value = null
         if (_generationState.value is GenerationUiState.QuotaLimited) {
             _generationState.value = GenerationUiState.Idle
+        }
+        if (_aiHealthCheckState.value is AiHealthCheckState.Limited) {
+            _aiHealthCheckState.value = AiHealthCheckState.Idle
         }
     }
 
@@ -220,6 +346,7 @@ class PerangkatViewModel(
                     }
                 }
             }
+            refreshDailyQuotaPolicyAndUsage()
         }
     }
 
@@ -330,6 +457,26 @@ class PerangkatViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = emptyList()
+    )
+
+    val teacherDailyQuota: StateFlow<TeacherDailyQuotaSummary> = combine(
+        _activeUser,
+        _dailyQuotaPolicy,
+        allDocuments,
+        _dailyUsageRefreshTick
+    ) { user, policy, docs, _ ->
+        val startOfToday = TeacherDailyQuotaManager.startOfTodayLocalMillis()
+        val roomTodayCount = docs.count { it.createdAt >= startOfToday }
+        TeacherDailyQuotaManager.buildSummary(
+            context = appContext,
+            user = user,
+            policy = policy,
+            roomDocsCreatedToday = roomTodayCount
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = TeacherDailyQuotaSummary()
     )
 
     val filteredDocuments: StateFlow<List<PerangkatDocument>> = combine(
@@ -607,6 +754,36 @@ class PerangkatViewModel(
         activeGenerationJob?.cancel()
         activeGenerationJob = viewModelScope.launch {
             _generationState.value = GenerationUiState.Loading
+
+            // Refresh latest Admin quota policy & teacher's daily usage from Cloud (fast 3s cap)
+            val currentActor = _activeUser.value
+            val latestPolicy = withTimeoutOrNull(3_000L) {
+                TeacherDailyQuotaManager.syncPolicyFromCloud(appContext)
+            } ?: _dailyQuotaPolicy.value
+            _dailyQuotaPolicy.value = latestPolicy
+
+            if (currentActor != null) {
+                withTimeoutOrNull(3_000L) {
+                    TeacherDailyQuotaManager.syncTeacherUsageTodayFromCloud(appContext, currentActor)
+                }
+            }
+            val startOfToday = TeacherDailyQuotaManager.startOfTodayLocalMillis()
+            val roomDocsToday = allDocuments.value.count { it.createdAt >= startOfToday }
+            val quotaSummary = TeacherDailyQuotaManager.buildSummary(
+                context = appContext,
+                user = currentActor,
+                policy = latestPolicy,
+                roomDocsCreatedToday = roomDocsToday
+            )
+            _dailyUsageRefreshTick.value = System.currentTimeMillis()
+
+            if (quotaSummary.isExhausted) {
+                val limitMsg = "Kuota generate harian Anda (${quotaSummary.usedToday}/${quotaSummary.dailyLimit} dokumen) sudah habis hari ini. Kuota akan otomatis pulih besok pukul 00.00 atau hubungi Admin untuk penyesuaian."
+                _generationState.value = GenerationUiState.Error(limitMsg)
+                showMessage("Kuota harian AI Anda (${quotaSummary.dailyLimit} dok/hari) sudah tercapai.")
+                return@launch
+            }
+
             val profile = teacherProfile.value
             val opts = form.specificOptions
             val effectiveSemester = when (form.featureType) {
@@ -692,11 +869,36 @@ class PerangkatViewModel(
                     _lastSyncedAt.value = System.currentTimeMillis()
                     _supabaseState.value = SupabaseConnectionState.Connected("Tersinkron otomatis ke Supabase")
                 }
+
+                // Increment monotonic per-teacher daily usage counter
+                val actor = _activeUser.value
+                if (actor != null) {
+                    TeacherDailyQuotaManager.recordSuccessfulGeneration(appContext, actor.id)
+                    _dailyUsageRefreshTick.value = System.currentTimeMillis()
+                }
+
                 _generationState.value = GenerationUiState.Success(
                     document = savedDoc,
                     statusMessage = statusMsg
                 )
                 showMessage(statusMsg)
+
+                // Record real-time AI generation activity for Admin Monitor
+                viewModelScope.launch {
+                    AdminActivityMonitor.recordActivity(
+                        UserActivityItem(
+                            id = "ai_log_${savedDoc.id}",
+                            userId = actor?.id ?: profile.namaGuru.trim().lowercase(),
+                            userName = actor?.fullName ?: profile.namaGuru.ifBlank { "Guru" },
+                            userEmail = actor?.email.orEmpty(),
+                            schoolName = actor?.schoolName?.ifBlank { profile.namaSekolah } ?: profile.namaSekolah,
+                            type = UserActivityType.GENERATE_AI,
+                            title = "Generate ${form.featureType.shortLabel}: ${form.mapel}",
+                            detail = "${form.kelas.label} • $cleanTopik",
+                            createdAt = savedDoc.createdAt
+                        )
+                    )
+                }
             } catch (e: AiQuotaLimitException) {
                 Log.w(TAG, "AI quota/rate limit reached; reset at ${e.status.resetAtMillis}", e)
                 NotificationPrefs.saveAiQuotaStatus(appContext, e.status)

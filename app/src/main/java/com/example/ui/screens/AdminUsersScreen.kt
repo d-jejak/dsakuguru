@@ -1,8 +1,14 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,41 +21,50 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LockReset
-import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -57,13 +72,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ai.AiQuotaStatus
+import com.example.ai.DailyAiQuotaPolicy
 import com.example.model.AccountStatus
+import com.example.model.AdminActivitySnapshot
+import com.example.model.AiHealthCheckState
 import com.example.model.AnnouncementCategory
 import com.example.model.SchoolAnnouncement
 import com.example.model.UserAccount
+import com.example.model.UserActivityType
 import com.example.model.UserRole
-import com.example.ui.components.ComposeAnnouncementDialog
-import com.example.ui.components.SchoolAnnouncementsListDialog
+import com.example.ui.components.AdminActivityFilter
+import com.example.ui.components.AdminActivityFilterBar
+import com.example.ui.components.AdminActivityKpiHeader
+import com.example.ui.components.AdminActivityLogCard
+import com.example.ui.components.AdminAiLimitCheckCard
+import com.example.ui.components.AdminDailyQuotaPolicyCard
+import com.example.ui.components.AdminTeacherDigestCard
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
@@ -74,11 +99,18 @@ import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
+import com.example.ui.theme.VioletPrimary
+
+private enum class AdminDashboardSection(val label: String) {
+    USERS("Akun Guru"),
+    AI_LIMIT("Cek Limit AI"),
+    ACTIVITY("Aktivitas")
+}
 
 private enum class AdminUserFilter(val label: String) {
+    ALL("Semua"),
     PENDING("Menunggu"),
-    APPROVED("Aktif"),
-    ALL("Semua")
+    APPROVED("Aktif")
 }
 
 @Composable
@@ -91,43 +123,105 @@ fun AdminUsersScreen(
     onSuspend: (String) -> Unit,
     onToggleRole: (String, UserRole) -> Unit,
     onResetUserAccount: (targetUserId: String, newPassword: String?, restoreApproved: Boolean) -> Unit,
-    onResetAllTeacherAccounts: () -> Unit,
+    onResetAllTeacherAccounts: () -> Unit = {},
     onDelete: (String) -> Unit,
     announcements: List<SchoolAnnouncement> = emptyList(),
     onPublishAnnouncement: (String, String, AnnouncementCategory, Boolean, Boolean, String?, String?) -> Unit = { _, _, _, _, _, _, _ -> },
     onDeleteAnnouncement: (String) -> Unit = {},
     onRefreshAnnouncements: () -> Unit = {},
+    aiQuotaStatus: AiQuotaStatus? = null,
+    aiHealthCheckState: AiHealthCheckState = AiHealthCheckState.Idle,
+    onCheckAiLimitNow: () -> Unit = {},
+    onQuotaExpired: () -> Unit = {},
+    dailyQuotaPolicy: DailyAiQuotaPolicy = DailyAiQuotaPolicy(),
+    isSavingQuotaPolicy: Boolean = false,
+    onSaveGlobalQuotaPolicy: (Int, Boolean) -> Unit = { _, _ -> },
+    onSaveTeacherCustomQuota: (String, String, Int?) -> Unit = { _, _, _ -> },
+    activitySnapshot: AdminActivitySnapshot = AdminActivitySnapshot(),
+    isLoadingActivities: Boolean = false,
+    onRefreshActivities: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
-    var filter by remember { mutableStateOf(AdminUserFilter.PENDING) }
+    var section by remember { mutableStateOf(AdminDashboardSection.USERS) }
+    var filter by remember { mutableStateOf(AdminUserFilter.ALL) }
+    var userSearchQuery by remember { mutableStateOf("") }
+    var activityFilter by remember { mutableStateOf(AdminActivityFilter.ALL) }
+    var activitySearch by remember { mutableStateOf("") }
+    var selectedManageUser by remember { mutableStateOf<UserAccount?>(null) }
+    var quotaTargetUser by remember { mutableStateOf<UserAccount?>(null) }
     var resetTargetUser by remember { mutableStateOf<UserAccount?>(null) }
-    var showResetAllDialog by remember { mutableStateOf(false) }
-    var showComposeAnnouncement by remember { mutableStateOf(false) }
-    var directMessageTarget by remember { mutableStateOf<UserAccount?>(null) }
-    var showAnnouncementsList by remember { mutableStateOf(false) }
+    var deleteTargetUser by remember { mutableStateOf<UserAccount?>(null) }
 
-    val pendingCount = users.count { it.status == AccountStatus.PENDING }
-    val approvedCount = users.count { it.status == AccountStatus.APPROVED }
-    val teacherCount = users.count { it.role != UserRole.ADMIN }
-
-    val filteredUsers = remember(users, filter) {
-        when (filter) {
-            AdminUserFilter.PENDING -> users.filter { it.status == AccountStatus.PENDING }
-            AdminUserFilter.APPROVED -> users.filter { it.status == AccountStatus.APPROVED }
-            AdminUserFilter.ALL -> users
+    LaunchedEffect(section) {
+        if (section == AdminDashboardSection.ACTIVITY && activitySnapshot.lastRefreshedAt == 0L) {
+            onRefreshActivities()
         }
     }
 
+    val filteredActivities = remember(activitySnapshot.items, activityFilter, activitySearch) {
+        val q = activitySearch.trim().lowercase()
+        activitySnapshot.items.filter { item ->
+            val matchesCategory = when (activityFilter) {
+                AdminActivityFilter.ALL -> true
+                AdminActivityFilter.AI -> item.type == UserActivityType.GENERATE_AI
+                AdminActivityFilter.LOGIN -> item.type == UserActivityType.LOGIN || item.type == UserActivityType.REGISTRASI
+                AdminActivityFilter.PERFORMANCE -> item.type in setOf(
+                    UserActivityType.KELAS,
+                    UserActivityType.SISWA,
+                    UserActivityType.JADWAL,
+                    UserActivityType.PRESENSI,
+                    UserActivityType.JURNAL,
+                    UserActivityType.PENILAIAN
+                )
+            }
+            val matchesQuery = q.isEmpty() ||
+                item.userName.lowercase().contains(q) ||
+                item.schoolName.lowercase().contains(q) ||
+                item.title.lowercase().contains(q) ||
+                item.detail.lowercase().contains(q)
+            matchesCategory && matchesQuery
+        }
+    }
+
+    val pendingCount = users.count { it.status == AccountStatus.PENDING }
+    val approvedCount = users.count { it.status == AccountStatus.APPROVED }
+
+    val filteredUsers = remember(users, filter, userSearchQuery) {
+        val q = userSearchQuery.trim().lowercase()
+        users.filter { user ->
+            val matchesFilter = when (filter) {
+                AdminUserFilter.ALL -> true
+                AdminUserFilter.PENDING -> user.status == AccountStatus.PENDING
+                AdminUserFilter.APPROVED -> user.status == AccountStatus.APPROVED
+            }
+            val matchesQuery = q.isEmpty() ||
+                user.fullName.lowercase().contains(q) ||
+                user.email.lowercase().contains(q) ||
+                user.schoolName.lowercase().contains(q) ||
+                user.nip.lowercase().contains(q)
+            matchesFilter && matchesQuery
+        }.sortedWith(
+            compareBy<UserAccount>(
+                { it.status != AccountStatus.PENDING },
+                { it.role != UserRole.ADMIN },
+                { it.fullName.lowercase() }
+            )
+        )
+    }
+
     LazyColumn(
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxSize()
     ) {
+        // Header
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SoftIconCircleButton(
@@ -144,7 +238,7 @@ fun AdminUsersScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Kelola registrasi, persetujuan & reset akun guru",
+                        text = "Kelola akun pengguna, cek limit AI & aktivitas",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -152,205 +246,311 @@ fun AdminUsersScreen(
             }
         }
 
-        // KPI Row
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SoftCard(modifier = Modifier.weight(1f), contentPadding = 14.dp) {
-                    Text(
-                        text = pendingCount.toString(),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = GoldAccent
-                    )
-                    Text("Menunggu", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                SoftCard(modifier = Modifier.weight(1f), contentPadding = 14.dp) {
-                    Text(
-                        text = approvedCount.toString(),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = StatusSuccessFg
-                    )
-                    Text("Aktif", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                SoftCard(modifier = Modifier.weight(1f), contentPadding = 14.dp) {
-                    Text(
-                        text = users.size.toString(),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text("Total User", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-
-        // Admin Messaging & Notification Center Card
-        item {
-            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Campaign,
-                        contentDescription = null,
-                        tint = GoldAccent,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Pesan Admin ke Guru",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                        val latest = announcements.firstOrNull()
-                        Text(
-                            text = if (latest != null) {
-                                "${announcements.size} pesan terkirim • Terbaru (${latest.audienceLabel}): ${latest.title}"
-                            } else {
-                                "Kirim pesan massal ke semua guru atau pesan pribadi ke guru tertentu — tampil langsung di ikon notifikasi."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            directMessageTarget = null
-                            showComposeAnnouncement = true
-                        },
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("admin_compose_announcement_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Kirim Pesan", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            onRefreshAnnouncements()
-                            showAnnouncementsList = true
-                        },
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("admin_view_announcements_button")
-                    ) {
-                        Text("Riwayat (${announcements.size})")
-                    }
-                }
-            }
-        }
-
-        // Admin Bulk Reset Bar
-        if (teacherCount > 0) {
-            item {
-                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = "Reset Akun Guru",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "Hapus semua akun guru terdaftar ($teacherCount akun). Akun Google Admin tetap aman.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showResetAllDialog = true },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusErrorFg),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("admin_reset_all_teachers_button")
-                        ) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Reset Semua")
-                        }
-                    }
-                }
-            }
-        }
-
+        // Top Admin Section Switcher: Akun Guru | Cek Limit AI | Aktivitas
         item {
             SoftSegmentedControl(
-                items = AdminUserFilter.entries,
-                selectedItem = filter,
-                labelProvider = {
-                    if (it == AdminUserFilter.PENDING && pendingCount > 0) "${it.label} ($pendingCount)" else it.label
+                items = AdminDashboardSection.entries,
+                selectedItem = section,
+                labelProvider = { item ->
+                    when (item) {
+                        AdminDashboardSection.USERS ->
+                            if (pendingCount > 0) "${item.label} ($pendingCount)" else item.label
+                        AdminDashboardSection.AI_LIMIT ->
+                            if (aiQuotaStatus != null) "Limit AI (!)" else item.label
+                        AdminDashboardSection.ACTIVITY -> item.label
+                    }
                 },
-                onSelect = { filter = it }
+                onSelect = { section = it }
             )
         }
 
-        if (filteredUsers.isEmpty()) {
-            item {
-                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 24.dp) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(36.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = if (filter == AdminUserFilter.PENDING) {
-                                "Tidak ada guru yang menunggu persetujuan."
-                            } else {
-                                "Belum ada pengguna pada kategori ini."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        when (section) {
+            AdminDashboardSection.AI_LIMIT -> {
+                item {
+                    AdminDailyQuotaPolicyCard(
+                        policy = dailyQuotaPolicy,
+                        isSaving = isSavingQuotaPolicy,
+                        onSavePolicy = onSaveGlobalQuotaPolicy
+                    )
+                }
+                item {
+                    AdminAiLimitCheckCard(
+                        aiQuotaStatus = aiQuotaStatus,
+                        healthCheckState = aiHealthCheckState,
+                        onCheckLimitNow = onCheckAiLimitNow,
+                        onQuotaExpired = onQuotaExpired
+                    )
+                }
+            }
+
+            AdminDashboardSection.ACTIVITY -> {
+                item {
+                    AdminActivityKpiHeader(
+                        snapshot = activitySnapshot,
+                        isLoading = isLoadingActivities,
+                        onRefresh = onRefreshActivities
+                    )
+                }
+                if (activitySnapshot.teacherDigests.isNotEmpty()) {
+                    item {
+                        AdminTeacherDigestCard(digests = activitySnapshot.teacherDigests)
+                    }
+                }
+                item {
+                    AdminActivityFilterBar(
+                        searchQuery = activitySearch,
+                        selectedFilter = activityFilter,
+                        onSearchChange = { activitySearch = it },
+                        onFilterChange = { activityFilter = it }
+                    )
+                }
+                if (filteredActivities.isEmpty()) {
+                    item {
+                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 24.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (isLoadingActivities) {
+                                        "Memuat aktivitas pengguna dari Cloud..."
+                                    } else {
+                                        "Belum ada aktivitas yang cocok dengan filter ini."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(filteredActivities, key = { it.id }) { activity ->
+                        AdminActivityLogCard(item = activity)
                     }
                 }
             }
-        } else {
-            items(filteredUsers, key = { it.id }) { user ->
-                AdminUserCard(
-                    user = user,
-                    isSelf = user.id == currentUser.id,
-                    onApprove = { onApprove(user.id) },
-                    onReject = { onReject(user.id) },
-                    onSuspend = { onSuspend(user.id) },
-                    onResetAccount = { resetTargetUser = user },
-                    onSendMessage = {
-                        directMessageTarget = user
-                        showComposeAnnouncement = true
-                    },
-                    onToggleRole = {
-                        val nextRole = if (user.role == UserRole.ADMIN) UserRole.GURU else UserRole.ADMIN
-                        onToggleRole(user.id, nextRole)
-                    },
-                    onDelete = { onDelete(user.id) }
-                )
+
+            AdminDashboardSection.USERS -> {
+                // Compact Single-Strip KPI Summary (Spacious & Uncluttered)
+                item {
+                    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AdminCompactStat(
+                                value = pendingCount.toString(),
+                                label = "Menunggu",
+                                color = GoldAccent,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(30.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            )
+                            AdminCompactStat(
+                                value = approvedCount.toString(),
+                                label = "Aktif",
+                                color = StatusSuccessFg,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(30.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            )
+                            AdminCompactStat(
+                                value = users.size.toString(),
+                                label = "Total Akun",
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // Account Search Bar
+                item {
+                    OutlinedTextField(
+                        value = userSearchQuery,
+                        onValueChange = { userSearchQuery = it },
+                        placeholder = { Text("Cari nama, email, sekolah, atau NIP...") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Cari akun"
+                            )
+                        },
+                        trailingIcon = {
+                            if (userSearchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { userSearchQuery = "" },
+                                    modifier = Modifier.testTag("admin_user_search_clear")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Hapus pencarian"
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_user_search_input")
+                    )
+                }
+
+                // Status Filter Tabs
+                item {
+                    SoftSegmentedControl(
+                        items = AdminUserFilter.entries,
+                        selectedItem = filter,
+                        labelProvider = {
+                            if (it == AdminUserFilter.PENDING && pendingCount > 0) "${it.label} ($pendingCount)" else it.label
+                        },
+                        onSelect = { filter = it }
+                    )
+                }
+
+                // Subtle List Header Counter
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Daftar Akun (${filteredUsers.size})",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Ketuk baris untuk kelola & reset",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+
+                if (filteredUsers.isEmpty()) {
+                    item {
+                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 28.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = when {
+                                        userSearchQuery.isNotBlank() ->
+                                            "Tidak ditemukan akun dengan kata kunci \"$userSearchQuery\"."
+                                        filter == AdminUserFilter.PENDING ->
+                                            "Tidak ada guru yang menunggu persetujuan."
+                                        else ->
+                                            "Belum ada pengguna pada kategori ini."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(filteredUsers, key = { it.id }) { user ->
+                        val customOverride = dailyQuotaPolicy.customOverrideFor(user.id)
+                        val customQuotaPill = when (customOverride) {
+                            null -> null
+                            DailyAiQuotaPolicy.UNLIMITED_OVERRIDE -> "∞ AI"
+                            else -> "$customOverride/hr"
+                        }
+                        AdminUserListRow(
+                            user = user,
+                            isSelf = user.id == currentUser.id,
+                            customQuotaLabel = customQuotaPill,
+                            onQuickApprove = { onApprove(user.id) },
+                            onManageClick = { selectedManageUser = user }
+                        )
+                    }
+                }
             }
         }
     }
 
+    // Per-User Detail & Actions Dialog
+    selectedManageUser?.let { target ->
+        val latestTarget = users.firstOrNull { it.id == target.id } ?: target
+        AdminUserManageDialog(
+            user = latestTarget,
+            isSelf = latestTarget.id == currentUser.id,
+            quotaDescription = dailyQuotaPolicy.describeLimitFor(latestTarget),
+            onDismiss = { selectedManageUser = null },
+            onApprove = {
+                selectedManageUser = null
+                onApprove(latestTarget.id)
+            },
+            onReject = {
+                selectedManageUser = null
+                onReject(latestTarget.id)
+            },
+            onSuspend = {
+                selectedManageUser = null
+                onSuspend(latestTarget.id)
+            },
+            onToggleRole = {
+                val nextRole = if (latestTarget.role == UserRole.ADMIN) UserRole.GURU else UserRole.ADMIN
+                selectedManageUser = null
+                onToggleRole(latestTarget.id, nextRole)
+            },
+            onOpenCustomQuota = {
+                selectedManageUser = null
+                quotaTargetUser = latestTarget
+            },
+            onOpenReset = {
+                selectedManageUser = null
+                resetTargetUser = latestTarget
+            },
+            onOpenDelete = {
+                selectedManageUser = null
+                deleteTargetUser = latestTarget
+            }
+        )
+    }
+
+    // Per-Teacher Custom Daily AI Quota Dialog
+    quotaTargetUser?.let { target ->
+        AdminTeacherCustomQuotaDialog(
+            user = target,
+            policy = dailyQuotaPolicy,
+            onDismiss = { quotaTargetUser = null },
+            onConfirm = { customLimitOrNull ->
+                quotaTargetUser = null
+                onSaveTeacherCustomQuota(target.id, target.fullName, customLimitOrNull)
+            }
+        )
+    }
+
+    // Per-User Reset Password / Restore Dialog
     resetTargetUser?.let { target ->
         AdminResetUserDialog(
             user = target,
@@ -362,77 +562,231 @@ fun AdminUsersScreen(
         )
     }
 
-    if (showResetAllDialog) {
+    // Per-User Delete Confirmation Dialog
+    deleteTargetUser?.let { target ->
         AlertDialog(
-            onDismissRequest = { showResetAllDialog = false },
-            icon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = StatusErrorFg) },
-            title = { Text("Reset Semua Akun Guru?", fontWeight = FontWeight.Bold) },
+            onDismissRequest = { deleteTargetUser = null },
+            icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = StatusErrorFg) },
+            title = { Text("Hapus Akun ${target.fullName}?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Tindakan ini akan menghapus seluruh akun guru terdaftar ($teacherCount akun) sehingga guru perlu mendaftar ulang. Akun Google Admin tidak akan terhapus.",
+                    text = "Akun ${target.email} akan dihapus permanen dari daftar pengguna. Lanjutkan?",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        showResetAllDialog = false
-                        onResetAllTeacherAccounts()
+                        deleteTargetUser = null
+                        onDelete(target.id)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = StatusErrorFg, contentColor = Color.White),
-                    modifier = Modifier.testTag("confirm_reset_all_teachers_button")
+                    modifier = Modifier.testTag("admin_confirm_delete_${target.id}")
                 ) {
-                    Text("Ya, Reset Semua")
+                    Text("Ya, Hapus")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetAllDialog = false }) {
+                TextButton(onClick = { deleteTargetUser = null }) {
                     Text("Batal")
                 }
             }
         )
     }
+}
 
-    if (showComposeAnnouncement) {
-        ComposeAnnouncementDialog(
-            schoolName = currentUser.schoolName,
-            teachers = users.filter { it.id != currentUser.id },
-            initialTargetTeacher = directMessageTarget,
-            onDismiss = {
-                showComposeAnnouncement = false
-                directMessageTarget = null
-            },
-            onPublish = onPublishAnnouncement
+@Composable
+private fun AdminCompactStat(
+    value: String,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = color
         )
-    }
-
-    if (showAnnouncementsList) {
-        SchoolAnnouncementsListDialog(
-            announcements = announcements,
-            isAdmin = true,
-            currentUserId = currentUser.id,
-            onRefresh = onRefreshAnnouncements,
-            onDeleteAnnouncement = onDeleteAnnouncement,
-            onOpenCompose = {
-                directMessageTarget = null
-                showComposeAnnouncement = true
-            },
-            onDismiss = { showAnnouncementsList = false }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
+/**
+ * Compact, spacious single-row list item for each user account so Admin can scan
+ * dozens or hundreds of accounts comfortably without visual clutter.
+ */
 @Composable
-private fun AdminUserCard(
+private fun AdminUserListRow(
     user: UserAccount,
     isSelf: Boolean,
+    customQuotaLabel: String? = null,
+    onQuickApprove: () -> Unit,
+    onManageClick: () -> Unit
+) {
+    val (badgeBg, badgeFg) = when (user.status) {
+        AccountStatus.APPROVED -> StatusSuccessBg to StatusSuccessFg
+        AccountStatus.PENDING -> StatusWarningBg to StatusWarningFg
+        AccountStatus.REJECTED, AccountStatus.SUSPENDED -> StatusErrorBg to StatusErrorFg
+    }
+    val avatarColor = if (user.role == UserRole.ADMIN) VioletPrimary else badgeFg
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onManageClick)
+            .testTag("admin_user_row_${user.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Compact Avatar Circle
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(avatarColor.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (user.role == UserRole.ADMIN) {
+                        Icons.Rounded.AdminPanelSettings
+                    } else {
+                        Icons.Rounded.Person
+                    },
+                    contentDescription = null,
+                    tint = avatarColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Main Compact Two-Line Info
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = user.fullName + if (isSelf) " (Anda)" else "",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
+                        Text(
+                            text = user.status.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = badgeFg,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (user.role == UserRole.ADMIN) {
+                        Surface(
+                            color = VioletPrimary.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "Admin",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = VioletPrimary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else if (!customQuotaLabel.isNullOrBlank()) {
+                        Surface(
+                            color = GoldAccent.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = customQuotaLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = StatusWarningFg,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = buildString {
+                        append(user.email)
+                        if (user.schoolName.isNotBlank()) {
+                            append(" • ")
+                            append(user.schoolName)
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Compact Trailing Actions (48.dp touch targets)
+            if (!isSelf) {
+                if (user.status == AccountStatus.PENDING) {
+                    IconButton(
+                        onClick = onQuickApprove,
+                        modifier = Modifier.testTag("admin_approve_${user.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Setujui ${user.fullName}",
+                            tint = StatusSuccessFg,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onManageClick,
+                    modifier = Modifier.testTag("admin_manage_${user.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "Kelola ${user.fullName}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminUserManageDialog(
+    user: UserAccount,
+    isSelf: Boolean,
+    quotaDescription: String,
+    onDismiss: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onSuspend: () -> Unit,
-    onResetAccount: () -> Unit,
-    onSendMessage: () -> Unit,
     onToggleRole: () -> Unit,
-    onDelete: () -> Unit
+    onOpenCustomQuota: () -> Unit,
+    onOpenReset: () -> Unit,
+    onOpenDelete: () -> Unit
 ) {
     val (badgeBg, badgeFg) = when (user.status) {
         AccountStatus.APPROVED -> StatusSuccessBg to StatusSuccessFg
@@ -440,158 +794,380 @@ private fun AdminUserCard(
         AccountStatus.REJECTED, AccountStatus.SUSPENDED -> StatusErrorBg to StatusErrorFg
     }
 
-    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = if (user.role == UserRole.ADMIN) Icons.Rounded.AdminPanelSettings else Icons.Rounded.Person,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = user.fullName + if (isSelf) " (Anda)" else "",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
                 )
-                Text(
-                    text = "${user.email} • ${user.schoolName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (!isSelf) {
-                IconButton(
-                    onClick = onSendMessage,
-                    modifier = Modifier.testTag("admin_message_${user.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MailOutline,
-                        contentDescription = "Kirim Pesan ke ${user.fullName}",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.testTag("admin_delete_${user.id}")) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Hapus Pengguna",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
-                Text(
-                    text = user.status.label,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = badgeFg,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(50)
-            ) {
-                Text(
-                    text = user.role.label,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        if (!isSelf) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (user.status != AccountStatus.APPROVED) {
-                    Button(
-                        onClick = onApprove,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = StatusSuccessFg, contentColor = Color.White),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("admin_approve_${user.id}")
-                    ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Setujui")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(color = badgeBg, shape = RoundedCornerShape(50)) {
+                        Text(
+                            text = user.status.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = badgeFg,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
                     }
-                }
-                if (user.status == AccountStatus.PENDING) {
-                    OutlinedButton(
-                        onClick = onReject,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("admin_reject_${user.id}")
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Tolak")
-                    }
-                } else if (user.status == AccountStatus.APPROVED) {
-                    OutlinedButton(
-                        onClick = onSuspend,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Nonaktifkan", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = onToggleRole,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = if (user.role == UserRole.ADMIN) "Jadi Guru" else "Jadi Admin",
-                            maxLines = 1
+                            text = user.role.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "Email: ${user.email}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (user.schoolName.isNotBlank()) {
+                        Text(
+                            text = "Sekolah: ${user.schoolName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (user.nip.isNotBlank() && user.nip != "-") {
+                        Text(
+                            text = "NIP: ${user.nip}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "Kuota AI: $quotaDescription",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = VioletPrimary
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(8.dp))
+                if (!isSelf) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-            OutlinedButton(
-                onClick = onResetAccount,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("admin_reset_user_${user.id}")
-            ) {
-                Icon(Icons.Rounded.LockReset, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Reset Sandi / Pulihkan Akun")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (user.status != AccountStatus.APPROVED) {
+                            Button(
+                                onClick = onApprove,
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StatusSuccessFg,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_dialog_approve_${user.id}")
+                            ) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Setujui / Aktifkan Akun")
+                            }
+                        }
+
+                        if (user.status == AccountStatus.PENDING) {
+                            OutlinedButton(
+                                onClick = onReject,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_reject_${user.id}")
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Tolak Pendaftaran")
+                            }
+                        } else if (user.status == AccountStatus.APPROVED) {
+                            OutlinedButton(
+                                onClick = onSuspend,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Nonaktifkan Sementara")
+                            }
+                            OutlinedButton(
+                                onClick = onToggleRole,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (user.role == UserRole.ADMIN) "Ubah Jadi Guru" else "Ubah Jadi Admin")
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenCustomQuota,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("admin_custom_quota_${user.id}")
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Atur Kuota AI Guru Ini")
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenReset,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("admin_reset_user_${user.id}")
+                        ) {
+                            Icon(Icons.Rounded.LockReset, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Reset Sandi / Pulihkan Akun")
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenDelete,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusErrorFg),
+                            border = BorderStroke(1.dp, StatusErrorFg.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("admin_delete_${user.id}")
+                        ) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Hapus Akun Ini")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Tutup")
             }
         }
+    )
+}
+
+private enum class CustomQuotaMode {
+    STANDARD,
+    CUSTOM,
+    UNLIMITED
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdminTeacherCustomQuotaDialog(
+    user: UserAccount,
+    policy: DailyAiQuotaPolicy,
+    onDismiss: () -> Unit,
+    onConfirm: (customLimitOrNull: Int?) -> Unit
+) {
+    val existingOverride = policy.customOverrideFor(user.id)
+    var mode by remember(user.id, existingOverride) {
+        mutableStateOf(
+            when (existingOverride) {
+                null -> CustomQuotaMode.STANDARD
+                DailyAiQuotaPolicy.UNLIMITED_OVERRIDE -> CustomQuotaMode.UNLIMITED
+                else -> CustomQuotaMode.CUSTOM
+            }
+        )
     }
+    var customValue by remember(user.id, existingOverride) {
+        mutableIntStateOf(
+            if (existingOverride != null && existingOverride > 0) existingOverride else policy.defaultDailyLimit
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Tune, contentDescription = null, tint = VioletPrimary) },
+        title = {
+            Text(
+                text = "Kuota AI: ${user.fullName}",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Pilih batas harian dokumen AI khusus untuk akun ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // Option 1: Follow school default
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { mode = CustomQuotaMode.STANDARD }
+                        .padding(horizontal = 4.dp)
+                ) {
+                    RadioButton(
+                        selected = mode == CustomQuotaMode.STANDARD,
+                        onClick = { mode = CustomQuotaMode.STANDARD }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column {
+                        Text(
+                            text = "Ikuti Standar Sekolah",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "${policy.defaultDailyLimit} dokumen/hari",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // Option 2: Custom number
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { mode = CustomQuotaMode.CUSTOM }
+                        .padding(horizontal = 4.dp)
+                ) {
+                    RadioButton(
+                        selected = mode == CustomQuotaMode.CUSTOM,
+                        onClick = { mode = CustomQuotaMode.CUSTOM }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Batas Khusus (1–100 dok/hari)",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+
+                if (mode == CustomQuotaMode.CUSTOM) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    customValue = (customValue - 1).coerceAtLeast(DailyAiQuotaPolicy.MIN_DAILY_LIMIT)
+                                },
+                                enabled = customValue > DailyAiQuotaPolicy.MIN_DAILY_LIMIT
+                            ) {
+                                Icon(Icons.Rounded.Remove, contentDescription = "Kurangi kuota")
+                            }
+                            Text(
+                                text = "$customValue dok/hari",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = VioletPrimary
+                            )
+                            IconButton(
+                                onClick = {
+                                    customValue = (customValue + 1).coerceAtMost(DailyAiQuotaPolicy.MAX_DAILY_LIMIT)
+                                },
+                                enabled = customValue < DailyAiQuotaPolicy.MAX_DAILY_LIMIT
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = "Tambah kuota")
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(3, 5, 10, 15, 20, 30).forEach { preset ->
+                            FilterChip(
+                                selected = customValue == preset,
+                                onClick = { customValue = preset },
+                                label = { Text("$preset") },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Option 3: Unlimited
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { mode = CustomQuotaMode.UNLIMITED }
+                        .padding(horizontal = 4.dp)
+                ) {
+                    RadioButton(
+                        selected = mode == CustomQuotaMode.UNLIMITED,
+                        onClick = { mode = CustomQuotaMode.UNLIMITED }
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column {
+                        Text(
+                            text = "Tanpa Batas Harian",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "Guru ini bebas membuat perangkat ajar tanpa kuota harian",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val result = when (mode) {
+                        CustomQuotaMode.STANDARD -> null
+                        CustomQuotaMode.CUSTOM -> customValue.coerceIn(
+                            DailyAiQuotaPolicy.MIN_DAILY_LIMIT,
+                            DailyAiQuotaPolicy.MAX_DAILY_LIMIT
+                        )
+                        CustomQuotaMode.UNLIMITED -> DailyAiQuotaPolicy.UNLIMITED_OVERRIDE
+                    }
+                    onConfirm(result)
+                },
+                modifier = Modifier.testTag("admin_confirm_custom_quota_button")
+            ) {
+                Text("Simpan Kuota")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal")
+            }
+        }
+    )
 }
 
 @Composable

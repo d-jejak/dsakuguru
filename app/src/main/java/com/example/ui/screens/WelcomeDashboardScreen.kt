@@ -83,6 +83,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.remote.AppReleaseInfo
@@ -119,6 +120,7 @@ import com.example.ui.components.clayPressBounce
 import com.example.ui.components.claymorphicGlow
 import com.example.ui.components.neumorphicShadow
 import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.GoldDeep
 import com.example.util.ApkDownloadState
 import com.example.util.ImportedStudentRow
 import com.example.util.ProfilePhotoHelper
@@ -378,22 +380,103 @@ fun WelcomeDashboardScreen(
                                 modifier = Modifier.size(46.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            val brandTitleBrush = remember(isDarkTheme) {
+                                if (isDarkTheme) {
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xFFE9D5FF),
+                                            VioletBright,
+                                            GoldAccent
+                                        )
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            MenuKelasStart,
+                                            VioletPrimary,
+                                            MenuJadwalEnd
+                                        )
+                                    )
+                                }
+                            }
+                            val brandTaglineBrush = remember(isDarkTheme) {
+                                if (isDarkTheme) {
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xFFFDE68A),
+                                            GoldAccent,
+                                            Color(0xFFE879F9)
+                                        )
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            VioletDeep,
+                                            VioletPrimary,
+                                            GoldDeep
+                                        )
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = stringResource(id = R.string.app_display_name),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onBackground,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.6.sp,
+                                        brush = brandTitleBrush
+                                    ),
                                     maxLines = 1,
                                     softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("dashboard_gradient_title")
                                 )
-                                Text(
-                                    text = stringResource(id = R.string.app_tagline),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (isDarkTheme) {
+                                                Brush.horizontalGradient(
+                                                    colors = listOf(
+                                                        VioletPrimary.copy(alpha = 0.24f),
+                                                        GoldAccent.copy(alpha = 0.16f)
+                                                    )
+                                                )
+                                            } else {
+                                                Brush.horizontalGradient(
+                                                    colors = listOf(
+                                                        VioletPrimary.copy(alpha = 0.10f),
+                                                        GoldAccent.copy(alpha = 0.16f)
+                                                    )
+                                                )
+                                            }
+                                        )
+                                        .border(
+                                            width = 0.8.dp,
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    VioletPrimary.copy(alpha = if (isDarkTheme) 0.45f else 0.28f),
+                                                    GoldAccent.copy(alpha = if (isDarkTheme) 0.55f else 0.40f)
+                                                )
+                                            ),
+                                            shape = RoundedCornerShape(50)
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .testTag("dashboard_gradient_tagline")
+                                ) {
+                                    Text(
+                                        text = stringResource(id = R.string.app_tagline),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            brush = brandTaglineBrush
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 

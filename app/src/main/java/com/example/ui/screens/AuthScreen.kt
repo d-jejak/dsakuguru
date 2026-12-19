@@ -69,7 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -83,6 +85,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.UserRole
 import com.example.ui.components.SoftCard
@@ -94,6 +97,7 @@ import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
 import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
+import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletDeep
 import com.example.ui.theme.VioletPrimary
 import com.example.util.SavedLoginAccount
@@ -206,12 +210,98 @@ fun AuthScreen(
                 )
             }
 
-            // Brand Hero Card with Custom D'SAKU GURU Logo & Tagline
+            // Brand Hero Card with Custom D'SAKU GURU Logo & Signature Gradient Title + Tagline
+            val heroTitleBrush = remember {
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White,
+                        Color(0xFFFFF4CC),
+                        GoldAccent,
+                        Color(0xFFFFD54F)
+                    )
+                )
+            }
+            val heroTaglineTextBrush = remember {
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        Color(0xFFFFF8DC),
+                        GoldAccent,
+                        Color(0xFFFDE68A)
+                    )
+                )
+            }
+            val heroTaglineBorderBrush = remember {
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        GoldAccent.copy(alpha = 0.72f),
+                        Color(0xFFFDE68A).copy(alpha = 0.82f),
+                        Color(0xFFE879F9).copy(alpha = 0.72f)
+                    )
+                )
+            }
+            val heroTaglineBgBrush = remember {
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        GoldAccent.copy(alpha = 0.22f),
+                        Color(0xFFE879F9).copy(alpha = 0.18f)
+                    )
+                )
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = RoundedCornerShape(28.dp),
+                        ambientColor = VioletPrimary.copy(alpha = 0.35f),
+                        spotColor = VioletDeep.copy(alpha = 0.45f)
+                    )
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(VioletPrimary, VioletDeep)))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                VioletBright,
+                                VioletPrimary,
+                                VioletDeep,
+                                Color(0xFF311068)
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(900f, 700f)
+                        )
+                    )
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(GoldAccent.copy(alpha = 0.26f), Color.Transparent),
+                                center = Offset(size.width * 0.88f, size.height * 0.16f),
+                                radius = size.width * 0.55f
+                            ),
+                            radius = size.width * 0.55f,
+                            center = Offset(size.width * 0.88f, size.height * 0.16f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.22f), Color.Transparent),
+                                center = Offset(size.width * 0.12f, size.height * 0.86f),
+                                radius = size.width * 0.52f
+                            ),
+                            radius = size.width * 0.52f,
+                            center = Offset(size.width * 0.12f, size.height * 0.86f)
+                        )
+                    }
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.38f),
+                                GoldAccent.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.12f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(28.dp)
+                    )
                     .padding(horizontal = 20.dp, vertical = 22.dp)
             ) {
                 Column(
@@ -227,22 +317,47 @@ fun AuthScreen(
                     )
                     Text(
                         text = stringResource(id = R.string.app_display_name),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.9.sp,
+                            brush = heroTitleBrush
+                        ),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("auth_gradient_title")
                     )
-                    Surface(
-                        color = GoldAccent.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(50)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(heroTaglineBgBrush)
+                            .border(1.dp, heroTaglineBorderBrush, RoundedCornerShape(50))
+                            .padding(horizontal = 16.dp, vertical = 7.dp)
+                            .testTag("auth_gradient_tagline")
                     ) {
                         Text(
                             text = stringResource(id = R.string.app_tagline),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = GoldAccent,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                brush = heroTaglineTextBrush
+                            ),
+                            textAlign = TextAlign.Center
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        GoldAccent,
+                                        Color(0xFFE879F9),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
                     Text(
                         text = if (activeTab == AuthTab.LOGIN) {
                             "Satu portal login untuk semua guru — kelola kelas, presensi, jurnal, nilai & Asisten AI."
@@ -250,7 +365,7 @@ fun AuthScreen(
                             "Daftar akun guru sekali saja tanpa pemisahan jenjang. Akun akan disetujui Admin."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.88f),
+                        color = Color.White.copy(alpha = 0.9f),
                         textAlign = TextAlign.Center
                     )
                 }

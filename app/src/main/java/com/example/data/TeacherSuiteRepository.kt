@@ -13,6 +13,7 @@ import com.example.data.local.TeachingJournalEntity
 import com.example.data.local.TeachingScheduleEntity
 import com.example.data.local.UserAccountEntity
 import com.example.model.AccountStatus
+import com.example.model.AdminActivitySnapshot
 import com.example.model.AttendanceRecord
 import com.example.model.Classroom
 import com.example.model.FormativeAssessment
@@ -25,7 +26,11 @@ import com.example.model.SummativeEntry
 import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
+import com.example.model.UserActivityItem
+import com.example.model.UserActivityType
 import com.example.model.UserRole
+import android.content.Context
+import com.example.util.LoginSecurityGuard
 import com.example.util.PasswordHasher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +46,7 @@ sealed interface AuthResult {
 
 class TeacherSuiteRepository(
     private val dao: TeacherSuiteDao,
+    private val appContext: Context? = null,
     private val cloudSync: TeacherSuiteCloudSync = TeacherSuiteCloudSync()
 ) {
 
@@ -58,6 +64,10 @@ class TeacherSuiteRepository(
     val announcementsFlow: Flow<List<SchoolAnnouncement>> = dao.observeAnnouncements().map { list -> list.map { it.toDomain() } }
 
     suspend fun syncAccountsFromCloud(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
+        cloudSync.syncAdminExistenceOnly(dao)
+    }
+
+    suspend fun syncAllAccountsForAdmin(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
         cloudSync.syncAccounts(dao)
     }
 
@@ -82,8 +92,8 @@ class TeacherSuiteRepository(
         password: String,
         schoolName: String
     ): AuthResult = withContext(Dispatchers.IO) {
-        // Check cloud first so reinstalled devices never create a duplicate Admin
-        cloudSync.syncAccounts(dao)
+        // Check cloud Admin presence only (privacy-preserving; never pulls other teachers)
+        cloudSync.syncAdminExistenceOnly(dao)
         if (dao.getAdminCount() > 0) {
             return@withContext AuthResult.Error(
                 "Akun Admin sudah ada di database/cloud. Silakan masuk menggunakan email dan kata sandi Admin Anda."
@@ -104,6 +114,7 @@ class TeacherSuiteRepository(
         if (password.length < 8) {
             return@withContext AuthResult.Error("Kata sandi Admin minimal 8 karakter agar akun aman.")
         }
+        cloudSync.syncAccountByEmail(dao, cleanEmail)
         if (dao.findUserByEmail(cleanEmail) != null) {
             return@withContext AuthResult.Error("Email tersebut sudah digunakan akun lain.")
         }
@@ -137,7 +148,6 @@ class TeacherSuiteRepository(
         nip: String,
         schoolName: String
     ): AuthResult = withContext(Dispatchers.IO) {
-        cloudSync.syncAccounts(dao)
         val cleanEmail = email.trim().lowercase()
         val cleanName = fullName.trim()
         val cleanSchool = schoolName.trim()
@@ -146,6 +156,8 @@ class TeacherSuiteRepository(
         if (password.length < 6) return@withContext AuthResult.Error("Kata sandi minimal 6 karakter.")
         if (cleanSchool.length < 3) return@withContext AuthResult.Error("Nama sekolah wajib diisi.")
 
+        // Scoped single-email lookup (never downloads other teachers' accounts)
+        cloudSync.syncAccountByEmail(dao, cleanEmail)
         if (dao.findUserByEmail(cleanEmail) != null) {
             return@withContext AuthResult.Error("Email tersebut sudah terdaftar. Silakan masuk atau gunakan fitur Reset Akun.")
         }
@@ -175,19 +187,51 @@ class TeacherSuiteRepository(
         if (!isValidEmail(cleanEmail) || password.isEmpty()) {
             return@withContext AuthResult.Error("Masukkan email dan kata sandi dengan benar.")
         }
-        var entity = dao.findUserByEmail(cleanEmail)
-        // If not found locally (e.g., fresh install / new phone) or password/status changed on another device, sync from cloud first
-        if (entity == null || !PasswordHasher.verifyPassword(password.toCharArray(), entity.passwordHash) || entity.statusCode != AccountStatus.APPROVED.code) {
-            cloudSync.syncAccounts(dao)
-            entity = dao.findUserByEmail(cleanEmail)
+
+        // Brute-force temporary lockout check
+        val ctx = appContext
+        if (ctx != null) {
+            val lockRemainingMs = LoginSecurityGuard.getRemainingLockMillis(
+                ctx,
+                LoginSecurityGuard.Scope.LOGIN,
+                cleanEmail
+            )
+            if (lockRemainingMs > 0L) {
+                return@withContext AuthResult.Error(
+                    LoginSecurityGuard.formatLockMessage(LoginSecurityGuard.Scope.LOGIN, lockRemainingMs)
+                )
+            }
         }
-        if (entity == null) {
+
+        // Always fetch latest single-account state from cloud when online so fresh phones,
+        // password resets, or Admin suspensions take effect immediately without pulling other users
+        cloudSync.syncAccountByEmail(dao, cleanEmail)
+        val entity = dao.findUserByEmail(cleanEmail)
+        val valid = entity != null && PasswordHasher.verifyPassword(password.toCharArray(), entity.passwordHash)
+
+        if (!valid || entity == null) {
+            if (ctx != null) {
+                val feedback = LoginSecurityGuard.recordFailure(
+                    ctx,
+                    LoginSecurityGuard.Scope.LOGIN,
+                    cleanEmail
+                )
+                if (feedback.lockedNow) {
+                    return@withContext AuthResult.Error(
+                        LoginSecurityGuard.formatLockMessage(LoginSecurityGuard.Scope.LOGIN, feedback.lockRemainingMs)
+                    )
+                }
+                if (feedback.remainingAttempts in 1..2) {
+                    return@withContext AuthResult.Error(
+                        "Email atau kata sandi salah. Sisa ${feedback.remainingAttempts} percobaan sebelum akun dikunci sementara."
+                    )
+                }
+            }
             return@withContext AuthResult.Error("Email atau kata sandi salah.")
         }
 
-        val valid = PasswordHasher.verifyPassword(password.toCharArray(), entity.passwordHash)
-        if (!valid) {
-            return@withContext AuthResult.Error("Email atau kata sandi salah.")
+        if (ctx != null) {
+            LoginSecurityGuard.clearFailures(ctx, LoginSecurityGuard.Scope.LOGIN, cleanEmail)
         }
 
         val user = entity.toDomain()
@@ -220,25 +264,55 @@ class TeacherSuiteRepository(
             return@withContext Result.failure(IllegalArgumentException("Kata sandi baru minimal 6 karakter."))
         }
 
-        val entity = dao.findUserByEmail(cleanEmail)
-            ?: return@withContext Result.failure(
-                IllegalArgumentException("Data verifikasi tidak cocok. Periksa kembali email serta nama sekolah atau NIP.")
+        val ctx = appContext
+        if (ctx != null) {
+            val lockRemainingMs = LoginSecurityGuard.getRemainingLockMillis(
+                ctx,
+                LoginSecurityGuard.Scope.PASSWORD_RESET,
+                cleanEmail
             )
-        if (entity.roleCode == UserRole.ADMIN.code) {
+            if (lockRemainingMs > 0L) {
+                return@withContext Result.failure(
+                    IllegalStateException(
+                        LoginSecurityGuard.formatLockMessage(LoginSecurityGuard.Scope.PASSWORD_RESET, lockRemainingMs)
+                    )
+                )
+            }
+        }
+
+        cloudSync.syncAccountByEmail(dao, cleanEmail)
+        val entity = dao.findUserByEmail(cleanEmail)
+        val isTeacherMatch = entity != null && entity.roleCode != UserRole.ADMIN.code && run {
+            val schoolMatches = entity.schoolName.equals(verification, ignoreCase = true) ||
+                (verification.length >= 4 && entity.schoolName.contains(verification, ignoreCase = true))
+            val nipMatches = entity.nip.isNotBlank() && entity.nip != "-" &&
+                entity.nip.equals(verification, ignoreCase = true)
+            schoolMatches || nipMatches
+        }
+
+        if (!isTeacherMatch || entity == null) {
+            if (ctx != null) {
+                val feedback = LoginSecurityGuard.recordFailure(
+                    ctx,
+                    LoginSecurityGuard.Scope.PASSWORD_RESET,
+                    cleanEmail
+                )
+                if (feedback.lockedNow) {
+                    return@withContext Result.failure(
+                        IllegalStateException(
+                            LoginSecurityGuard.formatLockMessage(LoginSecurityGuard.Scope.PASSWORD_RESET, feedback.lockRemainingMs)
+                        )
+                    )
+                }
+            }
             return@withContext Result.failure(
                 IllegalArgumentException("Data verifikasi tidak cocok. Periksa kembali email serta nama sekolah atau NIP.")
             )
         }
 
-        val schoolMatches = entity.schoolName.equals(verification, ignoreCase = true) ||
-            (verification.length >= 4 && entity.schoolName.contains(verification, ignoreCase = true))
-        val nipMatches = entity.nip.isNotBlank() && entity.nip != "-" &&
-            entity.nip.equals(verification, ignoreCase = true)
-
-        if (!schoolMatches && !nipMatches) {
-            return@withContext Result.failure(
-                IllegalArgumentException("Data verifikasi tidak cocok. Periksa kembali email serta nama sekolah atau NIP.")
-            )
+        if (ctx != null) {
+            LoginSecurityGuard.clearFailures(ctx, LoginSecurityGuard.Scope.PASSWORD_RESET, cleanEmail)
+            LoginSecurityGuard.clearFailures(ctx, LoginSecurityGuard.Scope.LOGIN, cleanEmail)
         }
 
         val newHash = PasswordHasher.hashPassword(newPassword.toCharArray())
@@ -505,7 +579,40 @@ class TeacherSuiteRepository(
             Result.success("Pesan dihapus.")
         }
 
+    // --- Admin User Activity Monitoring ---
+    suspend fun logUserActivity(
+        user: UserAccount,
+        type: UserActivityType,
+        title: String,
+        detail: String,
+        throttleKey: String? = null,
+        throttleWindowMs: Long = 0L
+    ) {
+        val item = UserActivityItem(
+            id = UUID.randomUUID().toString(),
+            userId = user.id,
+            userName = user.fullName,
+            userEmail = user.email,
+            schoolName = user.schoolName,
+            type = type,
+            title = title,
+            detail = detail,
+            createdAt = System.currentTimeMillis()
+        )
+        AdminActivityMonitor.recordActivity(
+            item = item,
+            throttleKey = throttleKey,
+            throttleWindowMs = throttleWindowMs
+        )
+    }
+
+    suspend fun fetchAdminActivitySnapshot(): AdminActivitySnapshot =
+        AdminActivityMonitor.fetchAdminSnapshot(dao)
+
     private fun isValidEmail(email: String): Boolean {
-        return email.length in 5..120 && email.contains('@') && email.substringAfter('@').contains('.')
+        return email.length in 5..120 &&
+            email.contains('@') &&
+            email.substringAfter('@').contains('.') &&
+            email.all { it.isLetterOrDigit() || it in "@._+-" }
     }
 }

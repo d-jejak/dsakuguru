@@ -7,6 +7,7 @@ import com.example.data.AuthResult
 import com.example.data.TeacherSuiteRepository
 import com.example.data.local.TeacherProfileStore
 import com.example.model.AccountStatus
+import com.example.model.AdminActivitySnapshot
 import com.example.model.AnnouncementCategory
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
@@ -28,6 +29,7 @@ import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
+import com.example.model.UserActivityType
 import com.example.model.UserRole
 import com.example.util.ImportedStudentRow
 import com.example.util.SavedLoginAccount
@@ -98,6 +100,45 @@ class TeacherSuiteViewModel(
 
     private val _cloudSyncHint = MutableStateFlow<String?>(null)
     val cloudSyncHint: StateFlow<String?> = _cloudSyncHint.asStateFlow()
+
+    private val _adminActivitySnapshot = MutableStateFlow(AdminActivitySnapshot())
+    val adminActivitySnapshot: StateFlow<AdminActivitySnapshot> = _adminActivitySnapshot.asStateFlow()
+
+    private val _isLoadingAdminActivity = MutableStateFlow(false)
+    val isLoadingAdminActivity: StateFlow<Boolean> = _isLoadingAdminActivity.asStateFlow()
+
+    fun refreshAdminActivities() {
+        val current = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        if (current.role != UserRole.ADMIN || _isLoadingAdminActivity.value) return
+        viewModelScope.launch {
+            _isLoadingAdminActivity.value = true
+            try {
+                _adminActivitySnapshot.value = repository.fetchAdminActivitySnapshot()
+            } finally {
+                _isLoadingAdminActivity.value = false
+            }
+        }
+    }
+
+    private fun logCurrentUserActivity(
+        type: UserActivityType,
+        title: String,
+        detail: String,
+        throttleKey: String? = null,
+        throttleWindowMs: Long = 0L
+    ) {
+        val user = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            repository.logUserActivity(
+                user = user,
+                type = type,
+                title = title,
+                detail = detail,
+                throttleKey = throttleKey,
+                throttleWindowMs = throttleWindowMs
+            )
+        }
+    }
 
     private val activeUserIdFlow: StateFlow<String?> = _sessionState
         .map { (it as? SessionState.SignedIn)?.user?.id }
@@ -267,12 +308,52 @@ class TeacherSuiteViewModel(
             )
             _isCloudSyncing.value = false
             _cloudSyncHint.value = result.message
+
+            if (signedInUser != null) {
+                val revoked = result.accountRevokedMessage
+                if (revoked != null) {
+                    forceLogoutWithNotice(signedInUser.email, revoked)
+                    return@launch
+                }
+                val latestUser = repository.findUserById(signedInUser.id)
+                if (latestUser == null) {
+                    forceLogoutWithNotice(
+                        signedInUser.email,
+                        "Sesi diakhiri: akun Anda telah dihapus oleh Admin."
+                    )
+                    return@launch
+                }
+                if (latestUser.status != AccountStatus.APPROVED) {
+                    val reason = when (latestUser.status) {
+                        AccountStatus.SUSPENDED -> "Sesi diakhiri: akun Anda dinonaktifkan sementara oleh Admin."
+                        AccountStatus.REJECTED -> "Sesi diakhiri: akun Anda ditolak oleh Admin."
+                        AccountStatus.PENDING -> "Sesi diakhiri: akun Anda menunggu persetujuan ulang Admin."
+                        AccountStatus.APPROVED -> ""
+                    }
+                    forceLogoutWithNotice(signedInUser.email, reason)
+                    return@launch
+                }
+                if (latestUser != signedInUser) {
+                    _sessionState.value = SessionState.SignedIn(latestUser)
+                }
+            }
+
             if (!silent) {
                 _statusMessage.value = result.message
             } else if (result.success && result.totalRecordsRestored > 0) {
                 _statusMessage.value = "Data cloud dipulihkan (${result.totalRecordsRestored} catatan)."
             }
         }
+    }
+
+    private suspend fun forceLogoutWithNotice(email: String, message: String) {
+        profileStore.saveLoggedInUserId(null)
+        savedLoginVault.removeAccount(email)
+        _selectedClassroomId.value = null
+        _workspaceDestination.value = TeacherWorkspaceDestination.HUB
+        _authBannerIsError.value = true
+        _authBannerMessage.value = message
+        _sessionState.value = SessionState.SignedOut
     }
 
     fun clearAuthBanner() {
@@ -295,6 +376,10 @@ class TeacherSuiteViewModel(
                 _statusMessage.value = "Akses ditolak: menu ini khusus Admin."
                 return
             }
+            viewModelScope.launch {
+                repository.syncAllAccountsForAdmin()
+            }
+            refreshAdminActivities()
         }
         if (classroomId != null) {
             _selectedClassroomId.value = classroomId
@@ -422,6 +507,12 @@ class TeacherSuiteViewModel(
                     _authBannerMessage.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
                     _statusMessage.value = result.message
+                    repository.logUserActivity(
+                        user = result.user,
+                        type = UserActivityType.LOGIN,
+                        title = "Masuk ke Aplikasi (${result.user.role.label})",
+                        detail = result.user.schoolName.ifBlank { result.user.email }
+                    )
                     // Immediately restore this user's data from Cloud Supabase
                     syncAllDataWithCloud(silent = true)
                 }
@@ -809,6 +900,14 @@ class TeacherSuiteViewModel(
                 )
             )
             _statusMessage.value = "Presensi (${status.label}) tersimpan."
+            val className = classrooms.value.firstOrNull { it.id == classroomId }?.name ?: "Kelas"
+            logCurrentUserActivity(
+                type = UserActivityType.PRESENSI,
+                title = "Mengisi Presensi $className",
+                detail = "Tanggal $dateIso • Status terbaru: ${status.label}",
+                throttleKey = "att_${classroomId}_$dateIso",
+                throttleWindowMs = 10L * 60L * 1000L
+            )
         }
     }
 
@@ -829,6 +928,14 @@ class TeacherSuiteViewModel(
         viewModelScope.launch {
             repository.saveAttendanceBatch(batch)
             _statusMessage.value = "${batch.size} siswa ditandai Hadir pada $dateIso."
+            val className = classrooms.value.firstOrNull { it.id == classroomId }?.name ?: "Kelas"
+            logCurrentUserActivity(
+                type = UserActivityType.PRESENSI,
+                title = "Presensi Massal $className",
+                detail = "${batch.size} siswa ditandai Hadir ($dateIso)",
+                throttleKey = "att_all_${classroomId}_$dateIso",
+                throttleWindowMs = 5L * 60L * 1000L
+            )
         }
     }
 
@@ -890,6 +997,11 @@ class TeacherSuiteViewModel(
                 )
             )
             _statusMessage.value = "Jurnal mengajar disimpan."
+            logCurrentUserActivity(
+                type = UserActivityType.JURNAL,
+                title = "Menulis Jurnal ${subject.trim()}",
+                detail = "${classroomName.ifBlank { "Kelas" }} • ${topic.trim()}"
+            )
         }
     }
 
@@ -935,6 +1047,11 @@ class TeacherSuiteViewModel(
                 )
             )
             _statusMessage.value = "Asesmen formatif berhasil dibuat."
+            logCurrentUserActivity(
+                type = UserActivityType.PENILAIAN,
+                title = "Asesmen Formatif: ${title.trim()}",
+                detail = "$classroomName • ${subject.trim().ifBlank { "Umum" }}"
+            )
         }
     }
 

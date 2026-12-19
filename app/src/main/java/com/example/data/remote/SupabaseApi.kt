@@ -69,6 +69,7 @@ interface SupabasePostgrestApi {
     suspend fun getAllPerangkat(
         @Query("select") select: String = "*",
         @Query("nama_guru") namaGuruFilter: String? = null,
+        @Query("created_at_ms") createdAtFilter: String? = null,
         @Query("order") order: String = "created_at_ms.desc",
         @Query("limit") limit: Int = 200
     ): Response<List<SupabasePerangkatDto>>

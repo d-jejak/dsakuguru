@@ -553,7 +553,7 @@ fun ProfileSupabaseScreen(
                 )
                 Toast.makeText(
                     context,
-                    "Skrip SQL 11 tabel disalin ke clipboard.",
+                    "Skrip SQL 14 tabel disalin ke clipboard.",
                     Toast.LENGTH_LONG
                 ).show()
             },
