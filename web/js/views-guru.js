@@ -71,67 +71,73 @@ export function renderDashboardView(state) {
       </div>
 
       <div>
-        <div class="row-between" style="margin-bottom:12px;">
+        <div class="row-between" style="margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:17px;font-weight:900;">Menu Kinerja Guru</h3>
-            <div class="muted">Seluruh fitur utama D'SAKU GURU Android — siap kelola dari layar laptop</div>
+            <h3 style="margin:0;font-size:16.5px;font-weight:900;">Menu Kinerja Guru</h3>
+            <div class="muted">Daftar ringkas 6 modul utama — lega &amp; nyaman di HP, Tablet, dan Laptop</div>
           </div>
-          <button class="btn btn-outline btn-sm no-print" data-nav="panduan">📖 Panduan Aplikasi</button>
+          <button class="btn btn-outline btn-sm no-print" data-nav="panduan">📖 Panduan</button>
         </div>
 
-        <div class="bento-menu-grid">
-          <button class="bento-tile tile-kelas" data-nav="kelas">
-            <div class="bento-icon">🏫</div>
-            <div>
-              <div class="bento-title">Kelola Kelas</div>
-              <div class="bento-sub">Kelas & Link Grup WA</div>
+        <div class="menu-row-list">
+          <button type="button" class="menu-row-item tile-kelas" data-nav="kelas">
+            <div class="menu-row-icon">🏫</div>
+            <div class="menu-row-body">
+              <div class="menu-row-title">Kelola Kelas</div>
+              <div class="menu-row-sub">Rombel, tingkat &amp; tautan Grup WA</div>
             </div>
-            <div class="bento-count">${state.classrooms.length}</div>
+            <span class="menu-row-badge">${state.classrooms.length} Kelas</span>
+            <span class="menu-row-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button class="bento-tile tile-siswa" data-nav="siswa">
-            <div class="bento-icon">👥</div>
-            <div>
-              <div class="bento-title">Data Siswa</div>
-              <div class="bento-sub">Import CSV, WA & Catatan</div>
+          <button type="button" class="menu-row-item tile-siswa" data-nav="siswa">
+            <div class="menu-row-icon">👥</div>
+            <div class="menu-row-body">
+              <div class="menu-row-title">Data Siswa</div>
+              <div class="menu-row-sub">Biodata, import CSV, WA ortu &amp; catatan</div>
             </div>
-            <div class="bento-count">${state.students.length}</div>
+            <span class="menu-row-badge">${state.students.length} Siswa</span>
+            <span class="menu-row-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button class="bento-tile tile-jadwal" data-nav="jadwal">
-            <div class="bento-icon">📅</div>
-            <div>
-              <div class="bento-title">Jadwal & Kalender</div>
-              <div class="bento-sub">Cetak A4 & Hari Libur</div>
+          <button type="button" class="menu-row-item tile-jadwal" data-nav="jadwal">
+            <div class="menu-row-icon">📅</div>
+            <div class="menu-row-body">
+              <div class="menu-row-title">Jadwal Mengajar</div>
+              <div class="menu-row-sub">Agenda mingguan, kalender &amp; hari libur</div>
             </div>
-            <div class="bento-count">${state.schedules.length}</div>
+            <span class="menu-row-badge">${state.schedules.length} Sesi</span>
+            <span class="menu-row-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button class="bento-tile tile-presensi" data-nav="presensi">
-            <div class="bento-icon">✓</div>
-            <div>
-              <div class="bento-title">Presensi Harian</div>
-              <div class="bento-sub">Rekap & Kirim Grup WA</div>
+          <button type="button" class="menu-row-item tile-presensi" data-nav="presensi">
+            <div class="menu-row-icon">✓</div>
+            <div class="menu-row-body">
+              <div class="menu-row-title">Presensi Harian</div>
+              <div class="menu-row-sub">Input harian, rekap bulanan &amp; Grup WA</div>
             </div>
-            <div class="bento-count">${hadirToday}/${todayAtt.length || state.students.length}</div>
+            <span class="menu-row-badge">${hadirToday}/${todayAtt.length || state.students.length} Hadir</span>
+            <span class="menu-row-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button class="bento-tile tile-jurnal" data-nav="jurnal">
-            <div class="bento-icon">📘</div>
-            <div>
-              <div class="bento-title">Jurnal Mengajar</div>
-              <div class="bento-sub">Refleksi & Cetak A4</div>
+          <button type="button" class="menu-row-item tile-jurnal" data-nav="jurnal">
+            <div class="menu-row-icon">📘</div>
+            <div class="menu-row-body">
+              <div class="menu-row-title">Jurnal Mengajar</div>
+              <div class="menu-row-sub">Materi, kegiatan, refleksi &amp; cetak A4</div>
             </div>
-            <div class="bento-count">${state.journals.length}</div>
+            <span class="menu-row-badge">${state.journals.length} Jurnal</span>
+            <span class="menu-row-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button class="bento-tile tile-nilai" data-nav="penilaian">
-            <div class="bento-icon">📊</div>
-            <div>
-              <div class="bento-title">Penilaian & Rapor</div>
-              <div class="bento-sub">Formatif KKTP & Sumatif</div>
+          <button type="button" class="menu-row-item tile-nilai" data-nav="penilaian">
+            <div class="menu-row-icon">📊</div>
+            <div class="menu-row-body">
+              <div class="menu-row-title">Penilaian KM</div>
+              <div class="menu-row-sub">Formatif KKTP, Sumatif &amp; Narasi Rapor</div>
             </div>
-            <div class="bento-count">${totalAssessments}</div>
+            <span class="menu-row-badge">${state.formativeAssessments.length}F • ${state.summativeAssessments.length}S</span>
+            <span class="menu-row-chevron" aria-hidden="true">›</span>
           </button>
         </div>
       </div>
@@ -733,11 +739,35 @@ export function bindSiswaEvents(state, actions) {
 }
 
 /* ==========================================================================
-   4. PRESENSI — 2 Sub-Tab Android: Input Harian + Rekap Presensi + Grup WA
+   4. PRESENSI — 2 Sub-Tab Android: Input Harian + Rekap Presensi Bulanan + Grup WA
    ========================================================================== */
-function computeAttendanceRecap(state, classId, period) {
+const MONTH_NAMES_ID = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
+function getRecapMonthYear(state) {
+  const now = new Date();
+  const month = Number(state.presensiRecapMonth) || (now.getMonth() + 1);
+  const year = Number(state.presensiRecapYear) || now.getFullYear();
+  const prefix = `${year}-${String(month).padStart(2, "0")}`;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const label = `${MONTH_NAMES_ID[month - 1] || `Bulan ${month}`} ${year}`;
+  return { month, year, prefix, daysInMonth, label };
+}
+
+function getAvailableRecapYears(state) {
+  const curr = new Date().getFullYear();
+  const set = new Set([curr - 2, curr - 1, curr, curr + 1]);
+  (state.attendance || []).forEach((a) => {
+    const yr = parseInt(String(a.date_iso || "").slice(0, 4), 10);
+    if (!Number.isNaN(yr) && yr >= 2020 && yr <= 2035) set.add(yr);
+  });
+  return Array.from(set).sort((a, b) => b - a);
+}
+
+function computeAttendanceRecap(state, classId, period, monthPrefix = currentMonthPrefix()) {
   const students = state.students.filter((s) => s.classroom_id === classId);
-  const monthPrefix = currentMonthPrefix();
   const records = state.attendance.filter((a) => {
     if (a.classroom_id !== classId) return false;
     if (period === "month") return String(a.date_iso || "").startsWith(monthPrefix);
@@ -745,13 +775,20 @@ function computeAttendanceRecap(state, classId, period) {
   });
   return students.map((student) => {
     const mine = records.filter((r) => r.student_id === student.id);
+    const dayStatus = {};
+    mine.forEach((r) => {
+      const dayNum = parseInt(String(r.date_iso || "").split("-")[2], 10);
+      if (dayNum >= 1 && dayNum <= 31) {
+        dayStatus[dayNum] = r.status_code;
+      }
+    });
     const hadir = mine.filter((r) => r.status_code === "HADIR").length;
     const sakit = mine.filter((r) => r.status_code === "SAKIT").length;
     const izin = mine.filter((r) => r.status_code === "IZIN").length;
     const alpa = mine.filter((r) => r.status_code === "ALPA").length;
     const total = hadir + sakit + izin + alpa;
     const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
-    return { student, hadir, sakit, izin, alpa, total, pct };
+    return { student, dayStatus, hadir, sakit, izin, alpa, total, pct };
   });
 }
 
@@ -772,7 +809,15 @@ export function renderPresensiView(state) {
   const iz = classStudents.filter((s) => dayMap[s.id]?.status_code === "IZIN").length;
   const al = classStudents.filter((s) => dayMap[s.id]?.status_code === "ALPA").length;
 
-  const recapRows = tab === "rekap" ? computeAttendanceRecap(state, activeClassId, period) : [];
+  const recapMeta = getRecapMonthYear(state);
+  const availableYears = getAvailableRecapYears(state);
+  const recapRows = tab === "rekap" ? computeAttendanceRecap(state, activeClassId, period, recapMeta.prefix) : [];
+  const totalHRecap = recapRows.reduce((acc, r) => acc + r.hadir, 0);
+  const totalSRecap = recapRows.reduce((acc, r) => acc + r.sakit, 0);
+  const totalIRecap = recapRows.reduce((acc, r) => acc + r.izin, 0);
+  const totalARecap = recapRows.reduce((acc, r) => acc + r.alpa, 0);
+  const grandTotalRecap = totalHRecap + totalSRecap + totalIRecap + totalARecap;
+  const overallPctRecap = grandTotalRecap > 0 ? Math.round((totalHRecap / grandTotalRecap) * 100) : 0;
 
   return `
     <div class="stack">
@@ -847,42 +892,123 @@ export function renderPresensiView(state) {
       ` : `
         <div class="toolbar no-print">
           <div class="chip-bar">
-            <button class="chip ${period === "month" ? "active" : ""}" data-recap-period="month">Bulan Ini (${esc(currentMonthPrefix())})</button>
-            <button class="chip ${period === "all" ? "active" : ""}" data-recap-period="all">Semua Waktu</button>
+            <button class="chip ${period === "month" ? "active" : ""}" data-recap-period="month">📅 Rekap Bulanan</button>
+            <button class="chip ${period === "all" ? "active" : ""}" data-recap-period="all">📊 Semua Waktu</button>
           </div>
           <div class="toolbar-group">
-            <button class="btn btn-success" id="btn-wa-group-recap" ${!recapRows.length ? "disabled" : ""}>💬 Bagikan Rekap ke Grup WA</button>
-            <button class="btn btn-outline" id="btn-export-recap" ${!recapRows.length ? "disabled" : ""}>⬇ Ekspor Rekap CSV</button>
-            <button class="btn btn-outline" id="btn-print-page">🖨 Cetak Rekap A4</button>
+            <button class="btn btn-success" id="btn-wa-group-recap" ${!recapRows.length ? "disabled" : ""}>💬 Bagikan ke Grup WA</button>
+            <button class="btn btn-outline" id="btn-export-recap" ${!recapRows.length ? "disabled" : ""}>⬇ Ekspor CSV</button>
+            <button class="btn btn-outline" id="btn-print-page">🖨 Cetak A4</button>
           </div>
         </div>
 
+        ${period === "month" ? `
+          <div class="card row-between no-print" style="padding:12px 16px;">
+            <div class="toolbar-group">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-recap-prev-month" aria-label="Bulan sebelumnya">‹</button>
+              <select class="select" id="recap-month-select" style="width:auto;min-width:136px;">
+                ${MONTH_NAMES_ID.map((name, idx) => `<option value="${idx + 1}" ${recapMeta.month === idx + 1 ? "selected" : ""}>${esc(name)}</option>`).join("")}
+              </select>
+              <select class="select" id="recap-year-select" style="width:auto;min-width:96px;">
+                ${availableYears.map((yr) => `<option value="${yr}" ${recapMeta.year === yr ? "selected" : ""}>${yr}</option>`).join("")}
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-recap-next-month" aria-label="Bulan berikutnya">›</button>
+            </div>
+            <div class="toolbar-group">
+              <span class="pill pill-teal">H: ${totalHRecap}</span>
+              <span class="pill pill-amber">S: ${totalSRecap}</span>
+              <span class="pill pill-blue">I: ${totalIRecap}</span>
+              <span class="pill pill-rose">A: ${totalARecap}</span>
+              <span class="pill pill-green">${grandTotalRecap > 0 ? `${overallPctRecap}% Hadir` : "0%"}</span>
+            </div>
+          </div>
+        ` : ""}
+
         ${!recapRows.length
           ? `<div class="card empty-box">Belum ada siswa di kelas ini.</div>`
-          : `<div class="table-wrap">
-              <table>
-                <thead>
-                  <tr><th>No</th><th>Nama Siswa</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>Persentase Hadir</th></tr>
-                </thead>
-                <tbody>
-                  ${recapRows.map((r, i) => `
-                    <tr>
-                      <td>${i + 1}</td>
-                      <td><strong>${esc(r.student.full_name)}</strong></td>
-                      <td><span class="pill pill-teal">${r.hadir}</span></td>
-                      <td><span class="pill pill-amber">${r.sakit}</span></td>
-                      <td><span class="pill pill-blue">${r.izin}</span></td>
-                      <td><span class="pill pill-rose">${r.alpa}</span></td>
-                      <td>
-                        <span class="pill ${r.total === 0 ? "pill-primary" : r.pct >= 85 ? "pill-green" : r.pct >= 70 ? "pill-amber" : "pill-rose"}">
-                          ${r.total > 0 ? `${r.pct}% (${r.hadir}/${r.total})` : "Belum ada data"}
-                        </span>
-                      </td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
-            </div>`
+          : period === "month"
+            ? `<div class="card stack" style="gap:10px;padding:16px;">
+                <div class="row-between">
+                  <div>
+                    <strong style="font-size:15.5px;">Tabel Rekap Presensi Bulanan — ${activeClass ? `Kelas ${esc(activeClass.name)} • ` : ""}${esc(recapMeta.label)}</strong>
+                    <div class="muted" style="font-size:12px;">H = Hadir • S = Sakit • I = Izin • A = Alpa • Geser tabel ke kanan untuk melihat tanggal 1–${recapMeta.daysInMonth}</div>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="monthly-att-table">
+                    <thead>
+                      <tr>
+                        <th class="col-sticky-no">No</th>
+                        <th class="col-sticky-name">Nama Siswa</th>
+                        ${Array.from({ length: recapMeta.daysInMonth }, (_, idx) => `<th>${idx + 1}</th>`).join("")}
+                        <th>H</th>
+                        <th>S</th>
+                        <th>I</th>
+                        <th>A</th>
+                        <th>%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${recapRows.map((r, i) => `
+                        <tr>
+                          <td class="col-sticky-no muted">${i + 1}</td>
+                          <td class="col-sticky-name" title="${esc(r.student.full_name)}"><strong>${esc(r.student.full_name)}</strong></td>
+                          ${Array.from({ length: recapMeta.daysInMonth }, (_, idx) => {
+                            const code = r.dayStatus[idx + 1] || "";
+                            const letter = code ? code[0] : "";
+                            return `<td>${letter ? `<span class="att-cell att-cell-${letter}">${letter}</span>` : `<span class="att-cell-empty">·</span>`}</td>`;
+                          }).join("")}
+                          <td><strong>${r.hadir}</strong></td>
+                          <td><strong>${r.sakit}</strong></td>
+                          <td><strong>${r.izin}</strong></td>
+                          <td><strong>${r.alpa}</strong></td>
+                          <td>
+                            <span class="pill ${r.total === 0 ? "pill-primary" : r.pct >= 85 ? "pill-green" : r.pct >= 70 ? "pill-amber" : "pill-rose"}">
+                              ${r.total > 0 ? `${r.pct}%` : "-"}
+                            </span>
+                          </td>
+                        </tr>
+                      `).join("")}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td class="col-sticky-no"></td>
+                        <td class="col-sticky-name">TOTAL KELAS (${recapRows.length} siswa)</td>
+                        <td colspan="${recapMeta.daysInMonth}" class="muted" style="text-align:right;padding-right:10px;">Ringkasan ${esc(recapMeta.label)}</td>
+                        <td>${totalHRecap}</td>
+                        <td>${totalSRecap}</td>
+                        <td>${totalIRecap}</td>
+                        <td>${totalARecap}</td>
+                        <td>${grandTotalRecap > 0 ? `${overallPctRecap}%` : "-"}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>`
+            : `<div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>No</th><th>Nama Siswa</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>Persentase Hadir</th></tr>
+                  </thead>
+                  <tbody>
+                    ${recapRows.map((r, i) => `
+                      <tr>
+                        <td>${i + 1}</td>
+                        <td><strong>${esc(r.student.full_name)}</strong></td>
+                        <td><span class="pill pill-teal">${r.hadir}</span></td>
+                        <td><span class="pill pill-amber">${r.sakit}</span></td>
+                        <td><span class="pill pill-blue">${r.izin}</span></td>
+                        <td><span class="pill pill-rose">${r.alpa}</span></td>
+                        <td>
+                          <span class="pill ${r.total === 0 ? "pill-primary" : r.pct >= 85 ? "pill-green" : r.pct >= 70 ? "pill-amber" : "pill-rose"}">
+                            ${r.total > 0 ? `${r.pct}% (${r.hadir}/${r.total})` : "Belum ada data"}
+                          </span>
+                        </td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>`
         }
       `}
       ${renderPrintSignatureBlock(state.user, getLocalProfileExtras(state.user.id))}
@@ -1071,21 +1197,72 @@ export function bindPresensiEvents(state, actions) {
     });
   });
 
+  document.getElementById("recap-month-select")?.addEventListener("change", (e) => {
+    state.presensiRecapMonth = parseInt(e.target.value, 10) || (new Date().getMonth() + 1);
+    actions.render();
+  });
+  document.getElementById("recap-year-select")?.addEventListener("change", (e) => {
+    state.presensiRecapYear = parseInt(e.target.value, 10) || new Date().getFullYear();
+    actions.render();
+  });
+  document.getElementById("btn-recap-prev-month")?.addEventListener("click", () => {
+    const meta = getRecapMonthYear(state);
+    if (meta.month === 1) {
+      state.presensiRecapMonth = 12;
+      state.presensiRecapYear = meta.year - 1;
+    } else {
+      state.presensiRecapMonth = meta.month - 1;
+      state.presensiRecapYear = meta.year;
+    }
+    actions.render();
+  });
+  document.getElementById("btn-recap-next-month")?.addEventListener("click", () => {
+    const meta = getRecapMonthYear(state);
+    if (meta.month === 12) {
+      state.presensiRecapMonth = 1;
+      state.presensiRecapYear = meta.year + 1;
+    } else {
+      state.presensiRecapMonth = meta.month + 1;
+      state.presensiRecapYear = meta.year;
+    }
+    actions.render();
+  });
+
   document.getElementById("btn-export-recap")?.addEventListener("click", () => {
     const period = state.presensiRecapPeriod || "month";
-    const rows = computeAttendanceRecap(state, activeClassId, period);
-    downloadCsv(
-      `Rekap_Presensi_Kelas_${activeClass?.name || ""}_${period}`,
-      ["No", "Nama Siswa", "Hadir", "Sakit", "Izin", "Alpa", "Persentase"],
-      rows.map((r, i) => [i + 1, r.student.full_name, r.hadir, r.sakit, r.izin, r.alpa, `${r.pct}%`])
-    );
+    const meta = getRecapMonthYear(state);
+    const rows = computeAttendanceRecap(state, activeClassId, period, meta.prefix);
+    if (period === "month") {
+      const dayHeaders = Array.from({ length: meta.daysInMonth }, (_, i) => String(i + 1));
+      downloadCsv(
+        `Rekap_Bulanan_Kelas_${activeClass?.name || ""}_${meta.prefix}`,
+        ["No", "Nama Siswa", ...dayHeaders, "Hadir", "Sakit", "Izin", "Alpa", "Persentase"],
+        rows.map((r, i) => [
+          i + 1,
+          r.student.full_name,
+          ...Array.from({ length: meta.daysInMonth }, (_, d) => (r.dayStatus[d + 1] ? r.dayStatus[d + 1][0] : "")),
+          r.hadir,
+          r.sakit,
+          r.izin,
+          r.alpa,
+          `${r.pct}%`
+        ])
+      );
+    } else {
+      downloadCsv(
+        `Rekap_Presensi_Kelas_${activeClass?.name || ""}_Semua_Waktu`,
+        ["No", "Nama Siswa", "Hadir", "Sakit", "Izin", "Alpa", "Persentase"],
+        rows.map((r, i) => [i + 1, r.student.full_name, r.hadir, r.sakit, r.izin, r.alpa, `${r.pct}%`])
+      );
+    }
   });
 
   document.getElementById("btn-wa-group-recap")?.addEventListener("click", () => {
     if (!activeClass) return;
     const period = state.presensiRecapPeriod || "month";
-    const periodLabel = period === "month" ? `Bulan ${currentMonthPrefix()}` : "Semua Waktu";
-    const recapRows = computeAttendanceRecap(state, activeClassId, period);
+    const meta = getRecapMonthYear(state);
+    const periodLabel = period === "month" ? meta.label : "Semua Waktu";
+    const recapRows = computeAttendanceRecap(state, activeClassId, period, meta.prefix);
     openWaGroupShareModal({
       classroom: activeClass,
       title: `Bagikan Rekap Kehadiran ke Grup WA Kelas ${activeClass.name}`,

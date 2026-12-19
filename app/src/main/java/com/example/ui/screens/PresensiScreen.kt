@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,19 +23,24 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
@@ -92,9 +99,14 @@ private enum class PresensiTab(val label: String) {
 }
 
 private enum class RecapPeriod(val label: String) {
-    MONTH("Bulan Ini"),
+    MONTH("Rekap Bulanan"),
     ALL("Semua Waktu")
 }
+
+private val MONTH_NAMES_ID = listOf(
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+)
 
 @Composable
 fun PresensiScreen(
@@ -114,9 +126,14 @@ fun PresensiScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val nowCal = remember { Calendar.getInstance() }
     var activeTab by remember { mutableStateOf(PresensiTab.INPUT) }
     var dayOffset by remember { mutableIntStateOf(0) }
     var recapPeriod by remember { mutableStateOf(RecapPeriod.MONTH) }
+    var recapMonth by remember { mutableIntStateOf(nowCal.get(Calendar.MONTH) + 1) } // 1..12
+    var recapYear by remember { mutableIntStateOf(nowCal.get(Calendar.YEAR)) }
+    var showMonthDropdown by remember { mutableStateOf(false) }
+    var showYearDropdown by remember { mutableStateOf(false) }
     var showPrintDialog by remember { mutableStateOf(false) }
     var showWaGroupShareDialog by remember { mutableStateOf(false) }
 
@@ -139,8 +156,24 @@ fun PresensiScreen(
         cal.add(Calendar.DAY_OF_YEAR, dayOffset)
         SimpleDateFormat("EEEE, dd MMM yyyy", Locale.forLanguageTag("id-ID")).format(cal.time)
     }
-    val currentMonthPrefix = remember {
-        SimpleDateFormat("yyyy-MM", Locale.US).format(Calendar.getInstance().time)
+    val selectedMonthPrefix = remember(recapYear, recapMonth) {
+        String.format(Locale.US, "%04d-%02d", recapYear, recapMonth)
+    }
+    val selectedMonthLabel = remember(recapYear, recapMonth) {
+        "${MONTH_NAMES_ID.getOrElse(recapMonth - 1) { "Bulan $recapMonth" }} $recapYear"
+    }
+    val daysInSelectedMonth = remember(recapYear, recapMonth) {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.YEAR, recapYear)
+            set(Calendar.MONTH, recapMonth - 1)
+        }
+        cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+    val availableYears = remember(attendanceRecords) {
+        val curr = Calendar.getInstance().get(Calendar.YEAR)
+        val fromRecords = attendanceRecords.mapNotNull { it.dateIso.take(4).toIntOrNull() }
+        ((curr - 2)..(curr + 1)).toSet().plus(fromRecords).sortedDescending()
     }
 
     val dayRecordMap = remember(attendanceRecords, activeClassroomId, selectedDateIso) {
@@ -149,11 +182,25 @@ fun PresensiScreen(
             .associateBy { it.studentId }
     }
 
-    val recaps = remember(attendanceRecords, classStudents, activeClassroomId, recapPeriod, currentMonthPrefix) {
+    val monthlyMatrixMap = remember(attendanceRecords, activeClassroomId, selectedMonthPrefix) {
+        if (activeClassroomId == null) return@remember emptyMap<String, Map<Int, AttendanceStatus>>()
+        val result = mutableMapOf<String, MutableMap<Int, AttendanceStatus>>()
+        attendanceRecords.forEach { rec ->
+            if (rec.classroomId == activeClassroomId && rec.dateIso.startsWith(selectedMonthPrefix)) {
+                val dayNum = rec.dateIso.substringAfterLast("-").toIntOrNull()
+                if (dayNum != null && dayNum in 1..31) {
+                    result.getOrPut(rec.studentId) { mutableMapOf() }[dayNum] = rec.status
+                }
+            }
+        }
+        result
+    }
+
+    val recaps = remember(attendanceRecords, classStudents, activeClassroomId, recapPeriod, selectedMonthPrefix) {
         if (activeClassroomId == null) return@remember emptyList()
         val scoped = attendanceRecords.filter {
             it.classroomId == activeClassroomId &&
-                (recapPeriod == RecapPeriod.ALL || it.dateIso.startsWith(currentMonthPrefix))
+                (recapPeriod == RecapPeriod.ALL || it.dateIso.startsWith(selectedMonthPrefix))
         }
         val grouped = scoped.groupBy { it.studentId }
         classStudents.map { student ->
@@ -468,6 +515,127 @@ fun PresensiScreen(
                 )
             }
 
+            if (recapPeriod == RecapPeriod.MONTH) {
+                item {
+                    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    if (recapMonth == 1) {
+                                        recapMonth = 12
+                                        recapYear -= 1
+                                    } else {
+                                        recapMonth -= 1
+                                    }
+                                },
+                                modifier = Modifier.testTag("presensi_prev_month_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Bulan sebelumnya")
+                            }
+
+                            Box(modifier = Modifier.weight(1.3f)) {
+                                OutlinedButton(
+                                    onClick = { showMonthDropdown = true },
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("presensi_month_filter_button")
+                                ) {
+                                    Text(
+                                        text = MONTH_NAMES_ID.getOrElse(recapMonth - 1) { "Bulan $recapMonth" },
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Pilih Bulan", modifier = Modifier.size(18.dp))
+                                }
+                                DropdownMenu(
+                                    expanded = showMonthDropdown,
+                                    onDismissRequest = { showMonthDropdown = false }
+                                ) {
+                                    MONTH_NAMES_ID.forEachIndexed { idx, name ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = name,
+                                                    fontWeight = if (recapMonth == idx + 1) FontWeight.ExtraBold else FontWeight.Normal,
+                                                    color = if (recapMonth == idx + 1) MenuPresensiStart else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                recapMonth = idx + 1
+                                                showMonthDropdown = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Box(modifier = Modifier.weight(0.95f)) {
+                                OutlinedButton(
+                                    onClick = { showYearDropdown = true },
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("presensi_year_filter_button")
+                                ) {
+                                    Text(
+                                        text = recapYear.toString(),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Pilih Tahun", modifier = Modifier.size(18.dp))
+                                }
+                                DropdownMenu(
+                                    expanded = showYearDropdown,
+                                    onDismissRequest = { showYearDropdown = false }
+                                ) {
+                                    availableYears.forEach { yr ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = yr.toString(),
+                                                    fontWeight = if (recapYear == yr) FontWeight.ExtraBold else FontWeight.Normal,
+                                                    color = if (recapYear == yr) MenuPresensiStart else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                recapYear = yr
+                                                showYearDropdown = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    if (recapMonth == 12) {
+                                        recapMonth = 1
+                                        recapYear += 1
+                                    } else {
+                                        recapMonth += 1
+                                    }
+                                },
+                                modifier = Modifier.testTag("presensi_next_month_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Bulan berikutnya")
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 val totalH = recaps.sumOf { it.hadir }
                 val totalS = recaps.sumOf { it.sakit }
@@ -475,8 +643,9 @@ fun PresensiScreen(
                 val totalA = recaps.sumOf { it.alpa }
                 val grandTotal = totalH + totalS + totalI + totalA
                 val overallPercent = if (grandTotal == 0) 0 else ((totalH * 100f) / grandTotal).toInt()
+                val activePeriodLabel = if (recapPeriod == RecapPeriod.MONTH) selectedMonthLabel else "Semua Waktu"
 
-                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
+                SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -486,14 +655,16 @@ fun PresensiScreen(
                             progress = if (grandTotal == 0) 0.05f else totalH.toFloat() / grandTotal.toFloat(),
                             centerTitle = "$overallPercent%",
                             centerSubtitle = "Hadir",
-                            size = 86.dp,
+                            size = 82.dp,
                             ringColor = StatusSuccessFg,
                             trackColor = MaterialTheme.colorScheme.primaryContainer
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Ringkasan Kehadiran",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                text = "Ringkasan • $activePeriodLabel",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 MiniBadgeCount("H", totalH, StatusSuccessFg)
@@ -523,10 +694,24 @@ fun PresensiScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Bagikan Rekap ${recapPeriod.label} ke Grup WA Kelas",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            text = "Bagikan Rekap $activePeriodLabel ke Grup WA",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+
+            // Complete Monthly Attendance Matrix Table (Dates 1..31 + Totals)
+            if (recapPeriod == RecapPeriod.MONTH) {
+                item {
+                    MonthlyAttendanceMatrixTableCard(
+                        monthLabel = selectedMonthLabel,
+                        daysInMonth = daysInSelectedMonth,
+                        recaps = recaps,
+                        monthlyMatrixMap = monthlyMatrixMap
+                    )
                 }
             }
 
@@ -595,9 +780,10 @@ fun PresensiScreen(
 
     if (showWaGroupShareDialog && activeClassroom != null && classStudents.isNotEmpty()) {
         val isDaily = activeTab == PresensiTab.INPUT
+        val activePeriodLabel = if (recapPeriod == RecapPeriod.MONTH) selectedMonthLabel else "Semua Waktu"
         ClassWaGroupShareDialog(
             classroom = activeClassroom,
-            subtitle = if (isDaily) selectedDateDisplay else "Periode: ${recapPeriod.label}",
+            subtitle = if (isDaily) selectedDateDisplay else "Periode: $activePeriodLabel",
             includeNamesLabel = if (isDaily) {
                 "Sertakan nama siswa Sakit / Izin / Alpa"
             } else {
@@ -616,7 +802,7 @@ fun PresensiScreen(
                 } else {
                     ParentWhatsAppHelper.buildPeriodRecapClassAttendanceMessage(
                         classroom = activeClassroom,
-                        periodLabel = recapPeriod.label,
+                        periodLabel = activePeriodLabel,
                         recaps = recaps,
                         teacherProfile = teacherProfile,
                         includeAttentionNames = includeNames
@@ -627,6 +813,216 @@ fun PresensiScreen(
             onNotify = onNotify,
             onDismiss = { showWaGroupShareDialog = false }
         )
+    }
+}
+
+@Composable
+private fun MonthlyAttendanceMatrixTableCard(
+    monthLabel: String,
+    daysInMonth: Int,
+    recaps: List<StudentAttendanceRecap>,
+    monthlyMatrixMap: Map<String, Map<Int, AttendanceStatus>>
+) {
+    val hScroll = rememberScrollState()
+    val totalH = recaps.sumOf { it.hadir }
+    val totalS = recaps.sumOf { it.sakit }
+    val totalI = recaps.sumOf { it.izin }
+    val totalA = recaps.sumOf { it.alpa }
+    val grandTotal = totalH + totalS + totalI + totalA
+    val overallPct = if (grandTotal == 0) 0 else ((totalH * 100f) / grandTotal).toInt()
+
+    SoftCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("presensi_monthly_matrix_table"),
+        contentPadding = 14.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tabel Rekap Bulanan • $monthLabel",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                )
+                Text(
+                    text = "Geser tabel ke kanan untuk melihat tanggal 1–$daysInMonth",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Compact legend
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LegendChip("H", "Hadir", StatusSuccessFg, StatusSuccessBg)
+            LegendChip("S", "Sakit", GoldAccent, StatusWarningBg)
+            LegendChip("I", "Izin", MenuKelasStart, MenuKelasStart.copy(alpha = 0.14f))
+            LegendChip("A", "Alpa", StatusErrorFg, StatusErrorBg)
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .horizontalScroll(hScroll)
+        ) {
+            Column {
+                // Header Row
+                Row(
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("No", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
+                    Text("Nama Siswa", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), modifier = Modifier.width(136.dp).padding(horizontal = 4.dp))
+                    for (d in 1..daysInMonth) {
+                        Text(
+                            text = d.toString(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(26.dp)
+                        )
+                    }
+                    Text("H", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = StatusSuccessFg, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("S", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = GoldAccent, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("I", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = MenuKelasStart, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("A", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = StatusErrorFg, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), textAlign = TextAlign.Center, modifier = Modifier.width(42.dp))
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                // Student Rows
+                recaps.forEachIndexed { idx, recap ->
+                    val studentDays = monthlyMatrixMap[recap.student.id].orEmpty()
+                    val rowBg = if (idx % 2 == 1) {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)
+                    } else {
+                        Color.Transparent
+                    }
+                    Row(
+                        modifier = Modifier
+                            .background(rowBg)
+                            .padding(vertical = 6.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${idx + 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(28.dp)
+                        )
+                        Text(
+                            text = recap.student.fullName,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.width(136.dp).padding(horizontal = 4.dp)
+                        )
+                        for (d in 1..daysInMonth) {
+                            val st = studentDays[d]
+                            val (code, fg, bg) = when (st) {
+                                AttendanceStatus.HADIR -> Triple("H", StatusSuccessFg, StatusSuccessBg)
+                                AttendanceStatus.SAKIT -> Triple("S", GoldAccent, StatusWarningBg)
+                                AttendanceStatus.IZIN -> Triple("I", MenuKelasStart, MenuKelasStart.copy(alpha = 0.14f))
+                                AttendanceStatus.ALPA -> Triple("A", StatusErrorFg, StatusErrorBg)
+                                null -> Triple("·", MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f), Color.Transparent)
+                            }
+                            Box(
+                                modifier = Modifier.width(26.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(bg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = code,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (st != null) FontWeight.ExtraBold else FontWeight.Normal),
+                                        color = fg
+                                    )
+                                }
+                            }
+                        }
+                        Text("${recap.hadir}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = StatusSuccessFg, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                        Text("${recap.sakit}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = GoldAccent, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                        Text("${recap.izin}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MenuKelasStart, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                        Text("${recap.alpa}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = StatusErrorFg, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                        Text(
+                            text = if (recap.totalDays == 0) "-" else "${recap.attendancePercent}%",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = when {
+                                recap.totalDays == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                recap.attendancePercent >= 85 -> StatusSuccessFg
+                                recap.attendancePercent >= 70 -> GoldAccent
+                                else -> StatusErrorFg
+                            },
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(42.dp)
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                }
+
+                // Class Summary Footer Row
+                Row(
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "TOTAL KELAS (${recaps.size} siswa)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        modifier = Modifier.width((28 + 136 + daysInMonth * 26).dp).padding(horizontal = 4.dp)
+                    )
+                    Text("$totalH", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = StatusSuccessFg, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("$totalS", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = GoldAccent, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("$totalI", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = MenuKelasStart, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text("$totalA", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = StatusErrorFg, textAlign = TextAlign.Center, modifier = Modifier.width(30.dp))
+                    Text(
+                        text = if (grandTotal == 0) "-" else "$overallPct%",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = StatusSuccessFg,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(42.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendChip(code: String, label: String, fg: Color, bg: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(bg),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = code, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = fg)
+        }
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

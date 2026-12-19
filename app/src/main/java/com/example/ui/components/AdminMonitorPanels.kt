@@ -702,9 +702,260 @@ fun AdminActivityKpiHeader(
     }
 }
 
+data class UserFunAward(
+    val userKey: String,
+    val userName: String,
+    val emoji: String,
+    val title: String,
+    val statText: String,
+    val accent: Color
+)
+
+data class FunAwardsResult(
+    val spotlightAwards: List<UserFunAward>,
+    val userLabelMap: Map<String, String>
+)
+
+private data class UserActivityStatsAcc(
+    val userKey: String,
+    var userName: String,
+    var totalActions: Int = 0,
+    var loginCount: Int = 0,
+    var aiCount: Int = 0,
+    var perfCount: Int = 0,
+    var presensiCount: Int = 0,
+    var earlyBirdCount: Int = 0,
+    var nightOwlCount: Int = 0,
+    val distinctTypes: MutableSet<UserActivityType> = mutableSetOf(),
+    val distinctDays: MutableSet<String> = mutableSetOf()
+)
+
+fun computeFunUserAwards(items: List<UserActivityItem>): FunAwardsResult {
+    if (items.isEmpty()) return FunAwardsResult(emptyList(), emptyMap())
+
+    val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val perfTypes = setOf(
+        UserActivityType.KELAS,
+        UserActivityType.SISWA,
+        UserActivityType.JADWAL,
+        UserActivityType.PRESENSI,
+        UserActivityType.JURNAL,
+        UserActivityType.PENILAIAN
+    )
+    val accMap = linkedMapOf<String, UserActivityStatsAcc>()
+
+    items.forEach { item ->
+        val key = item.userId.ifBlank { item.userEmail.ifBlank { item.userName } }.trim().lowercase()
+        if (key.isBlank()) return@forEach
+        val displayName = item.userName.ifBlank { "Guru" }
+        val acc = accMap.getOrPut(key) { UserActivityStatsAcc(userKey = key, userName = displayName) }
+        if (acc.userName == "Guru" && displayName != "Guru") acc.userName = displayName
+        acc.totalActions += 1
+        acc.distinctTypes += item.type
+        if (item.type == UserActivityType.LOGIN) acc.loginCount += 1
+        if (item.type == UserActivityType.GENERATE_AI) acc.aiCount += 1
+        if (item.type in perfTypes) acc.perfCount += 1
+        if (item.type == UserActivityType.PRESENSI) acc.presensiCount += 1
+        if (item.createdAt > 0L) {
+            val cal = Calendar.getInstance().apply { timeInMillis = item.createdAt }
+            acc.distinctDays += dayFormat.format(cal.time)
+            val hour = cal.get(Calendar.HOUR_OF_DAY)
+            if (hour in 4..7) acc.earlyBirdCount += 1
+            if (hour >= 20 || hour <= 3) acc.nightOwlCount += 1
+        }
+    }
+
+    val stats = accMap.values.toList()
+    val awards = mutableListOf<UserFunAward>()
+    val labelMap = mutableMapOf<String, String>()
+
+    // 1. Si Paling Rajin Buka Aplikasi
+    val mostActive = stats.maxWithOrNull(compareBy<UserActivityStatsAcc> { it.loginCount }.thenBy { it.totalActions })
+    if (mostActive != null && (mostActive.loginCount > 0 || mostActive.totalActions > 0)) {
+        val statTxt = if (mostActive.loginCount > 0) "${mostActive.loginCount}x buka • ${mostActive.totalActions} aksi" else "${mostActive.totalActions} aktivitas"
+        awards += UserFunAward(
+            userKey = mostActive.userKey,
+            userName = mostActive.userName,
+            emoji = "🔥",
+            title = "Si Paling Rajin Buka Aplikasi",
+            statText = statTxt,
+            accent = MenuJadwalStart
+        )
+        labelMap.putIfAbsent(mostActive.userKey, "🔥 Si Paling Rajin Buka Aplikasi")
+    }
+
+    // 2. Si Paling Banyak Buat Perangkat Ajar
+    val topAi = stats.filter { it.aiCount > 0 }.maxByOrNull { it.aiCount }
+    if (topAi != null) {
+        awards += UserFunAward(
+            userKey = topAi.userKey,
+            userName = topAi.userName,
+            emoji = "✨",
+            title = "Si Paling Banyak Buat Perangkat Ajar",
+            statText = "${topAi.aiCount} perangkat AI",
+            accent = VioletPrimary
+        )
+        labelMap[topAi.userKey] = "✨ Si Paling Banyak Buat Perangkat Ajar"
+    }
+
+    // 3. Si Paling Disiplin Administrasi
+    val topPerf = stats.filter { it.perfCount > 0 }.maxByOrNull { it.perfCount }
+    if (topPerf != null) {
+        awards += UserFunAward(
+            userKey = topPerf.userKey,
+            userName = topPerf.userName,
+            emoji = "📋",
+            title = "Si Paling Disiplin Administrasi",
+            statText = "${topPerf.perfCount} catatan kinerja",
+            accent = MenuPresensiStart
+        )
+        labelMap.putIfAbsent(topPerf.userKey, "📋 Si Paling Disiplin Administrasi")
+    }
+
+    // 4. Si Paling Serba Bisa
+    val topVersatile = stats.filter { it.distinctTypes.size >= 2 }.maxByOrNull { it.distinctTypes.size }
+    if (topVersatile != null) {
+        awards += UserFunAward(
+            userKey = topVersatile.userKey,
+            userName = topVersatile.userName,
+            emoji = "🎯",
+            title = "Si Paling Serba Bisa",
+            statText = "${topVersatile.distinctTypes.size} jenis fitur dipakai",
+            accent = MenuKelasStart
+        )
+        labelMap.putIfAbsent(topVersatile.userKey, "🎯 Si Paling Serba Bisa")
+    }
+
+    // 5. Si Paling Konsisten Tiap Hari
+    val topConsistent = stats.filter { it.distinctDays.size >= 2 }.maxByOrNull { it.distinctDays.size }
+    if (topConsistent != null) {
+        awards += UserFunAward(
+            userKey = topConsistent.userKey,
+            userName = topConsistent.userName,
+            emoji = "📅",
+            title = "Si Paling Konsisten Tiap Hari",
+            statText = "Aktif di ${topConsistent.distinctDays.size} hari berbeda",
+            accent = StatusSuccessFg
+        )
+        labelMap.putIfAbsent(topConsistent.userKey, "📅 Si Paling Konsisten")
+    }
+
+    // 6. Si Paling Subuh (Pejuang Pagi)
+    val topEarly = stats.filter { it.earlyBirdCount > 0 }.maxByOrNull { it.earlyBirdCount }
+    if (topEarly != null) {
+        awards += UserFunAward(
+            userKey = topEarly.userKey,
+            userName = topEarly.userName,
+            emoji = "🌅",
+            title = "Si Paling Subuh (Pejuang Pagi)",
+            statText = "${topEarly.earlyBirdCount}x aktif sebelum 08.00",
+            accent = GoldAccent
+        )
+        labelMap.putIfAbsent(topEarly.userKey, "🌅 Si Paling Subuh")
+    }
+
+    // 7. Si Paling Lembur (Pejuang Malam)
+    val topNight = stats.filter { it.nightOwlCount > 0 }.maxByOrNull { it.nightOwlCount }
+    if (topNight != null) {
+        awards += UserFunAward(
+            userKey = topNight.userKey,
+            userName = topNight.userName,
+            emoji = "🦉",
+            title = "Si Paling Lembur (Pejuang Malam)",
+            statText = "${topNight.nightOwlCount}x aktif di atas 20.00",
+            accent = MenuNilaiStart
+        )
+        labelMap.putIfAbsent(topNight.userKey, "🦉 Si Paling Lembur")
+    }
+
+    // Fallback fun labels for all other active users
+    stats.forEach { acc ->
+        if (!labelMap.containsKey(acc.userKey)) {
+            labelMap[acc.userKey] = when {
+                acc.aiCount >= 2 -> "🤖 Sobat Setia Asisten AI"
+                acc.presensiCount >= 1 -> "✅ Juragan Absensi Kelas"
+                acc.perfCount >= 2 -> "📘 Guru Tertib & Rapi"
+                acc.nightOwlCount >= 1 -> "🌙 Pejuang Persiapan Malam"
+                acc.earlyBirdCount >= 1 -> "☀️ Guru Semangat Pagi"
+                acc.loginCount >= 2 -> "⚡ Guru Gercep Pantau Aplikasi"
+                else -> "🌟 Bintang Guru Aktif"
+            }
+        }
+    }
+
+    return FunAwardsResult(spotlightAwards = awards, userLabelMap = labelMap)
+}
+
+@Composable
+fun AdminFunUserAwardsCard(
+    awards: List<UserFunAward>,
+    modifier: Modifier = Modifier
+) {
+    if (awards.isEmpty()) return
+    SoftCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("admin_fun_user_awards_card"),
+        contentPadding = 14.dp
+    ) {
+        Text(
+            text = "🏆 Gelar Lucu Pengguna Teraktif",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+        )
+        Text(
+            text = "Julukan seru otomatis berdasarkan keaktifan guru di aplikasi",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            awards.forEach { award ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(award.accent.copy(alpha = 0.09f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(award.accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = award.emoji,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${award.userName}, ${award.title}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = award.statText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = award.accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun AdminTeacherDigestCard(
     digests: List<TeacherActivityDigest>,
+    userFunLabels: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     if (digests.isEmpty()) return
@@ -714,8 +965,10 @@ fun AdminTeacherDigestCard(
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             digests.take(6).forEach { digest ->
+                val funBadge = userFunLabels[digest.userKey.trim().lowercase()]
+                    ?: userFunLabels[digest.userName.trim().lowercase()]
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -741,6 +994,22 @@ fun AdminTeacherDigestCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (!funBadge.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = GoldAccent.copy(alpha = 0.18f),
+                                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                            ) {
+                                Text(
+                                    text = funBadge,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = VioletPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = buildString {
                                 if (digest.schoolName.isNotBlank()) {
@@ -755,6 +1024,7 @@ fun AdminTeacherDigestCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = VioletPrimary.copy(alpha = 0.12f)
@@ -812,9 +1082,11 @@ fun AdminActivityFilterBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AdminActivityLogCard(
     item: UserActivityItem,
+    funLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val (accent, icon) = activityVisual(item.type)
@@ -859,18 +1131,38 @@ fun AdminActivityLogCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = accent.copy(alpha = 0.12f)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = item.type.label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = accent.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = item.type.label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = accent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (!funLabel.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = GoldAccent.copy(alpha = 0.20f)
+                        ) {
+                            Text(
+                                text = funLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = VioletPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(5.dp))

@@ -758,80 +758,239 @@ a {
   flex-shrink: 0;
 }
 
-/* 6 Colorful Bento Menu Kinerja Guru (Exact Android Dashboard Tiles) */
-.bento-menu-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+/* 6-Item Streamlined Vertical Row List (Beranda Menu Kinerja Guru) */
+.menu-row-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-neu);
+  overflow: hidden;
 }
 
-.bento-tile {
-  border-radius: 24px;
-  padding: 18px 20px;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-neu);
-  cursor: pointer;
+.menu-row-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 13px;
   text-align: left;
-  width: 100%;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+  color: var(--text);
+  min-height: 60px;
+  transition: background 0.14s ease;
+  position: relative;
 }
 
-.bento-tile:hover {
-  transform: translateY(-3px);
+.menu-row-item + .menu-row-item {
+  border-top: 1px solid var(--border);
 }
 
-.bento-tile.tile-kelas { background: var(--m-kelas-tint); }
-.bento-tile.tile-siswa { background: var(--m-siswa-tint); }
-.bento-tile.tile-jadwal { background: var(--m-jadwal-tint); }
-.bento-tile.tile-presensi { background: var(--m-presensi-tint); }
-.bento-tile.tile-jurnal { background: var(--m-jurnal-tint); }
-.bento-tile.tile-nilai { background: var(--m-nilai-tint); }
+.menu-row-item:hover {
+  background: var(--surface-alt);
+}
 
-.bento-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 18px;
+.menu-row-item:active {
+  background: var(--primary-soft);
+}
+
+.menu-row-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
-  font-size: 24px;
+  font-size: 19px;
   color: #FFFFFF;
   flex-shrink: 0;
-  box-shadow: 0 8px 16px rgba(29, 36, 64, 0.18);
+  box-shadow: 0 4px 10px rgba(29, 36, 64, 0.14);
 }
 
-.tile-kelas .bento-icon { background: linear-gradient(135deg, var(--m-kelas-1), var(--m-kelas-2)); }
-.tile-siswa .bento-icon { background: linear-gradient(135deg, var(--m-siswa-1), var(--m-siswa-2)); }
-.tile-jadwal .bento-icon { background: linear-gradient(135deg, var(--m-jadwal-1), var(--m-jadwal-2)); }
-.tile-presensi .bento-icon { background: linear-gradient(135deg, var(--m-presensi-1), var(--m-presensi-2)); }
-.tile-jurnal .bento-icon { background: linear-gradient(135deg, var(--m-jurnal-1), var(--m-jurnal-2)); }
-.tile-nilai .bento-icon { background: linear-gradient(135deg, var(--m-nilai-1), var(--m-nilai-2)); }
+.tile-kelas .menu-row-icon { background: linear-gradient(135deg, var(--m-kelas-1), var(--m-kelas-2)); }
+.tile-siswa .menu-row-icon { background: linear-gradient(135deg, var(--m-siswa-1), var(--m-siswa-2)); }
+.tile-jadwal .menu-row-icon { background: linear-gradient(135deg, var(--m-jadwal-1), var(--m-jadwal-2)); }
+.tile-presensi .menu-row-icon { background: linear-gradient(135deg, var(--m-presensi-1), var(--m-presensi-2)); }
+.tile-jurnal .menu-row-icon { background: linear-gradient(135deg, var(--m-jurnal-1), var(--m-jurnal-2)); }
+.tile-nilai .menu-row-icon { background: linear-gradient(135deg, var(--m-nilai-1), var(--m-nilai-2)); }
 
-.bento-title {
-  font-size: 15.5px;
-  font-weight: 900;
+.menu-row-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.menu-row-title {
+  font-size: 14.5px;
+  font-weight: 800;
   color: var(--text);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.bento-sub {
+.menu-row-sub {
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 2px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.bento-count {
-  margin-left: auto;
+.menu-row-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tile-kelas .menu-row-badge { background: var(--m-kelas-tint); color: var(--m-kelas-1); }
+.tile-siswa .menu-row-badge { background: var(--m-siswa-tint); color: var(--m-siswa-1); }
+.tile-jadwal .menu-row-badge { background: var(--m-jadwal-tint); color: var(--m-jadwal-1); }
+.tile-presensi .menu-row-badge { background: var(--m-presensi-tint); color: var(--m-presensi-1); }
+.tile-jurnal .menu-row-badge { background: var(--m-jurnal-tint); color: var(--m-jurnal-1); }
+.tile-nilai .menu-row-badge { background: var(--m-nilai-tint); color: var(--m-nilai-1); }
+
+.menu-row-chevron {
   font-size: 20px;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+/* Monthly Attendance Matrix Table */
+.monthly-att-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.monthly-att-table th,
+.monthly-att-table td {
+  padding: 7px 5px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.monthly-att-table thead th {
+  background: var(--surface-alt);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.monthly-att-table .col-sticky-no {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+  min-width: 32px;
+}
+
+.monthly-att-table .col-sticky-name {
+  position: sticky;
+  left: 32px;
+  z-index: 2;
+  background: var(--surface);
+  text-align: left;
+  padding-left: 10px;
+  padding-right: 12px;
+  min-width: 148px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--border);
+}
+
+.monthly-att-table thead .col-sticky-no,
+.monthly-att-table thead .col-sticky-name {
+  background: var(--surface-alt);
+  z-index: 3;
+}
+
+.monthly-att-table tfoot td {
+  background: var(--surface-alt);
   font-weight: 900;
-  color: var(--text);
-  background: var(--surface-pure);
-  padding: 6px 12px;
-  border-radius: 14px;
+  border-top: 2px solid var(--border);
+}
+
+.monthly-att-table tfoot .col-sticky-no,
+.monthly-att-table tfoot .col-sticky-name {
+  background: var(--surface-alt);
+}
+
+.att-cell {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.att-cell-H { background: rgba(20, 184, 166, 0.16); color: #0F766E; }
+.att-cell-S { background: rgba(245, 158, 11, 0.18); color: #B45309; }
+.att-cell-I { background: rgba(59, 130, 246, 0.16); color: #1D4ED8; }
+.att-cell-A { background: rgba(244, 63, 94, 0.16); color: #BE123C; }
+.att-cell-empty { color: var(--text-muted); opacity: 0.35; font-weight: 600; }
+
+[data-theme="dark"] .att-cell-H { color: #5EEAD4; }
+[data-theme="dark"] .att-cell-S { color: #FCD34D; }
+[data-theme="dark"] .att-cell-I { color: #93C5FD; }
+[data-theme="dark"] .att-cell-A { color: #FDA4AF; }
+
+/* Fun Admin Activity Awards Spotlight */
+.award-spotlight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.award-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-alt);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-neu-sm);
+}
+
+.award-emoji {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: var(--primary-soft);
+  flex-shrink: 0;
+}
+
+.award-label-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(245, 183, 39, 0.18));
+  color: var(--primary);
+  margin-top: 3px;
+  max-width: 100%;
 }
 
 /* Grids & Layouts */
@@ -1349,7 +1508,6 @@ tr:last-child td {
     padding: 16px 12px;
   }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bento-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .content { padding: 18px 20px 42px; }
 }
@@ -1449,7 +1607,6 @@ tr:last-child td {
 /* Tablet Portrait (601px - 820px) */
 @media (max-width: 820px) {
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
-  .bento-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
 
 /* HP / Mobile Phone (<= 600px) */
@@ -1496,26 +1653,35 @@ tr:last-child td {
     font-size: 17px;
   }
 
-  .bento-menu-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .bento-tile {
-    padding: 14px 15px;
+  .menu-row-list {
     border-radius: 18px;
-    gap: 12px;
   }
 
-  .bento-icon {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    font-size: 20px;
+  .menu-row-item {
+    padding: 11px 13px;
+    gap: 11px;
+    min-height: 58px;
   }
 
-  .bento-title { font-size: 14.5px; }
-  .bento-count { font-size: 16px; padding: 5px 10px; }
+  .menu-row-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 17px;
+  }
+
+  .menu-row-title { font-size: 14px; }
+  .menu-row-sub { font-size: 11.5px; }
+  .menu-row-badge { font-size: 11px; padding: 3px 8px; }
+
+  .monthly-att-table .col-sticky-name {
+    min-width: 118px;
+    max-width: 140px;
+  }
+
+  .award-spotlight-grid {
+    grid-template-columns: 1fr;
+  }
 
   .toolbar {
     flex-direction: column;

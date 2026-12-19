@@ -951,15 +951,15 @@ export function bindAsistenAiEvents(state, actions) {
         ai.savedDoc = docPayload;
         ai.cloudSaveError = "";
 
-        // Best-effort activity log matching Android
+        // Best-effort activity log matching Android dsaku_activity_logs schema
         sb.upsert("dsaku_activity_logs", {
           id: generateUuid(),
           user_id: state.user.id,
           user_name: state.user.full_name,
           user_email: state.user.email,
           school_name: state.user.school_name || "",
-          action_code: "AI_GENERATE_WEB",
-          feature_code: feat.code,
+          action_type: "GENERATE_AI",
+          action_title: `Generate ${feat.label} (Web)`,
           detail: `${docPayload.judul} (${generatedResult.modelLabel})`,
           created_at_ms: Date.now()
         }).catch(() => {});

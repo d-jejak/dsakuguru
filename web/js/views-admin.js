@@ -15,6 +15,180 @@ function generateTempPasswordWeb() {
   return `DSK-${code}`;
 }
 
+const PERF_ACTION_TYPES = new Set(["KELAS", "SISWA", "JADWAL", "PRESENSI", "JURNAL", "PENILAIAN"]);
+
+function normalizeLogType(log) {
+  const raw = String(log.action_type || log.action_code || "AKTIVITAS").toUpperCase();
+  if (raw === "AI_GENERATE_WEB") return "GENERATE_AI";
+  return raw;
+}
+
+function computeFunUserAwardsWeb(logs) {
+  if (!Array.isArray(logs) || logs.length === 0) {
+    return { spotlightAwards: [], userLabelMap: {} };
+  }
+
+  const accMap = new Map();
+  for (const log of logs) {
+    const key = String(log.user_id || log.user_email || log.user_name || "").trim().toLowerCase();
+    if (!key) continue;
+    const displayName = String(log.user_name || "Guru").trim() || "Guru";
+    let acc = accMap.get(key);
+    if (!acc) {
+      acc = {
+        userKey: key,
+        userName: displayName,
+        totalActions: 0,
+        loginCount: 0,
+        aiCount: 0,
+        perfCount: 0,
+        presensiCount: 0,
+        earlyBirdCount: 0,
+        nightOwlCount: 0,
+        distinctTypes: new Set(),
+        distinctDays: new Set()
+      };
+      accMap.set(key, acc);
+    }
+    if (acc.userName === "Guru" && displayName !== "Guru") acc.userName = displayName;
+    const type = normalizeLogType(log);
+    acc.totalActions += 1;
+    acc.distinctTypes.add(type);
+    if (type === "LOGIN") acc.loginCount += 1;
+    if (type === "GENERATE_AI") acc.aiCount += 1;
+    if (PERF_ACTION_TYPES.has(type)) acc.perfCount += 1;
+    if (type === "PRESENSI") acc.presensiCount += 1;
+
+    const ts = Number(log.created_at_ms || 0);
+    if (ts > 0) {
+      const d = new Date(ts);
+      const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      acc.distinctDays.add(dayKey);
+      const h = d.getHours();
+      if (h >= 4 && h <= 7) acc.earlyBirdCount += 1;
+      if (h >= 20 || h <= 3) acc.nightOwlCount += 1;
+    }
+  }
+
+  const stats = Array.from(accMap.values());
+  const spotlightAwards = [];
+  const userLabelMap = {};
+
+  const maxBy = (arr, scoreFn) => {
+    let best = null;
+    let bestScore = -1;
+    for (const item of arr) {
+      const s = scoreFn(item);
+      if (s > bestScore) {
+        bestScore = s;
+        best = item;
+      }
+    }
+    return best;
+  };
+
+  // 1. Si Paling Rajin Buka Aplikasi
+  const mostActive = maxBy(stats, (a) => a.loginCount * 10000 + a.totalActions);
+  if (mostActive && (mostActive.loginCount > 0 || mostActive.totalActions > 0)) {
+    spotlightAwards.push({
+      emoji: "🔥",
+      userName: mostActive.userName,
+      title: "Si Paling Rajin Buka Aplikasi",
+      statText: mostActive.loginCount > 0
+        ? `${mostActive.loginCount}x buka • ${mostActive.totalActions} aksi`
+        : `${mostActive.totalActions} aktivitas`
+    });
+    userLabelMap[mostActive.userKey] = "🔥 Si Paling Rajin Buka Aplikasi";
+  }
+
+  // 2. Si Paling Banyak Buat Perangkat Ajar
+  const topAi = maxBy(stats.filter((a) => a.aiCount > 0), (a) => a.aiCount);
+  if (topAi) {
+    spotlightAwards.push({
+      emoji: "✨",
+      userName: topAi.userName,
+      title: "Si Paling Banyak Buat Perangkat Ajar",
+      statText: `${topAi.aiCount} perangkat AI`
+    });
+    userLabelMap[topAi.userKey] = "✨ Si Paling Banyak Buat Perangkat Ajar";
+  }
+
+  // 3. Si Paling Disiplin Administrasi
+  const topPerf = maxBy(stats.filter((a) => a.perfCount > 0), (a) => a.perfCount);
+  if (topPerf) {
+    spotlightAwards.push({
+      emoji: "📋",
+      userName: topPerf.userName,
+      title: "Si Paling Disiplin Administrasi",
+      statText: `${topPerf.perfCount} catatan kinerja`
+    });
+    if (!userLabelMap[topPerf.userKey]) userLabelMap[topPerf.userKey] = "📋 Si Paling Disiplin Administrasi";
+  }
+
+  // 4. Si Paling Serba Bisa
+  const topVersatile = maxBy(stats.filter((a) => a.distinctTypes.size >= 2), (a) => a.distinctTypes.size);
+  if (topVersatile) {
+    spotlightAwards.push({
+      emoji: "🎯",
+      userName: topVersatile.userName,
+      title: "Si Paling Serba Bisa",
+      statText: `${topVersatile.distinctTypes.size} jenis fitur dipakai`
+    });
+    if (!userLabelMap[topVersatile.userKey]) userLabelMap[topVersatile.userKey] = "🎯 Si Paling Serba Bisa";
+  }
+
+  // 5. Si Paling Konsisten Tiap Hari
+  const topConsistent = maxBy(stats.filter((a) => a.distinctDays.size >= 2), (a) => a.distinctDays.size);
+  if (topConsistent) {
+    spotlightAwards.push({
+      emoji: "📅",
+      userName: topConsistent.userName,
+      title: "Si Paling Konsisten Tiap Hari",
+      statText: `Aktif di ${topConsistent.distinctDays.size} hari berbeda`
+    });
+    if (!userLabelMap[topConsistent.userKey]) userLabelMap[topConsistent.userKey] = "📅 Si Paling Konsisten";
+  }
+
+  // 6. Si Paling Subuh
+  const topEarly = maxBy(stats.filter((a) => a.earlyBirdCount > 0), (a) => a.earlyBirdCount);
+  if (topEarly) {
+    spotlightAwards.push({
+      emoji: "🌅",
+      userName: topEarly.userName,
+      title: "Si Paling Subuh (Pejuang Pagi)",
+      statText: `${topEarly.earlyBirdCount}x aktif sebelum 08.00`
+    });
+    if (!userLabelMap[topEarly.userKey]) userLabelMap[topEarly.userKey] = "🌅 Si Paling Subuh";
+  }
+
+  // 7. Si Paling Lembur
+  const topNight = maxBy(stats.filter((a) => a.nightOwlCount > 0), (a) => a.nightOwlCount);
+  if (topNight) {
+    spotlightAwards.push({
+      emoji: "🦉",
+      userName: topNight.userName,
+      title: "Si Paling Lembur (Pejuang Malam)",
+      statText: `${topNight.nightOwlCount}x aktif di atas 20.00`
+    });
+    if (!userLabelMap[topNight.userKey]) userLabelMap[topNight.userKey] = "🦉 Si Paling Lembur";
+  }
+
+  // Fun fallback badges for every other active teacher
+  for (const acc of stats) {
+    if (!userLabelMap[acc.userKey]) {
+      if (acc.aiCount >= 2) userLabelMap[acc.userKey] = "🤖 Sobat Setia Asisten AI";
+      else if (acc.presensiCount >= 1) userLabelMap[acc.userKey] = "✅ Juragan Absensi Kelas";
+      else if (acc.perfCount >= 2) userLabelMap[acc.userKey] = "📘 Guru Tertib & Rapi";
+      else if (acc.nightOwlCount >= 1) userLabelMap[acc.userKey] = "🌙 Pejuang Persiapan Malam";
+      else if (acc.earlyBirdCount >= 1) userLabelMap[acc.userKey] = "☀️ Guru Semangat Pagi";
+      else if (acc.loginCount >= 2) userLabelMap[acc.userKey] = "⚡ Guru Gercep Pantau Aplikasi";
+      else userLabelMap[acc.userKey] = "🌟 Bintang Guru Aktif";
+    }
+  }
+
+  return { spotlightAwards, userLabelMap };
+}
+
 /* ==========================================================================
    ADMIN: KELOLA AKUN, KUOTA AI & LOG AKTIVITAS GURU (1:1 Android Admin)
    ========================================================================== */
@@ -108,12 +282,34 @@ export function renderAdminUsersView(state) {
             </tbody>
           </table>
         </div>
-      ` : `
+      ` : (() => {
+        const { spotlightAwards, userLabelMap } = computeFunUserAwardsWeb(state.activityLogs);
+        return `
+        ${spotlightAwards.length > 0 ? `
+          <div class="card">
+            <div style="margin-bottom:12px;">
+              <h3 style="margin:0;font-size:16px;font-weight:900;">🏆 Gelar Lucu Pengguna Teraktif</h3>
+              <div class="muted">Julukan seru otomatis berdasarkan keaktifan guru di aplikasi Web &amp; Android.</div>
+            </div>
+            <div class="award-spotlight-grid">
+              ${spotlightAwards.map((aw) => `
+                <div class="award-card">
+                  <div class="award-emoji">${aw.emoji}</div>
+                  <div style="min-width:0;">
+                    <div style="font-size:13px;font-weight:900;line-height:1.3;">${esc(aw.userName)}, ${esc(aw.title)}</div>
+                    <div class="muted" style="font-size:11.5px;margin-top:2px;font-weight:700;">${esc(aw.statText)}</div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
         <div class="card">
           <div class="row-between" style="margin-bottom:12px;">
             <div>
               <h3 style="margin:0;font-size:16px;font-weight:900;">📈 Riwayat Aktivitas Guru Terbaru</h3>
-              <div class="muted">Memantau pembuatan perangkat ajar AI dan aktivitas guru yang tersinkron dari Android.</div>
+              <div class="muted">Memantau pembuatan perangkat ajar AI dan aktivitas guru yang tersinkron dari Android &amp; Web.</div>
             </div>
             <button class="btn btn-outline btn-sm" data-action="sync">↻ Segarkan Log</button>
           </div>
@@ -121,22 +317,33 @@ export function renderAdminUsersView(state) {
             ? `<div class="empty-box">Belum ada catatan aktivitas di tabel <code>dsaku_activity_logs</code>.</div>`
             : `<div class="table-wrap">
                 <table>
-                  <thead><tr><th>Waktu</th><th>Guru & Sekolah</th><th>Jenis Aktivitas</th><th>Judul & Detail</th></tr></thead>
+                  <thead><tr><th>Waktu</th><th>Guru &amp; Gelar Lucu</th><th>Jenis Aktivitas</th><th>Judul &amp; Detail</th></tr></thead>
                   <tbody>
-                    ${state.activityLogs.map((log) => `
-                      <tr>
-                        <td class="muted" style="white-space:nowrap;">${esc(formatShortDate(log.created_at_ms))}</td>
-                        <td><strong>${esc(log.user_name)}</strong><div class="muted">${esc(log.school_name || log.user_email || "-")}</div></td>
-                        <td><span class="pill pill-primary">${esc(log.action_type || "AKTIVITAS")}</span></td>
-                        <td><strong>${esc(log.action_title || "-")}</strong><div class="muted">${esc(log.detail || "")}</div></td>
-                      </tr>
-                    `).join("")}
+                    ${state.activityLogs.map((log) => {
+                      const uKey = String(log.user_id || log.user_email || log.user_name || "").trim().toLowerCase();
+                      const funBadge = userLabelMap[uKey] || "";
+                      const typeLabel = normalizeLogType(log);
+                      const titleText = log.action_title || log.feature_code || "-";
+                      return `
+                        <tr>
+                          <td class="muted" style="white-space:nowrap;">${esc(formatShortDate(log.created_at_ms))}</td>
+                          <td>
+                            <strong>${esc(log.user_name || "Guru")}</strong>
+                            ${funBadge ? `<div><span class="award-label-pill">${esc(funBadge)}</span></div>` : ""}
+                            <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(log.school_name || log.user_email || "-")}</div>
+                          </td>
+                          <td><span class="pill pill-primary">${esc(typeLabel)}</span></td>
+                          <td><strong>${esc(titleText)}</strong><div class="muted">${esc(log.detail || "")}</div></td>
+                        </tr>
+                      `;
+                    }).join("")}
                   </tbody>
                 </table>
               </div>`
           }
         </div>
-      `}
+        `;
+      })()}
     </div>
   `;
 }

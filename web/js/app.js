@@ -221,7 +221,7 @@ async function refreshAll() {
       sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 100 }),
       isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
       sb.select("dsaku_app_settings"),
-      isAdmin ? safeSelect("dsaku_activity_logs", { order: "created_at_ms.desc", limit: 80 }) : Promise.resolve([])
+      isAdmin ? safeSelect("dsaku_activity_logs", { order: "created_at_ms.desc", limit: 200 }) : Promise.resolve([])
     ]);
 
     const normalizedName = String(state.user.full_name || "").trim().toLowerCase();

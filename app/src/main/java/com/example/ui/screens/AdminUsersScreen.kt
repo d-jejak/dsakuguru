@@ -103,7 +103,9 @@ import com.example.ui.components.AdminActivityKpiHeader
 import com.example.ui.components.AdminActivityLogCard
 import com.example.ui.components.AdminAiLimitCheckCard
 import com.example.ui.components.AdminDailyQuotaPolicyCard
+import com.example.ui.components.AdminFunUserAwardsCard
 import com.example.ui.components.AdminTeacherDigestCard
+import com.example.ui.components.computeFunUserAwards
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
@@ -173,6 +175,10 @@ fun AdminUsersScreen(
         if (section == AdminDashboardSection.ACTIVITY && activitySnapshot.lastRefreshedAt == 0L) {
             onRefreshActivities()
         }
+    }
+
+    val funAwardsResult = remember(activitySnapshot.items) {
+        computeFunUserAwards(activitySnapshot.items)
     }
 
     val filteredActivities = remember(activitySnapshot.items, activityFilter, activitySearch) {
@@ -306,9 +312,17 @@ fun AdminUsersScreen(
                         onRefresh = onRefreshActivities
                     )
                 }
+                if (funAwardsResult.spotlightAwards.isNotEmpty()) {
+                    item {
+                        AdminFunUserAwardsCard(awards = funAwardsResult.spotlightAwards)
+                    }
+                }
                 if (activitySnapshot.teacherDigests.isNotEmpty()) {
                     item {
-                        AdminTeacherDigestCard(digests = activitySnapshot.teacherDigests)
+                        AdminTeacherDigestCard(
+                            digests = activitySnapshot.teacherDigests,
+                            userFunLabels = funAwardsResult.userLabelMap
+                        )
                     }
                 }
                 item {
@@ -347,7 +361,12 @@ fun AdminUsersScreen(
                     }
                 } else {
                     items(filteredActivities, key = { it.id }) { activity ->
-                        AdminActivityLogCard(item = activity)
+                        val userKey = activity.userId.ifBlank { activity.userEmail.ifBlank { activity.userName } }
+                            .trim().lowercase()
+                        AdminActivityLogCard(
+                            item = activity,
+                            funLabel = funAwardsResult.userLabelMap[userKey]
+                        )
                     }
                 }
             }

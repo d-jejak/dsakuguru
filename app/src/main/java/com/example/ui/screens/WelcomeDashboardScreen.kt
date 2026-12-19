@@ -26,12 +26,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Campaign
@@ -1113,96 +1113,114 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // 6-Item Tactile Claymorphic Colorful Menu Kinerja Guru Grid
-            items(menuItems, key = { it.title }) { item ->
-                val cardShape = RoundedCornerShape(24.dp)
-                val tileInteraction = remember { MutableInteractionSource() }
-                val cardBg = if (isDarkTheme) {
-                    Brush.linearGradient(listOf(item.tintDark, MaterialTheme.colorScheme.surface))
-                } else {
-                    Brush.linearGradient(listOf(Color.White, item.tintLight))
-                }
-                val accentTextColor = if (isDarkTheme) item.gradientEnd else item.gradientStart
-
-                Row(
+            // 6-Item Streamlined Vertical List (Menu Kinerja Guru — spacious & comfortable on phones)
+            item(span = { GridItemSpan(columns) }) {
+                val listShape = RoundedCornerShape(22.dp)
+                Surface(
+                    shape = listShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkTheme) 0.45f else 0.55f)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 70.dp)
-                        .clayPressBounce(tileInteraction, pressedScale = 0.96f)
                         .neumorphicShadow(
-                            cornerRadius = 24.dp,
+                            cornerRadius = 22.dp,
                             darkTheme = isDarkTheme,
-                            blurRadius = 11.dp,
-                            offset = 4.dp
+                            blurRadius = 10.dp,
+                            offset = 3.dp
                         )
-                        .clip(cardShape)
-                        .background(cardBg)
-                        .clayInnerBevel(
-                            cornerRadius = 24.dp,
-                            darkTheme = isDarkTheme,
-                            strokeWidth = 1.8.dp
-                        )
-                        .clickable(
-                            interactionSource = tileInteraction,
-                            indication = androidx.compose.material3.ripple()
-                        ) { onOpenWorkspace(item.destination) }
-                        .padding(horizontal = 12.dp, vertical = 11.dp)
-                        .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically
+                        .testTag("dashboard_menu_vertical_list")
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .claymorphicGlow(
-                                cornerRadius = 14.dp,
-                                glowColor = item.gradientStart,
-                                darkTheme = isDarkTheme,
-                                blurRadius = 9.dp,
-                                offsetY = 3.dp
-                            )
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(listOf(item.gradientEnd, item.gradientStart))
-                            )
-                            .clayInnerBevel(
-                                cornerRadius = 14.dp,
-                                darkTheme = false,
-                                strokeWidth = 1.6.dp,
-                                brightAlpha = 0.55f,
-                                shadeAlpha = 0.25f
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.title,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        menuItems.forEachIndexed { index, item ->
+                            val rowInteraction = remember { MutableInteractionSource() }
+                            val accentTextColor = if (isDarkTheme) item.gradientEnd else item.gradientStart
 
-                    Spacer(modifier = Modifier.width(10.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 62.dp)
+                                    .clickable(
+                                        interactionSource = rowInteraction,
+                                        indication = androidx.compose.material3.ripple()
+                                    ) { onOpenWorkspace(item.destination) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            Brush.linearGradient(listOf(item.gradientEnd, item.gradientStart))
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = item.title,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Surface(
-                            color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.26f else 0.13f),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = item.metric,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = accentTextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = item.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Surface(
+                                    color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = item.metric,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = accentTextColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            if (index < menuItems.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 64.dp, end = 14.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                )
+                            }
                         }
                     }
                 }
