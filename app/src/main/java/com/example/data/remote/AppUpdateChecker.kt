@@ -36,7 +36,9 @@ sealed interface AppUpdateState {
     data class UpToDate(
         val currentVersion: String,
         val latestVersion: String,
-        val checkedAtMillis: Long
+        val checkedAtMillis: Long,
+        val releaseNotes: String = "",
+        val publishedAt: String = ""
     ) : AppUpdateState
 
     data class UpdateAvailable(val release: AppReleaseInfo) : AppUpdateState
@@ -163,7 +165,9 @@ object AppUpdateChecker {
                             AppUpdateState.UpToDate(
                                 currentVersion = currentVersionName,
                                 latestVersion = cleanVersion.ifBlank { currentVersionName },
-                                checkedAtMillis = System.currentTimeMillis()
+                                checkedAtMillis = System.currentTimeMillis(),
+                                releaseNotes = releaseNotes,
+                                publishedAt = publishedAt
                             )
                         }
                     }

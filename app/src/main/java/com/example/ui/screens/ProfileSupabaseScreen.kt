@@ -149,6 +149,7 @@ fun ProfileSupabaseScreen(
     onOpenUpdateUrl: (String) -> Unit = {},
     onChangeOwnPassword: (currentPassword: String, newPassword: String) -> Unit,
     onLogout: () -> Unit,
+    quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -198,7 +199,7 @@ fun ProfileSupabaseScreen(
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Simple Header with Icon-Only Day / Night Toggle
+            // Header with Shared 3-Dot Quick Actions Menu (includes Sync, Theme, Notifications & Logout)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,13 +211,17 @@ fun ProfileSupabaseScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                SoftIconCircleButton(
-                    icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                    contentDescription = if (isDarkTheme) "Ganti ke Mode Siang" else "Ganti ke Mode Malam",
-                    onClick = onToggleTheme,
-                    tint = if (isDarkTheme) GoldAccent else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("profile_theme_icon_toggle")
-                )
+                if (quickActionsMenu != null) {
+                    quickActionsMenu()
+                } else {
+                    SoftIconCircleButton(
+                        icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = if (isDarkTheme) "Ganti ke Mode Siang" else "Ganti ke Mode Malam",
+                        onClick = onToggleTheme,
+                        tint = if (isDarkTheme) GoldAccent else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("profile_theme_icon_toggle")
+                    )
+                }
             }
 
             // Compact User Identity Card with Editable Profile Photo
@@ -457,28 +462,6 @@ fun ProfileSupabaseScreen(
                     subtitle = "Cara pakai fitur guru & Asisten AI",
                     onClick = onOpenGuide,
                     modifier = Modifier.testTag("profile_open_panduan_card")
-                )
-            }
-
-            // Clean Logout Button
-            OutlinedButton(
-                onClick = onLogout,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusErrorFg),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-                    .testTag("profile_logout_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Keluar Akun",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }
 

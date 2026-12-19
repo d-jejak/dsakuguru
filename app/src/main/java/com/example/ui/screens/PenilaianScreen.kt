@@ -73,11 +73,18 @@ import com.example.model.SummativeCategory
 import com.example.model.SummativeEntry
 import com.example.model.TeacherProfile
 import com.example.ui.TeacherSuiteViewModel
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import com.example.ui.components.EditRaporNarrativeDialog
+import com.example.ui.components.ExportRaporNarrativeDialog
 import com.example.ui.components.QuickPrintAssessmentDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
+import com.example.ui.components.raporNarrativeSectionItems
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.MenuKelasEnd
 import com.example.ui.theme.MenuKelasStart
@@ -90,10 +97,17 @@ import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
+import com.example.util.ExcelReportExporter
+import com.example.util.ParentWhatsAppHelper
+import com.example.util.RaporNarrativeGenerator
+import com.example.util.ReportDeliveryMode
+import com.example.util.ReportPdfExporter
+import com.example.util.StudentRaporNarrative
 
 private enum class AssessmentMainTab(val label: String) {
-    FORMATIF("Formatif (Proses)"),
-    SUMATIF("Sumatif (Rapor)")
+    FORMATIF("Formatif"),
+    SUMATIF("Sumatif"),
+    RAPOR("Deskripsi Rapor")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -119,6 +133,9 @@ fun PenilaianScreen(
     onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
     var activeTab by remember { mutableStateOf(AssessmentMainTab.FORMATIF) }
     var activeFormativeId by remember { mutableStateOf<String?>(null) }
     var activeSummativeId by remember { mutableStateOf<String?>(null) }
@@ -126,6 +143,12 @@ fun PenilaianScreen(
     var showCreateSummativeDialog by remember { mutableStateOf(false) }
     var showSummativeRecap by remember { mutableStateOf(false) }
     var showPrintDialog by remember { mutableStateOf(false) }
+    var showRaporExportDialog by remember { mutableStateOf(false) }
+    var raporSubjectFilter by remember(selectedClassroomId) { mutableStateOf<String?>(null) }
+    var customRaporOverrides by remember(selectedClassroomId, raporSubjectFilter) {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+    var editingNarrativeItem by remember { mutableStateOf<Pair<StudentRaporNarrative, String>?>(null) }
 
     BackHandler {
         when {
@@ -207,7 +230,42 @@ fun PenilaianScreen(
         }
     }
 
-    val headerAccent = if (activeTab == AssessmentMainTab.FORMATIF) MenuKelasStart else MenuNilaiStart
+    val availableRaporSubjects = remember(classFormatives, classSummatives) {
+        (classSummatives.map { it.subject } + classFormatives.map { it.subject })
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+    }
+
+    val raporNarratives = remember(
+        classStudents,
+        classFormatives,
+        formativeEntries,
+        classSummatives,
+        summativeEntries,
+        raporSubjectFilter
+    ) {
+        RaporNarrativeGenerator.generateForClass(
+            students = classStudents,
+            formativeAssessments = classFormatives,
+            formativeEntries = formativeEntries,
+            summativeAssessments = classSummatives,
+            summativeEntries = summativeEntries,
+            subjectFilter = raporSubjectFilter
+        )
+    }
+
+    val activeRaporSubjectLabel = raporSubjectFilter
+        ?: availableRaporSubjects.singleOrNull()
+        ?: activeClassroom?.subjectFocus?.takeIf { it.isNotBlank() }
+        ?: "Semua Mata Pelajaran"
+
+    val headerAccent = when (activeTab) {
+        AssessmentMainTab.FORMATIF -> MenuKelasStart
+        AssessmentMainTab.SUMATIF -> MenuNilaiStart
+        AssessmentMainTab.RAPOR -> MenuPresensiStart
+    }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -284,35 +342,52 @@ fun PenilaianScreen(
 
         // Kurikulum Merdeka Purpose Banner
         item {
-            val isFormatif = activeTab == AssessmentMainTab.FORMATIF
+            val bannerBg = when (activeTab) {
+                AssessmentMainTab.FORMATIF -> MaterialTheme.colorScheme.primaryContainer
+                AssessmentMainTab.SUMATIF -> MaterialTheme.colorScheme.secondaryContainer
+                AssessmentMainTab.RAPOR -> StatusSuccessBg
+            }
+            val bannerIcon = when (activeTab) {
+                AssessmentMainTab.FORMATIF -> Icons.Rounded.Psychology
+                AssessmentMainTab.SUMATIF -> Icons.Rounded.Info
+                AssessmentMainTab.RAPOR -> Icons.Rounded.AutoAwesome
+            }
+            val bannerTint = when (activeTab) {
+                AssessmentMainTab.FORMATIF -> MaterialTheme.colorScheme.primary
+                AssessmentMainTab.SUMATIF -> GoldAccent
+                AssessmentMainTab.RAPOR -> StatusSuccessFg
+            }
             Surface(
-                color = if (isFormatif) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                color = bannerBg,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                     Icon(
-                        imageVector = if (isFormatif) Icons.Rounded.Psychology else Icons.Rounded.Info,
+                        imageVector = bannerIcon,
                         contentDescription = null,
-                        tint = if (isFormatif) MaterialTheme.colorScheme.primary else GoldAccent,
+                        tint = bannerTint,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = if (isFormatif) {
-                                "Asesmen Formatif (Assessment for/as Learning)"
-                            } else {
-                                "Asesmen Sumatif (Assessment of Learning)"
+                            text = when (activeTab) {
+                                AssessmentMainTab.FORMATIF -> "Asesmen Formatif (Assessment for/as Learning)"
+                                AssessmentMainTab.SUMATIF -> "Asesmen Sumatif (Assessment of Learning)"
+                                AssessmentMainTab.RAPOR -> "Deskripsi Capaian Kompetensi Rapor Otomatis"
                             },
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (isFormatif) {
-                                "Untuk memantau proses belajar & memberi umpan balik perbaikan (rubrik KKTP BB/MB/BSH/SB, observasi, atau kuis). Terpisah dari nilai rapor."
-                            } else {
-                                "Mengukur ketercapaian TP akhir lingkup materi (SLM), STS, SAS, atau proyek sebagai dasar pengolahan nilai rapor."
+                            text = when (activeTab) {
+                                AssessmentMainTab.FORMATIF ->
+                                    "Untuk memantau proses belajar & memberi umpan balik perbaikan (rubrik KKTP BB/MB/BSH/SB, observasi, atau kuis). Terpisah dari nilai rapor."
+                                AssessmentMainTab.SUMATIF ->
+                                    "Mengukur ketercapaian TP akhir lingkup materi (SLM), STS, SAS, atau proyek sebagai dasar pengolahan nilai rapor."
+                                AssessmentMainTab.RAPOR ->
+                                    "Menyusun narasi capaian tertinggi & bimbingan Kurikulum Merdeka secara otomatis dari nilai Formatif + Sumatif Anda — 100% offline & siap salin ke e-Rapor."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -410,6 +485,38 @@ fun PenilaianScreen(
                         }
                     }
                 }
+            } else if (activeTab == AssessmentMainTab.RAPOR) {
+                raporNarrativeSectionItems(
+                    activeClassroom = activeClassroom,
+                    availableSubjects = availableRaporSubjects,
+                    selectedSubjectFilter = raporSubjectFilter,
+                    onSelectSubjectFilter = { raporSubjectFilter = it },
+                    narratives = raporNarratives,
+                    customNarratives = customRaporOverrides,
+                    onCopyNarrative = { item, text ->
+                        clipboard.setText(AnnotatedString(text))
+                        onNotify("Deskripsi rapor ${item.student.fullName} disalin ke papan klip.")
+                    },
+                    onEditNarrative = { item, text ->
+                        editingNarrativeItem = item to text
+                    },
+                    onShareWhatsApp = { item, text ->
+                        val msg = ParentWhatsAppHelper.buildRaporShareMessage(
+                            student = item.student,
+                            classroomName = activeClassroom?.name ?: "-",
+                            teacherProfile = teacherProfile,
+                            subjectLabel = activeRaporSubjectLabel,
+                            finalScoreText = if (item.summativeCount == 0) "-" else "${item.roundedScore}",
+                            predikat = item.predikat,
+                            narrative = text
+                        )
+                        ParentWhatsAppHelper.openWhatsApp(context, item.student.parentPhone, msg)
+                            .onFailure { err ->
+                                onNotify(err.message ?: "Isi nomor WhatsApp orang tua di menu Data Siswa terlebih dahulu.")
+                            }
+                    },
+                    onOpenExportDialog = { showRaporExportDialog = true }
+                )
             } else {
                 // SUMATIF TAB
                 item {
@@ -596,6 +703,73 @@ fun PenilaianScreen(
             initialClassroomId = activeClassroomId,
             onDismiss = { showPrintDialog = false },
             onNotify = onNotify
+        )
+    }
+
+    editingNarrativeItem?.let { (item, currentText) ->
+        EditRaporNarrativeDialog(
+            studentName = item.student.fullName,
+            initialText = currentText,
+            autoGeneratedText = item.combinedNarrative,
+            onDismiss = { editingNarrativeItem = null },
+            onResetAuto = {
+                customRaporOverrides = customRaporOverrides - item.student.id
+                editingNarrativeItem = null
+                onNotify("Narasi ${item.student.fullName} dikembalikan ke otomatis.")
+            },
+            onSave = { updated ->
+                if (updated.isBlank() || updated == item.combinedNarrative) {
+                    customRaporOverrides = customRaporOverrides - item.student.id
+                } else {
+                    customRaporOverrides = customRaporOverrides + (item.student.id to updated)
+                }
+                editingNarrativeItem = null
+                onNotify("Deskripsi rapor ${item.student.fullName} diperbarui.")
+            }
+        )
+    }
+
+    if (showRaporExportDialog && activeClassroom != null) {
+        ExportRaporNarrativeDialog(
+            classroomName = activeClassroom.name,
+            subjectLabel = activeRaporSubjectLabel,
+            studentCount = raporNarratives.size,
+            onDismiss = { showRaporExportDialog = false },
+            onPrintPdf = {
+                showRaporExportDialog = false
+                ReportPdfExporter.exportRaporNarrativePdf(
+                    context = context,
+                    classroom = activeClassroom,
+                    narratives = raporNarratives,
+                    customTextOverrides = customRaporOverrides,
+                    subjectLabel = activeRaporSubjectLabel,
+                    profile = teacherProfile,
+                    deliveryMode = ReportDeliveryMode.PRINT_PREVIEW
+                ).onFailure { onNotify("Gagal mencetak PDF deskripsi rapor: ${it.message}") }
+            },
+            onSharePdf = {
+                showRaporExportDialog = false
+                ReportPdfExporter.exportRaporNarrativePdf(
+                    context = context,
+                    classroom = activeClassroom,
+                    narratives = raporNarratives,
+                    customTextOverrides = customRaporOverrides,
+                    subjectLabel = activeRaporSubjectLabel,
+                    profile = teacherProfile,
+                    deliveryMode = ReportDeliveryMode.SHARE_PDF
+                ).onFailure { onNotify("Gagal membagikan PDF deskripsi rapor: ${it.message}") }
+            },
+            onExportExcel = {
+                showRaporExportDialog = false
+                ExcelReportExporter.exportRaporNarrativeExcel(
+                    context = context,
+                    classroom = activeClassroom,
+                    narratives = raporNarratives,
+                    customTextOverrides = customRaporOverrides,
+                    subjectLabel = activeRaporSubjectLabel,
+                    profile = teacherProfile
+                ).onFailure { onNotify("Gagal mengekspor Excel deskripsi rapor: ${it.message}") }
+            }
         )
     }
 }

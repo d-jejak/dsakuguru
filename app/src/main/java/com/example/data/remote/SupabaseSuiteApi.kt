@@ -465,26 +465,26 @@ data class SupabaseAnnouncementDto(
 
 @JsonClass(generateAdapter = true)
 data class SupabaseActivityLogDto(
-    @Json(name = "id") val id: String,
-    @Json(name = "user_id") val userId: String,
-    @Json(name = "user_name") val userName: String,
-    @Json(name = "user_email") val userEmail: String = "",
-    @Json(name = "school_name") val schoolName: String = "",
-    @Json(name = "action_type") val actionType: String = "GENERATE_AI",
-    @Json(name = "action_title") val actionTitle: String = "",
-    @Json(name = "detail") val detail: String = "",
-    @Json(name = "created_at_ms") val createdAtMs: Long = 0L
+    @Json(name = "id") val id: String? = null,
+    @Json(name = "user_id") val userId: String? = null,
+    @Json(name = "user_name") val userName: String? = null,
+    @Json(name = "user_email") val userEmail: String? = null,
+    @Json(name = "school_name") val schoolName: String? = null,
+    @Json(name = "action_type") val actionType: String? = null,
+    @Json(name = "action_title") val actionTitle: String? = null,
+    @Json(name = "detail") val detail: String? = null,
+    @Json(name = "created_at_ms") val createdAtMs: Long? = null
 ) {
     fun toDomain(): UserActivityItem = UserActivityItem(
-        id = id,
-        userId = userId,
-        userName = userName,
-        userEmail = userEmail,
-        schoolName = schoolName,
-        type = UserActivityType.fromCode(actionType),
-        title = actionTitle,
-        detail = detail,
-        createdAt = createdAtMs
+        id = id.orEmpty(),
+        userId = userId.orEmpty(),
+        userName = userName.orEmpty(),
+        userEmail = userEmail.orEmpty(),
+        schoolName = schoolName.orEmpty(),
+        type = UserActivityType.fromCode(actionType.orEmpty().ifBlank { "GENERATE_AI" }),
+        title = actionTitle.orEmpty(),
+        detail = detail.orEmpty(),
+        createdAt = createdAtMs ?: 0L
     )
 
     companion object {

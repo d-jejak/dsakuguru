@@ -3,10 +3,12 @@ package com.example.data.local
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.model.AcademicCalendarEvent
 import com.example.model.AccountStatus
 import com.example.model.AnnouncementCategory
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
+import com.example.model.CalendarEventCategory
 import com.example.model.Classroom
 import com.example.model.DayOfWeekId
 import com.example.model.FormativeAssessment
@@ -16,6 +18,8 @@ import com.example.model.JenjangPendidikan
 import com.example.model.KktpLevel
 import com.example.model.SchoolAnnouncement
 import com.example.model.Student
+import com.example.model.StudentDevelopmentNote
+import com.example.model.StudentNoteCategory
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeCategory
 import com.example.model.SummativeEntry
@@ -230,7 +234,8 @@ data class TeachingJournalEntity(
     val followUp: String,
     val presentCount: Int,
     val absentCount: Int,
-    val createdAt: Long
+    val createdAt: Long,
+    val photoPath: String = ""
 ) {
     fun toDomain(): TeachingJournal = TeachingJournal(
         id = id,
@@ -246,7 +251,8 @@ data class TeachingJournalEntity(
         followUp = followUp,
         presentCount = presentCount,
         absentCount = absentCount,
-        createdAt = createdAt
+        createdAt = createdAt,
+        photoPath = photoPath
     )
 
     companion object {
@@ -264,7 +270,8 @@ data class TeachingJournalEntity(
             followUp = j.followUp,
             presentCount = j.presentCount,
             absentCount = j.absentCount,
-            createdAt = j.createdAt
+            createdAt = j.createdAt,
+            photoPath = j.photoPath
         )
     }
 }
@@ -472,3 +479,91 @@ data class SchoolAnnouncementEntity(
         )
     }
 }
+
+@Entity(
+    tableName = "student_notes",
+    indices = [Index(value = ["studentId"]), Index(value = ["classroomId"]), Index(value = ["dateIso"])]
+)
+data class StudentNoteEntity(
+    @PrimaryKey val id: String,
+    val ownerUserId: String,
+    val studentId: String,
+    val classroomId: String,
+    val dateIso: String,
+    val categoryCode: String,
+    val title: String,
+    val content: String,
+    val followUp: String,
+    val createdAt: Long
+) {
+    fun toDomain(): StudentDevelopmentNote = StudentDevelopmentNote(
+        id = id,
+        ownerUserId = ownerUserId,
+        studentId = studentId,
+        classroomId = classroomId,
+        dateIso = dateIso,
+        category = StudentNoteCategory.fromCode(categoryCode),
+        title = title,
+        content = content,
+        followUp = followUp,
+        createdAt = createdAt
+    )
+
+    companion object {
+        fun fromDomain(n: StudentDevelopmentNote): StudentNoteEntity = StudentNoteEntity(
+            id = n.id,
+            ownerUserId = n.ownerUserId,
+            studentId = n.studentId,
+            classroomId = n.classroomId,
+            dateIso = n.dateIso,
+            categoryCode = n.category.code,
+            title = n.title,
+            content = n.content,
+            followUp = n.followUp,
+            createdAt = n.createdAt
+        )
+    }
+}
+
+@Entity(
+    tableName = "academic_calendar_events",
+    indices = [Index(value = ["ownerUserId"]), Index(value = ["dateIso"])]
+)
+data class AcademicCalendarEventEntity(
+    @PrimaryKey val id: String,
+    val ownerUserId: String,
+    val dateIso: String,
+    val endDateIso: String,
+    val title: String,
+    val categoryCode: String,
+    val isHoliday: Boolean,
+    val notes: String,
+    val createdAt: Long
+) {
+    fun toDomain(): AcademicCalendarEvent = AcademicCalendarEvent(
+        id = id,
+        ownerUserId = ownerUserId,
+        dateIso = dateIso,
+        endDateIso = endDateIso,
+        title = title,
+        category = CalendarEventCategory.fromCode(categoryCode),
+        isHoliday = isHoliday,
+        notes = notes,
+        createdAt = createdAt
+    )
+
+    companion object {
+        fun fromDomain(e: AcademicCalendarEvent): AcademicCalendarEventEntity = AcademicCalendarEventEntity(
+            id = e.id,
+            ownerUserId = e.ownerUserId,
+            dateIso = e.dateIso,
+            endDateIso = e.endDateIso,
+            title = e.title,
+            categoryCode = e.category.code,
+            isHoliday = e.isHoliday,
+            notes = e.notes,
+            createdAt = e.createdAt
+        )
+    }
+}
+

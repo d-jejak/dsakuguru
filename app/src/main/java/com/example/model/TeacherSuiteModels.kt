@@ -137,7 +137,8 @@ data class TeachingJournal(
     val followUp: String,
     val presentCount: Int,
     val absentCount: Int,
-    val createdAt: Long
+    val createdAt: Long,
+    val photoPath: String = ""
 )
 
 /**
@@ -291,3 +292,136 @@ data class SchoolAnnouncement(
         }
     }
 }
+
+enum class StudentNoteCategory(val code: String, val label: String) {
+    PRESTASI("PRESTASI", "Prestasi"),
+    SIKAP("SIKAP", "Sikap & Karakter"),
+    AKADEMIK("AKADEMIK", "Akademik"),
+    KONSELING("KONSELING", "Konseling / Perhatian");
+
+    companion object {
+        fun fromCode(code: String?): StudentNoteCategory =
+            entries.firstOrNull { it.code == code } ?: AKADEMIK
+    }
+}
+
+data class StudentDevelopmentNote(
+    val id: String,
+    val ownerUserId: String,
+    val studentId: String,
+    val classroomId: String,
+    val dateIso: String,
+    val category: StudentNoteCategory,
+    val title: String,
+    val content: String,
+    val followUp: String,
+    val createdAt: Long
+)
+
+enum class CalendarEventCategory(val code: String, val label: String, val defaultHoliday: Boolean) {
+    LIBUR_NASIONAL("LIBUR_NASIONAL", "Libur Nasional", true),
+    LIBUR_SEKOLAH("LIBUR_SEKOLAH", "Libur Sekolah / Cuti", true),
+    PTS_STS("PTS_STS", "PTS / STS", false),
+    PAS_SAS("PAS_SAS", "PAS / SAS", false),
+    RAPAT_AGENDA("RAPAT_AGENDA", "Rapat & Agenda Sekolah", false),
+    HARI_EFEKTIF("HARI_EFEKTIF", "Hari Efektif Khusus", false);
+
+    companion object {
+        fun fromCode(code: String?): CalendarEventCategory =
+            entries.firstOrNull { it.code == code } ?: RAPAT_AGENDA
+    }
+}
+
+data class AcademicCalendarEvent(
+    val id: String,
+    val ownerUserId: String,
+    val dateIso: String, // yyyy-MM-dd
+    val endDateIso: String = "", // optional inclusive end date yyyy-MM-dd
+    val title: String,
+    val category: CalendarEventCategory,
+    val isHoliday: Boolean,
+    val notes: String,
+    val createdAt: Long
+) {
+    fun effectiveEndDateIso(): String =
+        if (endDateIso.length == 10 && endDateIso >= dateIso) endDateIso else dateIso
+
+    fun coversDate(targetIso: String): Boolean {
+        if (targetIso.length != 10 || dateIso.length != 10) return false
+        return targetIso >= dateIso && targetIso <= effectiveEndDateIso()
+    }
+
+    fun expandCoveredDates(maxDays: Int = 62): List<String> {
+        if (dateIso.length != 10) return emptyList()
+        val end = effectiveEndDateIso()
+        if (end == dateIso) return listOf(dateIso)
+        return runCatching {
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val startDate = fmt.parse(dateIso) ?: return listOf(dateIso)
+            val endDate = fmt.parse(end) ?: return listOf(dateIso)
+            val cal = java.util.Calendar.getInstance().apply { time = startDate }
+            val result = mutableListOf<String>()
+            var guard = 0
+            while (!cal.time.after(endDate) && guard < maxDays) {
+                result.add(fmt.format(cal.time))
+                cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+                guard++
+            }
+            result
+        }.getOrElse { listOf(dateIso) }
+    }
+}
+
+object DefaultAcademicCalendar {
+    /**
+     * Seeds standard Indonesian national holidays & key school academic calendar milestones
+     * for the requested year. Teachers can freely edit, add, or delete any entry afterward.
+     */
+    fun seedEventsForYear(ownerUserId: String, year: Int): List<AcademicCalendarEvent> {
+        val now = System.currentTimeMillis()
+        data class SeedRow(
+            val key: String,
+            val start: String,
+            val end: String,
+            val title: String,
+            val category: CalendarEventCategory,
+            val holiday: Boolean,
+            val note: String
+        )
+
+        val rows = listOf(
+            SeedRow("ny", "$year-01-01", "", "Tahun Baru Masehi $year", CalendarEventCategory.LIBUR_NASIONAL, true, "Hari libur nasional awal tahun."),
+            SeedRow("s2_start", "$year-01-05", "", "Hari Pertama Masuk Semester Genap", CalendarEventCategory.HARI_EFEKTIF, false, "Awal kegiatan belajar mengajar semester genap."),
+            SeedRow("sts_genap", "$year-03-09", "$year-03-14", "Perkiraan Sumatif Tengah Semester (STS) Genap", CalendarEventCategory.PTS_STS, false, "Sesuaikan tanggal dengan kalender Dinas Pendidikan daerah."),
+            SeedRow("buruh", "$year-05-01", "", "Hari Buruh Internasional", CalendarEventCategory.LIBUR_NASIONAL, true, "Hari libur nasional."),
+            SeedRow("hardiknas", "$year-05-02", "", "Hari Pendidikan Nasional (Hardiknas)", CalendarEventCategory.HARI_EFEKTIF, false, "Upacara bendera & kegiatan peringatan Hardiknas."),
+            SeedRow("pancasila", "$year-06-01", "", "Hari Lahir Pancasila", CalendarEventCategory.LIBUR_NASIONAL, true, "Hari libur nasional."),
+            SeedRow("sas_genap", "$year-06-08", "$year-06-13", "Perkiraan Sumatif Akhir Tahun (SAT / SAS Genap)", CalendarEventCategory.PAS_SAS, false, "Penilaian akhir semester genap & pengolahan nilai rapor."),
+            SeedRow("rapor_genap", "$year-06-20", "", "Pembagian Rapor Kenaikan Kelas", CalendarEventCategory.RAPAT_AGENDA, false, "Penyerahan laporan hasil belajar kepada orang tua."),
+            SeedRow("libur_sem2", "$year-06-22", "$year-07-11", "Libur Akhir Tahun Pelajaran", CalendarEventCategory.LIBUR_SEKOLAH, true, "Libur kenaikan kelas sebelum tahun ajaran baru."),
+            SeedRow("mpls", "$year-07-13", "$year-07-15", "Hari Pertama Tahun Ajaran Baru & MPLS", CalendarEventCategory.HARI_EFEKTIF, false, "Masa Pengenalan Lingkungan Sekolah & awal semester ganjil."),
+            SeedRow("hut_ri", "$year-08-17", "", "Hari Kemerdekaan Republik Indonesia", CalendarEventCategory.LIBUR_NASIONAL, true, "Upacara HUT RI & libur nasional."),
+            SeedRow("sts_ganjil", "$year-09-21", "$year-09-26", "Perkiraan Sumatif Tengah Semester (STS) Ganjil", CalendarEventCategory.PTS_STS, false, "Evaluasi tengah semester ganjil."),
+            SeedRow("hari_guru", "$year-11-25", "", "Hari Guru Nasional", CalendarEventCategory.HARI_EFEKTIF, false, "Peringatan Hari Guru Nasional di sekolah."),
+            SeedRow("sas_ganjil", "$year-12-07", "$year-12-12", "Perkiraan Sumatif Akhir Semester (SAS) Ganjil", CalendarEventCategory.PAS_SAS, false, "Penilaian akhir semester ganjil."),
+            SeedRow("rapor_ganjil", "$year-12-19", "", "Pembagian Rapor Semester Ganjil", CalendarEventCategory.RAPAT_AGENDA, false, "Pertemuan orang tua & penyerahan rapor semester ganjil."),
+            SeedRow("natal", "$year-12-25", "", "Hari Raya Natal", CalendarEventCategory.LIBUR_NASIONAL, true, "Hari libur nasional."),
+            SeedRow("libur_sem1", "$year-12-21", "$year-12-31", "Libur Semester Ganjil", CalendarEventCategory.LIBUR_SEKOLAH, true, "Libur akhir semester ganjil.")
+        )
+
+        return rows.mapIndexed { idx, row ->
+            AcademicCalendarEvent(
+                id = "seed_${ownerUserId.take(12)}_${year}_${row.key}",
+                ownerUserId = ownerUserId,
+                dateIso = row.start,
+                endDateIso = row.end,
+                title = row.title,
+                category = row.category,
+                isHoliday = row.holiday,
+                notes = row.note,
+                createdAt = now + idx
+            )
+        }
+    }
+}
+

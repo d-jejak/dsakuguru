@@ -26,6 +26,7 @@ object NotificationPrefs {
     private const val KEY_AI_QUOTA_RESET_AT = "ai_quota_reset_at_ms"
     private const val KEY_AI_QUOTA_IS_DAILY = "ai_quota_is_daily"
     private const val KEY_AI_QUOTA_REASON = "ai_quota_reason"
+    private const val KEY_HOLIDAY_DATES = "calendar_holiday_dates"
 
     val leadMinuteOptions: List<Int> = listOf(5, 10, 15, 30)
 
@@ -120,4 +121,16 @@ object NotificationPrefs {
         val merged = (existing + ids).toList().takeLast(500).toSet()
         prefs(context).edit().putStringSet(notifiedKey(userId), merged).apply()
     }
+
+    fun saveHolidayDates(context: Context, isoDates: Set<String>) {
+        val cleaned = isoDates.filter { it.length == 10 }.take(400).toSet()
+        prefs(context).edit().putStringSet(KEY_HOLIDAY_DATES, cleaned).apply()
+    }
+
+    fun getHolidayDates(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_HOLIDAY_DATES, emptySet())?.toSet() ?: emptySet()
+
+    fun isHolidayDate(context: Context, dateIso: String): Boolean =
+        dateIso in getHolidayDates(context)
 }
+

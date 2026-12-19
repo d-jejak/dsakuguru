@@ -83,6 +83,7 @@ fun ArchiveScreen(
     onOpenDocument: (String) -> Unit,
     onDeleteDocument: (String) -> Unit,
     onCreateFirstClick: () -> Unit,
+    quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val dateFormatter = remember {
@@ -114,25 +115,32 @@ fun ArchiveScreen(
                     )
                 }
 
-                if (isSyncing) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.5.dp,
-                            color = VioletPrimary
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isSyncing) {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.5.dp,
+                                color = VioletPrimary
+                            )
+                        }
+                    } else {
+                        SoftIconCircleButton(
+                            icon = Icons.Rounded.Sync,
+                            contentDescription = stringResource(R.string.cd_sync),
+                            onClick = onSyncClick,
+                            tint = VioletPrimary,
+                            modifier = Modifier.testTag("archive_sync_button")
                         )
                     }
-                } else {
-                    SoftIconCircleButton(
-                        icon = Icons.Rounded.Sync,
-                        contentDescription = stringResource(R.string.cd_sync),
-                        onClick = onSyncClick,
-                        tint = VioletPrimary,
-                        modifier = Modifier.testTag("archive_sync_button")
-                    )
+
+                    quickActionsMenu?.invoke()
                 }
             }
         }

@@ -6,13 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AuthResult
 import com.example.data.TeacherSuiteRepository
 import com.example.data.local.TeacherProfileStore
+import com.example.model.AcademicCalendarEvent
 import com.example.model.AccountStatus
 import com.example.model.AdminActivitySnapshot
 import com.example.model.AnnouncementCategory
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
+import com.example.model.CalendarEventCategory
 import com.example.model.Classroom
 import com.example.model.DayOfWeekId
+import com.example.model.DefaultAcademicCalendar
 import com.example.model.FormativeAssessment
 import com.example.model.FormativeEntry
 import com.example.model.FormativeMode
@@ -21,6 +24,8 @@ import com.example.model.KktpLevel
 import com.example.model.SchoolAnnouncement
 import com.example.model.Student
 import com.example.model.StudentAttendanceRecap
+import com.example.model.StudentDevelopmentNote
+import com.example.model.StudentNoteCategory
 import com.example.model.StudentSummativeSummary
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeCategory
@@ -216,6 +221,20 @@ class TeacherSuiteViewModel(
     ) { list, myAssessments ->
         val myIds = myAssessments.mapTo(HashSet()) { it.id }
         list.filter { it.assessmentId in myIds }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val studentNotes: StateFlow<List<StudentDevelopmentNote>> = combine(
+        repository.studentNotesFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val calendarEvents: StateFlow<List<AcademicCalendarEvent>> = combine(
+        repository.calendarEventsFlow,
+        activeUserIdFlow
+    ) { list, userId ->
+        if (userId == null) emptyList() else list.filter { it.ownerUserId == userId }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val announcements: StateFlow<List<SchoolAnnouncement>> = combine(
@@ -767,6 +786,114 @@ class TeacherSuiteViewModel(
         }
     }
 
+    // --- Student Development Notes ---
+    fun saveStudentNote(
+        existingId: String?,
+        studentId: String,
+        classroomId: String,
+        dateIso: String,
+        category: StudentNoteCategory,
+        title: String,
+        content: String,
+        followUp: String
+    ) {
+        val cleanTitle = title.trim()
+        val cleanContent = content.trim()
+        if (cleanTitle.isEmpty() && cleanContent.isEmpty()) {
+            _statusMessage.value = "Isi judul atau uraian catatan perkembangan terlebih dahulu."
+            return
+        }
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            repository.saveStudentNote(
+                StudentDevelopmentNote(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    ownerUserId = userId,
+                    studentId = studentId,
+                    classroomId = classroomId,
+                    dateIso = dateIso.ifBlank { todayIso() },
+                    category = category,
+                    title = cleanTitle.ifBlank { category.label },
+                    content = cleanContent,
+                    followUp = followUp.trim(),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = "Catatan perkembangan (${category.label}) tersimpan."
+        }
+    }
+
+    fun deleteStudentNote(noteId: String) {
+        if (studentNotes.value.none { it.id == noteId }) {
+            _statusMessage.value = "Akses ditolak: catatan bukan milik akun Anda."
+            return
+        }
+        viewModelScope.launch {
+            repository.deleteStudentNote(noteId)
+            _statusMessage.value = "Catatan perkembangan siswa dihapus."
+        }
+    }
+
+    // --- Academic Calendar & Holidays ---
+    fun saveCalendarEvent(
+        existingId: String?,
+        dateIso: String,
+        endDateIso: String,
+        title: String,
+        category: CalendarEventCategory,
+        isHoliday: Boolean,
+        notes: String
+    ) {
+        val cleanTitle = title.trim()
+        val cleanDate = dateIso.trim()
+        if (cleanTitle.isEmpty() || cleanDate.length != 10) {
+            _statusMessage.value = "Judul agenda dan tanggal (YYYY-MM-DD) wajib diisi."
+            return
+        }
+        val cleanEnd = endDateIso.trim().takeIf { it.length == 10 && it >= cleanDate }.orEmpty()
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            repository.saveCalendarEvent(
+                AcademicCalendarEvent(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    ownerUserId = userId,
+                    dateIso = cleanDate,
+                    endDateIso = cleanEnd,
+                    title = cleanTitle,
+                    category = category,
+                    isHoliday = isHoliday,
+                    notes = notes.trim(),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            _statusMessage.value = if (isHoliday) {
+                "Agenda libur \"$cleanTitle\" disimpan. Pengingat jadwal otomatis jeda pada tanggal tersebut."
+            } else {
+                "Agenda kalender \"$cleanTitle\" disimpan."
+            }
+        }
+    }
+
+    fun deleteCalendarEvent(eventId: String) {
+        if (calendarEvents.value.none { it.id == eventId }) {
+            _statusMessage.value = "Akses ditolak: agenda bukan milik akun Anda."
+            return
+        }
+        viewModelScope.launch {
+            repository.deleteCalendarEvent(eventId)
+            _statusMessage.value = "Agenda kalender dihapus."
+        }
+    }
+
+    fun seedDefaultHolidaysForYear(year: Int) {
+        val userId = (_sessionState.value as? SessionState.SignedIn)?.user?.id ?: "local"
+        viewModelScope.launch {
+            val defaults = DefaultAcademicCalendar.seedEventsForYear(userId, year)
+            repository.saveCalendarEventsBatch(defaults)
+            _statusMessage.value = "Kalender Pendidikan & Libur Nasional $year (${defaults.size} agenda) berhasil ditambahkan."
+        }
+    }
+
     // --- School Announcements & Admin-to-Teacher Messages ---
     fun publishAnnouncement(
         title: String,
@@ -970,7 +1097,8 @@ class TeacherSuiteViewModel(
         reflection: String,
         followUp: String,
         presentCount: Int,
-        absentCount: Int
+        absentCount: Int,
+        photoPath: String = ""
     ) {
         if (subject.trim().isEmpty() || topic.trim().isEmpty()) {
             _statusMessage.value = "Mata pelajaran dan materi pokok wajib diisi."
@@ -993,7 +1121,8 @@ class TeacherSuiteViewModel(
                     followUp = followUp.trim(),
                     presentCount = presentCount.coerceAtLeast(0),
                     absentCount = absentCount.coerceAtLeast(0),
-                    createdAt = System.currentTimeMillis()
+                    createdAt = System.currentTimeMillis(),
+                    photoPath = photoPath.trim()
                 )
             )
             _statusMessage.value = "Jurnal mengajar disimpan."

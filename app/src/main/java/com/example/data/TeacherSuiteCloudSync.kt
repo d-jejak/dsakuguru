@@ -353,8 +353,14 @@ class TeacherSuiteCloudSync(
             localJournals.chunked(100).forEach { chunk ->
                 remote.upsertJournals(payload = chunk.map { SupabaseJournalDto.fromEntity(it) })
             }
+            val localPhotoById = localJournals.associate { it.id to it.photoPath }
             val cloudJournals = remote.getJournals(ownerFilter = ownerFilter)
-                .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+                .takeIf { it.isSuccessful }?.body().orEmpty()
+                .map { dto ->
+                    val entity = dto.toEntity()
+                    val existingPhoto = localPhotoById[entity.id].orEmpty()
+                    if (existingPhoto.isNotBlank()) entity.copy(photoPath = existingPhoto) else entity
+                }
             if (cloudJournals.isNotEmpty()) {
                 dao.upsertJournalsBatch(cloudJournals)
                 restored += cloudJournals.size

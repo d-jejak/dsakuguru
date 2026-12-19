@@ -14,6 +14,8 @@ import com.example.model.StudentAttendanceRecap
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeEntry
 import com.example.model.TeacherProfile
+import com.example.model.TeachingJournal
+import com.example.model.TeachingSchedule
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
@@ -407,6 +409,202 @@ object ExcelReportExporter {
             )
             writeWorkbook(file, sheets)
             shareXlsx(context, file, "Leger Penilaian Excel Kelas ${classroom.name}")
+            file
+        }
+    }
+
+    /**
+     * Exports Teaching Journals (Jurnal Mengajar) to a clean Excel (.xlsx) spreadsheet.
+     */
+    fun exportJournalExcel(
+        context: Context,
+        journals: List<TeachingJournal>,
+        periodLabel: String,
+        classFilterLabel: String,
+        profile: TeacherProfile
+    ): Result<File> {
+        return runCatching {
+            val ordered = journals.sortedWith(compareBy<TeachingJournal> { it.dateIso }.thenBy { it.lessonPeriod })
+            val today = SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date())
+            val rows = mutableListOf<List<CellVal>>()
+            rows.add(listOf(CellVal.Title("REKAP JURNAL MENGAJAR - ${profile.namaSekolah.ifBlank { "D'SAKU GURU" }}")))
+            rows.add(listOf(CellVal.Text("Guru: ${profile.namaGuru.ifBlank { "-" }} | Periode: $periodLabel | Filter: $classFilterLabel")))
+            rows.add(listOf(CellVal.Text("Tahun Ajaran: ${profile.tahunAjaran.ifBlank { "-" }} | Tanggal Ekspor: $today")))
+            rows.add(emptyList())
+            rows.add(
+                listOf(
+                    CellVal.Header("No"),
+                    CellVal.Header("Tanggal"),
+                    CellVal.Header("Jam / JP"),
+                    CellVal.Header("Kelas"),
+                    CellVal.Header("Mata Pelajaran"),
+                    CellVal.Header("Materi / TP"),
+                    CellVal.Header("Kegiatan Pembelajaran"),
+                    CellVal.Header("Hadir"),
+                    CellVal.Header("Absen"),
+                    CellVal.Header("Refleksi"),
+                    CellVal.Header("Tindak Lanjut"),
+                    CellVal.Header("Bukti Foto")
+                )
+            )
+
+            ordered.forEachIndexed { idx, j ->
+                rows.add(
+                    listOf(
+                        CellVal.Number((idx + 1).toDouble()),
+                        CellVal.Text(j.dateIso),
+                        CellVal.Text(j.lessonPeriod),
+                        CellVal.Text(j.classroomName),
+                        CellVal.Text(j.subject),
+                        CellVal.Text(j.topic),
+                        CellVal.Text(j.learningActivities.ifBlank { "-" }),
+                        CellVal.Number(j.presentCount.toDouble()),
+                        CellVal.Number(j.absentCount.toDouble()),
+                        CellVal.Text(j.reflection.ifBlank { "-" }),
+                        CellVal.Text(j.followUp.ifBlank { "-" }),
+                        CellVal.Text(if (j.photoPath.isNotBlank()) "Terlampir" else "-")
+                    )
+                )
+            }
+
+            val sheet = ExcelSheetData(
+                sheetName = "Rekap Jurnal Mengajar",
+                rows = rows,
+                colWidths = listOf(6.0, 13.0, 12.0, 14.0, 20.0, 26.0, 32.0, 8.0, 8.0, 26.0, 26.0, 12.0)
+            )
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = File(
+                exportDir,
+                "Jurnal_Mengajar_${sanitizeFileName(periodLabel)}_${System.currentTimeMillis() % 10000}.xlsx"
+            )
+            writeWorkbook(file, listOf(sheet))
+            shareXlsx(context, file, "Rekap Jurnal Mengajar ($periodLabel)")
+            file
+        }
+    }
+
+    /**
+     * Exports Weekly Teaching Schedule (Jadwal Mengajar Mingguan) to Excel (.xlsx).
+     */
+    fun exportScheduleExcel(
+        context: Context,
+        schedules: List<TeachingSchedule>,
+        profile: TeacherProfile
+    ): Result<File> {
+        return runCatching {
+            val ordered = schedules.sortedWith(
+                compareBy<TeachingSchedule> { it.dayOfWeek.order }.thenBy { it.startTime }
+            )
+            val today = SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date())
+            val rows = mutableListOf<List<CellVal>>()
+            rows.add(listOf(CellVal.Title("JADWAL MENGAJAR MINGGUAN - ${profile.namaSekolah.ifBlank { "D'SAKU GURU" }}")))
+            rows.add(listOf(CellVal.Text("Guru: ${profile.namaGuru.ifBlank { "-" }} | NIP: ${profile.nipGuru.ifBlank { "-" }} | Tahun Ajaran: ${profile.tahunAjaran.ifBlank { "-" }}")))
+            rows.add(listOf(CellVal.Text("Total Sesi: ${ordered.size} sesi/minggu | Tanggal Ekspor: $today")))
+            rows.add(emptyList())
+            rows.add(
+                listOf(
+                    CellVal.Header("No"),
+                    CellVal.Header("Hari"),
+                    CellVal.Header("Jam Mulai"),
+                    CellVal.Header("Jam Selesai"),
+                    CellVal.Header("Kelas"),
+                    CellVal.Header("Mata Pelajaran"),
+                    CellVal.Header("Ruang"),
+                    CellVal.Header("Catatan")
+                )
+            )
+
+            ordered.forEachIndexed { idx, s ->
+                rows.add(
+                    listOf(
+                        CellVal.Number((idx + 1).toDouble()),
+                        CellVal.Text(s.dayOfWeek.label),
+                        CellVal.Text(s.startTime),
+                        CellVal.Text(s.endTime),
+                        CellVal.Text(s.classroomName.ifBlank { "-" }),
+                        CellVal.Text(s.subject),
+                        CellVal.Text(s.room.ifBlank { "Ruang Kelas" }),
+                        CellVal.Text(s.notes.ifBlank { "-" })
+                    )
+                )
+            }
+
+            val sheet = ExcelSheetData(
+                sheetName = "Jadwal Mengajar",
+                rows = rows,
+                colWidths = listOf(6.0, 12.0, 12.0, 12.0, 16.0, 26.0, 18.0, 28.0)
+            )
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = File(
+                exportDir,
+                "Jadwal_Mengajar_${sanitizeFileName(profile.namaGuru.ifBlank { "Guru" })}_${System.currentTimeMillis() % 10000}.xlsx"
+            )
+            writeWorkbook(file, listOf(sheet))
+            shareXlsx(context, file, "Jadwal Mengajar Mingguan")
+            file
+        }
+    }
+
+    /**
+     * Exports Automatic Kurikulum Merdeka Rapor Competency Descriptions to Excel (.xlsx) ready for e-Rapor.
+     */
+    fun exportRaporNarrativeExcel(
+        context: Context,
+        classroom: Classroom,
+        narratives: List<StudentRaporNarrative>,
+        customTextOverrides: Map<String, String>,
+        subjectLabel: String,
+        profile: TeacherProfile
+    ): Result<File> {
+        return runCatching {
+            val today = SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date())
+            val rows = mutableListOf<List<CellVal>>()
+            rows.add(listOf(CellVal.Title("DESKRIPSI CAPAIAN KOMPETENSI RAPOR - ${profile.namaSekolah.ifBlank { "D'SAKU GURU" }}")))
+            rows.add(listOf(CellVal.Text("Kelas: ${classroom.name} (${classroom.jenjang.label}) | Mapel: $subjectLabel | Tahun Ajaran: ${classroom.academicYear}")))
+            rows.add(listOf(CellVal.Text("Guru: ${profile.namaGuru.ifBlank { classroom.homeroomTeacher }} | Tanggal Ekspor: $today")))
+            rows.add(emptyList())
+            rows.add(
+                listOf(
+                    CellVal.Header("No"),
+                    CellVal.Header("Nama Lengkap Siswa"),
+                    CellVal.Header("NISN"),
+                    CellVal.Header("Nilai Rapor"),
+                    CellVal.Header("Predikat"),
+                    CellVal.Header("Capaian Tertinggi"),
+                    CellVal.Header("Perlu Bimbingan"),
+                    CellVal.Header("Deskripsi Gabungan (Siap Salin e-Rapor)")
+                )
+            )
+
+            narratives.forEachIndexed { idx, item ->
+                val finalNarrative = customTextOverrides[item.student.id]?.takeIf { it.isNotBlank() }
+                    ?: item.combinedNarrative
+                rows.add(
+                    listOf(
+                        CellVal.Number((idx + 1).toDouble()),
+                        CellVal.Text(item.student.fullName),
+                        CellVal.Text(item.student.nisn.ifBlank { "-" }),
+                        if (item.summativeCount == 0) CellVal.Text("-") else CellVal.Number(item.roundedScore.toDouble(), bold = true),
+                        CellVal.Text(item.predikat),
+                        CellVal.Text(item.highestCompetency),
+                        CellVal.Text(item.guidanceCompetency.ifBlank { "-" }),
+                        CellVal.Text(finalNarrative)
+                    )
+                )
+            }
+
+            val sheet = ExcelSheetData(
+                sheetName = "Deskripsi Rapor",
+                rows = rows,
+                colWidths = listOf(6.0, 28.0, 15.0, 12.0, 18.0, 40.0, 40.0, 56.0)
+            )
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = File(
+                exportDir,
+                "Deskripsi_Rapor_${sanitizeFileName(classroom.name)}_${System.currentTimeMillis() % 10000}.xlsx"
+            )
+            writeWorkbook(file, listOf(sheet))
+            shareXlsx(context, file, "Deskripsi Rapor Excel Kelas ${classroom.name}")
             file
         }
     }

@@ -1,16 +1,20 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,10 +22,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -30,12 +38,15 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,11 +59,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.model.AttendanceRecord
+import com.example.model.AttendanceStatus
 import com.example.model.Classroom
 import com.example.model.Student
+import com.example.model.StudentDevelopmentNote
+import com.example.model.StudentNoteCategory
+import com.example.model.TeacherProfile
+import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.components.BulkImportStudentsDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
@@ -61,31 +79,49 @@ import com.example.ui.components.SoftSegmentedControl
 import com.example.ui.theme.MenuNilaiStart
 import com.example.ui.theme.MenuSiswaEnd
 import com.example.ui.theme.MenuSiswaStart
+import com.example.ui.theme.StatusErrorBg
+import com.example.ui.theme.StatusErrorFg
+import com.example.ui.theme.StatusSuccessBg
+import com.example.ui.theme.StatusSuccessFg
+import com.example.ui.theme.StatusWarningBg
+import com.example.ui.theme.StatusWarningFg
 import com.example.util.ImportedStudentRow
+import com.example.util.ParentWaTemplate
+import com.example.util.ParentWhatsAppHelper
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SiswaScreen(
     classrooms: List<Classroom>,
     students: List<Student>,
+    attendanceRecords: List<AttendanceRecord> = emptyList(),
+    studentNotes: List<StudentDevelopmentNote> = emptyList(),
+    teacherProfile: TeacherProfile = TeacherProfile(),
     selectedClassroomId: String?,
     onSelectClassroom: (String?) -> Unit,
     onBack: () -> Unit,
     onOpenKelas: () -> Unit,
     onSaveStudent: (String?, String, String, String, String, String, String) -> Unit,
     onDeleteStudent: (String) -> Unit,
+    onSaveStudentNote: (String?, String, String, String, StudentNoteCategory, String, String, String) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    onDeleteStudentNote: (String) -> Unit = {},
     onImportStudents: (String, List<ImportedStudentRow>) -> Unit = { _, _ -> },
     onNotify: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
     var showBulkImportDialog by remember { mutableStateOf(false) }
     var editingStudent by remember { mutableStateOf<Student?>(null) }
+    var whatsAppTargetStudent by remember { mutableStateOf<Student?>(null) }
+    var notesTargetStudent by remember { mutableStateOf<Student?>(null) }
 
     val activeClassroomId = selectedClassroomId ?: classrooms.firstOrNull()?.id
     val classroomNameMap = remember(classrooms) { classrooms.associate { it.id to it.name } }
+    val notesByStudent = remember(studentNotes) { studentNotes.groupBy { it.studentId } }
 
     val filtered = remember(students, activeClassroomId, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -196,117 +232,199 @@ fun SiswaScreen(
                         }
                     }
                 }
-        } else {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(classrooms, key = { it.id }) { room ->
-                        FilterChip(
-                            selected = activeClassroomId == room.id,
-                            onClick = { onSelectClassroom(room.id) },
-                            label = { Text("Kelas ${room.name}") }
-                        )
-                    }
-                }
-            }
-
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cari nama siswa atau NISN...") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            if (filtered.isEmpty()) {
+            } else {
                 item {
-                    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 22.dp) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            Text("Belum ada siswa di kelas ini.", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            SoftGlowingPillButton(
-                                text = "Tambah Siswa Baru",
-                                icon = Icons.Rounded.Add,
-                                gradientStart = MenuSiswaStart,
-                                gradientEnd = MenuSiswaEnd,
-                                onClick = {
-                                    editingStudent = null
-                                    showDialog = true
-                                },
-                                modifier = Modifier.fillMaxWidth()
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(classrooms, key = { it.id }) { room ->
+                            FilterChip(
+                                selected = activeClassroomId == room.id,
+                                onClick = { onSelectClassroom(room.id) },
+                                label = { Text("Kelas ${room.name}") }
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
-                                onClick = { showBulkImportDialog = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("empty_import_siswa_excel_button")
-                            ) {
-                                Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Import Massal dari Excel / CSV")
-                            }
                         }
                     }
                 }
-            } else {
-                items(filtered, key = { it.id }) { student ->
-                    val avatarAccent = if (student.gender == "P") MenuNilaiStart else MenuSiswaStart
-                    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(avatarAccent.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = student.gender,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = avatarAccent
+
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Cari nama siswa atau NISN...") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    item {
+                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 22.dp) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                                Text("Belum ada siswa di kelas ini.", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                Spacer(modifier = Modifier.height(12.dp))
+                                SoftGlowingPillButton(
+                                    text = "Tambah Siswa Baru",
+                                    icon = Icons.Rounded.Add,
+                                    gradientStart = MenuSiswaStart,
+                                    gradientEnd = MenuSiswaEnd,
+                                    onClick = {
+                                        editingStudent = null
+                                        showDialog = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = student.fullName,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Text(
-                                    text = "NISN: ${student.nisn} • Kelas ${classroomNameMap[student.classroomId] ?: "-"}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (student.parentPhone.isNotBlank()) {
-                                    Text(
-                                        text = "Kontak Ortu: ${student.parentPhone}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MenuSiswaStart,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedButton(
+                                    onClick = { showBulkImportDialog = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("empty_import_siswa_excel_button")
+                                ) {
+                                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Import Massal dari Excel / CSV")
                                 }
                             }
-                            IconButton(
-                                onClick = {
-                                    editingStudent = student
-                                    showDialog = true
-                                }
+                        }
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { student ->
+                        val avatarAccent = if (student.gender == "P") MenuNilaiStart else MenuSiswaStart
+                        val myNotes = notesByStudent[student.id].orEmpty()
+                        val hasPhone = ParentWhatsAppHelper.normalizeIndonesiaPhone(student.parentPhone) != null
+                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Edit Siswa")
-                            }
-                            IconButton(onClick = { onDeleteStudent(student.id) }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Siswa")
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(avatarAccent.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = student.gender,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = avatarAccent
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = student.fullName,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Text(
+                                            text = "NISN: ${student.nisn} • Kelas ${classroomNameMap[student.classroomId] ?: "-"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (student.parentPhone.isNotBlank()) {
+                                            Text(
+                                                text = "WA Ortu: ${student.parentPhone}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = StatusSuccessFg,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            editingStudent = student
+                                            showDialog = true
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit Siswa")
+                                    }
+                                    IconButton(onClick = { onDeleteStudent(student.id) }) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Hapus Siswa")
+                                    }
+                                }
+
+                                // Quick Actions: WhatsApp Orang Tua & Catatan Perkembangan Siswa
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            if (hasPhone) {
+                                                whatsAppTargetStudent = student
+                                            } else {
+                                                onNotify("Nomor HP orang tua ${student.fullName} belum diisi. Ketuk ikon Edit untuk menambahkannya.")
+                                                editingStudent = student
+                                                showDialog = true
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (hasPhone) StatusSuccessBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (hasPhone) StatusSuccessFg.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("wa_parent_button_${student.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.Chat,
+                                                contentDescription = null,
+                                                tint = if (hasPhone) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (hasPhone) "WA Orang Tua" else "Isi No. WA Ortu",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = if (hasPhone) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = { notesTargetStudent = student },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MenuSiswaStart.copy(alpha = 0.11f),
+                                        border = BorderStroke(1.dp, MenuSiswaStart.copy(alpha = 0.28f)),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("student_notes_button_${student.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.NoteAdd,
+                                                contentDescription = null,
+                                                tint = MenuSiswaStart,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (myNotes.isEmpty()) "Catatan Siswa" else "Catatan (${myNotes.size})",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MenuSiswaStart
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
     }
 
     if (showDialog && activeClassroomId != null) {
@@ -330,6 +448,369 @@ fun SiswaScreen(
             onNotify = onNotify
         )
     }
+
+    whatsAppTargetStudent?.let { target ->
+        val studentAttendance = remember(target.id, attendanceRecords) {
+            attendanceRecords.filter { it.studentId == target.id }
+        }
+        val latestNote = remember(target.id, studentNotes) {
+            studentNotes.firstOrNull { it.studentId == target.id }
+        }
+        ParentWhatsAppDialog(
+            student = target,
+            classroomName = classroomNameMap[target.classroomId] ?: "-",
+            teacherProfile = teacherProfile,
+            hadirCount = studentAttendance.count { it.status == AttendanceStatus.HADIR },
+            sakitCount = studentAttendance.count { it.status == AttendanceStatus.SAKIT },
+            izinCount = studentAttendance.count { it.status == AttendanceStatus.IZIN },
+            alpaCount = studentAttendance.count { it.status == AttendanceStatus.ALPA },
+            latestNote = latestNote,
+            onDismiss = { whatsAppTargetStudent = null },
+            onSend = { message ->
+                val res = ParentWhatsAppHelper.openWhatsApp(context, target.parentPhone, message)
+                res.onSuccess {
+                    whatsAppTargetStudent = null
+                }.onFailure { err ->
+                    onNotify(err.message ?: "Gagal membuka WhatsApp.")
+                }
+            }
+        )
+    }
+
+    notesTargetStudent?.let { target ->
+        val myNotes = notesByStudent[target.id].orEmpty()
+        StudentDevelopmentNotesDialog(
+            student = target,
+            classroomName = classroomNameMap[target.classroomId] ?: "-",
+            notes = myNotes,
+            onDismiss = { notesTargetStudent = null },
+            onAddNote = { dateIso, category, title, content, followUp ->
+                onSaveStudentNote(
+                    null,
+                    target.id,
+                    target.classroomId,
+                    dateIso,
+                    category,
+                    title,
+                    content,
+                    followUp
+                )
+            },
+            onDeleteNote = onDeleteStudentNote,
+            onShareNoteWhatsApp = { note ->
+                val msg = ParentWhatsAppHelper.buildNoteShareMessage(
+                    student = target,
+                    classroomName = classroomNameMap[target.classroomId] ?: "-",
+                    teacherProfile = teacherProfile,
+                    note = note
+                )
+                val res = ParentWhatsAppHelper.openWhatsApp(context, target.parentPhone, msg)
+                res.onFailure { err ->
+                    onNotify(err.message ?: "Isi nomor WhatsApp orang tua terlebih dahulu.")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ParentWhatsAppDialog(
+    student: Student,
+    classroomName: String,
+    teacherProfile: TeacherProfile,
+    hadirCount: Int,
+    sakitCount: Int,
+    izinCount: Int,
+    alpaCount: Int,
+    latestNote: StudentDevelopmentNote?,
+    onDismiss: () -> Unit,
+    onSend: (String) -> Unit
+) {
+    var selectedTemplate by remember { mutableStateOf(ParentWaTemplate.ATTENDANCE_SUMMARY) }
+    var messageText by remember(selectedTemplate, student.id) {
+        mutableStateOf(
+            ParentWhatsAppHelper.buildTemplateMessage(
+                template = selectedTemplate,
+                student = student,
+                classroomName = classroomName,
+                teacherProfile = teacherProfile,
+                hadirCount = hadirCount,
+                sakitCount = sakitCount,
+                izinCount = izinCount,
+                alpaCount = alpaCount,
+                latestNote = latestNote
+            )
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Hubungi Orang Tua via WhatsApp") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    color = StatusSuccessBg,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            text = "${student.fullName} (Kelas $classroomName)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = StatusSuccessFg
+                        )
+                        Text(
+                            text = "Tujuan WA: ${student.parentPhone}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StatusSuccessFg
+                        )
+                    }
+                }
+                Text(
+                    text = "Pilih Template Pesan:",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(ParentWaTemplate.entries) { tpl ->
+                        FilterChip(
+                            selected = selectedTemplate == tpl,
+                            onClick = { selectedTemplate = tpl },
+                            label = { Text(tpl.label) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = messageText,
+                    onValueChange = { messageText = it },
+                    label = { Text("Isi Pesan (dapat disesuaikan)") },
+                    minLines = 6,
+                    maxLines = 10,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSend(messageText) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = StatusSuccessFg,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier.testTag("confirm_send_wa_button")
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Buka WhatsApp")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StudentDevelopmentNotesDialog(
+    student: Student,
+    classroomName: String,
+    notes: List<StudentDevelopmentNote>,
+    onDismiss: () -> Unit,
+    onAddNote: (String, StudentNoteCategory, String, String, String) -> Unit,
+    onDeleteNote: (String) -> Unit,
+    onShareNoteWhatsApp: (StudentDevelopmentNote) -> Unit
+) {
+    val today = remember { TeacherSuiteViewModel.todayIso() }
+    var showAddForm by remember { mutableStateOf(notes.isEmpty()) }
+    var category by remember { mutableStateOf(StudentNoteCategory.AKADEMIK) }
+    var dateIso by remember { mutableStateOf(today) }
+    var title by remember { mutableStateOf("") }
+    var content by remember { mutableStateOf("") }
+    var followUp by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Catatan Perkembangan")
+                Text(
+                    text = "${student.fullName} • Kelas $classroomName",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { showAddForm = !showAddForm },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("toggle_add_student_note_button")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (showAddForm) "Sembunyikan Form Tambah" else "Tambah Catatan Baru")
+                }
+
+                if (showAddForm) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                StudentNoteCategory.entries.forEach { cat ->
+                                    FilterChip(
+                                        selected = category == cat,
+                                        onClick = { category = cat },
+                                        label = { Text(cat.label) }
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = dateIso,
+                                onValueChange = { dateIso = it },
+                                label = { Text("Tanggal (YYYY-MM-DD)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                label = { Text("Judul / Ringkasan") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = content,
+                                onValueChange = { content = it },
+                                label = { Text("Uraian Perkembangan / Kejadian") },
+                                minLines = 2,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = followUp,
+                                onValueChange = { followUp = it },
+                                label = { Text("Tindak Lanjut / Pendampingan (Opsional)") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    onAddNote(dateIso, category, title, content, followUp)
+                                    title = ""
+                                    content = ""
+                                    followUp = ""
+                                    showAddForm = false
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("save_student_note_button")
+                            ) {
+                                Text("Simpan Catatan")
+                            }
+                        }
+                    }
+                }
+
+                if (notes.isEmpty()) {
+                    Text(
+                        text = "Belum ada catatan prestasi, sikap, akademik, atau konseling untuk siswa ini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    HorizontalDivider()
+                    notes.forEach { note ->
+                        val (bg, fg) = when (note.category) {
+                            StudentNoteCategory.PRESTASI -> StatusSuccessBg to StatusSuccessFg
+                            StudentNoteCategory.SIKAP -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
+                            StudentNoteCategory.AKADEMIK -> StatusWarningBg to StatusWarningFg
+                            StudentNoteCategory.KONSELING -> StatusErrorBg to StatusErrorFg
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Surface(color = bg, shape = RoundedCornerShape(50)) {
+                                        Text(
+                                            text = "${note.category.label} • ${note.dateIso}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = fg,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { onShareNoteWhatsApp(note) }) {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.Chat,
+                                            contentDescription = "Kirim Catatan ke WA Orang Tua",
+                                            tint = StatusSuccessFg
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteNote(note.id) }) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Hapus Catatan"
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = note.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                if (note.content.isNotBlank()) {
+                                    Text(
+                                        text = note.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (note.followUp.isNotBlank()) {
+                                    Text(
+                                        text = "Tindak lanjut: ${note.followUp}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Selesai") }
+        }
+    )
 }
 
 @Composable
@@ -373,7 +854,7 @@ private fun StudentFormDialog(
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("No. HP Orang Tua (Opsional)") },
+                    label = { Text("No. WA / HP Orang Tua (08...)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

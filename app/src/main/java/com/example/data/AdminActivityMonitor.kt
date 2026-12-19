@@ -195,11 +195,13 @@ object AdminActivityMonitor {
                     val docsResp = perangkatApi.getAllPerangkat(limit = 100)
                     if (docsResp.isSuccessful) {
                         cloudReachable = true
-                        docsResp.body().orEmpty().forEach { d ->
+                        docsResp.body().orEmpty().forEach { dto ->
+                            val d = dto.toDomain()
+                            if (d.id.isBlank()) return@forEach
                             val matchedUser = users.firstOrNull {
                                 it.fullName.equals(d.namaGuru.trim(), ignoreCase = true)
                             }
-                            val feature = FeatureType.fromCode(d.featureCode)
+                            val feature = d.featureType
                             collected.add(
                                 UserActivityItem(
                                     id = "ai_doc_${d.id}",
@@ -210,7 +212,7 @@ object AdminActivityMonitor {
                                     type = UserActivityType.GENERATE_AI,
                                     title = "Generate ${feature.shortLabel}: ${d.mapel}",
                                     detail = "${d.kelas} • ${d.topik}",
-                                    createdAt = d.createdAtMs
+                                    createdAt = d.createdAt
                                 )
                             )
                         }

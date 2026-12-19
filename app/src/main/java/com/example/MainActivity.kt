@@ -78,6 +78,9 @@ import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.TeacherWorkspaceDestination
 import com.example.ui.components.AnimatedNotificationOverlay
 import com.example.ui.components.AppNotificationEvent
+import com.example.ui.components.AppQuickActionsMenuButton
+import com.example.ui.components.ComposeAnnouncementDialog
+import com.example.ui.components.SchoolAnnouncementsListDialog
 import com.example.ui.components.SoftFloatingBottomBar
 import com.example.ui.screens.AdminMessagesScreen
 import com.example.ui.screens.AdminUsersScreen
@@ -364,6 +367,8 @@ private fun SignedInAppShell(
     val formativeEntries by suiteViewModel.formativeEntries.collectAsStateWithLifecycle()
     val summativeAssessments by suiteViewModel.summativeAssessments.collectAsStateWithLifecycle()
     val summativeEntries by suiteViewModel.summativeEntries.collectAsStateWithLifecycle()
+    val studentNotes by suiteViewModel.studentNotes.collectAsStateWithLifecycle()
+    val calendarEvents by suiteViewModel.calendarEvents.collectAsStateWithLifecycle()
     val announcements by suiteViewModel.announcements.collectAsStateWithLifecycle()
     val readAnnouncementIds by suiteViewModel.readAnnouncementIds.collectAsStateWithLifecycle()
     val unreadAnnouncementsCount by suiteViewModel.unreadAnnouncementsCount.collectAsStateWithLifecycle()
@@ -410,6 +415,17 @@ private fun SignedInAppShell(
     LaunchedEffect(currentUser.id, schedules, notificationSettings) {
         withContext(Dispatchers.IO) {
             NotificationScheduler.syncAllForUser(appContext, currentUser.id, schedules)
+        }
+    }
+
+    // Keep holiday dates synced to NotificationPrefs so schedule alarms automatically skip holidays
+    LaunchedEffect(currentUser.id, calendarEvents) {
+        withContext(Dispatchers.IO) {
+            val holidayDates = calendarEvents
+                .filter { it.isHoliday }
+                .flatMap { it.expandCoveredDates() }
+                .toSet()
+            NotificationPrefs.saveHolidayDates(appContext, holidayDates)
         }
     }
 
@@ -569,12 +585,17 @@ private fun SignedInAppShell(
                     TeacherWorkspaceDestination.SISWA -> SiswaScreen(
                         classrooms = classrooms,
                         students = students,
+                        attendanceRecords = attendanceRecords,
+                        studentNotes = studentNotes,
+                        teacherProfile = teacherProfile,
                         selectedClassroomId = selectedClassroomId,
                         onSelectClassroom = suiteViewModel::selectClassroomFilter,
                         onBack = suiteViewModel::closeWorkspaceToHub,
                         onOpenKelas = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.KELAS) },
                         onSaveStudent = suiteViewModel::saveStudent,
                         onDeleteStudent = suiteViewModel::deleteStudent,
+                        onSaveStudentNote = suiteViewModel::saveStudentNote,
+                        onDeleteStudentNote = suiteViewModel::deleteStudentNote,
                         onImportStudents = suiteViewModel::importStudentsBatch,
                         onNotify = viewModel::showMessage,
                         modifier = subModifier
@@ -583,9 +604,15 @@ private fun SignedInAppShell(
                     TeacherWorkspaceDestination.JADWAL -> JadwalScreen(
                         classrooms = classrooms,
                         schedules = schedules,
+                        calendarEvents = calendarEvents,
+                        teacherProfile = teacherProfile,
                         onBack = suiteViewModel::closeWorkspaceToHub,
                         onSaveSchedule = suiteViewModel::saveSchedule,
                         onDeleteSchedule = suiteViewModel::deleteSchedule,
+                        onSaveCalendarEvent = suiteViewModel::saveCalendarEvent,
+                        onDeleteCalendarEvent = suiteViewModel::deleteCalendarEvent,
+                        onSeedDefaultHolidays = suiteViewModel::seedDefaultHolidaysForYear,
+                        onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
 
@@ -610,11 +637,13 @@ private fun SignedInAppShell(
                         classrooms = classrooms,
                         journals = journals,
                         attendanceRecords = attendanceRecords,
+                        teacherProfile = teacherProfile,
                         selectedClassroomId = selectedClassroomId,
                         onSelectClassroom = suiteViewModel::selectClassroomFilter,
                         onBack = suiteViewModel::closeWorkspaceToHub,
                         onSaveJournal = suiteViewModel::saveJournal,
                         onDeleteJournal = suiteViewModel::deleteJournal,
+                        onNotify = viewModel::showMessage,
                         modifier = subModifier
                     )
 
@@ -699,6 +728,29 @@ private fun SignedInAppShell(
             }
 
             is AppDestination.MainTabs -> {
+                var showGlobalNotificationsDialog by remember { mutableStateOf(false) }
+                var showGlobalComposeAnnouncement by remember { mutableStateOf(false) }
+
+                val buildQuickActionsMenu: (String) -> (@Composable () -> Unit) = { tagPrefix ->
+                    {
+                        AppQuickActionsMenuButton(
+                            isDarkTheme = isDarkTheme,
+                            isSyncing = combinedSyncing,
+                            autoSyncEnabled = autoSyncEnabled,
+                            supabaseState = supabaseState,
+                            unreadAnnouncementsCount = unreadAnnouncementsCount,
+                            onSyncNow = { syncEverything(false) },
+                            onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
+                            onOpenNotifications = {
+                                suiteViewModel.syncAllDataWithCloud(silent = true)
+                                showGlobalNotificationsDialog = true
+                            },
+                            onLogout = suiteViewModel::logout,
+                            testTagPrefix = tagPrefix
+                        )
+                    }
+                }
+
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val useRail = maxWidth >= 600.dp
 
@@ -833,6 +885,7 @@ private fun SignedInAppShell(
                                     onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                     onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
                                     onOpenProfile = { viewModel.selectTab(MainTab.DATABASE) },
+                                    quickActionsMenu = buildQuickActionsMenu("dashboard_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
 
@@ -841,6 +894,7 @@ private fun SignedInAppShell(
                                     aiQuotaStatus = aiQuotaStatus,
                                     teacherDailyQuota = teacherDailyQuota,
                                     onQuotaExpired = viewModel::clearExpiredAiQuota,
+                                    quickActionsMenu = buildQuickActionsMenu("home_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
 
@@ -853,6 +907,7 @@ private fun SignedInAppShell(
                                         onPublishMessage = suiteViewModel::publishAnnouncement,
                                         onDeleteMessage = suiteViewModel::deleteAnnouncement,
                                         onRefresh = { suiteViewModel.syncAllDataWithCloud(silent = false) },
+                                        quickActionsMenu = buildQuickActionsMenu("admin_messages_quick_actions"),
                                         modifier = Modifier.weight(1f)
                                     )
                                 } else {
@@ -861,6 +916,7 @@ private fun SignedInAppShell(
                                         aiQuotaStatus = aiQuotaStatus,
                                         teacherDailyQuota = teacherDailyQuota,
                                         onQuotaExpired = viewModel::clearExpiredAiQuota,
+                                        quickActionsMenu = buildQuickActionsMenu("home_quick_actions"),
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -878,6 +934,7 @@ private fun SignedInAppShell(
                                     onOpenDocument = viewModel::openDocumentDetail,
                                     onDeleteDocument = viewModel::deleteDocument,
                                     onCreateFirstClick = { viewModel.openFeatureGenerator(FeatureType.PAKET_LENGKAP) },
+                                    quickActionsMenu = buildQuickActionsMenu("archive_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
 
@@ -934,10 +991,35 @@ private fun SignedInAppShell(
                                     onOpenUpdateUrl = openUpdateUrl,
                                     onChangeOwnPassword = suiteViewModel::changeOwnPassword,
                                     onLogout = suiteViewModel::logout,
+                                    quickActionsMenu = buildQuickActionsMenu("profile_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
                         }
+                    }
+
+                    if (showGlobalNotificationsDialog) {
+                        SchoolAnnouncementsListDialog(
+                            announcements = announcements,
+                            isAdmin = isAdmin,
+                            readIds = readAnnouncementIds,
+                            currentUserId = currentUser.id,
+                            onMarkRead = suiteViewModel::markAnnouncementRead,
+                            onMarkAllRead = suiteViewModel::markAllAnnouncementsRead,
+                            onRefresh = { suiteViewModel.syncAllDataWithCloud(silent = true) },
+                            onDeleteAnnouncement = suiteViewModel::deleteAnnouncement,
+                            onOpenCompose = { showGlobalComposeAnnouncement = true },
+                            onDismiss = { showGlobalNotificationsDialog = false }
+                        )
+                    }
+
+                    if (showGlobalComposeAnnouncement) {
+                        ComposeAnnouncementDialog(
+                            schoolName = currentUser.schoolName,
+                            teachers = allUsers.filter { it.id != currentUser.id },
+                            onDismiss = { showGlobalComposeAnnouncement = false },
+                            onPublish = suiteViewModel::publishAnnouncement
+                        )
                     }
                 }
             }

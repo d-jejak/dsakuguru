@@ -995,12 +995,15 @@ class PerangkatViewModel(
             if (_isSyncing.value) return@launch
             _isSyncing.value = true
             lastAutoSyncAttemptMs = System.currentTimeMillis()
-            val authorNames = listOfNotNull(
-                _activeUser.value?.fullName,
-                teacherProfile.value.namaGuru
-            ).filter { it.isNotBlank() }
-            val result = repository.syncWithSupabase(authorNames = authorNames)
-            _isSyncing.value = false
+            val result = try {
+                val authorNames = listOfNotNull(
+                    _activeUser.value?.fullName,
+                    teacherProfile.value.namaGuru
+                ).filter { it.isNotBlank() }
+                repository.syncWithSupabase(authorNames = authorNames)
+            } finally {
+                _isSyncing.value = false
+            }
             if (result.success) {
                 _lastSyncedAt.value = System.currentTimeMillis()
                 _supabaseState.value = SupabaseConnectionState.Connected(result.message)

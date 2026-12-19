@@ -1,17 +1,20 @@
 package com.example.data
 
+import com.example.data.local.AcademicCalendarEventEntity
 import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.ClassroomEntity
 import com.example.data.local.FormativeAssessmentEntity
 import com.example.data.local.FormativeEntryEntity
 import com.example.data.local.SchoolAnnouncementEntity
 import com.example.data.local.StudentEntity
+import com.example.data.local.StudentNoteEntity
 import com.example.data.local.SummativeAssessmentEntity
 import com.example.data.local.SummativeEntryEntity
 import com.example.data.local.TeacherSuiteDao
 import com.example.data.local.TeachingJournalEntity
 import com.example.data.local.TeachingScheduleEntity
 import com.example.data.local.UserAccountEntity
+import com.example.model.AcademicCalendarEvent
 import com.example.model.AccountStatus
 import com.example.model.AdminActivitySnapshot
 import com.example.model.AttendanceRecord
@@ -21,6 +24,7 @@ import com.example.model.FormativeEntry
 import com.example.model.JenjangPendidikan
 import com.example.model.SchoolAnnouncement
 import com.example.model.Student
+import com.example.model.StudentDevelopmentNote
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeEntry
 import com.example.model.TeachingJournal
@@ -62,6 +66,8 @@ class TeacherSuiteRepository(
     val summativeAssessmentsFlow: Flow<List<SummativeAssessment>> = dao.observeSummativeAssessments().map { list -> list.map { it.toDomain() } }
     val summativeEntriesFlow: Flow<List<SummativeEntry>> = dao.observeSummativeEntries().map { list -> list.map { it.toDomain() } }
     val announcementsFlow: Flow<List<SchoolAnnouncement>> = dao.observeAnnouncements().map { list -> list.map { it.toDomain() } }
+    val studentNotesFlow: Flow<List<StudentDevelopmentNote>> = dao.observeStudentNotes().map { list -> list.map { it.toDomain() } }
+    val calendarEventsFlow: Flow<List<AcademicCalendarEvent>> = dao.observeCalendarEvents().map { list -> list.map { it.toDomain() } }
 
     suspend fun syncAccountsFromCloud(): SuiteCloudSyncResult = withContext(Dispatchers.IO) {
         cloudSync.syncAdminExistenceOnly(dao)
@@ -454,6 +460,7 @@ class TeacherSuiteRepository(
 
     suspend fun deleteClassroom(classroomId: String) = withContext(Dispatchers.IO) {
         dao.deleteAttendanceByClassroom(classroomId)
+        dao.deleteStudentNotesByClassroom(classroomId)
         dao.deleteStudentsByClassroom(classroomId)
         dao.deleteClassroomById(classroomId)
         cloudSync.deleteClassroomCascade(classroomId)
@@ -473,8 +480,32 @@ class TeacherSuiteRepository(
     }
 
     suspend fun deleteStudent(studentId: String) = withContext(Dispatchers.IO) {
+        dao.deleteStudentNotesByStudent(studentId)
         dao.deleteStudentById(studentId)
         cloudSync.deleteStudent(studentId)
+    }
+
+    // --- Student Development Notes ---
+    suspend fun saveStudentNote(note: StudentDevelopmentNote) = withContext(Dispatchers.IO) {
+        dao.upsertStudentNote(StudentNoteEntity.fromDomain(note))
+    }
+
+    suspend fun deleteStudentNote(noteId: String) = withContext(Dispatchers.IO) {
+        dao.deleteStudentNoteById(noteId)
+    }
+
+    // --- Academic Calendar & Holidays ---
+    suspend fun saveCalendarEvent(event: AcademicCalendarEvent) = withContext(Dispatchers.IO) {
+        dao.upsertCalendarEvent(AcademicCalendarEventEntity.fromDomain(event))
+    }
+
+    suspend fun saveCalendarEventsBatch(events: List<AcademicCalendarEvent>) = withContext(Dispatchers.IO) {
+        if (events.isEmpty()) return@withContext
+        dao.upsertCalendarEventsBatch(events.map { AcademicCalendarEventEntity.fromDomain(it) })
+    }
+
+    suspend fun deleteCalendarEvent(eventId: String) = withContext(Dispatchers.IO) {
+        dao.deleteCalendarEventById(eventId)
     }
 
     // --- Schedules ---

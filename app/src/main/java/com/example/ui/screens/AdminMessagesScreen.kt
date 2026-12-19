@@ -95,6 +95,7 @@ fun AdminMessagesScreen(
     ) -> Unit,
     onDeleteMessage: (String) -> Unit,
     onRefresh: () -> Unit,
+    quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var scope by remember { mutableStateOf(CenterMessageScope.ALL_TEACHERS) }
@@ -194,6 +195,10 @@ fun AdminMessagesScreen(
                             onClick = onRefresh,
                             modifier = Modifier.testTag("admin_messages_refresh_button")
                         )
+                        if (quickActionsMenu != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            quickActionsMenu()
+                        }
                     }
                 }
             }

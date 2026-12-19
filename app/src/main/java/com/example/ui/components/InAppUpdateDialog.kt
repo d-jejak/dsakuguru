@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
@@ -308,19 +310,18 @@ fun InAppUpdateDialog(
                             is AppUpdateState.UpdateAvailable -> {
                                 val rel = appUpdateState.release
                                 val sizePart = rel.formattedSizeMb?.let { " • $it" }.orEmpty()
+                                val datePart = rel.publishedAt.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
                                 UpdateStatusPill(
                                     bgColor = StatusSuccessBg,
                                     fgColor = StatusSuccessFg,
                                     icon = Icons.Rounded.SystemUpdate,
-                                    text = "Versi terbaru ${rel.tagName}$sizePart siap dipasang langsung di dalam aplikasi."
+                                    text = "Versi terbaru ${rel.tagName}$sizePart$datePart siap dipasang langsung di dalam aplikasi."
                                 )
-                                if (rel.releaseNotes.isNotBlank()) {
-                                    Text(
-                                        text = rel.releaseNotes.take(420),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                                ReleaseChangelogCard(
+                                    heading = "Yang Baru di ${rel.tagName}",
+                                    githubReleaseNotes = rel.releaseNotes,
+                                    showBuiltInFallback = isGenericReleaseNote(rel.releaseNotes)
+                                )
                                 Text(
                                     text = "Aplikasi akan mengunduh berkas secara aman dan langsung membuka layar Perbarui tanpa menghapus data guru.",
                                     style = MaterialTheme.typography.labelSmall,
@@ -335,6 +336,11 @@ fun InAppUpdateDialog(
                                     icon = Icons.Rounded.CheckCircle,
                                     text = "Aplikasi sudah menggunakan versi terbaru (v${appUpdateState.currentVersion})."
                                 )
+                                ReleaseChangelogCard(
+                                    heading = "Perubahan Fitur Versi v${appUpdateState.currentVersion}",
+                                    githubReleaseNotes = appUpdateState.releaseNotes.takeIf { !isGenericReleaseNote(it) }.orEmpty(),
+                                    showBuiltInFallback = true
+                                )
                             }
 
                             is AppUpdateState.Error -> {
@@ -343,6 +349,11 @@ fun InAppUpdateDialog(
                                     fgColor = StatusWarningFg,
                                     icon = Icons.Rounded.ErrorOutline,
                                     text = appUpdateState.message
+                                )
+                                ReleaseChangelogCard(
+                                    heading = "Pembaruan Fitur di Versi Terpasang (v${BuildConfig.VERSION_NAME})",
+                                    githubReleaseNotes = "",
+                                    showBuiltInFallback = true
                                 )
                             }
 
@@ -366,6 +377,11 @@ fun InAppUpdateDialog(
                                             .testTag("profile_github_repo_input")
                                     )
                                 }
+                                ReleaseChangelogCard(
+                                    heading = "Pembaruan Fitur di Versi v${BuildConfig.VERSION_NAME}",
+                                    githubReleaseNotes = "",
+                                    showBuiltInFallback = true
+                                )
                             }
 
                             AppUpdateState.Idle -> {
@@ -373,6 +389,11 @@ fun InAppUpdateDialog(
                                     text = "Tekan Cek Ulang untuk memeriksa versi terbaru aplikasi.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                ReleaseChangelogCard(
+                                    heading = "Perubahan Fitur Versi v${BuildConfig.VERSION_NAME}",
+                                    githubReleaseNotes = "",
+                                    showBuiltInFallback = true
                                 )
                             }
                         }
@@ -722,3 +743,148 @@ private fun UpdateStatusPill(
         }
     }
 }
+
+private data class AppChangelogItem(
+    val title: String,
+    val detail: String
+)
+
+private val latestAppChangelogHighlights = listOf(
+    AppChangelogItem(
+        title = "Menu Titik 3 & Keluar Aplikasi Universal",
+        detail = "Tombol menu cepat (Sinkron Cloud, Mode Siang/Malam, Notifikasi Pesan, dan Keluar Aplikasi) kini tersedia di semua halaman utama."
+    ),
+    AppChangelogItem(
+        title = "Cetak Jadwal Mengajar & Kalender Pendidikan",
+        detail = "Ekspor jadwal mengajar mingguan ke PDF/Excel serta atur hari libur sekolah agar pengingat otomatis dijeda saat libur."
+    ),
+    AppChangelogItem(
+        title = "Deskripsi Rapor Kurikulum Merdeka Otomatis",
+        detail = "Susun narasi capaian rapor per siswa secara offline tanpa memotong kuota AI, siap disalin atau diekspor ke PDF/Excel."
+    ),
+    AppChangelogItem(
+        title = "Jurnal Mengajar PDF/Excel & Foto Bukti Kelas",
+        detail = "Cetak rekap jurnal pembelajaran lengkap dengan lampiran foto kegiatan kelas dari galeri HP."
+    ),
+    AppChangelogItem(
+        title = "Hubungi Orang Tua via WhatsApp & Catatan Siswa",
+        detail = "Kirim kabar kehadiran atau perkembangan anak langsung ke WhatsApp wali murid serta catat rekam perkembangan siswa."
+    ),
+    AppChangelogItem(
+        title = "Kuota AI Harian & Pengaturan Admin",
+        detail = "Batas pembuatan dokumen AI harian yang dapat disesuaikan Admin untuk menjaga performa layanan bagi seluruh guru."
+    )
+)
+
+private fun isGenericReleaseNote(notes: String): Boolean {
+    val clean = notes.trim()
+    return clean.isBlank() ||
+        clean.equals("Pembaruan fitur dan peningkatan stabilitas aplikasi D'SAKU GURU.", ignoreCase = true)
+}
+
+@Composable
+private fun ReleaseChangelogCard(
+    heading: String,
+    githubReleaseNotes: String,
+    showBuiltInFallback: Boolean
+) {
+    val cleanedNotes = remember(githubReleaseNotes) {
+        githubReleaseNotes
+            .trim()
+            .replace("\r\n", "\n")
+            .take(2400)
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("update_release_changelog_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NewReleases,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = heading,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (cleanedNotes.isNotBlank() && !isGenericReleaseNote(cleanedNotes)) {
+                Text(
+                    text = cleanedNotes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (showBuiltInFallback) {
+                if (cleanedNotes.isNotBlank() && !isGenericReleaseNote(cleanedNotes)) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MenuPresensiStart,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Ringkasan Fitur Terbaru Aplikasi",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    latestAppChangelogHighlights.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Text(
+                                text = "•",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = item.detail,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

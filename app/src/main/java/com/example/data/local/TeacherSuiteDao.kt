@@ -207,4 +207,34 @@ interface TeacherSuiteDao {
 
     @Query("DELETE FROM school_announcements WHERE id = :id")
     suspend fun deleteAnnouncementById(id: String)
+
+    // --- Student Development Notes ---
+    @Query("SELECT * FROM student_notes ORDER BY dateIso DESC, createdAt DESC")
+    fun observeStudentNotes(): Flow<List<StudentNoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudentNote(item: StudentNoteEntity)
+
+    @Query("DELETE FROM student_notes WHERE id = :id")
+    suspend fun deleteStudentNoteById(id: String)
+
+    @Query("DELETE FROM student_notes WHERE studentId = :studentId")
+    suspend fun deleteStudentNotesByStudent(studentId: String)
+
+    @Query("DELETE FROM student_notes WHERE classroomId = :classroomId")
+    suspend fun deleteStudentNotesByClassroom(classroomId: String)
+
+    // --- Academic Calendar & Holidays ---
+    @Query("SELECT * FROM academic_calendar_events ORDER BY dateIso ASC, createdAt ASC")
+    fun observeCalendarEvents(): Flow<List<AcademicCalendarEventEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCalendarEvent(item: AcademicCalendarEventEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCalendarEventsBatch(items: List<AcademicCalendarEventEntity>)
+
+    @Query("DELETE FROM academic_calendar_events WHERE id = :id")
+    suspend fun deleteCalendarEventById(id: String)
 }
+

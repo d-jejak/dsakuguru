@@ -22,6 +22,7 @@ import androidx.core.content.FileProvider
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Classroom
+import com.example.model.DayOfWeekId
 import com.example.model.FormativeAssessment
 import com.example.model.FormativeEntry
 import com.example.model.KktpLevel
@@ -30,6 +31,8 @@ import com.example.model.StudentAttendanceRecap
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeEntry
 import com.example.model.TeacherProfile
+import com.example.model.TeachingJournal
+import com.example.model.TeachingSchedule
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -407,6 +410,315 @@ object ReportPdfExporter {
             pdfFile
         }
     }
+
+    /**
+     * Generates a print-ready A4 PDF Teaching Journal Recap (Jurnal Mengajar Bulanan/Semester)
+     * with Kop Sekolah, structured table, optional class proof photo thumbnails, and signature block.
+     */
+    fun exportJournalReportPdf(
+        context: Context,
+        journals: List<TeachingJournal>,
+        periodLabel: String,
+        classFilterLabel: String,
+        profile: TeacherProfile,
+        deliveryMode: ReportDeliveryMode = ReportDeliveryMode.PRINT_PREVIEW
+    ): Result<File> {
+        return runCatching {
+            val ordered = journals.sortedWith(compareBy<TeachingJournal> { it.dateIso }.thenBy { it.lessonPeriod })
+            val totalPresent = ordered.sumOf { it.presentCount }
+            val totalAbsent = ordered.sumOf { it.absentCount }
+            val uniqueClasses = ordered.map { it.classroomName }.distinct().size
+            val photoEntries = ordered.filter { it.photoPath.isNotBlank() && File(it.photoPath).exists() }
+
+            val rows = ordered.mapIndexed { idx, j ->
+                val activityBlock = buildString {
+                    append(j.topic)
+                    if (j.learningActivities.isNotBlank()) {
+                        append("\nKegiatan: ${j.learningActivities}")
+                    }
+                }
+                val reflectionBlock = buildString {
+                    if (j.reflection.isNotBlank()) append("Refleksi: ${j.reflection}")
+                    if (j.followUp.isNotBlank()) {
+                        if (isNotEmpty()) append("\n")
+                        append("Tindak Lanjut: ${j.followUp}")
+                    }
+                    if (isEmpty()) append("-")
+                }
+                listOf(
+                    "${idx + 1}",
+                    "${j.dateIso}\n${j.lessonPeriod}",
+                    "${j.classroomName}\n${j.subject}",
+                    activityBlock,
+                    reflectionBlock,
+                    "H:${j.presentCount}\nA:${j.absentCount}"
+                )
+            }
+
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val pdfFile = File(
+                exportDir,
+                "Jurnal_Mengajar_${sanitizeFileName(periodLabel)}_${System.currentTimeMillis() % 10000}.pdf"
+            )
+
+            val writer = A4PdfBuilder(
+                schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
+                reportTitle = "REKAP JURNAL MENGAJAR GURU",
+                reportSubtitle = "Periode: $periodLabel • Filter: $classFilterLabel"
+            )
+
+            writer.drawMetadataTable(
+                listOf(
+                    listOf("Satuan Pendidikan", profile.namaSekolah.ifBlank { "-" }),
+                    listOf("Nama Guru", profile.namaGuru.ifBlank { "-" }),
+                    listOf("NIP", profile.nipGuru.ifBlank { "-" }),
+                    listOf("Tahun Ajaran", profile.tahunAjaran.ifBlank { "-" }),
+                    listOf("Periode Rekap", periodLabel),
+                    listOf("Cakupan Kelas", classFilterLabel)
+                )
+            )
+
+            writer.drawSummaryStrip(
+                listOf(
+                    "Total Pertemuan" to "${ordered.size}",
+                    "Kelas Diampu" to "$uniqueClasses",
+                    "Total Hadir" to "$totalPresent",
+                    "Total Absen" to "$totalAbsent",
+                    "Bukti Foto" to "${photoEntries.size}"
+                )
+            )
+
+            writer.drawSectionHeading("Daftar Pelaksanaan Pembelajaran & Refleksi")
+            writer.drawBorderedTable(
+                headers = listOf("No", "Tanggal & JP", "Kelas & Mapel", "Materi / Kegiatan", "Refleksi & Tindak Lanjut", "H/A"),
+                rows = if (rows.isEmpty()) {
+                    listOf(listOf("-", "-", "-", "Belum ada jurnal pada periode ini.", "-", "-"))
+                } else {
+                    rows
+                },
+                colWidths = listOf(24f, 66f, 86f, 152f, 145f, 38f)
+            )
+
+            if (photoEntries.isNotEmpty()) {
+                writer.drawSectionHeading("Lampiran Dokumentasi Bukti Kelas (${photoEntries.size} Foto)")
+                writer.drawPhotoGrid(
+                    photoEntries.take(12).map { j ->
+                        "${j.dateIso} • ${j.classroomName} (${j.subject})" to j.photoPath
+                    }
+                )
+            }
+
+            writer.drawSignatureBlock(
+                city = profile.kota.ifBlank { "Indonesia" },
+                dateText = formatDateId(),
+                principalName = profile.kepalaSekolah.ifBlank { "Kepala Sekolah" },
+                principalNip = profile.nipKepalaSekolah.ifBlank { "-" },
+                teacherRole = "Guru Mata Pelajaran / Wali Kelas",
+                teacherName = profile.namaGuru.ifBlank { "Guru" },
+                teacherNip = profile.nipGuru.ifBlank { "-" }
+            )
+
+            writer.finishToFile(pdfFile)
+            deliverPdf(
+                context = context,
+                pdfFile = pdfFile,
+                jobTitle = "Rekap Jurnal Mengajar $periodLabel",
+                deliveryMode = deliveryMode
+            )
+            pdfFile
+        }
+    }
+
+    /**
+     * Generates a print-ready A4 PDF Weekly Teaching Schedule (Jadwal Mengajar Mingguan)
+     * grouped from Senin to Sabtu with Kop Sekolah and official signature block.
+     */
+    fun exportScheduleReportPdf(
+        context: Context,
+        schedules: List<TeachingSchedule>,
+        profile: TeacherProfile,
+        deliveryMode: ReportDeliveryMode = ReportDeliveryMode.PRINT_PREVIEW
+    ): Result<File> {
+        return runCatching {
+            val ordered = schedules.sortedWith(
+                compareBy<TeachingSchedule> { it.dayOfWeek.order }.thenBy { it.startTime }
+            )
+            val activeDays = ordered.map { it.dayOfWeek }.distinct().size
+            val uniqueClasses = ordered.map { it.classroomName }.distinct().size
+            val uniqueSubjects = ordered.map { it.subject }.distinct().size
+
+            val rows = ordered.mapIndexed { idx, item ->
+                val roomAndNotes = buildString {
+                    append(item.room.ifBlank { "Ruang Kelas" })
+                    if (item.notes.isNotBlank()) append("\n${item.notes}")
+                }
+                listOf(
+                    "${idx + 1}",
+                    item.dayOfWeek.label,
+                    "${item.startTime} - ${item.endTime}",
+                    item.classroomName.ifBlank { "-" },
+                    item.subject,
+                    roomAndNotes
+                )
+            }
+
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val pdfFile = File(
+                exportDir,
+                "Jadwal_Mengajar_${sanitizeFileName(profile.namaGuru.ifBlank { "Guru" })}_${System.currentTimeMillis() % 10000}.pdf"
+            )
+
+            val writer = A4PdfBuilder(
+                schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
+                reportTitle = "JADWAL MENGAJAR MINGGUAN GURU",
+                reportSubtitle = "Tahun Ajaran ${profile.tahunAjaran.ifBlank { "-" }} • Senin s.d. Sabtu"
+            )
+
+            writer.drawMetadataTable(
+                listOf(
+                    listOf("Satuan Pendidikan", profile.namaSekolah.ifBlank { "-" }),
+                    listOf("Nama Guru", profile.namaGuru.ifBlank { "-" }),
+                    listOf("NIP", profile.nipGuru.ifBlank { "-" }),
+                    listOf("Tahun Ajaran", profile.tahunAjaran.ifBlank { "-" }),
+                    listOf("Total Sesi Mengajar", "${ordered.size} sesi / minggu"),
+                    listOf("Hari Mengajar Aktif", "$activeDays hari (${DayOfWeekId.entries.filter { d -> ordered.any { it.dayOfWeek == d } }.joinToString { it.shortLabel }.ifBlank { "-" }})")
+                )
+            )
+
+            writer.drawSummaryStrip(
+                listOf(
+                    "Total Sesi" to "${ordered.size}",
+                    "Hari Aktif" to "$activeDays",
+                    "Kelas Diampu" to "$uniqueClasses",
+                    "Mata Pelajaran" to "$uniqueSubjects"
+                )
+            )
+
+            writer.drawSectionHeading("Rincian Jadwal Pelajaran Mingguan")
+            writer.drawBorderedTable(
+                headers = listOf("No", "Hari", "Waktu", "Kelas", "Mata Pelajaran", "Ruang & Catatan"),
+                rows = if (rows.isEmpty()) {
+                    listOf(listOf("-", "-", "-", "-", "Belum ada jadwal mengajar.", "-"))
+                } else {
+                    rows
+                },
+                colWidths = listOf(26f, 56f, 84f, 76f, 134f, 135f)
+            )
+
+            writer.drawSignatureBlock(
+                city = profile.kota.ifBlank { "Indonesia" },
+                dateText = formatDateId(),
+                principalName = profile.kepalaSekolah.ifBlank { "Kepala Sekolah" },
+                principalNip = profile.nipKepalaSekolah.ifBlank { "-" },
+                teacherRole = "Guru Mata Pelajaran / Wali Kelas",
+                teacherName = profile.namaGuru.ifBlank { "Guru" },
+                teacherNip = profile.nipGuru.ifBlank { "-" }
+            )
+
+            writer.finishToFile(pdfFile)
+            deliverPdf(
+                context = context,
+                pdfFile = pdfFile,
+                jobTitle = "Jadwal Mengajar ${profile.namaGuru.ifBlank { "Guru" }}",
+                deliveryMode = deliveryMode
+            )
+            pdfFile
+        }
+    }
+
+    /**
+     * Generates a print-ready A4 PDF of Automatic Kurikulum Merdeka Rapor Competency Descriptions.
+     */
+    fun exportRaporNarrativePdf(
+        context: Context,
+        classroom: Classroom,
+        narratives: List<StudentRaporNarrative>,
+        customTextOverrides: Map<String, String>,
+        subjectLabel: String,
+        profile: TeacherProfile,
+        deliveryMode: ReportDeliveryMode = ReportDeliveryMode.PRINT_PREVIEW
+    ): Result<File> {
+        return runCatching {
+            val graded = narratives.filter { it.summativeCount > 0 || it.formativeCount > 0 }
+            val avgClass = narratives.filter { it.summativeCount > 0 }
+                .takeIf { it.isNotEmpty() }
+                ?.map { it.weightedAverage }
+                ?.average()
+                ?.roundToInt() ?: 0
+
+            val rows = narratives.mapIndexed { idx, item ->
+                val finalNarrative = customTextOverrides[item.student.id]?.takeIf { it.isNotBlank() }
+                    ?: item.combinedNarrative
+                listOf(
+                    "${idx + 1}",
+                    "${item.student.fullName}\nNISN: ${item.student.nisn.ifBlank { "-" }}",
+                    if (item.summativeCount == 0) "-" else "${item.roundedScore}",
+                    item.predikat,
+                    finalNarrative
+                )
+            }
+
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val pdfFile = File(
+                exportDir,
+                "Deskripsi_Rapor_${sanitizeFileName(classroom.name)}_${System.currentTimeMillis() % 10000}.pdf"
+            )
+
+            val writer = A4PdfBuilder(
+                schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
+                reportTitle = "REKAP DESKRIPSI CAPAIAN KOMPETENSI RAPOR",
+                reportSubtitle = "Kurikulum Merdeka • Kelas ${classroom.name} • $subjectLabel"
+            )
+
+            writer.drawMetadataTable(
+                listOf(
+                    listOf("Satuan Pendidikan", profile.namaSekolah.ifBlank { "-" }),
+                    listOf("Kelas / Jenjang", "${classroom.name} (${classroom.jenjang.label} - ${classroom.gradeLevel})"),
+                    listOf("Mata Pelajaran", subjectLabel),
+                    listOf("Tahun Ajaran", classroom.academicYear),
+                    listOf("Guru Pengampu", profile.namaGuru.ifBlank { classroom.homeroomTeacher })
+                )
+            )
+
+            writer.drawSummaryStrip(
+                listOf(
+                    "Jumlah Siswa" to "${narratives.size}",
+                    "Siswa Dinilai" to "${graded.size}",
+                    "Rata-rata Rapor" to if (avgClass > 0) "$avgClass" else "-"
+                )
+            )
+
+            writer.drawSectionHeading("Daftar Nilai Akhir & Narasi Deskripsi Rapor")
+            writer.drawBorderedTable(
+                headers = listOf("No", "Nama Siswa", "Nilai", "Predikat", "Deskripsi Capaian Kompetensi (Siap Salin e-Rapor)"),
+                rows = if (rows.isEmpty()) {
+                    listOf(listOf("-", "Belum ada data siswa.", "-", "-", "-"))
+                } else {
+                    rows
+                },
+                colWidths = listOf(24f, 118f, 38f, 68f, 263f)
+            )
+
+            writer.drawSignatureBlock(
+                city = profile.kota.ifBlank { "Indonesia" },
+                dateText = formatDateId(),
+                principalName = profile.kepalaSekolah.ifBlank { "Kepala Sekolah" },
+                principalNip = profile.nipKepalaSekolah.ifBlank { "-" },
+                teacherRole = "Guru Mata Pelajaran / Wali Kelas",
+                teacherName = profile.namaGuru.ifBlank { classroom.homeroomTeacher },
+                teacherNip = profile.nipGuru.ifBlank { "-" }
+            )
+
+            writer.finishToFile(pdfFile)
+            deliverPdf(
+                context = context,
+                pdfFile = pdfFile,
+                jobTitle = "Deskripsi Rapor ${classroom.name}",
+                deliveryMode = deliveryMode
+            )
+            pdfFile
+        }
+    }
 }
 
 private class A4PdfBuilder(
@@ -691,6 +1003,55 @@ private class A4PdfBuilder(
         y += 13f
         canvas.drawText("NIP. $principalNip", leftX, y, sigNormal)
         canvas.drawText("NIP. $teacherNip", rightX, y, sigNormal)
+    }
+
+    fun drawPhotoGrid(items: List<Pair<String, String>>) {
+        if (items.isEmpty()) return
+        val cardBgPaint = Paint().apply {
+            color = Color.rgb(248, 250, 252)
+            style = Paint.Style.FILL
+        }
+        val gap = 12f
+        val cardW = (contentWidth - gap) / 2f
+        val imgH = 128f
+        val captionH = 22f
+        val cardH = imgH + captionH + 8f
+
+        items.chunked(2).forEach { pair ->
+            ensureSpace(cardH + 10f)
+            pair.forEachIndexed { colIdx, (caption, path) ->
+                val left = marginLeft + colIdx * (cardW + gap)
+                val rect = RectF(left, y, left + cardW, y + cardH)
+                canvas.drawRoundRect(rect, 6f, 6f, cardBgPaint)
+                canvas.drawRoundRect(rect, 6f, 6f, borderPaint)
+
+                val bmp = JournalPhotoHelper.decodeThumbnail(path, maxSizePx = 560)
+                if (bmp != null) {
+                    val dst = RectF(left + 4f, y + 4f, left + cardW - 4f, y + 4f + imgH)
+                    // Center-fit bitmap preserving aspect ratio
+                    val bmpRatio = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                    val boxRatio = dst.width() / dst.height()
+                    val fitRect = if (bmpRatio > boxRatio) {
+                        val fitH = dst.width() / bmpRatio
+                        val padY = (dst.height() - fitH) / 2f
+                        RectF(dst.left, dst.top + padY, dst.right, dst.bottom - padY)
+                    } else {
+                        val fitW = dst.height() * bmpRatio
+                        val padX = (dst.width() - fitW) / 2f
+                        RectF(dst.left + padX, dst.top, dst.right - padX, dst.bottom)
+                    }
+                    canvas.drawBitmap(bmp, null, fitRect, null)
+                    bmp.recycle()
+                }
+                val captionLines = wrapText(caption, bodyBoldPaint, cardW - 10f).take(2)
+                var cy = y + imgH + 14f
+                captionLines.forEach { line ->
+                    canvas.drawText(line, left + 6f, cy, bodyBoldPaint)
+                    cy += 10f
+                }
+            }
+            y += cardH + 10f
+        }
     }
 
     fun finishToFile(file: File) {

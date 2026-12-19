@@ -36,16 +36,22 @@ class ScheduleReminderReceiver : BroadcastReceiver() {
         val dayOrder = intent.getIntExtra(NotificationScheduler.EXTRA_DAY_ORDER, 1)
         val leadMinutes = intent.getIntExtra(NotificationScheduler.EXTRA_LEAD_MINUTES, settings.reminderLeadMinutes)
 
-        AppNotificationHelper.showScheduleReminderNotification(
-            context = appCtx,
-            scheduleId = scheduleId,
-            subject = subject,
-            classroomName = classroom,
-            startTime = startTime,
-            endTime = endTime,
-            room = room,
-            leadMinutes = leadMinutes
-        )
+        val todayIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date())
+        if (!NotificationPrefs.isHolidayDate(appCtx, todayIso)) {
+            AppNotificationHelper.showScheduleReminderNotification(
+                context = appCtx,
+                scheduleId = scheduleId,
+                subject = subject,
+                classroomName = classroom,
+                startTime = startTime,
+                endTime = endTime,
+                room = room,
+                leadMinutes = leadMinutes
+            )
+        } else {
+            Log.i(TAG, "Skipped schedule reminder for $subject because $todayIso is marked as a holiday.")
+        }
 
         // Immediately schedule next week's recurrence
         val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return

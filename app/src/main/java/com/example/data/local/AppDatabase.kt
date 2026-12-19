@@ -20,9 +20,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FormativeEntryEntity::class,
         SummativeAssessmentEntity::class,
         SummativeEntryEntity::class,
-        SchoolAnnouncementEntity::class
+        SchoolAnnouncementEntity::class,
+        StudentNoteEntity::class,
+        AcademicCalendarEventEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -245,6 +247,53 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `teaching_journals` ADD COLUMN `photoPath` TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `student_notes` (
+                        `id` TEXT NOT NULL,
+                        `ownerUserId` TEXT NOT NULL,
+                        `studentId` TEXT NOT NULL,
+                        `classroomId` TEXT NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `categoryCode` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `followUp` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_student_notes_studentId` ON `student_notes` (`studentId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_student_notes_classroomId` ON `student_notes` (`classroomId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_student_notes_dateIso` ON `student_notes` (`dateIso`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `academic_calendar_events` (
+                        `id` TEXT NOT NULL,
+                        `ownerUserId` TEXT NOT NULL,
+                        `dateIso` TEXT NOT NULL,
+                        `endDateIso` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `categoryCode` TEXT NOT NULL,
+                        `isHoliday` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_academic_calendar_events_ownerUserId` ON `academic_calendar_events` (`ownerUserId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_academic_calendar_events_dateIso` ON `academic_calendar_events` (`dateIso`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -252,7 +301,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "perangkat_sd.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

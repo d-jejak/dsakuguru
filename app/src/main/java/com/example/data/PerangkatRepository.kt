@@ -8,10 +8,12 @@ import com.example.data.remote.SupabasePerangkatDto
 import com.example.data.remote.SupabasePostgrestApi
 import com.example.model.PerangkatDocument
 import com.example.model.SupabaseConnectionState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 private const val TAG = "PerangkatRepository"
 
@@ -67,6 +69,8 @@ class PerangkatRepository(
                         "Tersimpan lokal. $detail"
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Supabase upsert error: ${e.message}")
                 Pair(
@@ -89,6 +93,8 @@ class PerangkatRepository(
                 Log.w(TAG, "Supabase delete failed: $detail")
                 "Dihapus lokal. $detail"
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Supabase delete failed: ${e.message}")
             "Dihapus lokal. Gagal menghapus di Supabase."
@@ -106,6 +112,8 @@ class PerangkatRepository(
                     formatSupabaseError(response.code(), response.errorBody()?.string())
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             SupabaseConnectionState.Error("Gagal terhubung ke Supabase: ${e.localizedMessage ?: "Cek koneksi internet"}")
         }
@@ -136,7 +144,7 @@ class PerangkatRepository(
             }
 
             val normalizedAuthors = authorNames
-                .map { it.trim() }
+                .map { sanitizePostgrestFilterValue(it) }
                 .filter { it.isNotBlank() }
                 .distinctBy { it.lowercase() }
 
@@ -147,7 +155,10 @@ class PerangkatRepository(
                 val remoteResponse = api.getAllPerangkat()
                 if (remoteResponse.isSuccessful) {
                     remoteResponse.body().orEmpty().forEach { dto ->
-                        collectedById[dto.id] = PerangkatEntity.fromDomain(dto.toDomain())
+                        val doc = dto.toDomain()
+                        if (doc.id.isNotBlank()) {
+                            collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
+                        }
                     }
                 } else {
                     pullError = formatSupabaseError(
@@ -160,7 +171,10 @@ class PerangkatRepository(
                     val remoteResponse = api.getAllPerangkat(namaGuruFilter = "ilike.$author")
                     if (remoteResponse.isSuccessful) {
                         remoteResponse.body().orEmpty().forEach { dto ->
-                            collectedById[dto.id] = PerangkatEntity.fromDomain(dto.toDomain())
+                            val doc = dto.toDomain()
+                            if (doc.id.isNotBlank()) {
+                                collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
+                            }
                         }
                     } else if (pullError == null) {
                         pullError = formatSupabaseError(
@@ -200,16 +214,29 @@ class PerangkatRepository(
                     success = false
                 )
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Supabase sync error", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Log.w(TAG, "Supabase sync skipped (network): ${e.javaClass.simpleName}: ${e.message}")
             SyncResult(
                 pushedCount = pushed,
                 pulledCount = pulled,
-                message = "Gagal sinkronisasi: ${e.localizedMessage ?: "Kesalahan jaringan"}",
+                message = "Tidak dapat terhubung ke server Cloud saat ini. Data tetap aman di perangkat dan akan disinkronkan saat koneksi stabil.",
+                success = false
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Supabase sync failed: ${e.javaClass.simpleName}: ${e.message}")
+            SyncResult(
+                pushedCount = pushed,
+                pulledCount = pulled,
+                message = "Gagal sinkronisasi: ${e.localizedMessage ?: "Kesalahan pemrosesan data Cloud"}",
                 success = false
             )
         }
     }
+
+    private fun sanitizePostgrestFilterValue(raw: String): String =
+        raw.trim().replace(Regex("[,()*%]"), " ").replace(Regex("\\s+"), " ").trim()
 
     private fun formatSupabaseError(code: Int, rawErrorBody: String?): String {
         val serverDetail = extractSupabaseDetail(rawErrorBody)
