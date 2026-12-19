@@ -53,13 +53,13 @@ export function renderProfilView(state) {
           <div class="muted" style="margin-bottom:14px;">Perubahan identitas otomatis tersinkron ke akun D'SAKU GURU di HP Android Anda.</div>
           <form id="profil-identity-form">
             <div class="field">
-              <label>Nama Lengkap & Gelar</label>
+              <label>Nama Guru (Lengkap &amp; Gelar)</label>
               <input class="input" name="full_name" required value="${esc(u.full_name)}" />
             </div>
             <div class="grid-2">
               <div class="field">
-                <label>NIP / NUPTK</label>
-                <input class="input" name="nip" value="${esc(u.nip || "-")}" />
+                <label>NIP Guru</label>
+                <input class="input" name="nip" value="${esc(u.nip || "-")}" placeholder="19880512 201503 2 004" />
               </div>
               <div class="field">
                 <label>Jenjang</label>
@@ -75,16 +75,30 @@ export function renderProfilView(state) {
             </div>
             <div class="grid-2">
               <div class="field">
+                <label>Nama Kepala Sekolah</label>
+                <input class="input" name="kepalaSekolah" value="${esc(extras.kepalaSekolah)}" placeholder="cth: Ahmad Fauzi, M.Pd." />
+              </div>
+              <div class="field">
+                <label>NIP Kepala Sekolah</label>
+                <input class="input" name="nipKepalaSekolah" value="${esc(extras.nipKepalaSekolah)}" placeholder="19750418 200012 1 002" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Kota / Kabupaten</label>
+                <input class="input" name="kota" value="${esc(extras.kota)}" placeholder="cth: Bandung" />
+              </div>
+              <div class="field">
                 <label>Tahun Ajaran Aktif</label>
                 <input class="input" name="academicYear" value="${esc(extras.academicYear)}" placeholder="2026/2027" />
               </div>
-              <div class="field">
-                <label>Semester Aktif</label>
-                <select class="select" name="semester">
-                  <option value="Semester 1 (Ganjil)" ${extras.semester.includes("1") ? "selected" : ""}>Semester 1 (Ganjil)</option>
-                  <option value="Semester 2 (Genap)" ${extras.semester.includes("2") ? "selected" : ""}>Semester 2 (Genap)</option>
-                </select>
-              </div>
+            </div>
+            <div class="field">
+              <label>Semester Aktif</label>
+              <select class="select" name="semester">
+                <option value="Semester 1 (Ganjil)" ${extras.semester.includes("1") ? "selected" : ""}>Semester 1 (Ganjil)</option>
+                <option value="Semester 2 (Genap)" ${extras.semester.includes("2") ? "selected" : ""}>Semester 2 (Genap)</option>
+              </select>
             </div>
             <button type="submit" class="btn btn-primary">💾 Simpan Identitas</button>
           </form>
@@ -215,13 +229,26 @@ export function bindProfilEvents(state, actions) {
       school_name: String(fd.get("school_name") || "").trim(),
       jenjang_code: String(fd.get("jenjang_code") || "SD")
     };
-    const academicYear = String(fd.get("academicYear") || "2026/2027").trim();
-    const semester = String(fd.get("semester") || "Semester 1 (Ganjil)");
+    const extrasPayload = {
+      kepalaSekolah: String(fd.get("kepalaSekolah") || "").trim(),
+      nipKepalaSekolah: String(fd.get("nipKepalaSekolah") || "").trim(),
+      kota: String(fd.get("kota") || "").trim(),
+      academicYear: String(fd.get("academicYear") || "2026/2027").trim(),
+      semester: String(fd.get("semester") || "Semester 1 (Ganjil)")
+    };
     try {
-      await sb.patchEq("dsaku_users", "id", state.user.id, patch);
-      saveLocalProfileExtras(state.user.id, { academicYear, semester });
+      await Promise.all([
+        sb.patchEq("dsaku_users", "id", state.user.id, patch),
+        sb.upsert("dsaku_app_settings", {
+          key: `profile_meta_${state.user.id}`,
+          value: JSON.stringify(extrasPayload),
+          updated_by: patch.full_name,
+          updated_at_ms: Date.now()
+        }, "key")
+      ]);
+      saveLocalProfileExtras(state.user.id, extrasPayload);
       actions.updateCurrentUser(patch);
-      showToast("Identitas guru & sekolah berhasil disimpan ke cloud!", "success");
+      showToast("Identitas guru, Kepala Sekolah & NIP berhasil disimpan ke cloud!", "success");
       await actions.refreshAll();
     } catch (err) {
       showToast(err.message, "error");

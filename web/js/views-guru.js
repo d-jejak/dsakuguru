@@ -20,6 +20,7 @@ import {
   normalizePhoneId,
   normalizeWaGroupLink,
   openModal,
+  renderPrintSignatureBlock,
   saveWaGroupLink,
   showToast,
   todayIso
@@ -872,6 +873,7 @@ export function renderPresensiView(state) {
             </div>`
         }
       `}
+      ${renderPrintSignatureBlock(state.user, getLocalProfileExtras(state.user.id))}
     </div>
   `;
 }
@@ -1162,6 +1164,7 @@ export function renderJadwalView(state) {
               }).join("")}
             </div>`
       )}
+      ${renderPrintSignatureBlock(state.user, getLocalProfileExtras(state.user.id))}
     </div>
   `;
 }
@@ -1381,6 +1384,7 @@ export function renderJurnalView(state) {
             </table>
           </div>`
       }
+      ${renderPrintSignatureBlock(state.user, getLocalProfileExtras(state.user.id))}
     </div>
   `;
 }
@@ -1676,6 +1680,7 @@ export function renderPenilaianView(state) {
             </div>`
         }
       `}
+      ${renderPrintSignatureBlock(state.user, getLocalProfileExtras(state.user.id))}
     </div>
   `;
 }

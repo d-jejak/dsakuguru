@@ -276,7 +276,25 @@ async function refreshAll() {
       state.summativeEntries = [];
     }
 
-    saveLocalProfileExtras(uid, { lastSyncMs: Date.now() });
+    const profileMetaRow = state.appSettings.find((s) => s.key === `profile_meta_${uid}`);
+    let cloudExtras = {};
+    if (profileMetaRow?.value) {
+      try {
+        const parsed = JSON.parse(profileMetaRow.value);
+        if (parsed && typeof parsed === "object") {
+          cloudExtras = {
+            kepalaSekolah: parsed.kepalaSekolah ?? "",
+            nipKepalaSekolah: parsed.nipKepalaSekolah ?? "",
+            kota: parsed.kota ?? "",
+            academicYear: parsed.academicYear || "2026/2027",
+            semester: parsed.semester || "Semester 1 (Ganjil)"
+          };
+        }
+      } catch {
+        // ignore malformed setting
+      }
+    }
+    saveLocalProfileExtras(uid, { ...cloudExtras, lastSyncMs: Date.now() });
   } catch (err) {
     showToast(err.message || "Gagal menyinkronkan data dari Supabase.", "error");
   } finally {

@@ -208,19 +208,57 @@ export function rememberLoginAccount(email, fullName) {
   localStorage.setItem(LS_SAVED_ACCOUNTS, JSON.stringify(list.slice(0, 5)));
 }
 
-/* Local Profile Extras per User (Tahun Ajaran, Semester, Auto-Sync, Last Sync) */
+/* Local Profile Extras per User (Kepala Sekolah, NIP Kepsek, Kota, Tahun Ajaran, Semester, Auto-Sync) */
 export function getLocalProfileExtras(uid) {
   try {
     const parsed = JSON.parse(localStorage.getItem(`dsaku_web_profile_extras_${uid}`) || "{}");
     return {
+      kepalaSekolah: parsed.kepalaSekolah || "",
+      nipKepalaSekolah: parsed.nipKepalaSekolah || "",
+      kota: parsed.kota || "",
       academicYear: parsed.academicYear || "2026/2027",
       semester: parsed.semester || "Semester 1 (Ganjil)",
       autoSync: parsed.autoSync !== false,
       lastSyncMs: parsed.lastSyncMs || 0
     };
   } catch {
-    return { academicYear: "2026/2027", semester: "Semester 1 (Ganjil)", autoSync: true, lastSyncMs: 0 };
+    return {
+      kepalaSekolah: "",
+      nipKepalaSekolah: "",
+      kota: "",
+      academicYear: "2026/2027",
+      semester: "Semester 1 (Ganjil)",
+      autoSync: true,
+      lastSyncMs: 0
+    };
   }
+}
+
+export function renderPrintSignatureBlock(user, extras) {
+  const kota = (extras?.kota || "").trim() || "....................";
+  const tgl = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(new Date());
+  const kepsek = (extras?.kepalaSekolah || "").trim() || "....................................";
+  const nipKepsek = (extras?.nipKepalaSekolah || "").trim() || "-";
+  const guru = (user?.full_name || "").trim() || "....................................";
+  const nipGuru = (user?.nip || "").trim() || "-";
+  return `
+    <div class="print-only print-sig-wrap">
+      <div class="print-sig-col">
+        <div>Mengetahui,</div>
+        <div>Kepala ${esc(user?.school_name || "Sekolah")}</div>
+        <div class="print-sig-space"></div>
+        <div style="font-weight:700;text-decoration:underline;">${esc(kepsek)}</div>
+        <div>NIP. ${esc(nipKepsek)}</div>
+      </div>
+      <div class="print-sig-col">
+        <div>${esc(kota)}, ${esc(tgl)}</div>
+        <div>Guru / Pengampu</div>
+        <div class="print-sig-space"></div>
+        <div style="font-weight:700;text-decoration:underline;">${esc(guru)}</div>
+        <div>NIP. ${esc(nipGuru)}</div>
+      </div>
+    </div>
+  `;
 }
 
 export function saveLocalProfileExtras(uid, patch) {
