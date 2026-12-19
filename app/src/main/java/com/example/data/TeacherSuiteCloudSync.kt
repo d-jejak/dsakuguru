@@ -603,6 +603,17 @@ class TeacherSuiteCloudSync(
         }
     }
 
+    suspend fun deleteAttendance(recordId: String) = safeCall("deleteAttendance") {
+        it.deleteAttendanceById(idFilter = "eq.$recordId")
+    }
+
+    suspend fun deleteAttendanceForDate(classroomId: String, dateIso: String) = safeCall("deleteAttendanceForDate") {
+        it.deleteAttendanceByClassroomAndDate(
+            classroomFilter = "eq.$classroomId",
+            dateFilter = "eq.$dateIso"
+        )
+    }
+
     suspend fun pushJournal(entity: TeachingJournalEntity) = safeCall("pushJournal") {
         it.upsertJournals(payload = listOf(SupabaseJournalDto.fromEntity(entity)))
     }

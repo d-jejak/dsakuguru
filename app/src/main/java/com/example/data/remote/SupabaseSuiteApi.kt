@@ -690,6 +690,15 @@ interface SupabaseSuitePostgrestApi {
     @DELETE("rest/v1/dsaku_attendance")
     suspend fun deleteAttendanceByClassroom(@Query("classroom_id") classroomFilter: String): Response<Unit>
 
+    @DELETE("rest/v1/dsaku_attendance")
+    suspend fun deleteAttendanceById(@Query("id") idFilter: String): Response<Unit>
+
+    @DELETE("rest/v1/dsaku_attendance")
+    suspend fun deleteAttendanceByClassroomAndDate(
+        @Query("classroom_id") classroomFilter: String,
+        @Query("date_iso") dateFilter: String
+    ): Response<Unit>
+
     // Journals
     @GET("rest/v1/dsaku_journals")
     suspend fun getJournals(

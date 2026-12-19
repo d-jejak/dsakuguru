@@ -1085,6 +1085,21 @@ class TeacherSuiteViewModel(
         }
     }
 
+    fun clearAttendanceStatus(classroomId: String, studentId: String, dateIso: String) {
+        val recordId = "${classroomId}_${studentId}_$dateIso"
+        viewModelScope.launch {
+            repository.deleteAttendance(recordId)
+            _statusMessage.value = "Pilihan kehadiran dibatalkan."
+        }
+    }
+
+    fun clearAllAttendanceForDate(classroomId: String, dateIso: String) {
+        viewModelScope.launch {
+            repository.deleteAttendanceForDate(classroomId, dateIso)
+            _statusMessage.value = "Semua presensi pada $dateIso dibatalkan."
+        }
+    }
+
     fun buildAttendanceRecap(classroomId: String, monthPrefix: String? = null): List<StudentAttendanceRecap> {
         val classStudents = students.value.filter { it.classroomId == classroomId }
         val records = attendanceRecords.value.filter {

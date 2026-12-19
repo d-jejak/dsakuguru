@@ -36,6 +36,9 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -119,6 +123,8 @@ fun PresensiScreen(
     onBack: () -> Unit,
     onOpenStudents: () -> Unit,
     onSetAttendance: (String, String, String, AttendanceStatus) -> Unit,
+    onClearAttendance: (String, String, String) -> Unit = { _, _, _ -> },
+    onClearDayAttendance: (String, String) -> Unit = { _, _ -> },
     onMarkAllPresent: (String, String, List<Student>) -> Unit,
     onSaveWaGroupLink: (String, String) -> Unit = { _, _ -> },
     onNotify: (String) -> Unit = {},
@@ -136,6 +142,7 @@ fun PresensiScreen(
     var showYearDropdown by remember { mutableStateOf(false) }
     var showPrintDialog by remember { mutableStateOf(false) }
     var showWaGroupShareDialog by remember { mutableStateOf(false) }
+    var showClearDayDialog by remember { mutableStateOf(false) }
 
     val activeClassroomId = selectedClassroomId ?: classrooms.firstOrNull()?.id
     val activeClassroom = remember(classrooms, activeClassroomId) {
@@ -418,7 +425,44 @@ fun PresensiScreen(
                             )
                         }
                     }
+
+                    if (dayRecordMap.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { showClearDayDialog = true },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusErrorFg),
+                            border = BorderStroke(1.dp, StatusErrorFg.copy(alpha = 0.4f)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("presensi_clear_all_day_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = "Batalkan semua presensi hari ini",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Batalkan Semua Presensi Hari Ini (${dayRecordMap.size})",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
+            }
+
+            item {
+                Text(
+                    text = "Tip: Ketuk lagi tombol H / S / I / A yang aktif untuk membatalkan pilihan siswa.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
 
             item {
@@ -479,7 +523,11 @@ fun PresensiScreen(
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .clickable {
-                                                    onSetAttendance(activeClassroomId, student.id, selectedDateIso, st)
+                                                    if (selected) {
+                                                        onClearAttendance(activeClassroomId, student.id, selectedDateIso)
+                                                    } else {
+                                                        onSetAttendance(activeClassroomId, student.id, selectedDateIso, st)
+                                                    }
                                                 }
                                                 .testTag("att_${student.id}_$shortCode"),
                                             contentAlignment = Alignment.Center
@@ -818,6 +866,34 @@ fun PresensiScreen(
             }
         }
     }
+    }
+
+    if (showClearDayDialog && activeClassroomId != null) {
+        AlertDialog(
+            onDismissRequest = { showClearDayDialog = false },
+            title = { Text("Batalkan Semua Presensi?") },
+            text = {
+                Text(
+                    "Semua pilihan kehadiran (${dayRecordMap.size} siswa) di Kelas ${activeClassroom?.name ?: "-"} pada $selectedDateDisplay akan dikosongkan. Lanjutkan?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onClearDayAttendance(activeClassroomId, selectedDateIso)
+                        showClearDayDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusErrorFg)
+                ) {
+                    Text("Ya, Batalkan Semua")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDayDialog = false }) {
+                    Text("Tutup")
+                }
+            }
+        )
     }
 
     if (showPrintDialog) {

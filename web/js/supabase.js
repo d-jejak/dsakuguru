@@ -140,6 +140,12 @@ export const sb = {
       params: { [column]: `eq.${value}` }
     });
   },
+  deleteWhere(table, params) {
+    return sbRequest(table, {
+      method: "DELETE",
+      params
+    });
+  },
   patchEq(table, column, value, patchObj) {
     return sbRequest(table, {
       method: "PATCH",

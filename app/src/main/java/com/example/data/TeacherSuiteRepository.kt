@@ -541,6 +541,16 @@ class TeacherSuiteRepository(
         cloudSync.pushAttendanceBatch(entities)
     }
 
+    suspend fun deleteAttendance(recordId: String) = withContext(Dispatchers.IO) {
+        dao.deleteAttendanceById(recordId)
+        cloudSync.deleteAttendance(recordId)
+    }
+
+    suspend fun deleteAttendanceForDate(classroomId: String, dateIso: String) = withContext(Dispatchers.IO) {
+        dao.deleteAttendanceByClassroomAndDate(classroomId, dateIso)
+        cloudSync.deleteAttendanceForDate(classroomId, dateIso)
+    }
+
     // --- Journals ---
     suspend fun saveJournal(journal: TeachingJournal) = withContext(Dispatchers.IO) {
         val entity = TeachingJournalEntity.fromDomain(journal)

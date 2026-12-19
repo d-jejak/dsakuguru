@@ -839,6 +839,7 @@ export function renderPresensiView(state) {
           <div class="toolbar-group">
             <input type="date" class="input date-input" id="presensi-date" value="${esc(state.attendanceDate)}" />
             <button class="btn btn-primary" id="btn-all-present" ${!classStudents.length ? "disabled" : ""}>✓ Semua Hadir</button>
+            ${Object.keys(dayMap).length > 0 ? `<button class="btn btn-danger" id="btn-clear-day-presensi">↺ Batal Semua (${Object.keys(dayMap).length})</button>` : ""}
           </div>
           <div class="toolbar-group">
             <button class="btn btn-success" id="btn-wa-group-presensi" ${!classStudents.length ? "disabled" : ""}>💬 Kirim Grup WA Kelas</button>
@@ -851,7 +852,7 @@ export function renderPresensiView(state) {
           <div class="card row-between">
             <div>
               <strong>Presensi Kelas ${esc(activeClass.name)}</strong>
-              <div class="muted">${esc(formatDateId(state.attendanceDate))} (${esc(state.attendanceDate)})</div>
+              <div class="muted">${esc(formatDateId(state.attendanceDate))} (${esc(state.attendanceDate)}) • Klik lagi tombol H/S/I/A yang aktif untuk batal pilih.</div>
             </div>
             <div class="toolbar-group">
               <span class="pill pill-teal">Hadir: ${h}</span>
@@ -879,7 +880,7 @@ export function renderPresensiView(state) {
                     <div class="slim-row-actions no-print">
                       <div class="att-group">
                         ${["HADIR", "SAKIT", "IZIN", "ALPA"].map((code) => `
-                          <button class="att-btn ${st === code ? "active-" + code : ""}" title="${code}" data-att-stu="${esc(s.id)}" data-att-code="${code}">${code[0]}</button>
+                          <button class="att-btn ${st === code ? "active-" + code : ""}" title="${st === code ? `Klik lagi untuk batalkan ${code}` : code}" data-att-stu="${esc(s.id)}" data-att-code="${code}">${code[0]}</button>
                         `).join("")}
                       </div>
                     </div>
@@ -1121,6 +1122,20 @@ export function bindPresensiEvents(state, actions) {
       const studentId = btn.dataset.attStu;
       const statusCode = btn.dataset.attCode;
       const existing = dayMap[studentId];
+
+      // Toggle off (cancel) when clicking the already-active status button
+      if (existing && existing.status_code === statusCode) {
+        try {
+          await sb.deleteEq("dsaku_attendance", "id", existing.id);
+          state.attendance = state.attendance.filter((a) => a.id !== existing.id);
+          showToast("Pilihan kehadiran dibatalkan.", "info");
+          actions.render();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+        return;
+      }
+
       const payload = {
         id: existing?.id || `${activeClassId}_${studentId}_${state.attendanceDate}`,
         classroom_id: activeClassId,
@@ -1140,6 +1155,25 @@ export function bindPresensiEvents(state, actions) {
         showToast(err.message, "error");
       }
     });
+  });
+
+  document.getElementById("btn-clear-day-presensi")?.addEventListener("click", async () => {
+    const count = Object.keys(dayMap).length;
+    if (!count) return;
+    if (!confirm(`Batalkan seluruh pilihan presensi (${count} siswa) pada tanggal ${state.attendanceDate}?`)) return;
+    try {
+      await sb.deleteWhere("dsaku_attendance", {
+        classroom_id: `eq.${activeClassId}`,
+        date_iso: `eq.${state.attendanceDate}`
+      });
+      state.attendance = state.attendance.filter(
+        (a) => !(a.classroom_id === activeClassId && a.date_iso === state.attendanceDate)
+      );
+      showToast(`Semua presensi pada ${state.attendanceDate} dibatalkan.`, "success");
+      actions.render();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   });
 
   document.getElementById("btn-all-present")?.addEventListener("click", async () => {

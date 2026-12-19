@@ -629,6 +629,8 @@ private fun SignedInAppShell(
                         onSetAttendance = { classId, studentId, date, status ->
                             suiteViewModel.setAttendanceStatus(classId, studentId, date, status)
                         },
+                        onClearAttendance = suiteViewModel::clearAttendanceStatus,
+                        onClearDayAttendance = suiteViewModel::clearAllAttendanceForDate,
                         onMarkAllPresent = suiteViewModel::markAllPresent,
                         onSaveWaGroupLink = suiteViewModel::updateClassroomWaGroupLink,
                         onNotify = viewModel::showMessage,

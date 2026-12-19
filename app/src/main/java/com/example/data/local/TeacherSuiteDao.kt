@@ -89,6 +89,12 @@ interface TeacherSuiteDao {
     @Query("DELETE FROM attendance_records WHERE classroomId = :classroomId")
     suspend fun deleteAttendanceByClassroom(classroomId: String)
 
+    @Query("DELETE FROM attendance_records WHERE id = :id")
+    suspend fun deleteAttendanceById(id: String)
+
+    @Query("DELETE FROM attendance_records WHERE classroomId = :classroomId AND dateIso = :dateIso")
+    suspend fun deleteAttendanceByClassroomAndDate(classroomId: String, dateIso: String)
+
     // --- Teaching Journals ---
     @Query("SELECT * FROM teaching_journals ORDER BY dateIso DESC, createdAt DESC")
     fun observeJournals(): Flow<List<TeachingJournalEntity>>
