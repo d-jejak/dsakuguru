@@ -1,0 +1,77 @@
+name: Deploy D'SAKU GURU Web (GitHub Pages)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-dsaku-guru"
+  cancel-in-progress: false
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kode proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan konfigurasi Supabase dari GitHub Secrets
+        shell: bash
+        env:
+          SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const clean = (v, prefix) => String(v || "")
+              .replace(/[\r\n]/g, "")
+              .trim()
+              .replace(new RegExp("^" + prefix + "=", "i"), "")
+              .trim()
+              .replace(/^["'\'']|["'\'']$/g, "");
+            const cfg = {
+              SUPABASE_URL: clean(process.env.SECRET_SUPABASE_URL, "SUPABASE_URL"),
+              SUPABASE_ANON_KEY: clean(process.env.SECRET_SUPABASE_ANON_KEY, "SUPABASE_ANON_KEY")
+            };
+            fs.writeFileSync("web/config.js", "window.DSAKU_CONFIG = " + JSON.stringify(cfg, null, 2) + ";\n");
+            console.log("SUPABASE_URL:", cfg.SUPABASE_URL ? "TERPASANG" : "BELUM DIISI");
+            console.log("SUPABASE_ANON_KEY:", cfg.SUPABASE_ANON_KEY ? "TERPASANG" : "BELUM DIISI");
+          '
+
+      - name: Konfigurasi GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Unggah berkas Web (folder web/)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './web'
+
+  deploy-web:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-web
+    steps:
+      - name: Publikasikan D'SAKU GURU Web ke GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Tampilkan Tautan Web Laptop
+        shell: bash
+        run: |
+          {
+            echo "### D'SAKU GURU Versi Web Laptop Aktif"
+            echo "- **Buka di browser laptop:** ${{ steps.deployment.outputs.page_url }}"
+            echo "- **Login:** Gunakan email dan kata sandi yang sama dengan aplikasi Android D'SAKU GURU."
+            echo "- **Tip:** Di Chrome/Edge laptop, klik ikon **Install** di bilah alamat untuk memasang pintasan desktop."
+          } >> "$GITHUB_STEP_SUMMARY"
