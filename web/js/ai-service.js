@@ -11,9 +11,10 @@ const LS_AI_CFG_KEY = "dsaku_web_ai_cfg";
 const LS_AI_USAGE_KEY = "dsaku_web_ai_daily_usage";
 
 const GEMINI_MODELS = [
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Utama)" },
-  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Cadangan)" },
-  { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash (Alternatif)" }
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Utama)" },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Cadangan 1)" },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Cadangan 2)" },
+  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Cadangan 3)" }
 ];
 
 const SYSTEM_PROMPT = `Anda adalah pakar kurikulum pendidikan dasar dan menengah pertama Indonesia (Kurikulum Merdeka SD & SMP standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
@@ -508,6 +509,41 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
   return finalClean;
 }
 
+async function discoverAvailableGeminiModels(apiKey, signal) {
+  if (!apiKey) return [];
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=50", {
+      method: "GET",
+      headers: { "x-goog-api-key": apiKey },
+      signal
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data?.models) ? data.models : [];
+    const candidates = list
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+      .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter((id) => id.startsWith("gemini-") && !/embedding|imagen|veo|tts|audio|live|aqa|robotics/i.test(id));
+    // Prefer flash / lite / hydrogen / newest versions first
+    candidates.sort((a, b) => {
+      const score = (id) => {
+        let s = 0;
+        if (/flash/i.test(id)) s += 40;
+        if (/hydrogen/i.test(id)) s += 35;
+        if (/lite/i.test(id)) s += 10;
+        if (/preview|exp/i.test(id)) s -= 5;
+        const ver = id.match(/gemini-(\d+(?:\.\d+)?)/);
+        if (ver) s += parseFloat(ver[1]) * 10;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+    return candidates.slice(0, 3).map((id) => ({ id, label: `${id} (Auto)` }));
+  } catch {
+    return [];
+  }
+}
+
 export async function generatePerangkatStream(req, { onChunk, onModelSwitch, signal } = {}) {
   const cfg = getAiConfig();
   if (!cfg.configured) {
@@ -517,10 +553,17 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
   }
 
   const prompt = buildPerangkatPrompt(req);
+  const triedIds = new Set();
+  const queue = [...GEMINI_MODELS];
+  let discovered = false;
   let lastError = null;
+  let quotaError = null;
 
-  for (let i = 0; i < GEMINI_MODELS.length; i++) {
-    const model = GEMINI_MODELS[i];
+  while (queue.length > 0) {
+    const model = queue.shift();
+    if (!model || triedIds.has(model.id)) continue;
+    triedIds.add(model.id);
+
     if (onModelSwitch) onModelSwitch(model.label);
     try {
       const text = await streamSingleGeminiModel({
@@ -541,14 +584,23 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
       if (status === 401 || status === 403 || msg.includes("api key not valid") || msg.includes("api_key_invalid")) {
         throw new Error("Kunci API Gemini tidak valid atau belum aktif. Periksa kembali Kunci API Anda di Pengaturan Asisten AI.");
       }
-      // Retry fallback models on 404/429/500/503/quota/overloaded
-      if (i < GEMINI_MODELS.length - 1) continue;
+      if (status === 429 || /quota|rate limit|resource_exhausted/.test(msg)) {
+        quotaError = err;
+      }
+      // If preset queue is exhausted and we haven't queried live models yet, auto-discover from Google API
+      if (queue.length === 0 && !discovered && !cfg.proxyUrl && cfg.apiKey) {
+        discovered = true;
+        const autoModels = await discoverAvailableGeminiModels(cfg.apiKey, signal);
+        for (const am of autoModels) {
+          if (!triedIds.has(am.id)) queue.push(am);
+        }
+      }
     }
   }
 
-  const msg = String(lastError?.message || "Gagal menghubungi layanan Gemini AI.");
-  if (Number(lastError?.status) === 429 || /quota|rate limit|resource_exhausted/i.test(msg)) {
+  if (quotaError) {
     throw new Error("Kuota API Gemini sedang padat/tercapai. Tunggu beberapa menit atau gunakan Kunci API Google AI Studio lainnya.");
   }
+  const msg = String(lastError?.message || "Gagal menghubungi layanan Gemini AI.");
   throw new Error(msg);
 }

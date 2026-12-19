@@ -555,6 +555,7 @@ create table if not exists public.perangkat_ajar (
   fase text not null,
   semester text not null,
   topik text not null,
+  alokasi_waktu text not null default '',
   nama_guru text not null,
   nama_sekolah text not null,
   konten text not null,

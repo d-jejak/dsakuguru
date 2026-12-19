@@ -831,6 +831,7 @@ export function bindAsistenAiEvents(state, actions) {
         fase: kelasObj.fase,
         semester: ai.semester,
         topik,
+        alokasi_waktu: ai.alokasiWaktu || (ai.jenjang === "SMP" ? "2 x 40 Menit (1 Pertemuan)" : "2 x 35 Menit (1 Pertemuan)"),
         nama_guru: state.user.full_name,
         nama_sekolah: state.user.school_name || "Sekolah",
         konten: result.text,
