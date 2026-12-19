@@ -73,6 +73,8 @@ const state = {
   formativeEntries: [],
   summativeAssessments: [],
   summativeEntries: [],
+  studentNotes: [],
+  calendarEvents: [],
   documents: [],
   announcements: [],
   activityLogs: [],
@@ -141,6 +143,8 @@ function clearLoadedData() {
   state.formativeEntries = [];
   state.summativeAssessments = [];
   state.summativeEntries = [];
+  state.studentNotes = [];
+  state.calendarEvents = [];
   state.documents = [];
   state.announcements = [];
   state.activityLogs = [];
@@ -190,6 +194,8 @@ async function refreshAll() {
       journals,
       formatives,
       summatives,
+      studentNotes,
+      calendarEvents,
       documents,
       announcements,
       allUsers,
@@ -201,6 +207,8 @@ async function refreshAll() {
       sb.select("dsaku_journals", { ...ownerFilter, order: "date_iso.desc" }),
       safeSelect("dsaku_formative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
       sb.select("dsaku_summative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
+      safeSelect("dsaku_student_notes", { ...ownerFilter, order: "date_iso.desc,created_at_ms.desc", limit: 500 }),
+      safeSelect("dsaku_calendar_events", { ...ownerFilter, order: "date_iso.asc,created_at_ms.asc", limit: 500 }),
       safeAuthorName
         ? sb.select("perangkat_ajar", { nama_guru: `ilike.${safeAuthorName}`, order: "created_at_ms.desc", limit: 150 })
         : Promise.resolve([]),
@@ -217,6 +225,8 @@ async function refreshAll() {
     state.journals = (Array.isArray(journals) ? journals : []).filter((j) => j.owner_user_id === uid);
     state.formativeAssessments = (Array.isArray(formatives) ? formatives : []).filter((f) => f.owner_user_id === uid);
     state.summativeAssessments = (Array.isArray(summatives) ? summatives : []).filter((a) => a.owner_user_id === uid);
+    state.studentNotes = (Array.isArray(studentNotes) ? studentNotes : []).filter((n) => n.owner_user_id === uid);
+    state.calendarEvents = (Array.isArray(calendarEvents) ? calendarEvents : []).filter((e) => e.owner_user_id === uid);
     state.documents = (Array.isArray(documents) ? documents : []).filter(
       (d) => normalizedName && String(d.nama_guru || "").trim().toLowerCase() === normalizedName
     );

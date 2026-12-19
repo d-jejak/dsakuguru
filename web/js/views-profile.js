@@ -122,7 +122,7 @@ export function renderProfilView(state) {
           <div class="toolbar-group">
             <button class="btn btn-primary" id="profil-sync-now">↻ Sinkron Sekarang</button>
             <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Supabase</button>
-            <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 14 Tabel</button>
+            <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 16 Tabel</button>
           </div>
 
           <hr style="border:0;border-top:1px solid var(--border);width:100%;margin:4px 0;" />
@@ -190,9 +190,9 @@ export function bindProfilEvents(state, actions) {
 
   document.getElementById("profil-show-sql")?.addEventListener("click", () => {
     openModal({
-      title: "Skrip SQL Lengkap 14 Tabel Supabase D'SAKU GURU",
+      title: "Skrip SQL Lengkap 16 Tabel Supabase D'SAKU GURU",
       bodyHtml: `
-        <p class="muted" style="margin-top:0;">Salin skrip SQL di bawah lalu jalankan di <strong>Supabase Dashboard → SQL Editor</strong> jika ingin menyiapkan proyek Supabase baru.</p>
+        <p class="muted" style="margin-top:0;">Salin dan jalankan di <strong>Supabase Dashboard → SQL Editor</strong>. Aman dijalankan ulang pada database lama untuk menambahkan kolom <code>wa_group_link</code> serta tabel <code>dsaku_student_notes</code> &amp; <code>dsaku_calendar_events</code> tanpa menghapus data lama.</p>
         <div class="sql-preview">${esc(SUPABASE_14_TABLES_SQL)}</div>
       `,
       footerHtml: `<button type="button" class="btn btn-outline" id="sql-close">Tutup</button><button type="button" class="btn btn-primary" id="sql-copy">📋 Salin Skrip SQL</button>`,
@@ -200,7 +200,7 @@ export function bindProfilEvents(state, actions) {
         document.getElementById("sql-close")?.addEventListener("click", close);
         document.getElementById("sql-copy")?.addEventListener("click", async () => {
           await copyText(SUPABASE_14_TABLES_SQL);
-          showToast("Skrip SQL 14 tabel disalin ke clipboard!", "success");
+          showToast("Skrip SQL 16 tabel disalin ke clipboard!", "success");
         });
       }
     });

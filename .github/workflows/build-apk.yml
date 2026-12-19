@@ -3,6 +3,9 @@ name: Build & Rilis APK D'SAKU GURU
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'web/**'
+      - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
     inputs:
       release_notes:

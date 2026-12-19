@@ -212,8 +212,14 @@ interface TeacherSuiteDao {
     @Query("SELECT * FROM student_notes ORDER BY dateIso DESC, createdAt DESC")
     fun observeStudentNotes(): Flow<List<StudentNoteEntity>>
 
+    @Query("SELECT * FROM student_notes")
+    suspend fun getAllStudentNotesOnce(): List<StudentNoteEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertStudentNote(item: StudentNoteEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStudentNotesBatch(items: List<StudentNoteEntity>)
 
     @Query("DELETE FROM student_notes WHERE id = :id")
     suspend fun deleteStudentNoteById(id: String)
@@ -227,6 +233,9 @@ interface TeacherSuiteDao {
     // --- Academic Calendar & Holidays ---
     @Query("SELECT * FROM academic_calendar_events ORDER BY dateIso ASC, createdAt ASC")
     fun observeCalendarEvents(): Flow<List<AcademicCalendarEventEntity>>
+
+    @Query("SELECT * FROM academic_calendar_events")
+    suspend fun getAllCalendarEventsOnce(): List<AcademicCalendarEventEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCalendarEvent(item: AcademicCalendarEventEntity)

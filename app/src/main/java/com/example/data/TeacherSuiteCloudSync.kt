@@ -1,12 +1,14 @@
 package com.example.data
 
 import android.util.Log
+import com.example.data.local.AcademicCalendarEventEntity
 import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.ClassroomEntity
 import com.example.data.local.FormativeAssessmentEntity
 import com.example.data.local.FormativeEntryEntity
 import com.example.data.local.SchoolAnnouncementEntity
 import com.example.data.local.StudentEntity
+import com.example.data.local.StudentNoteEntity
 import com.example.data.local.SummativeAssessmentEntity
 import com.example.data.local.SummativeEntryEntity
 import com.example.data.local.TeacherSuiteDao
@@ -15,6 +17,7 @@ import com.example.data.local.TeachingScheduleEntity
 import com.example.data.local.UserAccountEntity
 import com.example.data.remote.SupabaseAnnouncementDto
 import com.example.data.remote.SupabaseAttendanceDto
+import com.example.data.remote.SupabaseCalendarEventDto
 import com.example.data.remote.SupabaseClassroomDto
 import com.example.data.remote.SupabaseClientFactory
 import com.example.data.remote.SupabaseFormativeAssessmentDto
@@ -22,6 +25,7 @@ import com.example.data.remote.SupabaseFormativeEntryDto
 import com.example.data.remote.SupabaseJournalDto
 import com.example.data.remote.SupabaseScheduleDto
 import com.example.data.remote.SupabaseStudentDto
+import com.example.data.remote.SupabaseStudentNoteDto
 import com.example.data.remote.SupabaseSuitePostgrestApi
 import com.example.data.remote.SupabaseSummativeAssessmentDto
 import com.example.data.remote.SupabaseSummativeEntryDto
@@ -295,7 +299,11 @@ class TeacherSuiteCloudSync(
             val cloudClassrooms = cloudClassroomsResp.body().orEmpty().map { dto ->
                 val entity = dto.toEntity()
                 val existingWaLink = localWaLinkById[entity.id].orEmpty()
-                if (existingWaLink.isNotBlank()) entity.copy(waGroupLink = existingWaLink) else entity
+                if (entity.waGroupLink.isBlank() && existingWaLink.isNotBlank()) {
+                    entity.copy(waGroupLink = existingWaLink)
+                } else {
+                    entity
+                }
             }
             if (cloudClassrooms.isNotEmpty()) {
                 dao.upsertClassroomsBatch(cloudClassrooms)
@@ -450,6 +458,36 @@ class TeacherSuiteCloudSync(
                 }
             }
 
+            // 9. Student Development Notes (scoped to active teacher; backward-safe if table not yet created)
+            runCatching {
+                val localNotes = dao.getAllStudentNotesOnce()
+                    .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+                localNotes.chunked(100).forEach { chunk ->
+                    remote.upsertStudentNotes(payload = chunk.map { SupabaseStudentNoteDto.fromEntity(it) })
+                }
+                val cloudNotes = remote.getStudentNotes(ownerFilter = ownerFilter)
+                    .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+                if (cloudNotes.isNotEmpty()) {
+                    dao.upsertStudentNotesBatch(cloudNotes)
+                    restored += cloudNotes.size
+                }
+            }
+
+            // 10. Academic Calendar & School Holidays (scoped to active teacher; backward-safe if table not yet created)
+            runCatching {
+                val localEvents = dao.getAllCalendarEventsOnce()
+                    .let { list -> if (scopedUserId != null) list.filter { it.ownerUserId == scopedUserId } else list }
+                localEvents.chunked(100).forEach { chunk ->
+                    remote.upsertCalendarEvents(payload = chunk.map { SupabaseCalendarEventDto.fromEntity(it) })
+                }
+                val cloudEvents = remote.getCalendarEvents(ownerFilter = ownerFilter)
+                    .takeIf { it.isSuccessful }?.body().orEmpty().map { it.toEntity() }
+                if (cloudEvents.isNotEmpty()) {
+                    dao.upsertCalendarEventsBatch(cloudEvents)
+                    restored += cloudEvents.size
+                }
+            }
+
             SuiteCloudSyncResult(
                 success = true,
                 message = "Data Kinerja Guru tersinkron dengan Cloud Supabase ($restored data dipulihkan/diperbarui).",
@@ -500,6 +538,7 @@ class TeacherSuiteCloudSync(
     }
 
     suspend fun deleteClassroomCascade(classroomId: String) = safeCall("deleteClassroom") {
+        runCatching { it.deleteStudentNotesByClassroom(classroomFilter = "eq.$classroomId") }
         it.deleteAttendanceByClassroom(classroomFilter = "eq.$classroomId")
         it.deleteStudentsByClassroom(classroomFilter = "eq.$classroomId")
         it.deleteClassroom(idFilter = "eq.$classroomId")
@@ -518,7 +557,32 @@ class TeacherSuiteCloudSync(
     }
 
     suspend fun deleteStudent(studentId: String) = safeCall("deleteStudent") {
+        runCatching { it.deleteStudentNotesByStudent(studentFilter = "eq.$studentId") }
         it.deleteStudent(idFilter = "eq.$studentId")
+    }
+
+    suspend fun pushStudentNote(entity: StudentNoteEntity) = safeCall("pushStudentNote") {
+        it.upsertStudentNotes(payload = listOf(SupabaseStudentNoteDto.fromEntity(entity)))
+    }
+
+    suspend fun deleteStudentNote(noteId: String) = safeCall("deleteStudentNote") {
+        it.deleteStudentNote(idFilter = "eq.$noteId")
+    }
+
+    suspend fun pushCalendarEvent(entity: AcademicCalendarEventEntity) = safeCall("pushCalendarEvent") {
+        it.upsertCalendarEvents(payload = listOf(SupabaseCalendarEventDto.fromEntity(entity)))
+    }
+
+    suspend fun pushCalendarEventsBatch(entities: List<AcademicCalendarEventEntity>) = safeCall("pushCalendarEventsBatch") {
+        if (entities.isNotEmpty()) {
+            entities.chunked(100).forEach { chunk ->
+                it.upsertCalendarEvents(payload = chunk.map { e -> SupabaseCalendarEventDto.fromEntity(e) })
+            }
+        }
+    }
+
+    suspend fun deleteCalendarEvent(eventId: String) = safeCall("deleteCalendarEvent") {
+        it.deleteCalendarEvent(idFilter = "eq.$eventId")
     }
 
     suspend fun pushSchedule(entity: TeachingScheduleEntity) = safeCall("pushSchedule") {

@@ -487,25 +487,33 @@ class TeacherSuiteRepository(
 
     // --- Student Development Notes ---
     suspend fun saveStudentNote(note: StudentDevelopmentNote) = withContext(Dispatchers.IO) {
-        dao.upsertStudentNote(StudentNoteEntity.fromDomain(note))
+        val entity = StudentNoteEntity.fromDomain(note)
+        dao.upsertStudentNote(entity)
+        cloudSync.pushStudentNote(entity)
     }
 
     suspend fun deleteStudentNote(noteId: String) = withContext(Dispatchers.IO) {
         dao.deleteStudentNoteById(noteId)
+        cloudSync.deleteStudentNote(noteId)
     }
 
     // --- Academic Calendar & Holidays ---
     suspend fun saveCalendarEvent(event: AcademicCalendarEvent) = withContext(Dispatchers.IO) {
-        dao.upsertCalendarEvent(AcademicCalendarEventEntity.fromDomain(event))
+        val entity = AcademicCalendarEventEntity.fromDomain(event)
+        dao.upsertCalendarEvent(entity)
+        cloudSync.pushCalendarEvent(entity)
     }
 
     suspend fun saveCalendarEventsBatch(events: List<AcademicCalendarEvent>) = withContext(Dispatchers.IO) {
         if (events.isEmpty()) return@withContext
-        dao.upsertCalendarEventsBatch(events.map { AcademicCalendarEventEntity.fromDomain(it) })
+        val entities = events.map { AcademicCalendarEventEntity.fromDomain(it) }
+        dao.upsertCalendarEventsBatch(entities)
+        cloudSync.pushCalendarEventsBatch(entities)
     }
 
     suspend fun deleteCalendarEvent(eventId: String) = withContext(Dispatchers.IO) {
         dao.deleteCalendarEventById(eventId)
+        cloudSync.deleteCalendarEvent(eventId)
     }
 
     // --- Schedules ---

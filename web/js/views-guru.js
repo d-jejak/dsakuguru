@@ -1,13 +1,12 @@
 import {
+  CALENDAR_CATEGORIES,
   DAYS_MAP,
   KKTP_LEVELS,
-  addStudentNote,
   buildDailyAttendanceWaText,
   buildRaporNarrative,
   buildRecapAttendanceWaText,
   copyText,
   currentMonthPrefix,
-  deleteStudentNote,
   downloadCsv,
   downloadWordDoc,
   esc,
@@ -18,12 +17,9 @@ import {
   getInitials,
   getLocalProfileExtras,
   getSavedWaGroupLinks,
-  getSchoolHolidays,
-  getStudentNotes,
   normalizePhoneId,
   normalizeWaGroupLink,
   openModal,
-  saveSchoolHolidays,
   saveWaGroupLink,
   showToast,
   todayIso
@@ -212,7 +208,7 @@ export function renderKelasView(state) {
         : `<div class="grid-3">
             ${state.classrooms.map((c) => {
               const stuCount = state.students.filter((s) => s.classroom_id === c.id).length;
-              const waLink = waLinks[c.id] || "";
+              const waLink = c.wa_group_link || waLinks[c.id] || "";
               return `
                 <div class="card stack" style="gap:10px;">
                   <div class="row-between">
@@ -220,7 +216,7 @@ export function renderKelasView(state) {
                       <strong style="font-size:18px;">Kelas ${esc(c.name)}</strong>
                       <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:5px;">
                         <span class="pill pill-primary">${esc(c.jenjang_code)} • ${esc(c.grade_level)}</span>
-                        ${waLink ? `<span class="pill pill-green">💬 Grup WA Terhubung</span>` : ""}
+                        ${waLink ? `<span class="pill pill-green">💬 Grup WA Cloud</span>` : ""}
                       </div>
                     </div>
                   </div>
@@ -247,7 +243,7 @@ export function renderKelasView(state) {
 export function bindKelasEvents(state, actions) {
   const openKelasForm = (existing = null) => {
     const waLinks = getSavedWaGroupLinks();
-    const existingWa = existing ? (waLinks[existing.id] || "") : "";
+    const existingWa = existing ? (existing.wa_group_link || waLinks[existing.id] || "") : "";
     const extras = getLocalProfileExtras(state.user.id);
     openModal({
       title: existing ? `Edit Kelas ${existing.name}` : "Tambah Kelas Baru",
@@ -271,7 +267,7 @@ export function bindKelasEvents(state, actions) {
             <div class="field"><label>Wali / Pengampu</label><input class="input" name="homeroom_teacher" value="${esc(existing?.homeroom_teacher || state.user.full_name)}" /></div>
           </div>
           <div class="field">
-            <label>Link Undangan Grup WA Orang Tua (Opsional)</label>
+            <label>Link Undangan Grup WA Orang Tua (Tersinkron ke Cloud)</label>
             <input class="input" name="wa_link" placeholder="https://chat.whatsapp.com/..." value="${esc(existingWa)}" />
           </div>
         </form>
@@ -283,6 +279,12 @@ export function bindKelasEvents(state, actions) {
           e.preventDefault();
           const fd = new FormData(e.target);
           const id = existing?.id || generateUuid();
+          const rawWa = String(fd.get("wa_link") || "").trim();
+          const normWa = normalizeWaGroupLink(rawWa);
+          if (rawWa && !normWa) {
+            showToast("Format Link Grup WA tidak valid (harus chat.whatsapp.com/...)", "error");
+            return;
+          }
           const payload = {
             id,
             owner_user_id: state.user.id,
@@ -292,16 +294,23 @@ export function bindKelasEvents(state, actions) {
             subject_focus: String(fd.get("subject_focus") || "Guru Kelas").trim(),
             academic_year: String(fd.get("academic_year") || extras.academicYear).trim(),
             homeroom_teacher: String(fd.get("homeroom_teacher") || state.user.full_name).trim(),
+            wa_group_link: normWa || "",
             created_at_ms: existing?.created_at_ms || Date.now()
           };
-          const rawWa = String(fd.get("wa_link") || "").trim();
-          const normWa = normalizeWaGroupLink(rawWa);
-          if (rawWa && !normWa) {
-            showToast("Format Link Grup WA tidak valid (harus chat.whatsapp.com/...)", "error");
-            return;
-          }
           try {
-            await sb.upsert("dsaku_classrooms", payload);
+            try {
+              await sb.upsert("dsaku_classrooms", payload);
+            } catch (colErr) {
+              // Backward-safe fallback if user has not yet run ALTER TABLE wa_group_link in Supabase
+              if (String(colErr.message || "").includes("wa_group_link")) {
+                const legacyPayload = { ...payload };
+                delete legacyPayload.wa_group_link;
+                await sb.upsert("dsaku_classrooms", legacyPayload);
+                showToast("Kelas tersimpan (jalankan Skrip SQL 16 Tabel di Profil agar Link WA ikut ke cloud).", "info");
+              } else {
+                throw colErr;
+              }
+            }
             saveWaGroupLink(id, normWa || "");
             showToast(`Kelas ${payload.name} berhasil disimpan.`, "success");
             close();
@@ -391,7 +400,7 @@ export function renderSiswaView(state) {
                     const waUrl = phone
                       ? `https://wa.me/${phone}?text=${encodeURIComponent(`Assalamu'alaikum Bapak/Ibu orang tua dari ${s.full_name}, saya ${state.user.full_name} dari ${state.user.school_name || "sekolah"}.`)}`
                       : null;
-                    const noteCount = getStudentNotes(state.user.id, s.id).length;
+                    const noteCount = state.studentNotes.filter((n) => n.student_id === s.id).length;
                     return `
                       <tr>
                         <td>${idx + 1}</td>
@@ -520,9 +529,11 @@ export function bindSiswaEvents(state, actions) {
     });
   });
 
-  // Catatan Perkembangan Siswa (Prestasi / Sikap / Akademik / Konseling + WA Ortu)
+  // Catatan Perkembangan Siswa (Tersinkron Cloud via dsaku_student_notes)
   const openStudentNotesModal = (student) => {
-    const notes = getStudentNotes(state.user.id, student.id);
+    const notes = state.studentNotes
+      .filter((n) => n.student_id === student.id)
+      .sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)) || (Number(b.created_at_ms) - Number(a.created_at_ms)));
     const phone = normalizePhoneId(student.parent_phone);
     openModal({
       title: `Catatan Perkembangan: ${student.full_name}`,
@@ -532,45 +543,50 @@ export function bindSiswaEvents(state, actions) {
             <div class="grid-2">
               <div class="field" style="margin-bottom:8px;">
                 <label>Kategori</label>
-                <select class="select" name="category">
+                <select class="select" name="category_code">
                   <option value="PRESTASI">🏆 Prestasi</option>
-                  <option value="SIKAP">💚 Sikap / Karakter</option>
+                  <option value="SIKAP">💚 Sikap & Karakter</option>
                   <option value="AKADEMIK">📘 Akademik</option>
                   <option value="KONSELING">🤝 Konseling / Perhatian</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:8px;">
                 <label>Tanggal</label>
-                <input class="input" type="date" name="dateIso" value="${esc(todayIso())}" />
+                <input class="input" type="date" name="date_iso" value="${esc(todayIso())}" />
               </div>
             </div>
             <div class="field" style="margin-bottom:8px;">
               <label>Judul Singkat</label>
               <input class="input" name="title" required placeholder="cth: Juara 1 Lomba Membaca / Aktif berdiskusi" />
             </div>
-            <div class="field" style="margin-bottom:10px;">
+            <div class="field" style="margin-bottom:8px;">
               <label>Keterangan Perkembangan</label>
-              <textarea class="textarea" name="content" required style="min-height:70px;" placeholder="Tuliskan catatan perkembangan siswa..."></textarea>
+              <textarea class="textarea" name="content" required style="min-height:66px;" placeholder="Tuliskan catatan perkembangan siswa..."></textarea>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">+ Simpan Catatan</button>
+            <div class="field" style="margin-bottom:10px;">
+              <label>Tindak Lanjut (Opsional)</label>
+              <input class="input" name="follow_up" placeholder="cth: Beri pengayaan / diskusi dengan wali murid" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">☁ Simpan Catatan ke Cloud</button>
           </form>
 
           <div>
-            <strong style="font-size:13.5px;">Riwayat Catatan (${notes.length})</strong>
+            <strong style="font-size:13.5px;">Riwayat Catatan Cloud (${notes.length})</strong>
             ${notes.length === 0
               ? `<div class="muted" style="margin-top:6px;">Belum ada catatan perkembangan untuk siswa ini.</div>`
               : `<div class="stack" style="gap:8px;margin-top:8px;">
                   ${notes.map((n) => {
-                    const waText = `Assalamu'alaikum Bapak/Ibu orang tua dari *${student.full_name}*.\n\n*Catatan Perkembangan (${n.category}) — ${n.dateIso}:*\n*${n.title}*\n${n.content}\n\nHormat kami, ${state.user.full_name} (${state.user.school_name || "Sekolah"}).`;
+                    const waText = `Assalamu'alaikum Bapak/Ibu orang tua dari *${student.full_name}*.\n\n*Catatan Perkembangan (${n.category_code}) — ${n.date_iso}:*\n*${n.title}*\n${n.content}${n.follow_up ? `\nTindak Lanjut: ${n.follow_up}` : ""}\n\nHormat kami, ${state.user.full_name} (${state.user.school_name || "Sekolah"}).`;
                     const waHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waText)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`;
                     return `
                       <div class="card-soft">
                         <div class="row-between">
-                          <span class="pill pill-primary">${esc(n.category)}</span>
-                          <span class="muted" style="font-size:11px;">${esc(n.dateIso)}</span>
+                          <span class="pill pill-primary">${esc(n.category_code)}</span>
+                          <span class="muted" style="font-size:11px;">${esc(n.date_iso)}</span>
                         </div>
                         <div style="font-weight:800;margin-top:5px;">${esc(n.title)}</div>
                         <div class="muted" style="margin-top:3px;white-space:pre-line;">${esc(n.content)}</div>
+                        ${n.follow_up ? `<div class="muted" style="margin-top:3px;"><em>Tindak lanjut: ${esc(n.follow_up)}</em></div>` : ""}
                         <div class="toolbar-group" style="margin-top:8px;">
                           <a class="btn btn-success btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">💬 Kabari WA Ortu</a>
                           <button type="button" class="btn btn-danger btn-sm" data-del-stu-note="${esc(n.id)}">Hapus</button>
@@ -584,24 +600,43 @@ export function bindSiswaEvents(state, actions) {
         </div>
       `,
       onMount: () => {
-        document.getElementById("student-note-form")?.addEventListener("submit", (e) => {
+        document.getElementById("student-note-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          addStudentNote(state.user.id, student.id, {
-            category: fd.get("category"),
-            title: fd.get("title"),
-            content: fd.get("content"),
-            dateIso: fd.get("dateIso")
-          });
-          showToast("Catatan perkembangan tersimpan.", "success");
-          actions.render();
-          openStudentNotesModal(student);
-        });
-        document.querySelectorAll("[data-del-stu-note]").forEach((b) => {
-          b.addEventListener("click", () => {
-            deleteStudentNote(state.user.id, student.id, b.dataset.delStuNote);
+          const payload = {
+            id: generateUuid(),
+            owner_user_id: state.user.id,
+            student_id: student.id,
+            classroom_id: student.classroom_id,
+            date_iso: String(fd.get("date_iso") || todayIso()),
+            category_code: String(fd.get("category_code") || "AKADEMIK"),
+            title: String(fd.get("title") || "").trim(),
+            content: String(fd.get("content") || "").trim(),
+            follow_up: String(fd.get("follow_up") || "").trim(),
+            created_at_ms: Date.now()
+          };
+          try {
+            await sb.upsert("dsaku_student_notes", payload);
+            state.studentNotes.unshift(payload);
+            showToast("Catatan perkembangan tersimpan ke Cloud Supabase!", "success");
             actions.render();
             openStudentNotesModal(student);
+          } catch (err) {
+            showToast(`Gagal simpan ke cloud (pastikan sudah jalankan Skrip SQL 16 Tabel di Profil): ${err.message}`, "error");
+          }
+        });
+        document.querySelectorAll("[data-del-stu-note]").forEach((b) => {
+          b.addEventListener("click", async () => {
+            const noteId = b.dataset.delStuNote;
+            try {
+              await sb.deleteEq("dsaku_student_notes", "id", noteId);
+              state.studentNotes = state.studentNotes.filter((n) => n.id !== noteId);
+              showToast("Catatan dihapus dari cloud.", "success");
+              actions.render();
+              openStudentNotesModal(student);
+            } catch (err) {
+              showToast(err.message, "error");
+            }
           });
         });
       }
@@ -842,8 +877,17 @@ export function renderPresensiView(state) {
 }
 
 function openWaGroupShareModal({ classroom, title, buildMessageFn, checkboxLabel }) {
-  const savedLink = getSavedWaGroupLinks()[classroom.id] || "";
+  const savedLink = classroom.wa_group_link || getSavedWaGroupLinks()[classroom.id] || "";
   const initialMsg = buildMessageFn(true);
+  const persistWaLinkCloud = async (normLink) => {
+    saveWaGroupLink(classroom.id, normLink || "");
+    classroom.wa_group_link = normLink || "";
+    try {
+      await sb.patchEq("dsaku_classrooms", "id", classroom.id, { wa_group_link: normLink || "" });
+    } catch {
+      // keep local link if ALTER TABLE not yet executed
+    }
+  };
   openModal({
     title,
     bodyHtml: `
@@ -856,7 +900,7 @@ function openWaGroupShareModal({ classroom, title, buildMessageFn, checkboxLabel
           <textarea class="textarea" id="wa-msg-box" style="min-height:190px;">${esc(initialMsg)}</textarea>
         </div>
         <div class="field">
-          <label>Link Grup WA Kelas (Opsional — buka langsung Grup WA di browser/desktop)</label>
+          <label>Link Grup WA Kelas (Tersinkron ke Cloud Supabase & HP Android)</label>
           <div style="display:flex;gap:8px;">
             <input class="input" id="wa-group-link-box" placeholder="https://chat.whatsapp.com/..." value="${esc(savedLink)}" />
             <button type="button" class="btn btn-outline" id="wa-save-link-btn">Simpan</button>
@@ -875,15 +919,15 @@ function openWaGroupShareModal({ classroom, title, buildMessageFn, checkboxLabel
       document.getElementById("wa-inc-opt")?.addEventListener("change", (e) => {
         msgBox.value = buildMessageFn(e.target.checked);
       });
-      document.getElementById("wa-save-link-btn")?.addEventListener("click", () => {
+      document.getElementById("wa-save-link-btn")?.addEventListener("click", async () => {
         const norm = normalizeWaGroupLink(linkBox.value);
         if (linkBox.value.trim() && !norm) {
           showToast("Link Grup WA harus mengandung chat.whatsapp.com/...", "error");
           return;
         }
-        saveWaGroupLink(classroom.id, norm || "");
+        await persistWaLinkCloud(norm || "");
         linkBox.value = norm || "";
-        showToast("Link Grup WA kelas disimpan.", "success");
+        showToast("Link Grup WA kelas disimpan ke cloud!", "success");
       });
       document.getElementById("wa-copy-btn")?.addEventListener("click", async () => {
         await copyText(msgBox.value);
@@ -899,7 +943,7 @@ function openWaGroupShareModal({ classroom, title, buildMessageFn, checkboxLabel
           showToast("Masukkan Link Grup WA kelas terlebih dahulu.", "error");
           return;
         }
-        saveWaGroupLink(classroom.id, norm);
+        await persistWaLinkCloud(norm);
         await copyText(msgBox.value);
         showToast("Teks disalin! Tinggal Tempel (Ctrl+V) lalu Kirim di Grup WA.", "success");
         window.open(norm, "_blank", "noopener");
@@ -1051,7 +1095,7 @@ export function renderJadwalView(state) {
   const ordered = [...state.schedules].sort(
     (a, b) => (Number(a.day_order) - Number(b.day_order)) || String(a.start_time).localeCompare(String(b.start_time))
   );
-  const holidays = getSchoolHolidays(state.user.id);
+  const holidays = [...state.calendarEvents].sort((a, b) => String(a.date_iso).localeCompare(String(b.date_iso)));
 
   return `
     <div class="stack">
@@ -1069,7 +1113,7 @@ export function renderJadwalView(state) {
         ` : `
           <div class="toolbar-group">
             <button class="btn btn-outline" id="btn-seed-holidays">✨ Isi Libur Nasional Otomatis</button>
-            <button class="btn btn-primary" id="btn-add-holiday">+ Tambah Hari Libur</button>
+            <button class="btn btn-primary" id="btn-add-holiday">+ Tambah Agenda / Libur</button>
           </div>
         `}
       </div>
@@ -1097,18 +1141,25 @@ export function renderJadwalView(state) {
             </div>`
       ) : (
         holidays.length === 0
-          ? `<div class="card empty-box">Belum ada hari libur di Kalender Pendidikan. Klik <strong>✨ Isi Libur Nasional Otomatis</strong> atau <strong>+ Tambah Hari Libur</strong>.</div>`
+          ? `<div class="card empty-box">Belum ada hari libur di Kalender Pendidikan Cloud. Klik <strong>✨ Isi Libur Nasional Otomatis</strong> atau <strong>+ Tambah Agenda / Libur</strong>.</div>`
           : `<div class="grid-3">
-              ${holidays.map((h) => `
-                <div class="card row-between">
-                  <div>
-                    <span class="pill ${h.category === "NASIONAL" ? "pill-rose" : "pill-amber"}">${esc(h.category || "LIBUR")}</span>
-                    <div style="font-weight:900;margin-top:6px;">${esc(h.name)}</div>
-                    <div class="muted">${esc(formatDateId(h.dateIso))}</div>
+              ${holidays.map((h) => {
+                const cat = CALENDAR_CATEGORIES[h.category_code] || { label: h.category_code || "AGENDA", pill: "pill-amber" };
+                return `
+                  <div class="card row-between">
+                    <div>
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                        <span class="pill ${cat.pill}">${esc(cat.label)}</span>
+                        ${h.is_holiday ? `<span class="pill pill-rose">Jeda Pengingat</span>` : ""}
+                      </div>
+                      <div style="font-weight:900;margin-top:6px;">${esc(h.title)}</div>
+                      <div class="muted">${esc(formatDateId(h.date_iso))}${h.end_date_iso ? ` s/d ${esc(formatDateId(h.end_date_iso))}` : ""}</div>
+                      ${h.notes ? `<div class="muted" style="margin-top:3px;">${esc(h.notes)}</div>` : ""}
+                    </div>
+                    <button class="btn btn-danger btn-sm" data-del-holiday="${esc(h.id)}">Hapus</button>
                   </div>
-                  <button class="btn btn-danger btn-sm" data-del-holiday="${esc(h.id)}">Hapus</button>
-                </div>
-              `).join("")}
+                `;
+              }).join("")}
             </div>`
       )}
     </div>
@@ -1208,60 +1259,85 @@ export function bindJadwalEvents(state, actions) {
     });
   });
 
-  // Holidays
-  document.getElementById("btn-seed-holidays")?.addEventListener("click", () => {
-    const existing = getSchoolHolidays(state.user.id);
-    const seed = getIndonesianNationalHolidaysSeed();
-    const map = new Map(existing.map((h) => [h.dateIso, h]));
-    seed.forEach((h) => { if (!map.has(h.dateIso)) map.set(h.dateIso, h); });
-    saveSchoolHolidays(state.user.id, Array.from(map.values()));
-    showToast("Hari libur nasional berhasil ditambahkan!", "success");
-    actions.render();
+  // Academic Calendar & Holidays (Cloud Sync via dsaku_calendar_events)
+  document.getElementById("btn-seed-holidays")?.addEventListener("click", async () => {
+    const seed = getIndonesianNationalHolidaysSeed(state.user.id);
+    const existingDates = new Set(state.calendarEvents.map((e) => e.date_iso));
+    const toInsert = seed.filter((h) => !existingDates.has(h.date_iso));
+    if (!toInsert.length) {
+      showToast("Libur nasional tahun ini sudah ada di Kalender Pendidikan.", "info");
+      return;
+    }
+    try {
+      await sb.upsert("dsaku_calendar_events", toInsert);
+      showToast(`${toInsert.length} hari libur nasional disimpan ke Cloud Supabase!`, "success");
+      await actions.refreshAll();
+    } catch (err) {
+      showToast(`Gagal simpan ke cloud (pastikan sudah jalankan Skrip SQL 16 Tabel di Profil): ${err.message}`, "error");
+    }
   });
 
   document.getElementById("btn-add-holiday")?.addEventListener("click", () => {
     openModal({
-      title: "Tambah Hari Libur / Agenda Kalender Pendidikan",
+      title: "Tambah Agenda / Hari Libur Kalender Pendidikan",
       bodyHtml: `
         <form id="holiday-form">
-          <div class="field"><label>Tanggal</label><input class="input" type="date" name="dateIso" value="${esc(todayIso())}" required /></div>
-          <div class="field"><label>Nama Hari Libur / Kegiatan</label><input class="input" name="name" required placeholder="cth: Libur Awal Ramadhan / Rapat Sekolah" /></div>
+          <div class="grid-2">
+            <div class="field"><label>Tanggal Mulai</label><input class="input" type="date" name="date_iso" value="${esc(todayIso())}" required /></div>
+            <div class="field"><label>Tanggal Selesai (Opsional)</label><input class="input" type="date" name="end_date_iso" /></div>
+          </div>
+          <div class="field"><label>Nama Hari Libur / Agenda</label><input class="input" name="title" required placeholder="cth: Libur Awal Ramadhan / PTS Semester 1" /></div>
           <div class="field"><label>Kategori</label>
-            <select class="select" name="category">
-              <option value="NASIONAL">Libur Nasional</option>
-              <option value="SEKOLAH">Agenda / Libur Sekolah</option>
-              <option value="CUTI">Cuti Bersama</option>
+            <select class="select" name="category_code">
+              ${Object.entries(CALENDAR_CATEGORIES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}
             </select>
           </div>
+          <div class="field"><label>Catatan (Opsional)</label><input class="input" name="notes" placeholder="Keterangan tambahan..." /></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
+            <input type="checkbox" name="is_holiday" checked /> Tandai sebagai Hari Libur (jeda pengingat jadwal di Android)
+          </label>
         </form>
       `,
-      footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="holiday-form" class="btn btn-primary">Simpan</button>`,
+      footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="holiday-form" class="btn btn-primary">☁ Simpan ke Cloud</button>`,
       onMount: ({ close }) => {
         document.getElementById("m-cancel")?.addEventListener("click", close);
-        document.getElementById("holiday-form")?.addEventListener("submit", (e) => {
+        document.getElementById("holiday-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          const list = getSchoolHolidays(state.user.id);
-          list.push({
-            id: `hol_${Date.now()}`,
-            dateIso: String(fd.get("dateIso") || todayIso()),
-            name: String(fd.get("name") || "").trim(),
-            category: String(fd.get("category") || "SEKOLAH")
-          });
-          saveSchoolHolidays(state.user.id, list);
-          showToast("Hari libur ditambahkan ke Kalender Pendidikan.", "success");
-          close();
-          actions.render();
+          const payload = {
+            id: generateUuid(),
+            owner_user_id: state.user.id,
+            date_iso: String(fd.get("date_iso") || todayIso()),
+            end_date_iso: String(fd.get("end_date_iso") || "").trim(),
+            title: String(fd.get("title") || "").trim(),
+            category_code: String(fd.get("category_code") || "LIBUR_NASIONAL"),
+            is_holiday: fd.get("is_holiday") === "on",
+            notes: String(fd.get("notes") || "").trim(),
+            created_at_ms: Date.now()
+          };
+          try {
+            await sb.upsert("dsaku_calendar_events", payload);
+            showToast("Agenda Kalender Pendidikan tersimpan ke Cloud Supabase!", "success");
+            close();
+            await actions.refreshAll();
+          } catch (err) {
+            showToast(`Gagal simpan ke cloud (pastikan sudah jalankan Skrip SQL 16 Tabel di Profil): ${err.message}`, "error");
+          }
         });
       }
     });
   });
 
   document.querySelectorAll("[data-del-holiday]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const next = getSchoolHolidays(state.user.id).filter((h) => h.id !== btn.dataset.delHoliday);
-      saveSchoolHolidays(state.user.id, next);
-      actions.render();
+    btn.addEventListener("click", async () => {
+      if (!confirm("Hapus agenda/hari libur ini dari cloud?")) return;
+      try {
+        await sb.deleteEq("dsaku_calendar_events", "id", btn.dataset.delHoliday);
+        showToast("Agenda dihapus dari cloud.", "success");
+        await actions.refreshAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
     });
   });
 }

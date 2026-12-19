@@ -1,11 +1,13 @@
 package com.example.data.remote
 
+import com.example.data.local.AcademicCalendarEventEntity
 import com.example.data.local.AttendanceRecordEntity
 import com.example.data.local.ClassroomEntity
 import com.example.data.local.FormativeAssessmentEntity
 import com.example.data.local.FormativeEntryEntity
 import com.example.data.local.SchoolAnnouncementEntity
 import com.example.data.local.StudentEntity
+import com.example.data.local.StudentNoteEntity
 import com.example.data.local.SummativeAssessmentEntity
 import com.example.data.local.SummativeEntryEntity
 import com.example.data.local.TeachingJournalEntity
@@ -75,6 +77,7 @@ data class SupabaseClassroomDto(
     @Json(name = "subject_focus") val subjectFocus: String,
     @Json(name = "academic_year") val academicYear: String,
     @Json(name = "homeroom_teacher") val homeroomTeacher: String,
+    @Json(name = "wa_group_link") val waGroupLink: String? = "",
     @Json(name = "created_at_ms") val createdAtMs: Long
 ) {
     fun toEntity(): ClassroomEntity = ClassroomEntity(
@@ -86,6 +89,7 @@ data class SupabaseClassroomDto(
         subjectFocus = subjectFocus,
         academicYear = academicYear,
         homeroomTeacher = homeroomTeacher,
+        waGroupLink = waGroupLink.orEmpty(),
         createdAt = createdAtMs
     )
 
@@ -99,6 +103,7 @@ data class SupabaseClassroomDto(
             subjectFocus = e.subjectFocus,
             academicYear = e.academicYear,
             homeroomTeacher = e.homeroomTeacher,
+            waGroupLink = e.waGroupLink,
             createdAtMs = e.createdAt
         )
     }
@@ -510,6 +515,87 @@ data class SupabaseAppSettingDto(
     @Json(name = "updated_at_ms") val updatedAtMs: Long = 0L
 )
 
+@JsonClass(generateAdapter = true)
+data class SupabaseStudentNoteDto(
+    @Json(name = "id") val id: String,
+    @Json(name = "owner_user_id") val ownerUserId: String,
+    @Json(name = "student_id") val studentId: String,
+    @Json(name = "classroom_id") val classroomId: String,
+    @Json(name = "date_iso") val dateIso: String,
+    @Json(name = "category_code") val categoryCode: String = "AKADEMIK",
+    @Json(name = "title") val title: String,
+    @Json(name = "content") val content: String = "",
+    @Json(name = "follow_up") val followUp: String = "",
+    @Json(name = "created_at_ms") val createdAtMs: Long = 0L
+) {
+    fun toEntity(): StudentNoteEntity = StudentNoteEntity(
+        id = id,
+        ownerUserId = ownerUserId,
+        studentId = studentId,
+        classroomId = classroomId,
+        dateIso = dateIso,
+        categoryCode = categoryCode,
+        title = title,
+        content = content,
+        followUp = followUp,
+        createdAt = createdAtMs
+    )
+
+    companion object {
+        fun fromEntity(e: StudentNoteEntity): SupabaseStudentNoteDto = SupabaseStudentNoteDto(
+            id = e.id,
+            ownerUserId = e.ownerUserId,
+            studentId = e.studentId,
+            classroomId = e.classroomId,
+            dateIso = e.dateIso,
+            categoryCode = e.categoryCode,
+            title = e.title,
+            content = e.content,
+            followUp = e.followUp,
+            createdAtMs = e.createdAt
+        )
+    }
+}
+
+@JsonClass(generateAdapter = true)
+data class SupabaseCalendarEventDto(
+    @Json(name = "id") val id: String,
+    @Json(name = "owner_user_id") val ownerUserId: String,
+    @Json(name = "date_iso") val dateIso: String,
+    @Json(name = "end_date_iso") val endDateIso: String = "",
+    @Json(name = "title") val title: String,
+    @Json(name = "category_code") val categoryCode: String = "LIBUR_NASIONAL",
+    @Json(name = "is_holiday") val isHoliday: Boolean = true,
+    @Json(name = "notes") val notes: String = "",
+    @Json(name = "created_at_ms") val createdAtMs: Long = 0L
+) {
+    fun toEntity(): AcademicCalendarEventEntity = AcademicCalendarEventEntity(
+        id = id,
+        ownerUserId = ownerUserId,
+        dateIso = dateIso,
+        endDateIso = endDateIso,
+        title = title,
+        categoryCode = categoryCode,
+        isHoliday = isHoliday,
+        notes = notes,
+        createdAt = createdAtMs
+    )
+
+    companion object {
+        fun fromEntity(e: AcademicCalendarEventEntity): SupabaseCalendarEventDto = SupabaseCalendarEventDto(
+            id = e.id,
+            ownerUserId = e.ownerUserId,
+            dateIso = e.dateIso,
+            endDateIso = e.endDateIso,
+            title = e.title,
+            categoryCode = e.categoryCode,
+            isHoliday = e.isHoliday,
+            notes = e.notes,
+            createdAtMs = e.createdAt
+        )
+    }
+}
+
 interface SupabaseSuitePostgrestApi {
     // Users
     @GET("rest/v1/dsaku_users")
@@ -734,4 +820,46 @@ interface SupabaseSuitePostgrestApi {
         @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=minimal",
         @Body payload: List<SupabaseAppSettingDto>
     ): Response<Unit>
+
+    // Student Development Notes (Catatan Perkembangan Siswa)
+    @GET("rest/v1/dsaku_student_notes")
+    suspend fun getStudentNotes(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("order") order: String = "date_iso.desc,created_at_ms.desc",
+        @Query("limit") limit: Int = 500
+    ): Response<List<SupabaseStudentNoteDto>>
+
+    @POST("rest/v1/dsaku_student_notes")
+    suspend fun upsertStudentNotes(
+        @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=minimal",
+        @Body payload: List<SupabaseStudentNoteDto>
+    ): Response<Unit>
+
+    @DELETE("rest/v1/dsaku_student_notes")
+    suspend fun deleteStudentNote(@Query("id") idFilter: String): Response<Unit>
+
+    @DELETE("rest/v1/dsaku_student_notes")
+    suspend fun deleteStudentNotesByStudent(@Query("student_id") studentFilter: String): Response<Unit>
+
+    @DELETE("rest/v1/dsaku_student_notes")
+    suspend fun deleteStudentNotesByClassroom(@Query("classroom_id") classroomFilter: String): Response<Unit>
+
+    // Academic Calendar & School Holidays (Kalender Pendidikan & Hari Libur)
+    @GET("rest/v1/dsaku_calendar_events")
+    suspend fun getCalendarEvents(
+        @Query("select") select: String = "*",
+        @Query("owner_user_id") ownerFilter: String? = null,
+        @Query("order") order: String = "date_iso.asc,created_at_ms.asc",
+        @Query("limit") limit: Int = 500
+    ): Response<List<SupabaseCalendarEventDto>>
+
+    @POST("rest/v1/dsaku_calendar_events")
+    suspend fun upsertCalendarEvents(
+        @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=minimal",
+        @Body payload: List<SupabaseCalendarEventDto>
+    ): Response<Unit>
+
+    @DELETE("rest/v1/dsaku_calendar_events")
+    suspend fun deleteCalendarEvent(@Query("id") idFilter: String): Response<Unit>
 }

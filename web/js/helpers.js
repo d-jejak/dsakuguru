@@ -278,15 +278,25 @@ export function saveSchoolHolidays(uid, list) {
   localStorage.setItem(`dsaku_web_holidays_${uid}`, JSON.stringify(list));
 }
 
-export function getIndonesianNationalHolidaysSeed(year = new Date().getFullYear()) {
+export const CALENDAR_CATEGORIES = {
+  LIBUR_NASIONAL: { label: "Libur Nasional", defaultHoliday: true, pill: "pill-rose" },
+  LIBUR_SEKOLAH: { label: "Libur Sekolah / Cuti", defaultHoliday: true, pill: "pill-amber" },
+  PTS_STS: { label: "PTS / STS", defaultHoliday: false, pill: "pill-primary" },
+  PAS_SAS: { label: "PAS / SAS", defaultHoliday: false, pill: "pill-primary" },
+  RAPAT_AGENDA: { label: "Rapat & Agenda Sekolah", defaultHoliday: false, pill: "pill-blue" },
+  HARI_EFEKTIF: { label: "Hari Efektif Khusus", defaultHoliday: false, pill: "pill-teal" }
+};
+
+export function getIndonesianNationalHolidaysSeed(ownerUserId, year = new Date().getFullYear()) {
   const y = String(year);
+  const now = Date.now();
   return [
-    { id: `hol_${y}_0101`, dateIso: `${y}-01-01`, name: "Tahun Baru Masehi", category: "NASIONAL" },
-    { id: `hol_${y}_0501`, dateIso: `${y}-05-01`, name: "Hari Buruh Internasional", category: "NASIONAL" },
-    { id: `hol_${y}_0601`, dateIso: `${y}-06-01`, name: "Hari Lahir Pancasila", category: "NASIONAL" },
-    { id: `hol_${y}_0817`, dateIso: `${y}-08-17`, name: "Hari Kemerdekaan RI", category: "NASIONAL" },
-    { id: `hol_${y}_1225`, dateIso: `${y}-12-25`, name: "Hari Raya Natal", category: "NASIONAL" },
-    { id: `hol_${y}_1226`, dateIso: `${y}-12-26`, name: "Cuti Bersama / Libur Semester", category: "SEKOLAH" }
+    { id: `hol_${ownerUserId}_${y}_0101`, owner_user_id: ownerUserId, date_iso: `${y}-01-01`, end_date_iso: "", title: "Tahun Baru Masehi", category_code: "LIBUR_NASIONAL", is_holiday: true, notes: "Libur Nasional", created_at_ms: now },
+    { id: `hol_${ownerUserId}_${y}_0501`, owner_user_id: ownerUserId, date_iso: `${y}-05-01`, end_date_iso: "", title: "Hari Buruh Internasional", category_code: "LIBUR_NASIONAL", is_holiday: true, notes: "Libur Nasional", created_at_ms: now + 1 },
+    { id: `hol_${ownerUserId}_${y}_0601`, owner_user_id: ownerUserId, date_iso: `${y}-06-01`, end_date_iso: "", title: "Hari Lahir Pancasila", category_code: "LIBUR_NASIONAL", is_holiday: true, notes: "Libur Nasional", created_at_ms: now + 2 },
+    { id: `hol_${ownerUserId}_${y}_0817`, owner_user_id: ownerUserId, date_iso: `${y}-08-17`, end_date_iso: "", title: "Hari Kemerdekaan RI", category_code: "LIBUR_NASIONAL", is_holiday: true, notes: "Libur Nasional", created_at_ms: now + 3 },
+    { id: `hol_${ownerUserId}_${y}_1225`, owner_user_id: ownerUserId, date_iso: `${y}-12-25`, end_date_iso: "", title: "Hari Raya Natal", category_code: "LIBUR_NASIONAL", is_holiday: true, notes: "Libur Nasional", created_at_ms: now + 4 },
+    { id: `hol_${ownerUserId}_${y}_1226`, owner_user_id: ownerUserId, date_iso: `${y}-12-26`, end_date_iso: "", title: "Cuti Bersama / Libur Semester", category_code: "LIBUR_SEKOLAH", is_holiday: true, notes: "Libur Sekolah", created_at_ms: now + 5 }
   ];
 }
 
@@ -419,8 +429,8 @@ export async function copyText(text) {
   }
 }
 
-export const SUPABASE_14_TABLES_SQL = `-- D'SAKU GURU — Skrip SQL Lengkap 14 Tabel Cloud Supabase
--- Salin dan jalankan di Supabase Dashboard > SQL Editor
+export const SUPABASE_14_TABLES_SQL = `-- D'SAKU GURU — Skrip SQL Lengkap 16 Tabel Cloud Supabase (Android + Web)
+-- Aman dijalankan ulang pada database lama (CREATE IF NOT EXISTS + ALTER ADD COLUMN IF NOT EXISTS)
 
 create table if not exists public.perangkat_ajar (
   id text primary key,
@@ -459,8 +469,10 @@ create table if not exists public.dsaku_classrooms (
   subject_focus text not null,
   academic_year text not null,
   homeroom_teacher text not null,
+  wa_group_link text not null default '',
   created_at_ms bigint not null default 0
 );
+alter table public.dsaku_classrooms add column if not exists wa_group_link text not null default '';
 
 create table if not exists public.dsaku_students (
   id text primary key,
@@ -588,4 +600,63 @@ create table if not exists public.dsaku_app_settings (
   value text not null,
   updated_by text not null default '',
   updated_at_ms bigint not null default 0
-);`;
+);
+
+create table if not exists public.dsaku_student_notes (
+  id text primary key,
+  owner_user_id text not null,
+  student_id text not null,
+  classroom_id text not null,
+  date_iso text not null,
+  category_code text not null default 'AKADEMIK',
+  title text not null,
+  content text not null default '',
+  follow_up text not null default '',
+  created_at_ms bigint not null default 0
+);
+
+create table if not exists public.dsaku_calendar_events (
+  id text primary key,
+  owner_user_id text not null,
+  date_iso text not null,
+  end_date_iso text not null default '',
+  title text not null,
+  category_code text not null default 'LIBUR_NASIONAL',
+  is_holiday boolean not null default true,
+  notes text not null default '',
+  created_at_ms bigint not null default 0
+);
+
+create index if not exists idx_dsaku_student_notes_owner on public.dsaku_student_notes (owner_user_id, student_id);
+create index if not exists idx_dsaku_calendar_events_owner on public.dsaku_calendar_events (owner_user_id, date_iso);
+
+grant usage on schema public to anon, authenticated;
+do $$
+declare
+  t text;
+  tables text[] := array[
+    'perangkat_ajar',
+    'dsaku_users',
+    'dsaku_classrooms',
+    'dsaku_students',
+    'dsaku_schedules',
+    'dsaku_attendance',
+    'dsaku_journals',
+    'dsaku_formative_assessments',
+    'dsaku_formative_entries',
+    'dsaku_summative_assessments',
+    'dsaku_summative_entries',
+    'dsaku_announcements',
+    'dsaku_activity_logs',
+    'dsaku_app_settings',
+    'dsaku_student_notes',
+    'dsaku_calendar_events'
+  ];
+begin
+  foreach t in array tables loop
+    execute format('grant select, insert, update, delete on table public.%I to anon, authenticated', t);
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "Allow anon all %s" on public.%I', t, t);
+    execute format('create policy "Allow anon all %s" on public.%I for all to anon, authenticated using (true) with check (true)', t, t);
+  end loop;
+end $$;`;

@@ -155,8 +155,10 @@ object SupabaseClientFactory {
           subject_focus text not null,
           academic_year text not null,
           homeroom_teacher text not null,
+          wa_group_link text not null default '',
           created_at_ms bigint not null default 0
         );
+        alter table public.dsaku_classrooms add column if not exists wa_group_link text not null default '';
 
         create table if not exists public.dsaku_students (
           id text primary key,
@@ -286,6 +288,31 @@ object SupabaseClientFactory {
           updated_at_ms bigint not null default 0
         );
 
+        create table if not exists public.dsaku_student_notes (
+          id text primary key,
+          owner_user_id text not null,
+          student_id text not null,
+          classroom_id text not null,
+          date_iso text not null,
+          category_code text not null default 'AKADEMIK',
+          title text not null,
+          content text not null default '',
+          follow_up text not null default '',
+          created_at_ms bigint not null default 0
+        );
+
+        create table if not exists public.dsaku_calendar_events (
+          id text primary key,
+          owner_user_id text not null,
+          date_iso text not null,
+          end_date_iso text not null default '',
+          title text not null,
+          category_code text not null default 'LIBUR_NASIONAL',
+          is_holiday boolean not null default true,
+          notes text not null default '',
+          created_at_ms bigint not null default 0
+        );
+
         -- Indeks performa untuk ratusan guru & multi-sekolah
         create index if not exists idx_dsaku_users_school on public.dsaku_users (school_name);
         create index if not exists idx_dsaku_classrooms_owner on public.dsaku_classrooms (owner_user_id);
@@ -298,8 +325,10 @@ object SupabaseClientFactory {
         create index if not exists idx_dsaku_announcements_school on public.dsaku_announcements (school_name, created_at_ms desc);
         create index if not exists idx_dsaku_activity_logs_created on public.dsaku_activity_logs (created_at_ms desc);
         create index if not exists idx_dsaku_activity_logs_user_type on public.dsaku_activity_logs (user_id, action_type, created_at_ms desc);
+        create index if not exists idx_dsaku_student_notes_owner on public.dsaku_student_notes (owner_user_id, student_id);
+        create index if not exists idx_dsaku_calendar_events_owner on public.dsaku_calendar_events (owner_user_id, date_iso);
 
-        -- Berikan izin Data API & aktifkan RLS untuk seluruh 14 tabel D'SAKU GURU
+        -- Berikan izin Data API & aktifkan RLS untuk seluruh 16 tabel D'SAKU GURU
         grant usage on schema public to anon, authenticated;
         do ${'$'}${'$'}
         declare
@@ -318,7 +347,9 @@ object SupabaseClientFactory {
             'dsaku_summative_entries',
             'dsaku_announcements',
             'dsaku_activity_logs',
-            'dsaku_app_settings'
+            'dsaku_app_settings',
+            'dsaku_student_notes',
+            'dsaku_calendar_events'
           ];
         begin
           foreach t in array tables loop
