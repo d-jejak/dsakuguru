@@ -423,6 +423,42 @@ ${tugasSpesifik}`;
 /* ==========================================================================
    GEMINI API SSE STREAMING WITH AUTOMATIC MODEL FALLBACK
    ========================================================================== */
+async function generateNonStreamingGemini({ apiKey, proxyUrl, modelId, body, signal }) {
+  const endpoint = proxyUrl
+    ? `${proxyUrl}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+
+  const headers = { "Content-Type": "application/json" };
+  if (!proxyUrl && apiKey) {
+    headers["x-goog-api-key"] = apiKey;
+  }
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
+    signal
+  });
+
+  if (!res.ok) {
+    let errMsg = `HTTP ${res.status}`;
+    try {
+      const j = await res.json();
+      errMsg = j?.error?.message || j?.message || errMsg;
+    } catch {
+      const txt = await res.text().catch(() => "");
+      if (txt) errMsg = txt.slice(0, 200);
+    }
+    const err = new Error(errMsg);
+    err.status = res.status;
+    throw err;
+  }
+
+  const data = await res.json();
+  const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  return sanitizeMarkdownHtml(txt);
+}
+
 async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onChunk, signal }) {
   const endpoint = proxyUrl
     ? `${proxyUrl}`
@@ -439,12 +475,26 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
     generationConfig: { temperature: 0.65 }
   };
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
-    signal
-  });
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
+      signal
+    });
+  } catch (fetchErr) {
+    if (fetchErr.name === "AbortError") throw fetchErr;
+    // Fallback to standard non-streaming POST if SSE fetch fails on school Wi-Fi / proxy
+    if (!proxyUrl) {
+      const fallbackText = await generateNonStreamingGemini({ apiKey, proxyUrl, modelId, body, signal });
+      if (fallbackText) {
+        if (onChunk) onChunk(fallbackText);
+        return fallbackText;
+      }
+    }
+    throw fetchErr;
+  }
 
   if (!res.ok) {
     let errMsg = `HTTP ${res.status}`;
@@ -473,13 +523,7 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
   let buffer = "";
   let accumulated = "";
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() || "";
-
+  const processLines = (lines) => {
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line.startsWith("data:")) continue;
@@ -500,6 +544,35 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
         // ignore partial SSE JSON frames
       }
     }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      processLines(lines);
+    }
+    if (buffer.trim()) processLines([buffer]);
+  } catch (streamErr) {
+    if (streamErr.name === "AbortError") throw streamErr;
+    // If substantial content was already streamed before HTTP/2 stream closed, keep it!
+    const partialClean = sanitizeMarkdownHtml(accumulated);
+    if (partialClean.length >= 200) {
+      if (onChunk) onChunk(partialClean);
+      return partialClean;
+    }
+    // Otherwise try non-streaming fallback once
+    if (!proxyUrl) {
+      const fallbackText = await generateNonStreamingGemini({ apiKey, proxyUrl, modelId, body, signal });
+      if (fallbackText) {
+        if (onChunk) onChunk(fallbackText);
+        return fallbackText;
+      }
+    }
+    throw streamErr;
   }
 
   const finalClean = sanitizeMarkdownHtml(accumulated);

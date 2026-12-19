@@ -23,7 +23,7 @@ import {
   printOfficialDocA4,
   showToast
 } from "./helpers.js";
-import { sb } from "./supabase.js";
+import { sb, sbRequest } from "./supabase.js";
 
 export const AI_FEATURES = [
   { code: "PAKET_LENGKAP", label: "Paket Lengkap 1-Klik", icon: "✨", cat: "SEMUA", sub: "RPP + Silabus + Bahan Ajar + LKPD + Soal sekaligus", grad: "linear-gradient(135deg,#9F5BFF,#6D28D9)" },
@@ -136,6 +136,8 @@ function ensureAiState(state) {
       activeModelLabel: "",
       outputMarkdown: "",
       savedDoc: null,
+      pendingDoc: null,
+      cloudSaveError: "",
       errorMsg: ""
     };
   }
@@ -565,17 +567,31 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
         </div>
       ` : ""}
 
+      ${ai.cloudSaveError ? `
+        <div class="card" style="border-color:rgba(245,158,11,0.55);background:var(--surface);">
+          <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong>⚠ Dokumen Berhasil Disusun, Namun Belum Tersimpan ke Cloud</strong>
+              <div class="muted" style="font-size:12.5px;margin-top:3px;">${esc(ai.cloudSaveError)} — Anda tetap bisa menyalin, mencetak A4, atau mengunduh Word sekarang.</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="ai-retry-save-btn">☁ Simpan Ulang ke Cloud</button>
+          </div>
+        </div>
+      ` : ""}
+
       ${(ai.generating || ai.outputMarkdown) ? `
         <div class="card stack" style="gap:12px;" id="ai-result-card">
           <div class="row-between" style="flex-wrap:wrap;gap:10px;">
             <div>
               <strong style="font-size:16px;">
-                ${ai.generating ? `⏳ Menyusun ${esc(feat.label)}...` : `✅ ${esc(ai.savedDoc?.judul || feat.label)}`}
+                ${ai.generating ? `⏳ Menyusun ${esc(feat.label)}...` : `✅ ${esc((ai.savedDoc || ai.pendingDoc)?.judul || feat.label)}`}
               </strong>
               <div class="muted" style="font-size:12px;">
                 ${ai.generating
                   ? `Model aktif: ${esc(ai.activeModelLabel || "Gemini AI")} • Menulis langsung secara real-time...`
-                  : `Otomatis tersimpan ke Arsip Cloud Supabase & langsung tampil di aplikasi Android Anda.`}
+                  : ai.savedDoc
+                    ? `Otomatis tersimpan ke Arsip Cloud Supabase & langsung tampil di aplikasi Android Anda.`
+                    : `Perangkat ajar siap dibaca, disalin, dicetak A4, atau diunduh Word (.doc).`}
               </div>
             </div>
             ${!ai.generating && ai.outputMarkdown ? `
@@ -606,6 +622,8 @@ export function bindAsistenAiEvents(state, actions) {
     ai.selectedFeature = "PAKET_LENGKAP";
     ai.outputMarkdown = "";
     ai.savedDoc = null;
+    ai.pendingDoc = null;
+    ai.cloudSaveError = "";
     ai.errorMsg = "";
     actions.render();
   });
@@ -622,6 +640,8 @@ export function bindAsistenAiEvents(state, actions) {
       ai.selectedFeature = btn.dataset.aiPick;
       ai.outputMarkdown = "";
       ai.savedDoc = null;
+      ai.pendingDoc = null;
+      ai.cloudSaveError = "";
       ai.errorMsg = "";
       actions.render();
     });
@@ -747,6 +767,45 @@ export function bindAsistenAiEvents(state, actions) {
     });
   });
 
+  async function savePerangkatToCloudWithRetry(docPayload) {
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await sbRequest("perangkat_ajar", {
+          method: "POST",
+          params: { on_conflict: "id" },
+          body: [docPayload],
+          prefer: "resolution=merge-duplicates,return=minimal"
+        });
+        return true;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 800));
+        }
+      }
+    }
+    throw lastErr;
+  }
+
+  document.getElementById("ai-retry-save-btn")?.addEventListener("click", async () => {
+    if (!ai.pendingDoc) return;
+    try {
+      await savePerangkatToCloudWithRetry(ai.pendingDoc);
+      if (!state.documents.some((d) => d.id === ai.pendingDoc.id)) {
+        state.documents.unshift(ai.pendingDoc);
+      }
+      ai.savedDoc = ai.pendingDoc;
+      ai.cloudSaveError = "";
+      showToast("Berhasil disimpan ke Arsip Cloud Supabase!", "success");
+      actions.render();
+    } catch (err) {
+      ai.cloudSaveError = err.message || "Gagal menyimpan ke Supabase.";
+      showToast(ai.cloudSaveError, "error");
+      actions.render();
+    }
+  });
+
   document.getElementById("ai-gen-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const topik = String(document.getElementById("ai-topik")?.value || "").trim();
@@ -776,8 +835,10 @@ export function bindAsistenAiEvents(state, actions) {
 
     ai.generating = true;
     ai.errorMsg = "";
+    ai.cloudSaveError = "";
     ai.outputMarkdown = "";
     ai.savedDoc = null;
+    ai.pendingDoc = null;
     activeAbortController = new AbortController();
     actions.render();
 
@@ -785,8 +846,9 @@ export function bindAsistenAiEvents(state, actions) {
       document.getElementById("ai-result-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
 
+    let generatedResult = null;
     try {
-      const result = await generatePerangkatStream(
+      generatedResult = await generatePerangkatStream(
         {
           featureCode: feat.code,
           featureLabel: feat.label,
@@ -820,8 +882,21 @@ export function bindAsistenAiEvents(state, actions) {
           }
         }
       );
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        // If text already streamed substantially before network error, preserve it!
+        if (ai.outputMarkdown && ai.outputMarkdown.length >= 200) {
+          generatedResult = { text: ai.outputMarkdown, modelLabel: ai.activeModelLabel || "Gemini AI" };
+        } else {
+          ai.errorMsg = err.message || "Gagal menghubungi layanan Gemini AI. Periksa koneksi internet Anda.";
+          showToast(ai.errorMsg, "error");
+        }
+      }
+    }
 
-      ai.outputMarkdown = result.text;
+    if (generatedResult?.text) {
+      ai.outputMarkdown = generatedResult.text;
+      recordLocalDailyUsage(state.user.id);
       const docPayload = {
         id: generateUuid(),
         feature_code: feat.code,
@@ -834,38 +909,39 @@ export function bindAsistenAiEvents(state, actions) {
         alokasi_waktu: ai.alokasiWaktu || (ai.jenjang === "SMP" ? "2 x 40 Menit (1 Pertemuan)" : "2 x 35 Menit (1 Pertemuan)"),
         nama_guru: state.user.full_name,
         nama_sekolah: state.user.school_name || "Sekolah",
-        konten: result.text,
+        konten: generatedResult.text,
         created_at_ms: Date.now()
       };
+      ai.pendingDoc = docPayload;
 
-      await sb.upsert("perangkat_ajar", docPayload);
-      recordLocalDailyUsage(state.user.id);
-      state.documents.unshift(docPayload);
-      ai.savedDoc = docPayload;
+      try {
+        await savePerangkatToCloudWithRetry(docPayload);
+        state.documents.unshift(docPayload);
+        ai.savedDoc = docPayload;
+        ai.cloudSaveError = "";
 
-      // Best-effort activity log matching Android
-      sb.upsert("dsaku_activity_logs", {
-        id: generateUuid(),
-        user_id: state.user.id,
-        user_name: state.user.full_name,
-        user_email: state.user.email,
-        school_name: state.user.school_name || "",
-        action_code: "AI_GENERATE_WEB",
-        feature_code: feat.code,
-        detail: `${docPayload.judul} (${result.modelLabel})`,
-        created_at_ms: Date.now()
-      }).catch(() => {});
+        // Best-effort activity log matching Android
+        sb.upsert("dsaku_activity_logs", {
+          id: generateUuid(),
+          user_id: state.user.id,
+          user_name: state.user.full_name,
+          user_email: state.user.email,
+          school_name: state.user.school_name || "",
+          action_code: "AI_GENERATE_WEB",
+          feature_code: feat.code,
+          detail: `${docPayload.judul} (${generatedResult.modelLabel})`,
+          created_at_ms: Date.now()
+        }).catch(() => {});
 
-      showToast("Perangkat ajar selesai dibuat & otomatis tersimpan ke Cloud!", "success");
-    } catch (err) {
-      if (err.name !== "AbortError") {
-        ai.errorMsg = err.message || "Gagal membuat perangkat ajar.";
-        showToast(ai.errorMsg, "error");
+        showToast("Perangkat ajar selesai dibuat & otomatis tersimpan ke Cloud!", "success");
+      } catch (saveErr) {
+        ai.cloudSaveError = saveErr.message || "Gagal menyimpan ke Supabase (cek koneksi internet).";
+        showToast("Perangkat berhasil dibuat! Klik 'Simpan Ulang ke Cloud' untuk menyimpan ke Arsip.", "info");
       }
-    } finally {
-      ai.generating = false;
-      activeAbortController = null;
-      actions.render();
     }
+
+    ai.generating = false;
+    activeAbortController = null;
+    actions.render();
   });
 }
