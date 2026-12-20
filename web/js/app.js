@@ -45,6 +45,7 @@ import {
   openAiConfigModal,
   renderAsistenAiView
 } from "./views-ai.js";
+import { openMonthlyBundleModal } from "./monthly-bundle.js";
 
 const LS_SESSION_KEY = "dsaku_web_session_user";
 const LS_THEME_KEY = "dsaku_web_theme";
@@ -293,7 +294,9 @@ async function refreshAll() {
             nipKepalaSekolah: parsed.nipKepalaSekolah ?? "",
             kota: parsed.kota ?? "",
             academicYear: parsed.academicYear || "2026/2027",
-            semester: parsed.semester || "Semester 1 (Ganjil)"
+            semester: parsed.semester || "Semester 1 (Ganjil)",
+            ...(typeof parsed.isGuruKelasSd === "boolean" ? { isGuruKelasSd: parsed.isGuruKelasSd } : {}),
+            ...(Array.isArray(parsed.mataPelajaranDiampu) ? { mataPelajaranDiampu: parsed.mataPelajaranDiampu } : {})
           };
         }
       } catch {
@@ -754,6 +757,22 @@ function bindShellEvents() {
     });
   });
 
+  document.getElementById("btn-open-monthly-bundle")?.addEventListener("click", () => {
+    openMonthlyBundleModal(state);
+  });
+  document.getElementById("btn-quick-bank-soal")?.addEventListener("click", () => {
+    state.activePage = "asisten_ai";
+    state.sidebarOpen = false;
+    state.menuOpen = false;
+    if (state.ai) {
+      state.ai.selectedFeature = "SOAL";
+      state.ai.category = "ASESMEN";
+    } else {
+      state.pendingAiFeature = "SOAL";
+    }
+    render();
+  });
+
   switch (state.activePage) {
     case "asisten_ai": bindAsistenAiEvents(state, actions); break;
     case "kelas": bindKelasEvents(state, actions); break;
@@ -811,4 +830,15 @@ function render() {
   if (state.user) {
     refreshAll();
   }
+  // Auto-advance live teaching schedule & motivation card on Beranda every 60s
+  setInterval(() => {
+    if (
+      state.user &&
+      state.activePage === "dashboard" &&
+      !document.querySelector(".modal-backdrop") &&
+      !state.menuOpen
+    ) {
+      render();
+    }
+  }, 60_000);
 })();

@@ -26,15 +26,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Class
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
@@ -63,7 +67,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,6 +87,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -110,6 +117,7 @@ import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.TeacherWorkspaceDestination
 import com.example.ui.components.ComposeAnnouncementDialog
 import com.example.ui.components.InAppUpdateDialog
+import com.example.ui.components.MonthlyBundleReportDialog
 import com.example.ui.components.SchoolAnnouncementsListDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
@@ -124,7 +132,10 @@ import com.example.ui.theme.GoldDeep
 import com.example.util.ApkDownloadState
 import com.example.util.ImportedStudentRow
 import com.example.util.ProfilePhotoHelper
+import com.example.util.TeacherMotivationAndScheduleHelper
+import com.example.util.TodaySchedulePhase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.ui.theme.MenuJadwalEnd
@@ -243,8 +254,18 @@ fun WelcomeDashboardScreen(
     var showAnnouncementsDialog by remember { mutableStateOf(false) }
     var showComposeAnnouncement by remember { mutableStateOf(false) }
     var showHeaderActionsMenu by remember { mutableStateOf(false) }
-    val greeting = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    var showMonthlyBundleDialog by remember { mutableStateOf(false) }
+    var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            clockTick = System.currentTimeMillis()
+        }
+    }
+
+    val liveCalendar = remember(clockTick) { Calendar.getInstance() }
+    val greeting = remember(clockTick) {
+        when (liveCalendar.get(Calendar.HOUR_OF_DAY)) {
             in 4..10 -> "Selamat Pagi"
             in 11..14 -> "Selamat Siang"
             in 15..17 -> "Selamat Sore"
@@ -252,13 +273,16 @@ fun WelcomeDashboardScreen(
         }
     }
 
-    val todayDay = remember {
-        DayOfWeekId.fromCalendarDayOfWeek(Calendar.getInstance().get(Calendar.DAY_OF_WEEK))
+    val todayDay = remember(clockTick) {
+        DayOfWeekId.fromCalendarDayOfWeek(liveCalendar.get(Calendar.DAY_OF_WEEK))
     }
-    val todayIso = remember { TeacherSuiteViewModel.todayIso() }
+    val todayIso = remember(clockTick) { TeacherSuiteViewModel.todayIso() }
 
     val todaySchedules = remember(schedules, todayDay) {
         schedules.filter { it.dayOfWeek == todayDay }.sortedBy { it.startTime }
+    }
+    val todaySchedulePhase = remember(todaySchedules, clockTick) {
+        TeacherMotivationAndScheduleHelper.evaluateTodayPhase(todaySchedules, liveCalendar)
     }
 
     val todayAttendance = remember(attendanceRecords, todayIso) {
@@ -349,9 +373,9 @@ fun WelcomeDashboardScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val columns = when {
-            maxWidth >= 720.dp -> 3
-            maxWidth >= 320.dp -> 2
-            else -> 1
+            maxWidth >= 760.dp -> 6
+            maxWidth >= 320.dp -> 3
+            else -> 2
         }
         val stackTodayCards = maxWidth < 360.dp
 
@@ -976,13 +1000,16 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Today's Schedule + Attendance Ring (Responsive stack on compact phones)
+            // Today's Live Auto-Advancing Schedule / Daily Motivation Card + Attendance Ring
             item(span = { GridItemSpan(columns) }) {
                 val scheduleCard: @Composable (Modifier) -> Unit = { cardMod ->
+                    val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.BeforeFirstClass ||
+                        todaySchedulePhase is TodaySchedulePhase.AllDone ||
+                        todaySchedulePhase is TodaySchedulePhase.NoClassesToday
                     SoftCard(
-                        modifier = cardMod,
+                        modifier = cardMod.testTag("dashboard_live_schedule_card"),
                         onClick = { onOpenWorkspace(TeacherWorkspaceDestination.JADWAL) },
-                        contentPadding = 16.dp
+                        contentPadding = 14.dp
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -990,12 +1017,20 @@ fun WelcomeDashboardScreen(
                                     .size(30.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(
-                                        Brush.linearGradient(listOf(MenuJadwalStart, MenuJadwalEnd))
+                                        Brush.linearGradient(
+                                            if (isMotivationMode) listOf(VioletPrimary, GoldAccent)
+                                            else listOf(MenuJadwalStart, MenuJadwalEnd)
+                                        )
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Schedule,
+                                    imageVector = when (todaySchedulePhase) {
+                                        is TodaySchedulePhase.AllDone -> Icons.Rounded.CheckCircle
+                                        is TodaySchedulePhase.BeforeFirstClass,
+                                        is TodaySchedulePhase.NoClassesToday -> Icons.Rounded.AutoAwesome
+                                        else -> Icons.Rounded.Schedule
+                                    },
                                     contentDescription = null,
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp)
@@ -1003,34 +1038,141 @@ fun WelcomeDashboardScreen(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Jadwal ${todayDay.label}",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = when (todaySchedulePhase) {
+                                    is TodaySchedulePhase.BeforeFirstClass -> "Semangat Pagi • ${todayDay.label}"
+                                    is TodaySchedulePhase.InProgress -> "Sedang Mengajar"
+                                    is TodaySchedulePhase.BetweenClasses -> "Jadwal Berikutnya"
+                                    is TodaySchedulePhase.AllDone -> "Selesai Mengajar"
+                                    is TodaySchedulePhase.NoClassesToday -> "Motivasi Hari Ini"
+                                },
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (todaySchedules.isEmpty()) {
-                            Text(
-                                text = "Belum ada jadwal hari ini. Ketuk untuk mengatur jadwal mengajar.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            todaySchedules.take(2).forEach { sesi ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        when (val phase = todaySchedulePhase) {
+                            is TodaySchedulePhase.BeforeFirstClass -> {
                                 Text(
-                                    text = "${sesi.startTime} • ${sesi.subject} (${sesi.classroomName})",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    text = "“${phase.morningQuote}”",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    color = MenuJadwalStart.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Sesi 1 • ${phase.firstClass.startTime} • ${phase.firstClass.subject} (${phase.firstClass.classroomName})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            is TodaySchedulePhase.InProgress -> {
+                                Surface(
+                                    color = StatusSuccessFg.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "${phase.currentClass.startTime}–${phase.currentClass.endTime} • Sisa ${phase.minutesRemaining} mnt",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = StatusSuccessFg,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "${phase.currentClass.subject} • Kelas ${phase.currentClass.classroomName}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                val nextCls = phase.nextClass
+                                if (nextCls != null) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Selanjutnya: ${nextCls.startTime} ${nextCls.subject} (${nextCls.classroomName})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MenuJadwalStart,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                            if (todaySchedules.size > 2) {
+                            is TodaySchedulePhase.BetweenClasses -> {
+                                Surface(
+                                    color = MenuJadwalStart.copy(alpha = if (isDarkTheme) 0.24f else 0.13f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "Mulai ${phase.nextClass.startTime} (${phase.minutesUntilNext} mnt lagi) • ${phase.completedCount}/${phase.totalToday} selesai",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "+${todaySchedules.size - 2} sesi lainnya",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MenuJadwalStart
+                                    text = "${phase.nextClass.subject} • Kelas ${phase.nextClass.classroomName}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (phase.nextClass.room.isNotBlank()) {
+                                    Text(
+                                        text = phase.nextClass.room,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            is TodaySchedulePhase.AllDone -> {
+                                Text(
+                                    text = "“${phase.closingQuote}”",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    color = StatusSuccessFg.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "✓ ${phase.totalCompleted} Sesi Hari Ini Tuntas",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = StatusSuccessFg,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            is TodaySchedulePhase.NoClassesToday -> {
+                                Text(
+                                    text = "“${phase.dailyQuote}”",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Ketuk untuk kelola jadwal mengajar",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -1113,115 +1255,173 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // 6-Item Streamlined Vertical List (Menu Kinerja Guru — spacious & comfortable on phones)
-            item(span = { GridItemSpan(columns) }) {
-                val listShape = RoundedCornerShape(22.dp)
-                Surface(
-                    shape = listShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkTheme) 0.45f else 0.55f)
-                    ),
+            // 6-Item Bento Square Grid (Menu Kinerja Guru — matches Asisten AI grid style!)
+            items(menuItems, key = { it.destination.name }) { item ->
+                val accentTextColor = if (isDarkTheme) item.gradientEnd else item.gradientStart
+                SoftCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .neumorphicShadow(
-                            cornerRadius = 22.dp,
-                            darkTheme = isDarkTheme,
-                            blurRadius = 10.dp,
-                            offset = 3.dp
-                        )
-                        .testTag("dashboard_menu_vertical_list")
+                        .heightIn(min = 104.dp)
+                        .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
+                    cornerRadius = 18.dp,
+                    onClick = { onOpenWorkspace(item.destination) },
+                    contentPadding = 10.dp
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        menuItems.forEachIndexed { index, item ->
-                            val rowInteraction = remember { MutableInteractionSource() }
-                            val accentTextColor = if (isDarkTheme) item.gradientEnd else item.gradientStart
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 62.dp)
-                                    .clickable(
-                                        interactionSource = rowInteraction,
-                                        indication = androidx.compose.material3.ripple()
-                                    ) { onOpenWorkspace(item.destination) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                                    .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            Brush.linearGradient(listOf(item.gradientEnd, item.gradientStart))
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.title,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = item.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Surface(
-                                    color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Text(
-                                        text = item.metric,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = accentTextColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    modifier = Modifier.size(20.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .claymorphicGlow(
+                                    cornerRadius = 12.dp,
+                                    glowColor = item.gradientStart,
+                                    darkTheme = isDarkTheme,
+                                    blurRadius = 8.dp,
+                                    offsetY = 3.dp
                                 )
-                            }
-
-                            if (index < menuItems.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 64.dp, end = 14.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(listOf(item.gradientEnd, item.gradientStart))
                                 )
-                            }
+                                .clayInnerBevel(
+                                    cornerRadius = 12.dp,
+                                    darkTheme = false,
+                                    strokeWidth = 1.5.dp,
+                                    brightAlpha = 0.55f,
+                                    shadeAlpha = 0.25f
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.title,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
+
+                        Spacer(modifier = Modifier.height(7.dp))
+
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.5.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Surface(
+                            color = item.gradientStart.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = item.metric,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp
+                                ),
+                                color = accentTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 1-Click Monthly Teacher Administration PDF Bundle Banner
+            item(span = { GridItemSpan(columns) }) {
+                val bundleShape = RoundedCornerShape(24.dp)
+                val bundleInteraction = remember { MutableInteractionSource() }
+                val bundleBg = if (isDarkTheme) {
+                    Brush.linearGradient(listOf(MenuNilaiTintDark, MaterialTheme.colorScheme.surface))
+                } else {
+                    Brush.linearGradient(listOf(Color.White, MenuNilaiTintLight))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 66.dp)
+                        .clayPressBounce(bundleInteraction, pressedScale = 0.975f)
+                        .neumorphicShadow(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            blurRadius = 11.dp,
+                            offset = 4.dp
+                        )
+                        .clip(bundleShape)
+                        .background(bundleBg)
+                        .clayInnerBevel(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            strokeWidth = 1.8.dp
+                        )
+                        .clickable(
+                            interactionSource = bundleInteraction,
+                            indication = androidx.compose.material3.ripple()
+                        ) { showMonthlyBundleDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .testTag("dashboard_monthly_bundle_card"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .claymorphicGlow(
+                                cornerRadius = 14.dp,
+                                glowColor = MenuNilaiStart,
+                                darkTheme = isDarkTheme,
+                                blurRadius = 8.dp,
+                                offsetY = 3.dp
+                            )
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(MenuNilaiEnd, VioletPrimary)))
+                            .clayInnerBevel(cornerRadius = 14.dp, darkTheme = false, strokeWidth = 1.5.dp, brightAlpha = 0.52f, shadeAlpha = 0.25f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Assessment,
+                            contentDescription = "Bundel Laporan Bulanan",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Bundel Laporan Bulanan (1-Klik)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Gabung Presensi, Jurnal, Nilai KM & Jadwal jadi 1 PDF A4 resmi + TTD",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        color = VioletPrimary.copy(alpha = if (isDarkTheme) 0.26f else 0.12f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "PDF A4",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = if (isDarkTheme) MenuNilaiEnd else VioletPrimary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }
@@ -1352,6 +1552,23 @@ fun WelcomeDashboardScreen(
             teachers = allUsers.filter { it.id != currentUser.id },
             onDismiss = { showComposeAnnouncement = false },
             onPublish = onPublishAnnouncement
+        )
+    }
+
+    if (showMonthlyBundleDialog) {
+        MonthlyBundleReportDialog(
+            classrooms = classrooms,
+            students = students,
+            attendanceRecords = attendanceRecords,
+            journals = journals,
+            schedules = schedules,
+            formativeAssessments = formativeAssessments,
+            formativeEntries = formativeEntries,
+            summativeAssessments = summativeAssessments,
+            summativeEntries = summativeEntries,
+            teacherProfile = teacherProfile,
+            onNotify = onNotify,
+            onDismiss = { showMonthlyBundleDialog = false }
         )
     }
 }

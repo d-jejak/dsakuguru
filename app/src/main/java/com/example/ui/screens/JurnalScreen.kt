@@ -35,6 +35,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -56,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -77,8 +81,12 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Classroom
+import com.example.model.DayOfWeekId
+import com.example.model.JenjangPendidikan
+import com.example.model.PerangkatDocument
 import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
+import com.example.model.TeachingSchedule
 import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
@@ -91,10 +99,13 @@ import com.example.util.ExcelReportExporter
 import com.example.util.JournalPhotoHelper
 import com.example.util.ReportDeliveryMode
 import com.example.util.ReportPdfExporter
+import com.example.util.SmartJournalAutofill
+import com.example.util.TeacherMotivationAndScheduleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -103,6 +114,8 @@ fun JurnalScreen(
     classrooms: List<Classroom>,
     journals: List<TeachingJournal>,
     attendanceRecords: List<AttendanceRecord>,
+    schedules: List<TeachingSchedule> = emptyList(),
+    savedDocuments: List<PerangkatDocument> = emptyList(),
     teacherProfile: TeacherProfile = TeacherProfile(),
     selectedClassroomId: String?,
     onSelectClassroom: (String?) -> Unit,
@@ -493,6 +506,9 @@ fun JurnalScreen(
             existing = editingJournal,
             classrooms = classrooms,
             attendanceRecords = attendanceRecords,
+            schedules = schedules,
+            savedDocuments = savedDocuments,
+            teacherProfile = teacherProfile,
             defaultClassroomId = selectedClassroomId,
             onDismiss = { showDialog = false },
             onNotify = onNotify,
@@ -724,6 +740,9 @@ private fun JournalFormDialog(
     existing: TeachingJournal?,
     classrooms: List<Classroom>,
     attendanceRecords: List<AttendanceRecord>,
+    schedules: List<TeachingSchedule>,
+    savedDocuments: List<PerangkatDocument>,
+    teacherProfile: TeacherProfile,
     defaultClassroomId: String?,
     onDismiss: () -> Unit,
     onNotify: (String) -> Unit,
@@ -732,22 +751,65 @@ private fun JournalFormDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = remember { TeacherSuiteViewModel.todayIso() }
+    val todayDay = remember {
+        DayOfWeekId.fromCalendarDayOfWeek(Calendar.getInstance().get(Calendar.DAY_OF_WEEK))
+    }
+    val todaySchedules = remember(schedules, todayDay) {
+        schedules.filter { it.dayOfWeek == todayDay }.sortedBy { it.startTime }
+    }
+    val detectedSchedule = remember(existing, todaySchedules, defaultClassroomId) {
+        if (existing != null) null
+        else TeacherMotivationAndScheduleHelper.pickMostRelevantScheduleForJournal(
+            todaySchedules = todaySchedules,
+            classroomIdFilter = defaultClassroomId
+        )
+    }
+
     var selectedRoom by remember {
+        val initialClassId = existing?.classroomId ?: detectedSchedule?.classroomId ?: defaultClassroomId
         mutableStateOf(
-            classrooms.firstOrNull { it.id == (existing?.classroomId ?: defaultClassroomId) }
+            classrooms.firstOrNull { it.id == initialClassId }
                 ?: classrooms.firstOrNull()
         )
     }
-    var className by remember { mutableStateOf(existing?.classroomName ?: selectedRoom?.name ?: "") }
+    val activeJenjang = selectedRoom?.jenjang ?: teacherProfile.defaultJenjang
+    val teacherSubjects = remember(teacherProfile, activeJenjang) {
+        teacherProfile.resolvedSubjects(activeJenjang)
+    }
+    var className by remember {
+        mutableStateOf(existing?.classroomName ?: selectedRoom?.name ?: detectedSchedule?.classroomName ?: "")
+    }
     var dateIso by remember { mutableStateOf(existing?.dateIso ?: today) }
-    var period by remember { mutableStateOf(existing?.lessonPeriod ?: "Jam 1-2 (2 JP)") }
-    var subject by remember { mutableStateOf(existing?.subject ?: selectedRoom?.subjectFocus ?: "") }
+    var period by remember {
+        mutableStateOf(
+            existing?.lessonPeriod
+                ?: detectedSchedule?.let { "${it.startTime}–${it.endTime}" }
+                ?: "Jam 1-2 (2 JP)"
+        )
+    }
+    var subject by remember {
+        val roomFocus = selectedRoom?.subjectFocus?.takeIf {
+            it.isNotBlank() &&
+                !it.contains("Tematik", ignoreCase = true) &&
+                !it.contains("Semua", ignoreCase = true)
+        }
+        mutableStateOf(
+            existing?.subject
+                ?: detectedSchedule?.subject?.takeIf { it.isNotBlank() }
+                ?: roomFocus
+                ?: teacherSubjects.firstOrNull().orEmpty()
+        )
+    }
     var topic by remember { mutableStateOf(existing?.topic ?: "") }
     var activities by remember { mutableStateOf(existing?.learningActivities ?: "") }
     var reflection by remember { mutableStateOf(existing?.reflection ?: "") }
     var followUp by remember { mutableStateOf(existing?.followUp ?: "") }
     var photoPath by remember { mutableStateOf(existing?.photoPath.orEmpty()) }
     var isSavingPhoto by remember { mutableStateOf(false) }
+
+    var activityStyle by remember { mutableStateOf(SmartJournalAutofill.ActivityStyle.DISKUSI_LKPD) }
+    var reflectionMood by remember { mutableStateOf(SmartJournalAutofill.ReflectionMood.KONDUSIF) }
+    var followUpPlan by remember { mutableStateOf(SmartJournalAutofill.FollowUpPlan.PENGAYAAN_REMEDIAL) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -778,8 +840,39 @@ private fun JournalFormDialog(
         attendanceRecords.count { it.classroomId == cid && it.dateIso == dateIso && it.status != AttendanceStatus.HADIR }
     }
 
-    var presentText by remember(autoPresent) { mutableStateOf((existing?.presentCount ?: autoPresent).toString()) }
-    var absentText by remember(autoAbsent) { mutableStateOf((existing?.absentCount ?: autoAbsent).toString()) }
+    var presentText by remember { mutableStateOf((existing?.presentCount ?: autoPresent).toString()) }
+    var absentText by remember { mutableStateOf((existing?.absentCount ?: autoAbsent).toString()) }
+
+    LaunchedEffect(autoPresent, autoAbsent) {
+        if (existing == null) {
+            presentText = autoPresent.toString()
+            absentText = autoAbsent.toString()
+        }
+    }
+
+    val topicSuggestions = remember(selectedRoom, subject, savedDocuments, activeJenjang) {
+        SmartJournalAutofill.suggestedTopics(
+            classroom = selectedRoom,
+            subject = subject,
+            savedDocuments = savedDocuments,
+            fallbackJenjang = activeJenjang
+        )
+    }
+
+    fun applySmartAutofill(
+        targetTopic: String,
+        targetStyle: SmartJournalAutofill.ActivityStyle = activityStyle,
+        targetMood: SmartJournalAutofill.ReflectionMood = reflectionMood,
+        targetPlan: SmartJournalAutofill.FollowUpPlan = followUpPlan
+    ) {
+        val cleanTopic = targetTopic.trim().ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+        val pCount = presentText.toIntOrNull() ?: autoPresent
+        val aCount = absentText.toIntOrNull() ?: autoAbsent
+        topic = cleanTopic
+        activities = SmartJournalAutofill.buildActivities(subject, cleanTopic, targetStyle)
+        reflection = SmartJournalAutofill.buildReflection(cleanTopic, pCount, aCount, targetMood)
+        followUp = SmartJournalAutofill.buildFollowUp(cleanTopic, aCount, targetPlan)
+    }
 
     val formPhotoBmp by produceState<Bitmap?>(initialValue = null, key1 = photoPath) {
         value = if (photoPath.isBlank()) null else withContext(Dispatchers.IO) {
@@ -789,7 +882,18 @@ private fun JournalFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Catat Jurnal Mengajar" else "Edit Jurnal Mengajar") },
+        title = {
+            Column {
+                Text(if (existing == null) "Catat Jurnal Mengajar" else "Edit Jurnal Mengajar")
+                if (existing == null) {
+                    Text(
+                        text = "Pilih materi pokok — kegiatan, refleksi, tindak lanjut & presensi terisi otomatis!",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MenuJurnalStart
+                    )
+                }
+            }
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -803,6 +907,18 @@ private fun JournalFormDialog(
                                 onClick = {
                                     selectedRoom = room
                                     className = room.name
+                                    if (existing == null) {
+                                        val schedForRoom = TeacherMotivationAndScheduleHelper.pickMostRelevantScheduleForJournal(
+                                            todaySchedules = todaySchedules,
+                                            classroomIdFilter = room.id
+                                        )?.takeIf { it.classroomId == room.id }
+                                        if (schedForRoom != null) {
+                                            subject = schedForRoom.subject
+                                            period = "${schedForRoom.startTime}–${schedForRoom.endTime}"
+                                        } else if (room.subjectFocus.isNotBlank()) {
+                                            subject = room.subjectFocus
+                                        }
+                                    }
                                 },
                                 label = { Text("Kls ${room.name}") }
                             )
@@ -817,6 +933,35 @@ private fun JournalFormDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+
+                if (existing == null && detectedSchedule != null) {
+                    Surface(
+                        color = StatusSuccessBg,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = StatusSuccessFg,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Otomatis dari jadwal: ${detectedSchedule.subject} (${detectedSchedule.startTime}–${detectedSchedule.endTime})",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = StatusSuccessFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = dateIso,
@@ -833,6 +978,26 @@ private fun JournalFormDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                if (teacherSubjects.isNotEmpty()) {
+                    Text(
+                        text = if (activeJenjang == JenjangPendidikan.SD && teacherProfile.isGuruKelasSd) {
+                            "Mapel Diampu (Guru Kelas SD)"
+                        } else {
+                            "Mapel Diampu (${activeJenjang.code})"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(teacherSubjects, key = { it }) { mapelOption ->
+                            FilterChip(
+                                selected = subject.equals(mapelOption, ignoreCase = true),
+                                onClick = { subject = mapelOption },
+                                label = { Text(mapelOption) }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it },
@@ -840,32 +1005,168 @@ private fun JournalFormDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Smart 1-Tap Topic Suggestions -> Auto-fills Activities, Reflection & Follow-up
+                Surface(
+                    color = MenuJurnalStart.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MenuJurnalStart.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MenuJurnalStart,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Pilih Materi Pokok (Isi Otomatis)",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MenuJurnalStart
+                                )
+                            }
+                            TextButton(
+                                onClick = { applySmartAutofill(topic) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("jurnal_autofill_all_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text("Isi Semua")
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(topicSuggestions, key = { it }) { suggestion ->
+                                FilterChip(
+                                    selected = topic.equals(suggestion, ignoreCase = true),
+                                    onClick = { applySmartAutofill(suggestion) },
+                                    label = {
+                                        Text(
+                                            text = suggestion,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = topic,
                     onValueChange = { topic = it },
                     label = { Text("Materi Pokok / Tujuan Pembelajaran") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("jurnal_topic_input")
                 )
+
                 OutlinedTextField(
                     value = activities,
                     onValueChange = { activities = it },
                     label = { Text("Ringkasan Kegiatan Pembelajaran") },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("jurnal_activities_input")
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(SmartJournalAutofill.ActivityStyle.entries) { style ->
+                        FilterChip(
+                            selected = activityStyle == style && activities.isNotBlank(),
+                            onClick = {
+                                activityStyle = style
+                                val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                                if (topic.isBlank()) topic = tp
+                                activities = SmartJournalAutofill.buildActivities(subject, tp, style)
+                            },
+                            label = { Text(style.label) }
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = reflection,
                     onValueChange = { reflection = it },
                     label = { Text("Refleksi & Hambatan Siswa") },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("jurnal_reflection_input")
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(SmartJournalAutofill.ReflectionMood.entries) { mood ->
+                        FilterChip(
+                            selected = reflectionMood == mood && reflection.isNotBlank(),
+                            onClick = {
+                                reflectionMood = mood
+                                val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                                reflection = SmartJournalAutofill.buildReflection(
+                                    topic = tp,
+                                    presentCount = presentText.toIntOrNull() ?: autoPresent,
+                                    absentCount = absentText.toIntOrNull() ?: autoAbsent,
+                                    mood = mood
+                                )
+                            },
+                            label = { Text(mood.label) }
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = followUp,
                     onValueChange = { followUp = it },
                     label = { Text("Tindak Lanjut / Pengayaan / Remedial") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("jurnal_followup_input")
                 )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(SmartJournalAutofill.FollowUpPlan.entries) { plan ->
+                        FilterChip(
+                            selected = followUpPlan == plan && followUp.isNotBlank(),
+                            onClick = {
+                                followUpPlan = plan
+                                val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                                followUp = SmartJournalAutofill.buildFollowUp(
+                                    topic = tp,
+                                    absentCount = absentText.toIntOrNull() ?: autoAbsent,
+                                    plan = plan
+                                )
+                            },
+                            label = { Text(plan.label) }
+                        )
+                    }
+                }
+
+                if (autoPresent + autoAbsent > 0) {
+                    Text(
+                        text = "✓ Kehadiran terisi otomatis dari Presensi ($autoPresent hadir, $autoAbsent tidak hadir)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = StatusSuccessFg
+                    )
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = presentText,
@@ -969,7 +1270,8 @@ private fun JournalFormDialog(
                         absentText.toIntOrNull() ?: 0,
                         photoPath
                     )
-                }
+                },
+                modifier = Modifier.testTag("jurnal_save_button")
             ) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }

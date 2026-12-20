@@ -148,3 +148,67 @@ class AiQuotaReadyReceiver : BroadcastReceiver() {
         AppNotificationHelper.showAiQuotaReadyNotification(appCtx)
     }
 }
+
+/**
+ * Fires in the background without opening the app to post high-priority heads-up
+ * notifications at the top of the teacher's phone for:
+ * - Daily morning motivation before the first class,
+ * - Automatic class-to-class schedule transitions when a lesson ends,
+ * - End-of-day motivation & quick journal reminder once all sessions finish.
+ */
+class DailyMotivationAndTransitionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val appCtx = context.applicationContext
+        val settings = NotificationPrefs.loadSettings(appCtx)
+        if (!settings.scheduleReminderEnabled) return
+
+        val todayIso = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date())
+        val isHoliday = NotificationPrefs.isHolidayDate(appCtx, todayIso)
+        val type = intent.getStringExtra(NotificationScheduler.EXTRA_LIFECYCLE_TYPE).orEmpty()
+
+        when (type) {
+            NotificationScheduler.LIFECYCLE_MORNING -> {
+                val hint = if (isHoliday) null else intent.getStringExtra(NotificationScheduler.EXTRA_FIRST_CLASS_HINT)
+                val quote = com.example.util.TeacherMotivationAndScheduleHelper.dailyMorningQuote()
+                AppNotificationHelper.showMorningMotivationNotification(appCtx, hint, quote)
+            }
+            NotificationScheduler.LIFECYCLE_TRANSITION -> {
+                if (!isHoliday) {
+                    val finishedSubject = intent.getStringExtra(NotificationScheduler.EXTRA_SUBJECT).orEmpty().ifBlank { "Sesi sebelumnya" }
+                    val nextSubject = intent.getStringExtra(NotificationScheduler.EXTRA_NEXT_SUBJECT).orEmpty().ifBlank { "Jadwal Berikutnya" }
+                    val nextClassroom = intent.getStringExtra(NotificationScheduler.EXTRA_NEXT_CLASSROOM).orEmpty()
+                    val nextStart = intent.getStringExtra(NotificationScheduler.EXTRA_NEXT_START).orEmpty()
+                    val nextRoom = intent.getStringExtra(NotificationScheduler.EXTRA_NEXT_ROOM).orEmpty()
+                    AppNotificationHelper.showClassTransitionNotification(
+                        context = appCtx,
+                        finishedSubject = finishedSubject,
+                        nextSubject = nextSubject,
+                        nextClassroom = nextClassroom,
+                        nextStartTime = nextStart,
+                        nextRoom = nextRoom
+                    )
+                }
+            }
+            NotificationScheduler.LIFECYCLE_ALL_DONE -> {
+                if (!isHoliday) {
+                    val completedCount = intent.getIntExtra(NotificationScheduler.EXTRA_COMPLETED_COUNT, 1)
+                    val quote = com.example.util.TeacherMotivationAndScheduleHelper.dailyClosingQuote()
+                    AppNotificationHelper.showAllClassesDoneNotification(appCtx, completedCount, quote)
+                }
+            }
+        }
+
+        // Re-arm next day's morning motivation & next week's class lifecycle alarms in background
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                NotificationScheduler.syncFromDatabase(appCtx)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to refresh daily lifecycle alarms: ${e.message}")
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}

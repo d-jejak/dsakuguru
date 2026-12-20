@@ -27,6 +27,8 @@ class TeacherProfileStore(private val context: Context) {
         val KOTA = stringPreferencesKey("kota")
         val TAHUN_AJARAN = stringPreferencesKey("tahun_ajaran")
         val DEFAULT_JENJANG = stringPreferencesKey("default_jenjang")
+        val IS_GURU_KELAS_SD = booleanPreferencesKey("is_guru_kelas_sd")
+        val MATA_PELAJARAN_DIAMPU = stringPreferencesKey("mata_pelajaran_diampu")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val LOGGED_IN_USER_ID = stringPreferencesKey("logged_in_user_id")
@@ -35,6 +37,12 @@ class TeacherProfileStore(private val context: Context) {
 
     val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
         val default = TeacherProfile()
+        val rawSubjects = prefs[Keys.MATA_PELAJARAN_DIAMPU].orEmpty()
+        val parsedSubjects = rawSubjects
+            .split("||")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
         TeacherProfile(
             namaGuru = prefs[Keys.NAMA_GURU] ?: default.namaGuru,
             nipGuru = prefs[Keys.NIP_GURU] ?: default.nipGuru,
@@ -43,7 +51,9 @@ class TeacherProfileStore(private val context: Context) {
             nipKepalaSekolah = prefs[Keys.NIP_KEPALA_SEKOLAH] ?: default.nipKepalaSekolah,
             kota = prefs[Keys.KOTA] ?: default.kota,
             tahunAjaran = prefs[Keys.TAHUN_AJARAN] ?: default.tahunAjaran,
-            defaultJenjang = JenjangPendidikan.fromCode(prefs[Keys.DEFAULT_JENJANG])
+            defaultJenjang = JenjangPendidikan.fromCode(prefs[Keys.DEFAULT_JENJANG]),
+            isGuruKelasSd = prefs[Keys.IS_GURU_KELAS_SD] ?: default.isGuruKelasSd,
+            mataPelajaranDiampu = parsedSubjects
         )
     }
 
@@ -114,6 +124,12 @@ class TeacherProfileStore(private val context: Context) {
             prefs[Keys.KOTA] = profile.kota.trim()
             prefs[Keys.TAHUN_AJARAN] = profile.tahunAjaran.trim()
             prefs[Keys.DEFAULT_JENJANG] = profile.defaultJenjang.code
+            prefs[Keys.IS_GURU_KELAS_SD] = profile.isGuruKelasSd
+            prefs[Keys.MATA_PELAJARAN_DIAMPU] = profile.mataPelajaranDiampu
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString("||")
         }
     }
 

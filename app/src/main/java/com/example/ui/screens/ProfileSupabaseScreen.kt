@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -51,6 +54,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -357,7 +361,7 @@ fun ProfileSupabaseScreen(
                     icon = Icons.Rounded.Badge,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Identitas Guru & Sekolah",
-                    subtitle = "${teacherProfile.defaultJenjang.code} • ${teacherProfile.tahunAjaran}",
+                    subtitle = "${teacherProfile.defaultJenjang.code} • ${teacherProfile.subjectSummaryLabel()} • ${teacherProfile.tahunAjaran}",
                     onClick = { showIdentityDialog = true },
                     modifier = Modifier.testTag("profile_identity_menu_row")
                 )
@@ -644,6 +648,7 @@ private fun ProfileMenuRow(
 
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditTeacherIdentityDialog(
     initialProfile: TeacherProfile,
@@ -658,6 +663,22 @@ private fun EditTeacherIdentityDialog(
     var kota by remember { mutableStateOf(initialProfile.kota) }
     var tahunAjaran by remember { mutableStateOf(initialProfile.tahunAjaran) }
     var defaultJenjang by remember { mutableStateOf(initialProfile.defaultJenjang) }
+    var isGuruKelasSd by remember { mutableStateOf(initialProfile.isGuruKelasSd) }
+    var selectedSubjects by remember {
+        mutableStateOf(
+            if (initialProfile.mataPelajaranDiampu.isNotEmpty()) {
+                initialProfile.mataPelajaranDiampu
+            } else if (initialProfile.defaultJenjang == JenjangPendidikan.SD && initialProfile.isGuruKelasSd) {
+                com.example.model.CurriculumData.mapelGuruKelasSd
+            } else {
+                emptyList()
+            }
+        )
+    }
+
+    val availableSubjects = remember(defaultJenjang) {
+        com.example.model.CurriculumData.mataPelajaranFor(defaultJenjang)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -673,8 +694,102 @@ private fun EditTeacherIdentityDialog(
                     items = JenjangPendidikan.entries,
                     selectedItem = defaultJenjang,
                     labelProvider = { it.label },
-                    onSelect = { defaultJenjang = it }
+                    onSelect = { nextJenjang ->
+                        defaultJenjang = nextJenjang
+                        val validList = com.example.model.CurriculumData.mataPelajaranFor(nextJenjang)
+                        if (nextJenjang == JenjangPendidikan.SD) {
+                            selectedSubjects = if (isGuruKelasSd) {
+                                com.example.model.CurriculumData.mapelGuruKelasSd
+                            } else {
+                                selectedSubjects.filter { it in validList }
+                            }
+                        } else {
+                            // SMP: keep any overlapping subjects or let teacher select their mapel
+                            selectedSubjects = selectedSubjects.filter { it in validList }.take(2)
+                        }
+                    }
                 )
+
+                // Mata Pelajaran yang Diampu (SD: Guru Kelas vs Guru Mapel; SMP: Pilih Mapel)
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Mata Pelajaran yang Diampu",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+
+                        if (defaultJenjang == JenjangPendidikan.SD) {
+                            SoftSegmentedControl(
+                                items = listOf(true, false),
+                                selectedItem = isGuruKelasSd,
+                                labelProvider = { if (it) "Guru Kelas SD" else "Guru Mapel SD" },
+                                onSelect = { guruKelas ->
+                                    isGuruKelasSd = guruKelas
+                                    selectedSubjects = if (guruKelas) {
+                                        com.example.model.CurriculumData.mapelGuruKelasSd
+                                    } else {
+                                        listOf("Pendidikan Agama")
+                                    }
+                                }
+                            )
+                            Text(
+                                text = if (isGuruKelasSd) {
+                                    "Guru Kelas SD otomatis mengampu semua mapel kelas kecuali Pendidikan Agama & PJOK (bisa disesuaikan di bawah)."
+                                } else {
+                                    "Pilih mata pelajaran khusus yang Anda ampu di SD (mis. Pendidikan Agama, PJOK, Bahasa Inggris)."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text(
+                                text = "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal akan menyesuaikan otomatis.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            availableSubjects.forEach { mapel ->
+                                val isChecked = selectedSubjects.any { it.equals(mapel, ignoreCase = true) }
+                                FilterChip(
+                                    selected = isChecked,
+                                    onClick = {
+                                        selectedSubjects = if (isChecked) {
+                                            selectedSubjects.filterNot { it.equals(mapel, ignoreCase = true) }
+                                        } else {
+                                            selectedSubjects + mapel
+                                        }
+                                    },
+                                    label = { Text(mapel) },
+                                    modifier = Modifier.testTag("profile_mapel_chip_${mapel.lowercase().replace(" ", "_")}")
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = namaGuru,
                     onValueChange = { namaGuru = it },
@@ -738,6 +853,17 @@ private fun EditTeacherIdentityDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val finalSubjects = selectedSubjects
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .ifEmpty {
+                            if (defaultJenjang == JenjangPendidikan.SD && isGuruKelasSd) {
+                                com.example.model.CurriculumData.mapelGuruKelasSd
+                            } else {
+                                emptyList()
+                            }
+                        }
                     onSave(
                         TeacherProfile(
                             namaGuru = namaGuru.ifBlank { "Guru SD/SMP" },
@@ -747,7 +873,9 @@ private fun EditTeacherIdentityDialog(
                             nipKepalaSekolah = nipKepalaSekolah.ifBlank { "-" },
                             kota = kota.ifBlank { "Indonesia" },
                             tahunAjaran = tahunAjaran.ifBlank { "2026/2027" },
-                            defaultJenjang = defaultJenjang
+                            defaultJenjang = defaultJenjang,
+                            isGuruKelasSd = if (defaultJenjang == JenjangPendidikan.SD) isGuruKelasSd else false,
+                            mataPelajaranDiampu = finalSubjects
                         )
                     )
                 },

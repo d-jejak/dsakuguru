@@ -267,14 +267,16 @@ class PerangkatAiService {
         val detailKhususIdentitas = when (req.featureType) {
             FeatureType.SOAL -> {
                 val bentukText = opts.bentukSoal.ifEmpty { setOf("Pilihan Ganda (PG)") }.joinToString(", ")
-                val kelengkapanText = opts.kelengkapanSoal.ifEmpty { setOf("Kunci Jawaban") }.joinToString(", ")
+                val kelengkapanText = opts.kelengkapanSoal.ifEmpty { setOf("Kunci Jawaban Terpisah") }.joinToString(", ")
                 val hasPg = opts.bentukSoal.any { it.contains("Pilihan Ganda", ignoreCase = true) || it.contains("PG", ignoreCase = true) }
                 buildString {
                     appendLine("- Jenis Asesmen / Ujian: ${opts.jenisAsesmen}")
                     appendLine("- Bentuk Soal Diminta: $bentukText")
                     appendLine("- Total Jumlah Soal: ${opts.jumlahSoal} butir soal")
+                    appendLine("- Durasi Pengerjaan Ujian: ${opts.durasiUjian}")
                     if (hasPg) appendLine("- Jumlah Opsi Pilihan Ganda: ${opts.jumlahOpsiPg}")
                     appendLine("- Tingkat Kesulitan / Kognitif: ${opts.tingkatKesulitan}")
+                    appendLine("- Format Lembar Kunci: ${if (opts.pisahkanKunciJawaban) "Dipisah di bagian akhir khusus guru (siap fotokopi siswa)" else "Ringkas di akhir naskah"}")
                     append("- Kelengkapan Paket Soal: $kelengkapanText")
                 }
             }
@@ -530,19 +532,29 @@ class PerangkatAiService {
                 val bentukDipilih = opts.bentukSoal.ifEmpty { setOf("Pilihan Ganda (PG)") }
                 val kelengkapan = opts.kelengkapanSoal
                 val hasPg = bentukDipilih.any { it.contains("Pilihan Ganda", ignoreCase = true) || it.contains("PG", ignoreCase = true) }
+                val wantKop = kelengkapan.any { it.contains("Kop Naskah", ignoreCase = true) }
+                val wantKisi = kelengkapan.any { it.contains("Kisi-Kisi", ignoreCase = true) }
+                val wantKunci = kelengkapan.any { it.contains("Kunci Jawaban", ignoreCase = true) } || opts.pisahkanKunciJawaban
+                val wantRubrik = kelengkapan.any { it.contains("Pembahasan", ignoreCase = true) || it.contains("Rubrik", ignoreCase = true) }
+                val wantKartu = kelengkapan.any { it.contains("Kartu Soal", ignoreCase = true) }
                 """
-                Buat **INSTRUMEN EVALUASI & PAKET SOAL (${opts.jenisAsesmen.uppercase()})** jenjang $jenjangCode (${req.kelas.label} / ${req.kelas.fase}) dengan spesifikasi WAJIB berikut:
-                - Total jumlah soal HARUS TEPAT **${opts.jumlahSoal} butir soal** yang didistribusikan secara proporsional HANYA pada bentuk soal yang dipilih guru: **${bentukDipilih.joinToString(", ")}** (JANGAN membuat bentuk soal di luar daftar yang dipilih!).
+                Buat **PAKET UJIAN & BANK SOAL LENGKAP SIAP CETAK (${opts.jenisAsesmen.uppercase()})** jenjang $jenjangCode (${req.kelas.label} / ${req.kelas.fase}) dengan spesifikasi WAJIB berikut:
+                - Total jumlah soal HARUS TEPAT **${opts.jumlahSoal} butir soal** yang didistribusikan proporsional HANYA pada bentuk soal yang dipilih guru: **${bentukDipilih.joinToString(", ")}** (JANGAN membuat bentuk soal di luar daftar yang dipilih!).
+                - Alokasi waktu pengerjaan: **${opts.durasiUjian}**.
                 ${if (hasPg) "- Untuk soal Pilihan Ganda / PG Kompleks, gunakan tepat **${opts.jumlahOpsiPg}**." else ""}
-                - Tingkat kesulitan & level kognitif: **${opts.tingkatKesulitan}**.
+                - Tingkat kesulitan & sebaran kognitif: **${opts.tingkatKesulitan}**.
                 - Kontekstual, bebas bias, bahasa jelas dan $karakterSiswa.
+                - JANGAN mencantumkan kunci jawaban di dalam naskah soal siswa agar naskah siap langsung dicetak & difotokopi untuk peserta didik.
 
                 Susunan Dokumen:
-                1. Identitas Asesmen & Petunjuk Pengerjaan Siswa
-                ${if ("Kisi-Kisi Soal" in kelengkapan) "2. Tabel Kisi-Kisi Soal (No, TP, Indikator Soal, Bentuk Soal, Level Kognitif, Nomor Soal)" else ""}
-                3. Naskah Soal Lengkap (${opts.jumlahSoal} butir, dikelompokkan rapi per bentuk soal: ${bentukDipilih.joinToString(", ")})
-                ${if ("Kunci Jawaban" in kelengkapan) "4. Kunci Jawaban Lengkap untuk seluruh ${opts.jumlahSoal} butir soal" else ""}
-                ${if ("Pembahasan & Rubrik Skor" in kelengkapan) "5. Pembahasan Singkat & Pedoman Penskoran (bobot per bentuk soal + rumus Nilai 0–100)" else ""}
+                ${if (wantKop) "1. **LEMBAR NASKAH UJIAN SISWA (SIAP FOTOKOPI)** — Kop identitas ujian (Satuan Pendidikan, Jenis Ujian: ${opts.jenisAsesmen}, Mata Pelajaran, Kelas/Semester, Alokasi Waktu: ${opts.durasiUjian}), kolom isian **Nama Siswa, Nomor Absen, Hari/Tanggal**, dan Petunjuk Umum Pengerjaan." else "1. Identitas Asesmen (${opts.jenisAsesmen}, Waktu ${opts.durasiUjian}) & Petunjuk Pengerjaan Siswa."}
+                2. **NASKAH SOAL LENGKAP (${opts.jumlahSoal} Butir)** — Dikelompokkan rapi per bagian (misal: **A. Pilihan Ganda**, **B. Isian Singkat**, **C. Uraian / Esai**) sesuai bentuk yang dipilih (${bentukDipilih.joinToString(", ")}). Beri garis isian `........` yang rapi untuk soal isian/uraian.
+                ---
+                *(Beri penanda pemisah jelas: `--- BAGIAN KHUSUS GURU (PISAHKAN SEBELUM DIBAGIKAN KE SISWA) ---`)*
+                ${if (wantKisi) "3. **TABEL KISI-KISI SOAL LENGKAP** (Kolom: No, Elemen / TP, Materi Pokok, Indikator Soal, Bentuk Soal, Level Kognitif C1–C6, Nomor Soal)." else ""}
+                ${if (wantKunci) "4. **KUNCI JAWABAN LENGKAP** untuk seluruh ${opts.jumlahSoal} butir soal (terpisah rapi di bagian guru)." else ""}
+                ${if (wantRubrik) "5. **PEMBAHASAN SINGKAT & PEDOMAN PENSKORAN** (bobot skor per bentuk soal, rubrik penilaian uraian, serta rumus konversi Nilai Akhir 0–100)." else ""}
+                ${if (wantKartu) "6. **RINGKASAN KARTU SOAL** (contoh kartu soal HOTS terpilih lengkap dengan stimulus, indikator, dan kunci)." else ""}
                 """.trimIndent()
             }
 

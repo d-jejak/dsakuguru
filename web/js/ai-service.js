@@ -361,11 +361,41 @@ export function buildPerangkatPrompt(req) {
       const jenis = o.jenisAsesmen || "Sumatif Lingkup Materi / Ulangan Harian";
       const bentuk = o.bentukSoal?.length ? o.bentukSoal : ["Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"];
       const jumlah = Number(o.jumlahSoal) || 15;
-      const opsiPg = o.jumlahOpsiPg || (isSd ? "4 Opsi (A–D)" : "4 Opsi (A–D)");
+      const durasi = o.durasiUjian || "90 Menit";
+      const opsiPg = o.jumlahOpsiPg || "4 Opsi (A–D)";
       const tingkat = o.tingkatKesulitan || "Campuran Proporsional (LOTS–HOTS)";
+      const pisahKunci = o.pisahkanKunciJawaban !== false;
+      const kelengkapan = Array.isArray(o.kelengkapanSoal) && o.kelengkapanSoal.length
+        ? o.kelengkapanSoal
+        : ["Kop Naskah & Identitas Siswa", "Kisi-Kisi Soal", "Kunci Jawaban Terpisah", "Pembahasan & Rubrik Skor"];
       const hasPg = bentuk.some((b) => /pilihan ganda|pg/i.test(b));
-      detailKhusus = `- Jenis Asesmen: ${jenis}\n- Bentuk Soal: ${bentuk.join(", ")}\n- Total Jumlah Soal: ${jumlah} butir\n${hasPg ? `- Jumlah Opsi PG: ${opsiPg}\n` : ""}- Tingkat Kesulitan: ${tingkat}`;
-      tugasSpesifik = `Buat **INSTRUMEN EVALUASI & PAKET SOAL (${jenis.toUpperCase()})** jenjang ${req.jenjang} (${req.kelasLabel} / ${req.fase}):\n- Total HARUS TEPAT **${jumlah} butir soal** yang didistribusikan proporsional HANYA pada bentuk soal: **${bentuk.join(", ")}**.\n${hasPg ? `- Untuk Pilihan Ganda, gunakan tepat **${opsiPg}**.\n` : ""}- Tingkat kognitif: **${tingkat}**, kontekstual, bebas bias, dan ${karakterSiswa}.\n\nSusunan Dokumen:\n1. Identitas Asesmen & Petunjuk Pengerjaan Siswa\n2. Tabel Kisi-Kisi Soal (No, TP, Indikator Soal, Bentuk Soal, Level Kognitif, Nomor Soal)\n3. Naskah Soal Lengkap (${jumlah} butir, rapi per bentuk soal)\n4. Kunci Jawaban Lengkap seluruh ${jumlah} butir soal\n5. Pembahasan Singkat & Pedoman Penskoran (rumus Nilai 0–100).`;
+      const wantKop = kelengkapan.some((k) => /kop naskah/i.test(k));
+      const wantKisi = kelengkapan.some((k) => /kisi-kisi/i.test(k));
+      const wantKunci = kelengkapan.some((k) => /kunci jawaban/i.test(k)) || pisahKunci;
+      const wantRubrik = kelengkapan.some((k) => /pembahasan|rubrik/i.test(k));
+      const wantKartu = kelengkapan.some((k) => /kartu soal/i.test(k));
+
+      detailKhusus = `- Jenis Asesmen / Ujian: ${jenis}\n- Bentuk Soal: ${bentuk.join(", ")}\n- Total Jumlah Soal: ${jumlah} butir\n- Durasi Pengerjaan: ${durasi}\n${hasPg ? `- Jumlah Opsi PG: ${opsiPg}\n` : ""}- Tingkat Kesulitan: ${tingkat}\n- Format Kunci: ${pisahKunci ? "Dipisah di akhir khusus guru (siap fotokopi siswa)" : "Ringkas di akhir naskah"}\n- Kelengkapan Paket: ${kelengkapan.join(", ")}`;
+      tugasSpesifik = [
+        `Buat **PAKET UJIAN & BANK SOAL LENGKAP SIAP CETAK (${jenis.toUpperCase()})** jenjang ${req.jenjang} (${req.kelasLabel} / ${req.fase}):`,
+        `- Total HARUS TEPAT **${jumlah} butir soal** yang didistribusikan proporsional HANYA pada bentuk soal: **${bentuk.join(", ")}** (JANGAN membuat bentuk di luar daftar).`,
+        `- Alokasi waktu pengerjaan: **${durasi}**.`,
+        hasPg ? `- Untuk Pilihan Ganda / PG Kompleks, gunakan tepat **${opsiPg}**.` : "",
+        `- Tingkat kognitif: **${tingkat}**, kontekstual, bebas bias, dan ${karakterSiswa}.`,
+        `- JANGAN mencantumkan kunci jawaban di dalam naskah soal siswa agar langsung siap dicetak & difotokopi untuk peserta didik.`,
+        "",
+        "Susunan Dokumen:",
+        wantKop
+          ? `1. **LEMBAR NASKAH UJIAN SISWA (SIAP FOTOKOPI)** — Kop ujian (${jenis}, Mata Pelajaran, Kelas/Semester, Waktu ${durasi}), kolom isian **Nama Siswa, No. Absen, Hari/Tanggal**, dan Petunjuk Umum Pengerjaan.`
+          : `1. Identitas Asesmen (${jenis}, Waktu ${durasi}) & Petunjuk Pengerjaan Siswa.`,
+        `2. **NASKAH SOAL LENGKAP (${jumlah} Butir)** — Dikelompokkan rapi per bagian (misal: **A. Pilihan Ganda**, **B. Isian Singkat**, **C. Uraian / Esai**) sesuai bentuk (${bentuk.join(", ")}). Beri garis isian \`........\` untuk soal isian/uraian.`,
+        `---`,
+        `*(Beri penanda pemisah jelas: \`--- BAGIAN KHUSUS GURU (PISAHKAN SEBELUM DIBAGIKAN KE SISWA) ---\`)*`,
+        wantKisi ? `3. **TABEL KISI-KISI SOAL LENGKAP** (Kolom: No, Elemen/TP, Materi Pokok, Indikator Soal, Bentuk Soal, Level Kognitif C1–C6, Nomor Soal).` : "",
+        wantKunci ? `4. **KUNCI JAWABAN LENGKAP** untuk seluruh ${jumlah} butir soal (terpisah rapi di bagian guru).` : "",
+        wantRubrik ? `5. **PEMBAHASAN SINGKAT & PEDOMAN PENSKORAN** (bobot skor per bentuk soal, rubrik penilaian uraian, & rumus Nilai Akhir 0–100).` : "",
+        wantKartu ? `6. **RINGKASAN KARTU SOAL** (contoh kartu soal HOTS terpilih lengkap stimulus, indikator & kunci).` : ""
+      ].filter(Boolean).join("\n");
       break;
     }
     case "MODUL_P5": {

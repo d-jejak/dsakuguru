@@ -22,6 +22,7 @@ import {
   openModal,
   printOfficialDocA4,
   renderPrintSignatureBlock,
+  resolveTeacherSubjectsWeb,
   saveWaGroupLink,
   showToast,
   todayIso
@@ -31,7 +32,438 @@ import { generateUuid } from "./crypto.js";
 import { sb } from "./supabase.js";
 
 /* ==========================================================================
-   1. BERANDA — Plush Violet Profile Hero + 6 Colorful Menu Kinerja Guru
+   DAILY MOTIVATION, LIVE SCHEDULE PHASE & SMART JOURNAL AUTO-FILL HELPERS
+   ========================================================================== */
+const MORNING_QUOTES_ID = [
+  "Selamat pagi, Guru Hebat! Satu senyuman tulus Anda hari ini mampu menyalakan semangat belajar puluhan anak bangsa.",
+  "Mengajar adalah menyentuh masa depan. Awali hari ini dengan hati tenang, niat mulia, dan energi positif.",
+  "Ilmu yang disampaikan dengan kasih sayang akan menetap selamanya di hati siswa. Selamat menebar inspirasi hari ini!",
+  "Setiap pagi di ruang kelas adalah kesempatan baru untuk menumbuhkan rasa ingin tahu dan percaya diri murid kita.",
+  "Guru bukan sekadar pengajar materi, melainkan lentera yang membimbing langkah kecil menuju cita-cita besar.",
+  "Mulailah pagi ini dengan keyakinan: kesabaran dan ketulusan Anda adalah bekal terindah bagi generasi masa depan.",
+  "Anak-anak mungkin lupa detail pelajaran hari ini, tetapi mereka tak pernah lupa bagaimana guru membuat mereka merasa berharga.",
+  "Hari baru, semangat baru! Semoga setiap kata yang Anda ajarkan hari ini menjadi amal jariyah yang tak terputus.",
+  "Satu kalimat penyemangat dari guru bisa mengubah anak yang ragu menjadi anak yang berani bermimpi besar.",
+  "Jadilah alasan siswa tersenyum saat melangkah masuk ke kelas hari ini. Selamat bertugas, Pahlawan Pendidikan!",
+  "Pendidikan terbaik lahir dari guru yang terus belajar dan mencintai profesinya. Selamat berkarya hari ini!",
+  "Tetap semangat mendidik dengan hati! Ketekunan Anda hari ini adalah cahaya bagi masa depan para siswa."
+];
+
+const CLOSING_QUOTES_ID = [
+  "Terima kasih atas dedikasi luar biasa hari ini! Semua sesi telah selesai — saatnya beristirahat dan mengisi ulang energi.",
+  "Tugas mulia hari ini telah tuntas dengan baik. Apresiasi diri Anda atas setiap kesabaran dan ilmu yang dibagikan!",
+  "Lelah yang terasa sore ini adalah bukti nyata pengabdian untuk mencerdaskan anak bangsa. Selamat beristirahat, Guru Hebat!",
+  "Semua jadwal mengajar hari ini sudah rampung. Jangan lupa simpan jurnal singkat, lalu nikmati waktu berkualitas bersama keluarga.",
+  "Hari yang produktif! Setiap penjelasan, bimbingan, dan perhatian Anda hari ini sangat berarti bagi masa depan siswa.",
+  "Selesai sudah seluruh kelas hari ini. Semoga segala lelah menjadi berkah dan membawa kebahagiaan bagi Anda sekeluarga.",
+  "Anda telah melakukan yang terbaik untuk siswa hari ini. Tarik napas lega, tersenyum, dan beri ruang untuk diri sendiri beristirahat.",
+  "Satu hari lagi penuh inspirasi telah tuntas. Terima kasih telah menjadi teladan kesabaran dan ketulusan di sekolah!",
+  "Tuntas semua sesi hari ini! Guru yang bahagia dan cukup istirahat akan melahirkan kelas yang penuh semangat esok hari.",
+  "Hebat! Seluruh agenda mengajar hari ini berhasil dituntaskan. Tetap jaga kesehatan ya, Bapak/Ibu Guru kebanggaan sekolah.",
+  "Saatnya menutup buku ajar hari ini dengan rasa syukur. Anda telah menjadi cahaya bagi banyak anak hari ini.",
+  "Terima kasih sudah bertahan, bersabar, dan memberi yang terbaik hari ini. Selamat beristirahat, Guru Inspiratif!"
+];
+
+function getDayOfYearWeb(now = new Date()) {
+  const start = new Date(now.getFullYear(), 0, 0);
+  return Math.floor((now - start) / 86400000);
+}
+
+function getDailyMorningQuoteWeb(now = new Date()) {
+  const seed = now.getFullYear() * 366 + getDayOfYearWeb(now);
+  return MORNING_QUOTES_ID[Math.abs(seed) % MORNING_QUOTES_ID.length];
+}
+
+function getDailyClosingQuoteWeb(now = new Date()) {
+  const seed = now.getFullYear() * 366 + getDayOfYearWeb(now) + 5;
+  return CLOSING_QUOTES_ID[Math.abs(seed) % CLOSING_QUOTES_ID.length];
+}
+
+function parseTimeMinutesWeb(raw) {
+  const m = String(raw || "").trim().match(/(\d{1,2})[:.](\d{2})/);
+  if (!m) return null;
+  const h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  if (Number.isNaN(h) || Number.isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+}
+
+function evaluateTodayScheduleWeb(todaySchedules, now = new Date()) {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const parsed = todaySchedules
+    .map((item) => {
+      const startMin = parseTimeMinutesWeb(item.start_time);
+      if (startMin === null) return null;
+      const rawEnd = parseTimeMinutesWeb(item.end_time);
+      const endMin = rawEnd !== null && rawEnd > startMin ? rawEnd : startMin + 45;
+      return { item, startMin, endMin };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.startMin - b.startMin);
+
+  if (parsed.length === 0) {
+    const isMorning = nowMin < 12 * 60;
+    return {
+      phase: "no_classes",
+      isMorning,
+      quote: isMorning ? getDailyMorningQuoteWeb(now) : getDailyClosingQuoteWeb(now)
+    };
+  }
+
+  const first = parsed[0];
+  if (nowMin < first.startMin) {
+    return {
+      phase: "before_first",
+      firstClass: first.item,
+      totalToday: parsed.length,
+      minutesUntilStart: Math.max(1, first.startMin - nowMin),
+      quote: getDailyMorningQuoteWeb(now)
+    };
+  }
+
+  const activeIdx = parsed.findIndex((p) => nowMin >= p.startMin && nowMin < p.endMin);
+  if (activeIdx >= 0) {
+    const active = parsed[activeIdx];
+    const next = parsed[activeIdx + 1]?.item || null;
+    const completedCount = parsed.filter((p) => nowMin >= p.endMin).length;
+    return {
+      phase: "in_progress",
+      currentClass: active.item,
+      nextClass: next,
+      completedCount,
+      totalToday: parsed.length,
+      minutesRemaining: Math.max(1, active.endMin - nowMin)
+    };
+  }
+
+  const nextUpcoming = parsed.find((p) => nowMin < p.startMin);
+  if (nextUpcoming) {
+    const completedCount = parsed.filter((p) => nowMin >= p.endMin).length;
+    return {
+      phase: "between",
+      nextClass: nextUpcoming.item,
+      completedCount,
+      totalToday: parsed.length,
+      minutesUntilNext: Math.max(1, nextUpcoming.startMin - nowMin)
+    };
+  }
+
+  return {
+    phase: "all_done",
+    totalCompleted: parsed.length,
+    quote: getDailyClosingQuoteWeb(now)
+  };
+}
+
+function pickMostRelevantScheduleWeb(todaySchedules, classroomId = "") {
+  const pool = classroomId
+    ? (todaySchedules.filter((s) => s.classroom_id === classroomId).length
+      ? todaySchedules.filter((s) => s.classroom_id === classroomId)
+      : todaySchedules)
+    : todaySchedules;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const parsed = pool
+    .map((item) => {
+      const s = parseTimeMinutesWeb(item.start_time);
+      if (s === null) return null;
+      const eRaw = parseTimeMinutesWeb(item.end_time);
+      const e = eRaw !== null && eRaw > s ? eRaw : s + 45;
+      return { item, s, e };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.s - b.s);
+
+  if (!parsed.length) return pool[0] || null;
+  const running = parsed.find((p) => nowMin >= p.s && nowMin < p.e);
+  if (running) return running.item;
+  const finished = [...parsed].reverse().find((p) => nowMin >= p.e);
+  if (finished) return finished.item;
+  return parsed[0].item;
+}
+
+const SMART_JOURNAL_TOPICS_SD = {
+  matematika: [
+    "Operasi Hitung Bilangan Cacah & Pemecahan Masalah",
+    "Pecahan Senilai, Desimal & Perbandingan Kontekstual",
+    "Keliling, Luas Bangun Datar & Satuan Baku",
+    "Pengolahan Data, Piktogram & Diagram Batang"
+  ],
+  "bahasa indonesia": [
+    "Memahami Ide Pokok & Informasi Penting Teks Bacaan",
+    "Menulis Teks Deskripsi / Narasi Sederhana Terstruktur",
+    "Kaidah Kalimat Efektif, Kosakata Baru & Tanda Baca",
+    "Bercerita, Diskusi & Presentasi Tanggapan Teks"
+  ],
+  ipas: [
+    "Bagian Tubuh Tumbuhan, Fotosintesis & Ekosistem",
+    "Wujud Zat, Perubahan Wujud & Sumber Energi",
+    "Keragaman Budaya, Kearifan Lokal & Interaksi Sosial",
+    "Siklus Air, Cuaca & Pelestarian Lingkungan Sekitar"
+  ],
+  "pendidikan pancasila": [
+    "Penerapan Nilai-Nilai Sila Pancasila di Sekolah & Rumah",
+    "Hak, Kewajiban & Musyawarah Mufakat di Kelas",
+    "Keberagaman Suku, Budaya & Sikap Saling Menghargai",
+    "Aturan, Norma & Gotong Royong di Lingkungan Sekitar"
+  ],
+  "seni budaya": [
+    "Unsur Seni Rupa: Garis, Warna & Pola Dekoratif",
+    "Bernyanyi Lagu Daerah / Nasional dengan Tempo & Nada Tepat",
+    "Gerak Tari Kreasi Sederhana & Ekspresi Tubuh",
+    "Membuat Karya Kriya dari Bahan Alam / Daur Ulang"
+  ],
+  "bahasa inggris": [
+    "Greetings, Self-Introduction & Classroom Objects",
+    "Numbers, Days, Daily Activities & Telling Time",
+    "My Family, Food & Drinks (Simple Sentences)",
+    "Short Dialogues & Reading Simple Illustrated Texts"
+  ],
+  pjok: [
+    "Variasi Gerak Dasar Lokomotor, Nonlokomotor & Manipulatif",
+    "Permainan Bola Kecil / Bola Besar & Sportivitas",
+    "Kebugaran Jasmani, Senam Irama & Kelentukan Tubuh",
+    "Pola Hidup Bersih, Sehat & Keselamatan Diri"
+  ],
+  "pendidikan agama": [
+    "Membaca, Memahami & Mengamalkan Pesan Pokok Kitab Suci",
+    "Akhlak Mulia: Jujur, Hormat kepada Orang Tua & Guru",
+    "Tata Cara Ibadah Harian & Pembiasaan Doa",
+    "Kisah Keteladanan Tokoh Agama & Toleransi Sesama"
+  ]
+};
+
+const SMART_JOURNAL_TOPICS_SMP = {
+  matematika: [
+    "Bilangan Bulat, Rasional & Operasi Aljabar",
+    "Persamaan & Pertidaksamaan Linear Satu Variabel",
+    "Perbandingan Senilai/Berbalik Nilai & Aritmetika Sosial",
+    "Teorema Pythagoras, Bangun Ruang Sisi Datar & Statistika"
+  ],
+  "bahasa indonesia": [
+    "Menelaah Struktur & Kebahasaan Teks Deskripsi / Eksposisi",
+    "Menulis Teks Berita, Teks Prosedur & Teks Laporan Observasi",
+    "Apresiasi Puisi Rakyat, Cerita Fantasi & Teks Tanggapan",
+    "Presentasi Argumen, Diskusi Kritis & Penyuntingan Teks"
+  ],
+  "bahasa inggris": [
+    "Introducing Oneself, Hobbies & Daily Routines (Simple Present)",
+    "Descriptive Text & Recount Text: Structure and Language Features",
+    "Asking & Giving Opinions, Procedures & Short Functional Texts",
+    "Reading Comprehension, Listening & Pair Dialogue Practice"
+  ],
+  ipa: [
+    "Hakikat Ilmu Sains, Pengukuran & Besaran Pokok/Turunan",
+    "Klasifikasi Zat, Perubahan Fisika-Kimia & Suhu Kalor",
+    "Klasifikasi Makhluk Hidup, Ekosistem & Sistem Organ Manusia",
+    "Gaya, Gerak, Usaha, Pesawat Sederhana & Listrik Dinamis"
+  ],
+  ips: [
+    "Kondisi Geografis Indonesia, Peta & Potensi Sumber Daya Alam",
+    "Interaksi Sosial, Lembaga Sosial & Keberagaman Masyarakat",
+    "Kegiatan Ekonomi: Produksi, Distribusi, Konsumsi & Pasar",
+    "Sejarah Pergerakan Nasional & Dinamika Pembangunan Daerah"
+  ],
+  "pendidikan pancasila": [
+    "Sejarah Perumusan & Penetapan Pancasila sebagai Dasar Negara",
+    "Norma, Hukum & Penerapan UUD NRI Tahun 1945",
+    "Bhinneka Tunggal Ika, Toleransi & Keutuhan NKRI",
+    "Demokrasi Pancasila, Hak Warga Negara & Partisipasi Publik"
+  ],
+  informatika: [
+    "Berpikir Komputasional: Dekomposisi, Pola & Algoritma",
+    "Sistem Komputer, Perangkat Keras/Lunak & Jaringan Internet",
+    "Analisis Data, Pengolah Angka (Spreadsheet) & Visualisasi",
+    "Pemrograman Visual / Dasar & Etika Keamanan Digital"
+  ],
+  "seni budaya": [
+    "Menggambar Flora, Fauna, Alam Benda & Seni Grafis",
+    "Teknik Vokal, Ansambel Musik & Aransemen Lagu Daerah",
+    "Eksplorasi Gerak Tari Tradisional & Pola Lantai",
+    "Apresiasi Karya Seni Nusantara & Pameran Kelas"
+  ],
+  pjok: [
+    "Teknik Dasar Permainan Bola Besar (Sepak Bola / Bola Voli / Basket)",
+    "Keterampilan Atletik: Lari Jarak Pendek, Lompat & Lempar",
+    "Latihan Kebugaran Jasmani, Senam Lantai & Aktivitas Ritmik",
+    "Kesehatan Remaja, Gizi Seimbang & Pencegahan Cedera"
+  ],
+  prakarya: [
+    "Kerajinan Bahan Lunak / Limbah Keras Ramah Lingkungan",
+    "Rekayasa Produk Teknologi Sederhana & Rangkaian Listrik",
+    "Budidaya Tanaman Pangan / Hidroponik Skala Sekolah",
+    "Pengolahan Bahan Pangan Lokal Menjadi Produk Bernilai Jual"
+  ],
+  "pendidikan agama": [
+    "Kajian Ayat / Teks Suci tentang Iman, Ilmu & Toleransi",
+    "Penguatan Akhlak Terpuji, Kejujuran & Etika Pergaulan Remaja",
+    "Fikih / Tata Cara Ibadah Wajib & Sunah dalam Keseharian",
+    "Sejarah Peradaban & Keteladanan Tokoh Agama"
+  ]
+};
+
+function getSmartJournalTopicsWeb(subject, savedDocuments = [], jenjang = "SD") {
+  const clean = String(subject || "").trim().toLowerCase();
+  const isSmp = String(jenjang || "SD").toUpperCase() === "SMP";
+  const dict = isSmp ? SMART_JOURNAL_TOPICS_SMP : SMART_JOURNAL_TOPICS_SD;
+  const fromDocs = (savedDocuments || [])
+    .filter((d) => !clean || String(d.mapel || "").toLowerCase().includes(clean) || clean.includes(String(d.mapel || "").toLowerCase()))
+    .map((d) => String(d.topik || "").trim())
+    .filter(Boolean);
+
+  let catalog = [];
+  for (const [key, list] of Object.entries(dict)) {
+    if (clean && (clean.includes(key) || key.includes(clean))) {
+      catalog = list;
+      break;
+    }
+  }
+  if (!catalog.length && clean) {
+    // Fallback check against alternate aliases (e.g. "pkn", "pai", "agama", "b. indo")
+    if (clean.includes("agama") || clean.includes("pai")) catalog = dict["pendidikan agama"] || [];
+    else if (clean.includes("pkn") || clean.includes("ppkn") || clean.includes("pancasila")) catalog = dict["pendidikan pancasila"] || [];
+    else if (clean.includes("indo")) catalog = dict["bahasa indonesia"] || [];
+    else if (clean.includes("inggris") || clean.includes("english")) catalog = dict["bahasa inggris"] || [];
+    else if (clean.includes("mtk") || clean.includes("math")) catalog = dict["matematika"] || [];
+    else if (clean.includes("seni") || clean.includes("sbdp")) catalog = dict["seni budaya"] || [];
+    else if (clean.includes("penjas") || clean.includes("olahraga")) catalog = dict["pjok"] || [];
+  }
+  if (!catalog.length) {
+    catalog = [
+      "Pemahaman Konsep Inti & Diskusi Kontekstual",
+      "Eksplorasi Masalah Sehari-hari & Presentasi",
+      "Praktik Terbimbing & Pemecahan Masalah",
+      "Penguatan Literasi, Numerasi & Asesmen Formatif"
+    ];
+  }
+  return [...new Set([...fromDocs, ...catalog])].slice(0, 8);
+}
+
+function buildSmartJournalContentWeb({ subject, topic, presentCount, absentCount, actStyle = "diskusi", reflMood = "kondusif", followPlan = "pengayaan" }) {
+  const mapel = String(subject || "").trim() || "pelajaran";
+  const tp = String(topic || "").trim() || "materi pokok hari ini";
+  const p = Number(presentCount) || 0;
+  const a = Number(absentCount) || 0;
+
+  const activitiesMap = {
+    diskusi: `Apersepsi & penyampaian tujuan belajar ${mapel} tentang ${tp}; siswa menyimak penjelasan konsep inti, berdiskusi kelompok mengerjakan LKPD, mempresentasikan hasil, lalu menyimpulkan bersama.`,
+    praktik: `Guru mendemonstrasikan langkah inti pada materi ${tp}; siswa melakukan praktik/eksplorasi terbimbing secara berkelompok, mencatat temuan, dan merefleksikan hasilnya di depan kelas.`,
+    pbl: `Guru menyajikan pemantik studi kasus nyata terkait ${tp}; siswa menganalisis masalah, merumuskan solusi bersama kelompok, memaparkan gagasan, dan menerima penguatan konsep.`,
+    kuis: `Review cepat materi ${tp} melalui tanya jawab interaktif, dilanjutkan latihan soal/asesmen formatif mandiri serta pembahasan langsung untuk meluruskan miskonsepsi.`
+  };
+
+  const attNote = p > 0 && a > 0 ? ` (${p} siswa hadir, ${a} tidak hadir)` : p > 0 ? ` (${p} siswa hadir penuh)` : "";
+  const reflectionMap = {
+    kondusif: `Pembelajaran ${tp} berlangsung kondusif dan interaktif${attNote}. Mayoritas siswa antusias berpartisipasi serta mampu memahami konsep utama dengan baik.`,
+    bimbingan: `Sebagian besar siswa memahami ${tp}${attNote}, namun beberapa siswa masih memerlukan bimbingan konkret dan latihan bertahap pada soal penerapan.`,
+    waktu: `Antusiasme siswa cukup baik pada materi ${tp}${attNote}, namun waktu diskusi kelompok sedikit padat sehingga sesi presentasi perlu dioptimalkan pada pertemuan berikutnya.`
+  };
+
+  const absentSuffix = a > 0 ? ` Materi ringkas & tugas susulan dikirimkan bagi ${a} siswa yang tidak hadir.` : "";
+  const followMap = {
+    pengayaan: `Memberikan soal pengayaan HOTS untuk siswa yang sudah tuntas dan bimbingan remedial singkat bagi siswa yang masih kesulitan pada materi ${tp}.${absentSuffix}`,
+    mandiri: `Memberikan latihan mandiri terarah di rumah tentang ${tp} serta menyiapkan penguatan apersepsi di awal pertemuan berikutnya.${absentSuffix}`,
+    khusus: `Menjadwalkan pendampingan kelompok kecil dan tutor sebaya agar seluruh siswa mencapai ketercapaian TP pada materi ${tp}.${absentSuffix}`
+  };
+
+  return {
+    activities: activitiesMap[actStyle] || activitiesMap.diskusi,
+    reflection: reflectionMap[reflMood] || reflectionMap.kondusif,
+    followUp: followMap[followPlan] || followMap.pengayaan
+  };
+}
+
+function renderLiveScheduleCardHtml(todaySchedules) {
+  const info = evaluateTodayScheduleWeb(todaySchedules);
+
+  if (info.phase === "before_first") {
+    const fc = info.firstClass;
+    return `
+      <div class="motivation-box">
+        <div class="row-between">
+          <span class="pill pill-primary">🌅 Semangat Pagi Guru</span>
+          <span class="pill pill-amber">Mulai ${info.minutesUntilStart} mnt lagi</span>
+        </div>
+        <p class="motivation-quote">“${esc(info.quote)}”</p>
+        <div class="card-soft row-between" style="margin-top:10px;padding:10px 12px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;color:var(--primary);">SESI PERTAMA HARI INI (${info.totalToday} sesi)</div>
+            <div style="font-weight:800;font-size:13.5px;">${esc(fc.subject)} • Kelas ${esc(fc.classroom_name)}</div>
+          </div>
+          <span class="pill pill-primary">${esc(fc.start_time)}–${esc(fc.end_time)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  if (info.phase === "in_progress") {
+    const cur = info.currentClass;
+    const nxt = info.nextClass;
+    return `
+      <div class="schedule-live-box">
+        <div class="row-between">
+          <span class="pill pill-teal">🟢 Sedang Berlangsung • Sisa ${info.minutesRemaining} mnt</span>
+          <span class="pill pill-primary">Sesi ${info.completedCount + 1}/${info.totalToday}</span>
+        </div>
+        <div style="font-weight:900;font-size:16px;margin-top:8px;">${esc(cur.subject)} • Kelas ${esc(cur.classroom_name)}</div>
+        <div class="muted" style="margin-top:2px;">⏰ ${esc(cur.start_time)} – ${esc(cur.end_time)} ${cur.room ? `• ${esc(cur.room)}` : ""}</div>
+        ${nxt ? `
+          <div class="card-soft row-between" style="margin-top:10px;padding:9px 12px;">
+            <div style="font-size:12.5px;"><strong>Berikutnya otomatis:</strong> ${esc(nxt.subject)} • Kls ${esc(nxt.classroom_name)}</div>
+            <span class="pill pill-amber">${esc(nxt.start_time)}</span>
+          </div>
+        ` : `<div class="muted" style="margin-top:8px;font-size:12px;">✨ Ini sesi terakhir Anda hari ini.</div>`}
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" data-nav="jurnal">📘 Catat Jurnal Cepat</button>
+          <button type="button" class="btn btn-outline btn-sm" data-nav="presensi">✓ Presensi</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (info.phase === "between") {
+    const nxt = info.nextClass;
+    return `
+      <div class="schedule-live-box" style="background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(124,58,237,0.08));border-color:rgba(245,158,11,0.34);">
+        <div class="row-between">
+          <span class="pill pill-amber">⏭ Pindah Jadwal Berikutnya • ${info.minutesUntilNext} mnt lagi</span>
+          <span class="pill pill-teal">${info.completedCount}/${info.totalToday} Selesai</span>
+        </div>
+        <div style="font-weight:900;font-size:16px;margin-top:8px;">${esc(nxt.subject)} • Kelas ${esc(nxt.classroom_name)}</div>
+        <div class="muted" style="margin-top:2px;">⏰ ${esc(nxt.start_time)} – ${esc(nxt.end_time)} ${nxt.room ? `• ${esc(nxt.room)}` : ""}</div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" data-nav="jurnal">📘 Simpan Jurnal Sesi Tadi</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (info.phase === "all_done") {
+    return `
+      <div class="motivation-box" style="background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(124,58,237,0.1));border-color:rgba(16,185,129,0.3);">
+        <div class="row-between">
+          <span class="pill pill-green">🎉 Semua Jadwal Hari Ini Selesai!</span>
+          <span class="pill pill-primary">${info.totalCompleted} Sesi Tuntas</span>
+        </div>
+        <p class="motivation-quote">“${esc(info.quote)}”</p>
+        <div style="margin-top:10px;">
+          <button type="button" class="btn btn-outline btn-sm" data-nav="jurnal">📘 Lengkapi Jurnal Hari Ini</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="motivation-box">
+      <span class="pill pill-primary">${info.isMorning ? "☀️ Inspirasi Pagi Guru" : "✨ Motivasi Hari Ini"}</span>
+      <p class="motivation-quote">“${esc(info.quote)}”</p>
+      <div class="muted" style="margin-top:8px;font-size:12px;">Tidak ada jadwal kelas tercatat hari ini — waktu tepat menyiapkan perangkat ajar atau rekap laporan.</div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   1. BERANDA — Plush Violet Profile Hero + 6 Bento Grid Menu Kinerja Guru
    ========================================================================== */
 export function renderDashboardView(state) {
   const u = state.user;
@@ -42,7 +474,6 @@ export function renderDashboardView(state) {
     .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
   const todayAtt = state.attendance.filter((a) => a.date_iso === state.attendanceDate);
   const hadirToday = todayAtt.filter((a) => a.status_code === "HADIR").length;
-  const totalAssessments = state.formativeAssessments.length + state.summativeAssessments.length;
 
   return `
     <div class="stack">
@@ -74,70 +505,46 @@ export function renderDashboardView(state) {
         <div class="row-between" style="margin-bottom:10px;">
           <div>
             <h3 style="margin:0;font-size:16.5px;font-weight:900;">Menu Kinerja Guru</h3>
-            <div class="muted">Daftar ringkas 6 modul utama — lega &amp; nyaman di HP, Tablet, dan Laptop</div>
+            <div class="muted">Akses cepat 6 modul utama dalam tampilan grid ringkas</div>
           </div>
           <button class="btn btn-outline btn-sm no-print" data-nav="panduan">📖 Panduan</button>
         </div>
 
-        <div class="menu-row-list">
-          <button type="button" class="menu-row-item tile-kelas" data-nav="kelas">
-            <div class="menu-row-icon">🏫</div>
-            <div class="menu-row-body">
-              <div class="menu-row-title">Kelola Kelas</div>
-              <div class="menu-row-sub">Rombel, tingkat &amp; tautan Grup WA</div>
-            </div>
-            <span class="menu-row-badge">${state.classrooms.length} Kelas</span>
-            <span class="menu-row-chevron" aria-hidden="true">›</span>
+        <div class="menu-bento-grid">
+          <button type="button" class="menu-bento-card tile-kelas" data-nav="kelas">
+            <div class="menu-bento-icon">🏫</div>
+            <div class="menu-bento-title">Kelola Kelas</div>
+            <span class="menu-bento-badge">${state.classrooms.length} Kelas</span>
           </button>
 
-          <button type="button" class="menu-row-item tile-siswa" data-nav="siswa">
-            <div class="menu-row-icon">👥</div>
-            <div class="menu-row-body">
-              <div class="menu-row-title">Data Siswa</div>
-              <div class="menu-row-sub">Biodata, import CSV, WA ortu &amp; catatan</div>
-            </div>
-            <span class="menu-row-badge">${state.students.length} Siswa</span>
-            <span class="menu-row-chevron" aria-hidden="true">›</span>
+          <button type="button" class="menu-bento-card tile-siswa" data-nav="siswa">
+            <div class="menu-bento-icon">👥</div>
+            <div class="menu-bento-title">Data Siswa</div>
+            <span class="menu-bento-badge">${state.students.length} Siswa</span>
           </button>
 
-          <button type="button" class="menu-row-item tile-jadwal" data-nav="jadwal">
-            <div class="menu-row-icon">📅</div>
-            <div class="menu-row-body">
-              <div class="menu-row-title">Jadwal Mengajar</div>
-              <div class="menu-row-sub">Agenda mingguan, kalender &amp; hari libur</div>
-            </div>
-            <span class="menu-row-badge">${state.schedules.length} Sesi</span>
-            <span class="menu-row-chevron" aria-hidden="true">›</span>
+          <button type="button" class="menu-bento-card tile-jadwal" data-nav="jadwal">
+            <div class="menu-bento-icon">📅</div>
+            <div class="menu-bento-title">Jadwal Mengajar</div>
+            <span class="menu-bento-badge">${state.schedules.length} Sesi</span>
           </button>
 
-          <button type="button" class="menu-row-item tile-presensi" data-nav="presensi">
-            <div class="menu-row-icon">✓</div>
-            <div class="menu-row-body">
-              <div class="menu-row-title">Presensi Harian</div>
-              <div class="menu-row-sub">Input harian, rekap bulanan &amp; Grup WA</div>
-            </div>
-            <span class="menu-row-badge">${hadirToday}/${todayAtt.length || state.students.length} Hadir</span>
-            <span class="menu-row-chevron" aria-hidden="true">›</span>
+          <button type="button" class="menu-bento-card tile-presensi" data-nav="presensi">
+            <div class="menu-bento-icon">✓</div>
+            <div class="menu-bento-title">Presensi Harian</div>
+            <span class="menu-bento-badge">${hadirToday}/${todayAtt.length || state.students.length} Hadir</span>
           </button>
 
-          <button type="button" class="menu-row-item tile-jurnal" data-nav="jurnal">
-            <div class="menu-row-icon">📘</div>
-            <div class="menu-row-body">
-              <div class="menu-row-title">Jurnal Mengajar</div>
-              <div class="menu-row-sub">Materi, kegiatan, refleksi &amp; cetak A4</div>
-            </div>
-            <span class="menu-row-badge">${state.journals.length} Jurnal</span>
-            <span class="menu-row-chevron" aria-hidden="true">›</span>
+          <button type="button" class="menu-bento-card tile-jurnal" data-nav="jurnal">
+            <div class="menu-bento-icon">📘</div>
+            <div class="menu-bento-title">Jurnal Mengajar</div>
+            <span class="menu-bento-badge">${state.journals.length} Jurnal</span>
           </button>
 
-          <button type="button" class="menu-row-item tile-nilai" data-nav="penilaian">
-            <div class="menu-row-icon">📊</div>
-            <div class="menu-row-body">
-              <div class="menu-row-title">Penilaian KM</div>
-              <div class="menu-row-sub">Formatif KKTP, Sumatif &amp; Narasi Rapor</div>
-            </div>
-            <span class="menu-row-badge">${state.formativeAssessments.length}F • ${state.summativeAssessments.length}S</span>
-            <span class="menu-row-chevron" aria-hidden="true">›</span>
+          <button type="button" class="menu-bento-card tile-nilai" data-nav="penilaian">
+            <div class="menu-bento-icon">📊</div>
+            <div class="menu-bento-title">Penilaian KM</div>
+            <span class="menu-bento-badge">${state.formativeAssessments.length}F • ${state.summativeAssessments.length}S</span>
           </button>
         </div>
       </div>
@@ -145,23 +552,10 @@ export function renderDashboardView(state) {
       <div class="grid-2">
         <div class="card">
           <div class="row-between" style="margin-bottom:12px;">
-            <h3 style="margin:0;font-size:16px;font-weight:900;">📅 Jadwal Mengajar Hari Ini</h3>
+            <h3 style="margin:0;font-size:16px;font-weight:900;">📅 Info Jadwal &amp; Motivasi Hari Ini</h3>
             <button class="btn btn-outline btn-sm" data-nav="jadwal">Lihat Semua</button>
           </div>
-          ${todaySchedules.length === 0
-            ? `<div class="muted">Tidak ada jadwal tercatat untuk hari ini.</div>`
-            : `<div class="stack" style="gap:8px;">
-                ${todaySchedules.map((s) => `
-                  <div class="card-soft row-between">
-                    <div>
-                      <div style="font-weight:800;">${esc(s.subject)} • Kelas ${esc(s.classroom_name)}</div>
-                      <div class="muted">${esc(s.room || "Ruang Kelas")} ${s.notes ? "• " + esc(s.notes) : ""}</div>
-                    </div>
-                    <span class="pill pill-primary">${esc(s.start_time)} - ${esc(s.end_time)}</span>
-                  </div>
-                `).join("")}
-              </div>`
-          }
+          ${renderLiveScheduleCardHtml(todaySchedules)}
         </div>
 
         <div class="card">
@@ -186,19 +580,30 @@ export function renderDashboardView(state) {
         </div>
       </div>
 
+      <div class="card row-between" style="background:linear-gradient(135deg,rgba(124,58,237,0.12),rgba(16,185,129,0.08));border-color:rgba(124,58,237,0.3);">
+        <div>
+          <strong>📋 Bundel Laporan Bulanan Kinerja Guru (1-Klik)</strong>
+          <div class="muted">Gabungkan Presensi Bulanan, Jurnal Mengajar, Nilai KM &amp; Jadwal jadi 1 dokumen resmi A4 PDF / Word lengkap Kop Sekolah &amp; TTD.</div>
+        </div>
+        <button type="button" class="btn btn-primary no-print" id="btn-open-monthly-bundle">🖨 Cetak Bundel Bulanan</button>
+      </div>
+
       <div class="grid-2">
         <div class="card row-between" style="background:linear-gradient(135deg,rgba(159,91,255,0.12),rgba(124,58,237,0.06));border-color:rgba(124,58,237,0.28);">
           <div>
-            <strong>✨ Asisten AI Perangkat Ajar</strong>
-            <div class="muted">Buat RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Soal & Narasi Rapor langsung dari laptop.</div>
+            <strong>✨ Asisten AI &amp; Bank Soal (UH/STS/SAS)</strong>
+            <div class="muted">Buat RPP, Modul Ajar, LKPD, serta paket ujian lengkap kisi-kisi &amp; kunci terpisah siap fotokopi.</div>
           </div>
-          <button class="btn btn-primary" data-nav="asisten_ai">Buka Asisten AI</button>
+          <div class="toolbar-group no-print">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-quick-bank-soal">📋 Buat Bank Soal</button>
+            <button type="button" class="btn btn-primary btn-sm" data-nav="asisten_ai">Buka AI</button>
+          </div>
         </div>
 
         <div class="card row-between">
           <div>
             <strong>📁 Arsip Perangkat Ajar (${state.documents.length} dokumen)</strong>
-            <div class="muted">Semua dokumen AI dari HP Android & Laptop Web siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
+            <div class="muted">Semua dokumen AI &amp; Bank Soal dari HP Android &amp; Laptop Web siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
           </div>
           <button class="btn btn-outline" data-nav="arsip">Buka Arsip</button>
         </div>
@@ -1609,7 +2014,7 @@ export function renderJurnalView(state) {
                       ${Number(j.absent_count) > 0 ? `<span class="pill pill-rose">TH:${j.absent_count}</span>` : ""}
                     </div>
                     <div class="slim-row-sub">
-                      <strong>${esc(j.topic)}</strong>${j.learning_activities ? ` — ${esc(j.learning_activities)}` : ""}${j.reflection ? ` • <em>Refleksi: ${esc(j.reflection)}</em>` : ""}
+                      <strong>${esc(j.topic)}</strong>${j.learning_activities ? ` — ${esc(j.learning_activities)}` : ""}${j.reflection ? ` • <em>Refleksi: ${esc(j.reflection)}</em>` : ""}${j.follow_up ? ` • <strong>Tindak Lanjut:</strong> ${esc(j.follow_up)}` : ""}
                     </div>
                   </div>
                   <div class="slim-row-actions no-print">
@@ -1635,36 +2040,284 @@ export function bindJurnalEvents(state, actions) {
     );
   });
   document.getElementById("btn-add-jurnal")?.addEventListener("click", () => {
+    const todayDow = new Date().getDay();
+    const todaySchedules = state.schedules
+      .filter((s) => Number(s.day_order) === todayDow)
+      .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
+    const detected = pickMostRelevantScheduleWeb(todaySchedules, state.selectedClassId || "");
+    const initialClassId = detected?.classroom_id || state.selectedClassId || state.classrooms[0]?.id || "umum";
+    const initialRoom = state.classrooms.find((c) => c.id === initialClassId);
+    const activeJenjang = initialRoom?.jenjang_code || state.user?.jenjang_code || "SD";
+    const extras = getLocalProfileExtras(state.user.id);
+    const teacherSubjects = resolveTeacherSubjectsWeb(state.user, extras, activeJenjang);
+    const specificRoomFocus = initialRoom?.subject_focus && !/tematik|semua/i.test(initialRoom.subject_focus)
+      ? initialRoom.subject_focus
+      : "";
+    const initialSubject = detected?.subject || specificRoomFocus || teacherSubjects[0] || "";
+    const initialPeriod = detected ? `${detected.start_time}–${detected.end_time}` : "Jam ke 1-2";
+    const initialDate = state.attendanceDate || todayIso();
+
+    const calcAttendance = (cid, dIso) => {
+      const rows = state.attendance.filter((a) => a.classroom_id === cid && a.date_iso === dIso);
+      const present = rows.filter((a) => a.status_code === "HADIR").length;
+      const absent = rows.filter((a) => a.status_code !== "HADIR").length;
+      return { present, absent, hasData: rows.length > 0 };
+    };
+    const initAtt = calcAttendance(initialClassId, initialDate);
+
     openModal({
-      title: "Catat Jurnal Mengajar",
+      title: "Catat Jurnal Mengajar (Isi Otomatis)",
       bodyHtml: `
         <form id="jurnal-form">
+          ${detected ? `
+            <div class="pill pill-green" style="margin-bottom:10px;display:inline-flex;">
+              ✓ Otomatis dari jadwal hari ini: ${esc(detected.subject)} (${esc(detected.start_time)}–${esc(detected.end_time)})
+            </div>
+          ` : ""}
           <div class="grid-2">
-            <div class="field"><label>Tanggal</label><input class="input" type="date" name="date_iso" value="${esc(state.attendanceDate)}" required /></div>
+            <div class="field"><label>Tanggal</label><input class="input" type="date" id="jf-date" name="date_iso" value="${esc(initialDate)}" required /></div>
             <div class="field"><label>Kelas</label>
-              <select class="select" name="classroom_id">
+              <select class="select" id="jf-class" name="classroom_id">
                 ${state.classrooms.length
-                  ? state.classrooms.map((c) => `<option value="${esc(c.id)}">Kelas ${esc(c.name)}</option>`).join("")
+                  ? state.classrooms.map((c) => `<option value="${esc(c.id)}" ${c.id === initialClassId ? "selected" : ""}>Kelas ${esc(c.name)}</option>`).join("")
                   : `<option value="umum">Umum</option>`}
               </select>
             </div>
           </div>
+
+          ${teacherSubjects.length ? `
+            <div class="field" style="margin-bottom:8px;">
+              <label>📚 Mapel Diampu (${activeJenjang === "SD" && extras.isGuruKelasSd !== false ? "Guru Kelas SD" : esc(activeJenjang)})</label>
+              <div class="smart-chip-row" id="jf-mapel-chips">
+                ${teacherSubjects.map((m) => `
+                  <button type="button" class="smart-chip ${m.toLowerCase() === initialSubject.toLowerCase() ? "active" : ""}" data-mapel-pick="${esc(m)}">${esc(m)}</button>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
           <div class="grid-2">
-            <div class="field"><label>Mata Pelajaran</label><input class="input" name="subject" required placeholder="Matematika" /></div>
-            <div class="field"><label>Jam Pelajaran</label><input class="input" name="lesson_period" value="Jam ke 1-2" /></div>
+            <div class="field"><label>Mata Pelajaran</label><input class="input" id="jf-subject" name="subject" value="${esc(initialSubject)}" required placeholder="Matematika" /></div>
+            <div class="field"><label>Jam Pelajaran</label><input class="input" id="jf-period" name="lesson_period" value="${esc(initialPeriod)}" /></div>
           </div>
-          <div class="field"><label>Materi / Topik</label><input class="input" name="topic" required /></div>
-          <div class="field"><label>Kegiatan Pembelajaran</label><textarea class="textarea" name="learning_activities"></textarea></div>
-          <div class="field"><label>Refleksi & Tindak Lanjut</label><textarea class="textarea" name="reflection"></textarea></div>
+
+          <div class="smart-autofill-box">
+            <div class="row-between">
+              <strong style="font-size:12.5px;color:var(--primary);">✨ Pilih Materi Pokok / TP (Otomatis Isi Kegiatan, Refleksi &amp; Tindak Lanjut)</strong>
+              <button type="button" class="btn btn-outline btn-sm" id="jf-autofill-all">⚡ Isi Semua</button>
+            </div>
+            <div class="smart-chip-row" id="jf-topic-chips"></div>
+          </div>
+
+          <div class="field"><label>Materi Pokok / Tujuan Pembelajaran</label><input class="input" id="jf-topic" name="topic" required placeholder="Ketuk rekomendasi di atas atau ketik manual" /></div>
+
+          <div class="field">
+            <label>Ringkasan Kegiatan Pembelajaran</label>
+            <textarea class="textarea" id="jf-activities" name="learning_activities" style="min-height:76px;"></textarea>
+            <div class="smart-chip-row" id="jf-act-styles">
+              <button type="button" class="smart-chip active" data-act-style="diskusi">Diskusi &amp; LKPD</button>
+              <button type="button" class="smart-chip" data-act-style="praktik">Praktik / Eksplorasi</button>
+              <button type="button" class="smart-chip" data-act-style="pbl">PBL / Studi Kasus</button>
+              <button type="button" class="smart-chip" data-act-style="kuis">Latihan &amp; Asesmen</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Refleksi &amp; Hambatan Siswa</label>
+            <textarea class="textarea" id="jf-reflection" name="reflection" style="min-height:68px;"></textarea>
+            <div class="smart-chip-row" id="jf-refl-moods">
+              <button type="button" class="smart-chip active" data-refl-mood="kondusif">Kondusif &amp; Antusias</button>
+              <button type="button" class="smart-chip" data-refl-mood="bimbingan">Sebagian Perlu Bimbingan</button>
+              <button type="button" class="smart-chip" data-refl-mood="waktu">Kendala Waktu / Media</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Tindak Lanjut / Pengayaan / Remedial</label>
+            <textarea class="textarea" id="jf-followup" name="follow_up" style="min-height:60px;"></textarea>
+            <div class="smart-chip-row" id="jf-follow-plans">
+              <button type="button" class="smart-chip active" data-follow-plan="pengayaan">Pengayaan &amp; Remedial</button>
+              <button type="button" class="smart-chip" data-follow-plan="mandiri">Latihan Mandiri</button>
+              <button type="button" class="smart-chip" data-follow-plan="khusus">Pendampingan Khusus</button>
+            </div>
+          </div>
+
+          <div id="jf-att-badge" style="margin-bottom:6px;font-size:12px;font-weight:700;color:#0F766E;">
+            ${initAtt.hasData ? `✓ Kehadiran terisi otomatis dari Presensi (${initAtt.present} hadir, ${initAtt.absent} tidak hadir)` : ""}
+          </div>
           <div class="grid-2">
-            <div class="field"><label>Jumlah Hadir</label><input class="input" type="number" name="present_count" value="25" min="0" /></div>
-            <div class="field"><label>Jumlah Tidak Hadir</label><input class="input" type="number" name="absent_count" value="0" min="0" /></div>
+            <div class="field"><label>Jumlah Hadir</label><input class="input" type="number" id="jf-present" name="present_count" value="${initAtt.present}" min="0" /></div>
+            <div class="field"><label>Jumlah Tidak Hadir</label><input class="input" type="number" id="jf-absent" name="absent_count" value="${initAtt.absent}" min="0" /></div>
           </div>
         </form>
       `,
       footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="submit" form="jurnal-form" class="btn btn-primary">Simpan Jurnal</button>`,
       onMount: ({ close }) => {
         document.getElementById("m-cancel")?.addEventListener("click", close);
+        const dateEl = document.getElementById("jf-date");
+        const classEl = document.getElementById("jf-class");
+        const subjEl = document.getElementById("jf-subject");
+        const periodEl = document.getElementById("jf-period");
+        const topicEl = document.getElementById("jf-topic");
+        const actEl = document.getElementById("jf-activities");
+        const reflEl = document.getElementById("jf-reflection");
+        const followEl = document.getElementById("jf-followup");
+        const presEl = document.getElementById("jf-present");
+        const absEl = document.getElementById("jf-absent");
+        const attBadgeEl = document.getElementById("jf-att-badge");
+        const chipsBox = document.getElementById("jf-topic-chips");
+        const mapelChipsBox = document.getElementById("jf-mapel-chips");
+
+        let currentActStyle = "diskusi";
+        let currentReflMood = "kondusif";
+        let currentFollowPlan = "pengayaan";
+
+        const currentJenjangForClass = () => {
+          const room = state.classrooms.find((c) => c.id === (classEl?.value || ""));
+          return room?.jenjang_code || state.user?.jenjang_code || "SD";
+        };
+
+        const applyAutofillAll = (chosenTopic) => {
+          const suggestions = getSmartJournalTopicsWeb(subjEl?.value || "", state.documents, currentJenjangForClass());
+          const tp = String(chosenTopic || topicEl?.value || suggestions[0] || "Materi Pokok Hari Ini").trim();
+          if (topicEl) topicEl.value = tp;
+          const res = buildSmartJournalContentWeb({
+            subject: subjEl?.value || "",
+            topic: tp,
+            presentCount: presEl?.value || 0,
+            absentCount: absEl?.value || 0,
+            actStyle: currentActStyle,
+            reflMood: currentReflMood,
+            followPlan: currentFollowPlan
+          });
+          if (actEl) actEl.value = res.activities;
+          if (reflEl) reflEl.value = res.reflection;
+          if (followEl) followEl.value = res.followUp;
+        };
+
+        const renderTopicChips = () => {
+          if (!chipsBox) return;
+          const topics = getSmartJournalTopicsWeb(subjEl?.value || "", state.documents, currentJenjangForClass());
+          chipsBox.innerHTML = topics
+            .map((t) => `<button type="button" class="smart-chip" data-topic-pick="${esc(t)}">${esc(t)}</button>`)
+            .join("");
+          chipsBox.querySelectorAll("[data-topic-pick]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              chipsBox.querySelectorAll("[data-topic-pick]").forEach((b) => b.classList.remove("active"));
+              btn.classList.add("active");
+              applyAutofillAll(btn.dataset.topicPick);
+            });
+          });
+        };
+
+        const syncMapelChipHighlight = () => {
+          if (!mapelChipsBox) return;
+          const cur = String(subjEl?.value || "").trim().toLowerCase();
+          mapelChipsBox.querySelectorAll("[data-mapel-pick]").forEach((btn) => {
+            btn.classList.toggle("active", String(btn.dataset.mapelPick || "").toLowerCase() === cur);
+          });
+        };
+
+        mapelChipsBox?.querySelectorAll("[data-mapel-pick]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (subjEl) subjEl.value = btn.dataset.mapelPick;
+            syncMapelChipHighlight();
+            renderTopicChips();
+          });
+        });
+
+        const syncAttendanceFields = () => {
+          const att = calcAttendance(classEl?.value || "", dateEl?.value || initialDate);
+          if (presEl) presEl.value = String(att.present);
+          if (absEl) absEl.value = String(att.absent);
+          if (attBadgeEl) {
+            attBadgeEl.textContent = att.hasData
+              ? `✓ Kehadiran terisi otomatis dari Presensi (${att.present} hadir, ${att.absent} tidak hadir)`
+              : "";
+          }
+        };
+
+        renderTopicChips();
+
+        classEl?.addEventListener("change", () => {
+          const cid = classEl.value;
+          const sched = pickMostRelevantScheduleWeb(todaySchedules, cid);
+          const room = state.classrooms.find((c) => c.id === cid);
+          if (sched && sched.classroom_id === cid) {
+            if (subjEl) subjEl.value = sched.subject || "";
+            if (periodEl) periodEl.value = `${sched.start_time}–${sched.end_time}`;
+          } else if (room?.subject_focus && !/tematik|semua/i.test(room.subject_focus) && subjEl) {
+            subjEl.value = room.subject_focus;
+          }
+          syncAttendanceFields();
+          syncMapelChipHighlight();
+          renderTopicChips();
+        });
+
+        dateEl?.addEventListener("change", syncAttendanceFields);
+        subjEl?.addEventListener("input", () => {
+          syncMapelChipHighlight();
+          renderTopicChips();
+        });
+
+        document.getElementById("jf-autofill-all")?.addEventListener("click", () => {
+          applyAutofillAll(topicEl?.value || "");
+        });
+
+        document.querySelectorAll("[data-act-style]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            currentActStyle = btn.dataset.actStyle;
+            document.querySelectorAll("[data-act-style]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            const res = buildSmartJournalContentWeb({
+              subject: subjEl?.value || "",
+              topic: topicEl?.value || "",
+              presentCount: presEl?.value || 0,
+              absentCount: absEl?.value || 0,
+              actStyle: currentActStyle,
+              reflMood: currentReflMood,
+              followPlan: currentFollowPlan
+            });
+            if (actEl) actEl.value = res.activities;
+          });
+        });
+
+        document.querySelectorAll("[data-refl-mood]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            currentReflMood = btn.dataset.reflMood;
+            document.querySelectorAll("[data-refl-mood]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            const res = buildSmartJournalContentWeb({
+              subject: subjEl?.value || "",
+              topic: topicEl?.value || "",
+              presentCount: presEl?.value || 0,
+              absentCount: absEl?.value || 0,
+              actStyle: currentActStyle,
+              reflMood: currentReflMood,
+              followPlan: currentFollowPlan
+            });
+            if (reflEl) reflEl.value = res.reflection;
+          });
+        });
+
+        document.querySelectorAll("[data-follow-plan]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            currentFollowPlan = btn.dataset.followPlan;
+            document.querySelectorAll("[data-follow-plan]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            const res = buildSmartJournalContentWeb({
+              subject: subjEl?.value || "",
+              topic: topicEl?.value || "",
+              presentCount: presEl?.value || 0,
+              absentCount: absEl?.value || 0,
+              actStyle: currentActStyle,
+              reflMood: currentReflMood,
+              followPlan: currentFollowPlan
+            });
+            if (followEl) followEl.value = res.followUp;
+          });
+        });
+
         document.getElementById("jurnal-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -1681,7 +2334,7 @@ export function bindJurnalEvents(state, actions) {
             topic: String(fd.get("topic") || "").trim(),
             learning_activities: String(fd.get("learning_activities") || "").trim(),
             reflection: String(fd.get("reflection") || "").trim(),
-            follow_up: "",
+            follow_up: String(fd.get("follow_up") || "").trim(),
             present_count: Number(fd.get("present_count") || 0),
             absent_count: Number(fd.get("absent_count") || 0),
             created_at_ms: Date.now()

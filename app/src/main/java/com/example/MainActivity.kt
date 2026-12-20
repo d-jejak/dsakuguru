@@ -286,7 +286,7 @@ private fun PerangkatAppRoot(
                         bannerIsError = authBannerIsError,
                         onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                         onOpenGuide = { showAuthGuide = true },
-                        onSyncCloudAccounts = { suiteViewModel.syncAccountsFromCloud(silent = false) },
+                        onSyncCloudAccounts = { suiteViewModel.syncAccountsFromCloud(silent = true) },
                         onLogin = suiteViewModel::login,
                         onQuickLoginSavedAccount = suiteViewModel::loginWithSavedAccount,
                         onForgetSavedAccount = suiteViewModel::forgetSavedAccount,
@@ -455,6 +455,16 @@ private fun SignedInAppShell(
                 suiteViewModel.closeWorkspaceToHub()
                 viewModel.refreshAiQuotaStatus()
                 viewModel.selectTab(MainTab.HOME)
+                onConsumeNotificationTarget()
+            }
+            AppNotificationHelper.TARGET_JURNAL -> {
+                viewModel.selectTab(MainTab.DASHBOARD)
+                suiteViewModel.openWorkspace(TeacherWorkspaceDestination.JURNAL)
+                onConsumeNotificationTarget()
+            }
+            AppNotificationHelper.TARGET_DASHBOARD -> {
+                suiteViewModel.closeWorkspaceToHub()
+                viewModel.selectTab(MainTab.DASHBOARD)
                 onConsumeNotificationTarget()
             }
         }
@@ -641,6 +651,8 @@ private fun SignedInAppShell(
                         classrooms = classrooms,
                         journals = journals,
                         attendanceRecords = attendanceRecords,
+                        schedules = schedules,
+                        savedDocuments = allDocuments,
                         teacherProfile = teacherProfile,
                         selectedClassroomId = selectedClassroomId,
                         onSelectClassroom = suiteViewModel::selectClassroomFilter,

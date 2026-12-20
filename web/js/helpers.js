@@ -208,7 +208,55 @@ export function rememberLoginAccount(email, fullName) {
   localStorage.setItem(LS_SAVED_ACCOUNTS, JSON.stringify(list.slice(0, 5)));
 }
 
-/* Local Profile Extras per User (Kepala Sekolah, NIP Kepsek, Kota, Tahun Ajaran, Semester, Auto-Sync) */
+export const MAPEL_SD_ALL = [
+  "Matematika",
+  "Bahasa Indonesia",
+  "IPAS",
+  "Pendidikan Pancasila",
+  "Seni Budaya",
+  "Bahasa Inggris",
+  "PJOK",
+  "Pendidikan Agama"
+];
+
+export const MAPEL_GURU_KELAS_SD = [
+  "Matematika",
+  "Bahasa Indonesia",
+  "IPAS",
+  "Pendidikan Pancasila",
+  "Seni Budaya",
+  "Bahasa Inggris"
+];
+
+export const MAPEL_SMP_ALL = [
+  "Matematika",
+  "Bahasa Indonesia",
+  "Bahasa Inggris",
+  "IPA",
+  "IPS",
+  "Pendidikan Pancasila",
+  "Informatika",
+  "Seni Budaya",
+  "PJOK",
+  "Prakarya",
+  "Pendidikan Agama"
+];
+
+export function resolveTeacherSubjectsWeb(user, extras, overrideJenjang = "") {
+  const jenjang = String(overrideJenjang || user?.jenjang_code || "SD").toUpperCase();
+  const saved = Array.isArray(extras?.mataPelajaranDiampu)
+    ? extras.mataPelajaranDiampu.map((s) => String(s || "").trim()).filter(Boolean)
+    : [];
+  const unique = [...new Set(saved)];
+  if (jenjang === "SD") {
+    const isGuruKelas = extras?.isGuruKelasSd !== false;
+    if (isGuruKelas) return unique.length ? unique : [...MAPEL_GURU_KELAS_SD];
+    return unique.length ? unique : [...MAPEL_SD_ALL];
+  }
+  return unique.length ? unique : [...MAPEL_SMP_ALL];
+}
+
+/* Local Profile Extras per User (Kepala Sekolah, NIP Kepsek, Kota, Tahun Ajaran, Semester, Mapel Diampu, Auto-Sync) */
 export function getLocalProfileExtras(uid) {
   try {
     const parsed = JSON.parse(localStorage.getItem(`dsaku_web_profile_extras_${uid}`) || "{}");
@@ -218,6 +266,8 @@ export function getLocalProfileExtras(uid) {
       kota: parsed.kota || "",
       academicYear: parsed.academicYear || "2026/2027",
       semester: parsed.semester || "Semester 1 (Ganjil)",
+      isGuruKelasSd: parsed.isGuruKelasSd !== false,
+      mataPelajaranDiampu: Array.isArray(parsed.mataPelajaranDiampu) ? parsed.mataPelajaranDiampu : [],
       autoSync: parsed.autoSync !== false,
       lastSyncMs: parsed.lastSyncMs || 0
     };
@@ -228,6 +278,8 @@ export function getLocalProfileExtras(uid) {
       kota: "",
       academicYear: "2026/2027",
       semester: "Semester 1 (Ganjil)",
+      isGuruKelasSd: true,
+      mataPelajaranDiampu: [],
       autoSync: true,
       lastSyncMs: 0
     };

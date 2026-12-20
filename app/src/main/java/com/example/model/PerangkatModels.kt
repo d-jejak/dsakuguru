@@ -192,9 +192,9 @@ enum class FeatureType(
     ),
     SOAL(
         code = "SOAL",
-        cardTitle = "AI GENERATE SOAL",
-        shortLabel = "Soal",
-        subtitle = "Instrumen evaluasi detail & terarah.",
+        cardTitle = "BANK SOAL & PAKET UJIAN",
+        shortLabel = "Bank Soal",
+        subtitle = "Paket UH/STS/SAS siap fotokopi: kisi-kisi, kunci terpisah & rubrik.",
         category = FeatureCategory.ASESMEN,
         gradientStart = GradSoalStart,
         gradientEnd = GradSoalEnd
@@ -318,6 +318,16 @@ object CurriculumData {
         "Pendidikan Agama"
     )
 
+    /** Mapel default untuk Guru Kelas SD (semua mapel kelas kecuali Pendidikan Agama & PJOK). */
+    val mapelGuruKelasSd: List<String> = listOf(
+        "Matematika",
+        "Bahasa Indonesia",
+        "IPAS",
+        "Pendidikan Pancasila",
+        "Seni Budaya",
+        "Bahasa Inggris"
+    )
+
     fun mataPelajaranFor(jenjang: JenjangPendidikan): List<String> =
         if (jenjang == JenjangPendidikan.SD) mapelSd else mapelSmp
 
@@ -369,7 +379,14 @@ object CurriculumData {
         "Menjodohkan"
     )
 
-    val jumlahSoalList: List<Int> = listOf(5, 10, 15, 20, 25, 30)
+    val jumlahSoalList: List<Int> = listOf(5, 10, 15, 20, 25, 30, 35, 40)
+
+    val durasiUjianList: List<String> = listOf(
+        "45 Menit",
+        "60 Menit",
+        "90 Menit",
+        "120 Menit"
+    )
 
     val jumlahOpsiPgList: List<String> = listOf(
         "3 Opsi (A–C)",
@@ -385,9 +402,11 @@ object CurriculumData {
     )
 
     val kelengkapanSoalList: List<String> = listOf(
+        "Kop Naskah & Identitas Siswa",
         "Kisi-Kisi Soal",
-        "Kunci Jawaban",
-        "Pembahasan & Rubrik Skor"
+        "Kunci Jawaban Terpisah",
+        "Pembahasan & Rubrik Skor",
+        "Kartu Soal"
     )
 
     // --- Opsi Khusus LKPD ---
@@ -690,13 +709,20 @@ object CurriculumData {
 }
 
 data class PerangkatSpecificOptions(
-    // SOAL (Asesmen & Bank Soal)
+    // SOAL (Bank Soal & Paket Ujian Lengkap)
     val jenisAsesmen: String = CurriculumData.jenisAsesmenList.first(),
     val bentukSoal: Set<String> = setOf("Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"),
     val jumlahSoal: Int = 15,
+    val durasiUjian: String = "90 Menit",
     val jumlahOpsiPg: String = "4 Opsi (A–D)",
     val tingkatKesulitan: String = "Campuran Proporsional (LOTS–HOTS)",
-    val kelengkapanSoal: Set<String> = setOf("Kisi-Kisi Soal", "Kunci Jawaban", "Pembahasan & Rubrik Skor"),
+    val pisahkanKunciJawaban: Boolean = true,
+    val kelengkapanSoal: Set<String> = setOf(
+        "Kop Naskah & Identitas Siswa",
+        "Kisi-Kisi Soal",
+        "Kunci Jawaban Terpisah",
+        "Pembahasan & Rubrik Skor"
+    ),
 
     // LKPD
     val formatLkpd: String = CurriculumData.formatLkpdList.first(),
@@ -817,8 +843,33 @@ data class TeacherProfile(
     val nipKepalaSekolah: String = "19750418 200012 1 002",
     val kota: String = "Bandung",
     val tahunAjaran: String = "2026/2027",
-    val defaultJenjang: JenjangPendidikan = JenjangPendidikan.SD
-)
+    val defaultJenjang: JenjangPendidikan = JenjangPendidikan.SD,
+    val isGuruKelasSd: Boolean = true,
+    val mataPelajaranDiampu: List<String> = emptyList()
+) {
+    fun resolvedSubjects(forJenjang: JenjangPendidikan = defaultJenjang): List<String> {
+        val cleaned = mataPelajaranDiampu.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (forJenjang == JenjangPendidikan.SD) {
+            if (isGuruKelasSd) {
+                return cleaned.ifEmpty { CurriculumData.mapelGuruKelasSd }
+            }
+            return cleaned.ifEmpty { CurriculumData.mapelSd }
+        }
+        return cleaned.ifEmpty { CurriculumData.mapelSmp }
+    }
+
+    fun subjectSummaryLabel(): String {
+        val list = resolvedSubjects()
+        return when {
+            defaultJenjang == JenjangPendidikan.SD && isGuruKelasSd ->
+                "Guru Kelas SD (${list.size} mapel)"
+            mataPelajaranDiampu.isNotEmpty() ->
+                mataPelajaranDiampu.take(2).joinToString(", ") +
+                    if (mataPelajaranDiampu.size > 2) " +${mataPelajaranDiampu.size - 2}" else ""
+            else -> "Semua Mapel ${defaultJenjang.code}"
+        }
+    }
+}
 
 data class GenerationRequest(
     val featureType: FeatureType,

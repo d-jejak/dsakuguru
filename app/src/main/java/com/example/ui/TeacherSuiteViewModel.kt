@@ -597,7 +597,9 @@ class TeacherSuiteViewModel(
                 nipKepalaSekolah = currentProfile.nipKepalaSekolah,
                 kota = currentProfile.kota,
                 tahunAjaran = currentProfile.tahunAjaran,
-                defaultJenjang = currentProfile.defaultJenjang
+                defaultJenjang = currentProfile.defaultJenjang,
+                isGuruKelasSd = currentProfile.isGuruKelasSd,
+                mataPelajaranDiampu = currentProfile.mataPelajaranDiampu
             )
         )
     }

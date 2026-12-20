@@ -2,6 +2,9 @@ import { hashPassword, verifyPassword } from "./crypto.js";
 import {
   APP_VERSION_LABEL,
   LATEST_CHANGELOG_HIGHLIGHTS,
+  MAPEL_GURU_KELAS_SD,
+  MAPEL_SD_ALL,
+  MAPEL_SMP_ALL,
   SUPABASE_14_TABLES_SQL,
   copyText,
   esc,
@@ -9,6 +12,7 @@ import {
   getInitials,
   getLocalProfileExtras,
   openModal,
+  resolveTeacherSubjectsWeb,
   saveLocalProfileExtras,
   showToast
 } from "./helpers.js";
@@ -64,11 +68,28 @@ export function renderProfilView(state) {
               </div>
               <div class="field">
                 <label>Jenjang</label>
-                <select class="select" name="jenjang_code">
+                <select class="select" name="jenjang_code" id="profil-jenjang-select">
                   <option value="SD" ${(u.jenjang_code || "SD") === "SD" ? "selected" : ""}>SD / MI</option>
                   <option value="SMP" ${u.jenjang_code === "SMP" ? "selected" : ""}>SMP / MTs</option>
                 </select>
               </div>
+            </div>
+            <div class="smart-autofill-box" id="profil-mapel-section">
+              <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:12.5px;color:var(--primary);">📚 Mata Pelajaran yang Diampu</strong>
+                <div id="profil-sd-mode-wrap" style="display:${(u.jenjang_code || "SD") === "SD" ? "flex" : "none"};gap:6px;">
+                  <button type="button" class="smart-chip ${extras.isGuruKelasSd !== false ? "active" : ""}" data-sd-role="kelas">Guru Kelas SD</button>
+                  <button type="button" class="smart-chip ${extras.isGuruKelasSd === false ? "active" : ""}" data-sd-role="mapel">Guru Mapel SD</button>
+                </div>
+              </div>
+              <div class="muted" id="profil-mapel-hint" style="font-size:11.5px;margin-top:4px;">
+                ${(u.jenjang_code || "SD") === "SD"
+                  ? (extras.isGuruKelasSd !== false
+                    ? "Guru Kelas SD otomatis mengampu semua mapel kelas kecuali Pendidikan Agama & PJOK (bisa disesuaikan)."
+                    : "Pilih mata pelajaran khusus yang Anda ampu di SD (mis. Pendidikan Agama, PJOK, Bahasa Inggris).")
+                  : "Pilih mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal akan menyesuaikan otomatis."}
+              </div>
+              <div class="smart-chip-row" id="profil-mapel-chips"></div>
             </div>
             <div class="field">
               <label>Nama Sekolah</label>
@@ -225,21 +246,98 @@ export function bindProfilEvents(state, actions) {
     });
   });
 
+  // Interactive Mata Pelajaran yang Diampu selector (SD Guru Kelas vs SD Mapel vs SMP Mapel)
+  const extrasInit = getLocalProfileExtras(state.user.id);
+  const jenjangSelect = document.getElementById("profil-jenjang-select");
+  const sdModeWrap = document.getElementById("profil-sd-mode-wrap");
+  const mapelHintEl = document.getElementById("profil-mapel-hint");
+  const mapelChipsEl = document.getElementById("profil-mapel-chips");
+
+  let formJenjang = String(jenjangSelect?.value || state.user.jenjang_code || "SD").toUpperCase();
+  let formIsGuruKelasSd = extrasInit.isGuruKelasSd !== false;
+  let formSelectedSubjects = Array.isArray(extrasInit.mataPelajaranDiampu) && extrasInit.mataPelajaranDiampu.length
+    ? [...extrasInit.mataPelajaranDiampu]
+    : (formJenjang === "SD" && formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : []);
+
+  const renderProfilMapelChips = () => {
+    if (!mapelChipsEl) return;
+    const pool = formJenjang === "SD" ? MAPEL_SD_ALL : MAPEL_SMP_ALL;
+    if (sdModeWrap) sdModeWrap.style.display = formJenjang === "SD" ? "flex" : "none";
+    document.querySelectorAll("[data-sd-role]").forEach((btn) => {
+      const isKelasBtn = btn.dataset.sdRole === "kelas";
+      btn.classList.toggle("active", isKelasBtn === formIsGuruKelasSd);
+    });
+    if (mapelHintEl) {
+      mapelHintEl.textContent = formJenjang === "SD"
+        ? (formIsGuruKelasSd
+          ? "Guru Kelas SD otomatis mengampu semua mapel kelas kecuali Pendidikan Agama & PJOK (bisa disesuaikan)."
+          : "Pilih mata pelajaran khusus yang Anda ampu di SD (mis. Pendidikan Agama, PJOK, Bahasa Inggris).")
+        : "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal akan menyesuaikan otomatis.";
+    }
+    mapelChipsEl.innerHTML = pool
+      .map((m) => {
+        const active = formSelectedSubjects.some((s) => s.toLowerCase() === m.toLowerCase());
+        return `<button type="button" class="smart-chip ${active ? "active" : ""}" data-profil-mapel="${esc(m)}">${active ? "✓ " : ""}${esc(m)}</button>`;
+      })
+      .join("");
+    mapelChipsEl.querySelectorAll("[data-profil-mapel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.profilMapel;
+        const exists = formSelectedSubjects.some((s) => s.toLowerCase() === val.toLowerCase());
+        if (exists) {
+          formSelectedSubjects = formSelectedSubjects.filter((s) => s.toLowerCase() !== val.toLowerCase());
+        } else {
+          formSelectedSubjects = [...formSelectedSubjects, val];
+        }
+        renderProfilMapelChips();
+      });
+    });
+  };
+
+  renderProfilMapelChips();
+
+  jenjangSelect?.addEventListener("change", () => {
+    formJenjang = String(jenjangSelect.value || "SD").toUpperCase();
+    const valid = formJenjang === "SD" ? MAPEL_SD_ALL : MAPEL_SMP_ALL;
+    if (formJenjang === "SD") {
+      formSelectedSubjects = formIsGuruKelasSd
+        ? [...MAPEL_GURU_KELAS_SD]
+        : formSelectedSubjects.filter((s) => valid.includes(s));
+    } else {
+      formSelectedSubjects = formSelectedSubjects.filter((s) => valid.includes(s)).slice(0, 2);
+    }
+    renderProfilMapelChips();
+  });
+
+  document.querySelectorAll("[data-sd-role]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      formIsGuruKelasSd = btn.dataset.sdRole === "kelas";
+      formSelectedSubjects = formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : ["Pendidikan Agama"];
+      renderProfilMapelChips();
+    });
+  });
+
   document.getElementById("profil-identity-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const jenjangCode = String(fd.get("jenjang_code") || "SD");
     const patch = {
       full_name: String(fd.get("full_name") || "").trim(),
       nip: String(fd.get("nip") || "-").trim() || "-",
       school_name: String(fd.get("school_name") || "").trim(),
-      jenjang_code: String(fd.get("jenjang_code") || "SD")
+      jenjang_code: jenjangCode
     };
+    const finalSubjects = formSelectedSubjects.length
+      ? [...new Set(formSelectedSubjects)]
+      : (jenjangCode === "SD" && formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : []);
     const extrasPayload = {
       kepalaSekolah: String(fd.get("kepalaSekolah") || "").trim(),
       nipKepalaSekolah: String(fd.get("nipKepalaSekolah") || "").trim(),
       kota: String(fd.get("kota") || "").trim(),
       academicYear: String(fd.get("academicYear") || "2026/2027").trim(),
-      semester: String(fd.get("semester") || "Semester 1 (Ganjil)")
+      semester: String(fd.get("semester") || "Semester 1 (Ganjil)"),
+      isGuruKelasSd: jenjangCode === "SD" ? formIsGuruKelasSd : false,
+      mataPelajaranDiampu: finalSubjects
     };
     try {
       await Promise.all([
@@ -253,7 +351,7 @@ export function bindProfilEvents(state, actions) {
       ]);
       saveLocalProfileExtras(state.user.id, extrasPayload);
       actions.updateCurrentUser(patch);
-      showToast("Identitas guru, Kepala Sekolah & NIP berhasil disimpan ke cloud!", "success");
+      showToast("Identitas guru, mata pelajaran diampu & sekolah berhasil disimpan ke cloud!", "success");
       await actions.refreshAll();
     } catch (err) {
       showToast(err.message, "error");

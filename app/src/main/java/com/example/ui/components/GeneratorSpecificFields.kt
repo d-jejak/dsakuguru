@@ -89,6 +89,83 @@ fun GeneratorSpecificFields(
                 it.contains("Pilihan Ganda", ignoreCase = true) || it.contains("PG", ignoreCase = true)
             }
 
+            SectionLabel("Paket Cepat 1-Klik (UH / STS / SAS)")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                StyledFilterChip(
+                    selected = opts.jenisAsesmen.startsWith("Ulangan Harian") && opts.jumlahSoal == 15,
+                    label = "UH Cepat • 15 Soal",
+                    onClick = {
+                        onUpdateSpecificOptions {
+                            it.copy(
+                                jenisAsesmen = "Ulangan Harian / Formatif",
+                                bentukSoal = setOf("Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"),
+                                jumlahSoal = 15,
+                                durasiUjian = "60 Menit",
+                                tingkatKesulitan = "Campuran Proporsional (LOTS–HOTS)",
+                                pisahkanKunciJawaban = true,
+                                kelengkapanSoal = setOf(
+                                    "Kop Naskah & Identitas Siswa",
+                                    "Kisi-Kisi Soal",
+                                    "Kunci Jawaban Terpisah",
+                                    "Pembahasan & Rubrik Skor"
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("soal_preset_uh")
+                )
+                StyledFilterChip(
+                    selected = opts.jenisAsesmen.startsWith("STS") && opts.jumlahSoal == 25,
+                    label = "STS / PTS • 25 Soal",
+                    onClick = {
+                        onUpdateSpecificOptions {
+                            it.copy(
+                                jenisAsesmen = "STS / PTS (Tengah Semester)",
+                                bentukSoal = setOf("Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"),
+                                jumlahSoal = 25,
+                                durasiUjian = "90 Menit",
+                                tingkatKesulitan = "Campuran Proporsional (LOTS–HOTS)",
+                                pisahkanKunciJawaban = true,
+                                kelengkapanSoal = setOf(
+                                    "Kop Naskah & Identitas Siswa",
+                                    "Kisi-Kisi Soal",
+                                    "Kunci Jawaban Terpisah",
+                                    "Pembahasan & Rubrik Skor"
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("soal_preset_sts")
+                )
+                StyledFilterChip(
+                    selected = opts.jenisAsesmen.startsWith("SAS") && opts.jumlahSoal == 35,
+                    label = "SAS / PAS • 35 Soal",
+                    onClick = {
+                        onUpdateSpecificOptions {
+                            it.copy(
+                                jenisAsesmen = "SAS / PAS (Akhir Semester)",
+                                bentukSoal = setOf("Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"),
+                                jumlahSoal = 35,
+                                durasiUjian = "120 Menit",
+                                tingkatKesulitan = "Campuran Proporsional (LOTS–HOTS)",
+                                pisahkanKunciJawaban = true,
+                                kelengkapanSoal = setOf(
+                                    "Kop Naskah & Identitas Siswa",
+                                    "Kisi-Kisi Soal",
+                                    "Kunci Jawaban Terpisah",
+                                    "Pembahasan & Rubrik Skor"
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("soal_preset_sas")
+                )
+            }
+
             SectionLabel("6. Jenis Asesmen / Ujian")
             SingleSelectChipRow(
                 items = CurriculumData.jenisAsesmenList,
@@ -111,7 +188,7 @@ fun GeneratorSpecificFields(
                 tagPrefix = "soal_bentuk"
             )
 
-            SectionLabel("8. Total Jumlah Soal")
+            SectionLabel("8. Total Jumlah Soal & Durasi Pengerjaan")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -123,6 +200,20 @@ fun GeneratorSpecificFields(
                         label = "$count Soal",
                         onClick = { onUpdateSpecificOptions { it.copy(jumlahSoal = count) } },
                         modifier = Modifier.testTag("soal_jumlah_$count")
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CurriculumData.durasiUjianList.forEach { durasi ->
+                    StyledFilterChip(
+                        selected = opts.durasiUjian == durasi,
+                        label = "⏱ $durasi",
+                        onClick = { onUpdateSpecificOptions { it.copy(durasiUjian = durasi) } },
+                        modifier = Modifier.testTag("soal_durasi_${durasi.filter { it.isDigit() }}")
                     )
                 }
             }
@@ -154,17 +245,33 @@ fun GeneratorSpecificFields(
                 tagPrefix = "soal_level"
             )
 
-            SectionLabel("${levelStep + 1}. Kelengkapan Paket Soal")
+            SectionLabel("${levelStep + 1}. Kelengkapan Paket Ujian Siap Cetak")
             MultiSelectFlowChips(
                 items = CurriculumData.kelengkapanSoalList,
                 selected = opts.kelengkapanSoal,
                 minSelected = 0,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
-                        cur.copy(kelengkapanSoal = toggleSelection(cur.kelengkapanSoal, item, minSelected = 0))
+                        val next = toggleSelection(cur.kelengkapanSoal, item, minSelected = 0)
+                        cur.copy(
+                            kelengkapanSoal = next,
+                            pisahkanKunciJawaban = next.any { it.contains("Kunci Jawaban", ignoreCase = true) }
+                        )
                     }
                 },
                 tagPrefix = "soal_kelengkapan"
+            )
+            StyledFilterChip(
+                selected = opts.pisahkanKunciJawaban,
+                label = if (opts.pisahkanKunciJawaban) {
+                    "✓ Kunci & Pembahasan Dipisah di Bagian Akhir (Siap Fotokopi Siswa)"
+                } else {
+                    "Kunci Jawaban Digabung di Akhir Naskah"
+                },
+                onClick = {
+                    onUpdateSpecificOptions { cur -> cur.copy(pisahkanKunciJawaban = !cur.pisahkanKunciJawaban) }
+                },
+                modifier = Modifier.testTag("soal_pisahkan_kunci_toggle")
             )
         }
 

@@ -40,6 +40,21 @@ object NotificationScheduler {
     const val EXTRA_DAY_ORDER = "extra_day_order"
     const val EXTRA_LEAD_MINUTES = "extra_lead_minutes"
 
+    const val EXTRA_LIFECYCLE_TYPE = "extra_lifecycle_type"
+    const val LIFECYCLE_MORNING = "MORNING"
+    const val LIFECYCLE_TRANSITION = "TRANSITION"
+    const val LIFECYCLE_ALL_DONE = "ALL_DONE"
+    const val EXTRA_NEXT_SUBJECT = "extra_next_subject"
+    const val EXTRA_NEXT_CLASSROOM = "extra_next_classroom"
+    const val EXTRA_NEXT_START = "extra_next_start"
+    const val EXTRA_NEXT_ROOM = "extra_next_room"
+    const val EXTRA_COMPLETED_COUNT = "extra_completed_count"
+    const val EXTRA_FIRST_CLASS_HINT = "extra_first_class_hint"
+
+    private const val MORNING_ALARM_REQ_CODE = 42_501
+    private const val ALL_DONE_ALARM_BASE_REQ = 42_600
+    private const val TRANSITION_ALARM_BASE_REQ = 42_700
+
     private val TIME_REGEX = Regex("(\\d{1,2})[:.](\\d{2})")
 
     /**
@@ -60,6 +75,7 @@ object NotificationScheduler {
             cancelAllScheduleAlarms(appCtx)
         } else {
             rescheduleSchedules(appCtx, schedules, settings.reminderLeadMinutes)
+            rescheduleDailyLifecycleAlarms(appCtx, schedules)
         }
 
         if (userId.isNullOrBlank() || !settings.adminMessageNotifEnabled) {
@@ -168,6 +184,147 @@ object NotificationScheduler {
             cancelScheduleAlarmById(appCtx, alarmManager, id)
         }
         NotificationPrefs.setScheduledAlarmIds(appCtx, emptySet())
+        cancelDailyLifecycleAlarms(appCtx, alarmManager)
+    }
+
+    /**
+     * Schedules heads-up system alarms (working even when the app is completely closed) for:
+     * 1) Daily morning teacher motivation before the first class (or 06:30 if free day),
+     * 2) Automatic class-to-class transition alerts when a session finishes,
+     * 3) End-of-day completion motivation & journal reminder after the last class ends.
+     */
+    fun rescheduleDailyLifecycleAlarms(
+        context: Context,
+        schedules: List<TeachingSchedule>
+    ) {
+        val appCtx = context.applicationContext
+        val alarmManager = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        cancelDailyLifecycleAlarms(appCtx, alarmManager)
+
+        val nowMs = System.currentTimeMillis()
+        val byDay = schedules.groupBy { it.dayOfWeek }
+
+        // 1. Next Morning Motivation alarm (checks today first, then tomorrow)
+        var morningArmed = false
+        for (dayOffset in 0..1) {
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = nowMs
+                add(Calendar.DAY_OF_YEAR, dayOffset)
+            }
+            val dow = DayOfWeekId.fromCalendarDayOfWeek(cal.get(Calendar.DAY_OF_WEEK))
+            val dayList = byDay[dow].orEmpty().sortedBy {
+                com.example.util.TeacherMotivationAndScheduleHelper.parseTimeToMinutes(it.startTime) ?: Int.MAX_VALUE
+            }
+            val first = dayList.firstOrNull()
+            val firstStartMin = first?.let {
+                com.example.util.TeacherMotivationAndScheduleHelper.parseTimeToMinutes(it.startTime)
+            }
+            val targetMin = if (firstStartMin != null) (firstStartMin - 25).coerceAtLeast(6 * 60) else (6 * 60 + 30)
+            cal.set(Calendar.HOUR_OF_DAY, targetMin / 60)
+            cal.set(Calendar.MINUTE, targetMin % 60)
+            cal.set(Calendar.SECOND, 0)
+            cal.set(Calendar.MILLISECOND, 0)
+            if (cal.timeInMillis > nowMs + 15_000L) {
+                val hint = first?.let { "${it.startTime} • ${it.subject} (Kelas ${it.classroomName})" }
+                val intent = Intent(appCtx, DailyMotivationAndTransitionReceiver::class.java).apply {
+                    putExtra(EXTRA_LIFECYCLE_TYPE, LIFECYCLE_MORNING)
+                    if (!hint.isNullOrBlank()) putExtra(EXTRA_FIRST_CLASS_HINT, hint)
+                }
+                val pi = PendingIntent.getBroadcast(
+                    appCtx,
+                    MORNING_ALARM_REQ_CODE,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi) }
+                morningArmed = true
+                break
+            }
+        }
+        if (!morningArmed) {
+            Log.d(TAG, "Morning motivation alarm deferred until next day.")
+        }
+
+        // 2. Per-day Class Transitions & End-of-Day All-Done Motivation alarms
+        var transitionSlot = 0
+        DayOfWeekId.entries.forEach { dow ->
+            val sorted = byDay[dow].orEmpty().sortedBy {
+                com.example.util.TeacherMotivationAndScheduleHelper.parseTimeToMinutes(it.startTime) ?: Int.MAX_VALUE
+            }
+            if (sorted.isEmpty()) return@forEach
+
+            // Transitions between consecutive classes
+            for (i in 0 until sorted.lastIndex) {
+                if (transitionSlot >= 40) break
+                val current = sorted[i]
+                val next = sorted[i + 1]
+                val triggerAt = computeNextTriggerMillis(
+                    dayOfWeek = dow,
+                    startTime = current.endTime.ifBlank { current.startTime },
+                    leadMinutes = 0,
+                    forceNextWeek = false,
+                    nowMillis = nowMs
+                ) ?: continue
+                val intent = Intent(appCtx, DailyMotivationAndTransitionReceiver::class.java).apply {
+                    putExtra(EXTRA_LIFECYCLE_TYPE, LIFECYCLE_TRANSITION)
+                    putExtra(EXTRA_SUBJECT, current.subject)
+                    putExtra(EXTRA_NEXT_SUBJECT, next.subject)
+                    putExtra(EXTRA_NEXT_CLASSROOM, next.classroomName)
+                    putExtra(EXTRA_NEXT_START, next.startTime)
+                    putExtra(EXTRA_NEXT_ROOM, next.room)
+                }
+                val pi = PendingIntent.getBroadcast(
+                    appCtx,
+                    TRANSITION_ALARM_BASE_REQ + transitionSlot,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi) }
+                transitionSlot++
+            }
+
+            // End-of-day All-Done motivation right when last class finishes
+            val lastClass = sorted.last()
+            val allDoneTrigger = computeNextTriggerMillis(
+                dayOfWeek = dow,
+                startTime = lastClass.endTime.ifBlank { lastClass.startTime },
+                leadMinutes = 0,
+                forceNextWeek = false,
+                nowMillis = nowMs
+            )
+            if (allDoneTrigger != null) {
+                val intent = Intent(appCtx, DailyMotivationAndTransitionReceiver::class.java).apply {
+                    putExtra(EXTRA_LIFECYCLE_TYPE, LIFECYCLE_ALL_DONE)
+                    putExtra(EXTRA_COMPLETED_COUNT, sorted.size)
+                }
+                val pi = PendingIntent.getBroadcast(
+                    appCtx,
+                    ALL_DONE_ALARM_BASE_REQ + dow.order,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, allDoneTrigger, pi) }
+            }
+        }
+    }
+
+    private fun cancelDailyLifecycleAlarms(context: Context, alarmManager: AlarmManager) {
+        fun cancelCode(reqCode: Int) {
+            val intent = Intent(context, DailyMotivationAndTransitionReceiver::class.java)
+            val pi = PendingIntent.getBroadcast(
+                context,
+                reqCode,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pi != null) {
+                alarmManager.cancel(pi)
+                pi.cancel()
+            }
+        }
+        cancelCode(MORNING_ALARM_REQ_CODE)
+        for (d in 1..7) cancelCode(ALL_DONE_ALARM_BASE_REQ + d)
+        for (slot in 0 until 40) cancelCode(TRANSITION_ALARM_BASE_REQ + slot)
     }
 
     private fun cancelScheduleAlarmById(

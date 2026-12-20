@@ -40,6 +40,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notification.DailyMotivationAndTransitionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notification.BootNotificationReceiver"
             android:exported="true">
             <intent-filter>

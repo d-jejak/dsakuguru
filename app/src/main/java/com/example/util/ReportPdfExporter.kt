@@ -719,6 +719,346 @@ object ReportPdfExporter {
             pdfFile
         }
     }
+
+    /**
+     * Generates a 1-click consolidated A4 Monthly Teacher Administration Bundle PDF
+     * combining Attendance Recap, Teaching Journals, Kurikulum Merdeka Assessments,
+     * and Weekly Schedule for a chosen month/year and classroom scope.
+     */
+    fun exportMonthlyPerformanceBundlePdf(
+        context: Context,
+        month: Int,
+        year: Int,
+        monthLabel: String,
+        classrooms: List<Classroom>,
+        students: List<Student>,
+        attendanceRecords: List<AttendanceRecord>,
+        journals: List<TeachingJournal>,
+        schedules: List<TeachingSchedule>,
+        formativeAssessments: List<FormativeAssessment>,
+        formativeEntries: List<FormativeEntry>,
+        summativeAssessments: List<SummativeAssessment>,
+        summativeEntries: List<SummativeEntry>,
+        profile: TeacherProfile,
+        classroomFilterId: String? = null,
+        includePresensi: Boolean = true,
+        includeJurnal: Boolean = true,
+        includePenilaian: Boolean = true,
+        includeJadwal: Boolean = true,
+        deliveryMode: ReportDeliveryMode = ReportDeliveryMode.PRINT_PREVIEW
+    ): Result<File> {
+        return runCatching {
+            val monthPrefix = String.format(Locale.US, "%04d-%02d", year, month)
+            val periodLabel = "$monthLabel $year"
+            val scopedClassrooms = if (classroomFilterId.isNullOrBlank()) {
+                classrooms.sortedBy { it.name.lowercase() }
+            } else {
+                classrooms.filter { it.id == classroomFilterId }
+            }
+            val scopedClassIds = scopedClassrooms.mapTo(HashSet()) { it.id }
+            val classFilterLabel = if (classroomFilterId.isNullOrBlank()) {
+                "Semua Kelas (${scopedClassrooms.size} Kelas)"
+            } else {
+                scopedClassrooms.firstOrNull()?.name ?: "Kelas Terpilih"
+            }
+
+            val scopedStudents = students.filter { it.classroomId in scopedClassIds }
+            val monthAttendance = attendanceRecords.filter { rec ->
+                rec.classroomId in scopedClassIds && rec.dateIso.startsWith(monthPrefix)
+            }
+            val totalHadir = monthAttendance.count { it.status == AttendanceStatus.HADIR }
+            val totalSakit = monthAttendance.count { it.status == AttendanceStatus.SAKIT }
+            val totalIzin = monthAttendance.count { it.status == AttendanceStatus.IZIN }
+            val totalAlpa = monthAttendance.count { it.status == AttendanceStatus.ALPA }
+            val totalAtt = monthAttendance.size
+            val attendancePct = if (totalAtt == 0) 0 else ((totalHadir * 100f) / totalAtt).roundToInt()
+
+            val monthJournals = journals
+                .filter { j ->
+                    j.dateIso.startsWith(monthPrefix) &&
+                        (classroomFilterId.isNullOrBlank() || j.classroomId == classroomFilterId)
+                }
+                .sortedWith(compareBy<TeachingJournal> { it.dateIso }.thenBy { it.lessonPeriod })
+
+            val scopedSummative = summativeAssessments.filter { it.classroomId in scopedClassIds }
+            val scopedFormative = formativeAssessments.filter { it.classroomId in scopedClassIds }
+            val scopedSchedules = schedules
+                .filter { s ->
+                    classroomFilterId.isNullOrBlank() || s.classroomId == classroomFilterId
+                }
+                .sortedWith(compareBy<TeachingSchedule> { it.dayOfWeek.order }.thenBy { it.startTime })
+
+            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val pdfFile = File(
+                exportDir,
+                "Bundel_Laporan_${sanitizeFileName(monthLabel)}_${year}_${System.currentTimeMillis() % 10000}.pdf"
+            )
+
+            val writer = A4PdfBuilder(
+                schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
+                reportTitle = "LAPORAN BULANAN KINERJA & ADMINISTRASI GURU",
+                reportSubtitle = "Periode: $periodLabel • Cakupan: $classFilterLabel"
+            )
+
+            val sectionsIncluded = buildList {
+                if (includePresensi) add("Presensi Bulanan")
+                if (includeJurnal) add("Jurnal Mengajar")
+                if (includePenilaian) add("Penilaian KM")
+                if (includeJadwal) add("Jadwal Mengajar")
+            }.joinToString(", ").ifBlank { "Ringkasan" }
+
+            writer.drawMetadataTable(
+                listOf(
+                    listOf("Satuan Pendidikan", profile.namaSekolah.ifBlank { "-" }),
+                    listOf("Nama Guru / NIP", "${profile.namaGuru.ifBlank { "-" }} (NIP. ${profile.nipGuru.ifBlank { "-" }})"),
+                    listOf("Periode Laporan", periodLabel),
+                    listOf("Tahun Ajaran", profile.tahunAjaran.ifBlank { "-" }),
+                    listOf("Cakupan Kelas", classFilterLabel),
+                    listOf("Dokumen Tercakup", sectionsIncluded)
+                )
+            )
+
+            writer.drawSummaryStrip(
+                listOf(
+                    "Kelas Diampu" to "${scopedClassrooms.size}",
+                    "Total Siswa" to "${scopedStudents.size}",
+                    "Kehadiran" to if (totalAtt == 0) "-" else "$attendancePct%",
+                    "Jurnal Bulan Ini" to "${monthJournals.size}",
+                    "Asesmen KM" to "${scopedFormative.size}F / ${scopedSummative.size}S"
+                )
+            )
+
+            var sectionLetter = 'A'
+
+            // Section A: Monthly Attendance Recap per Classroom
+            if (includePresensi) {
+                writer.drawSectionHeading("${sectionLetter++}. Rekap Presensi Bulanan ($periodLabel)")
+                if (scopedClassrooms.isEmpty()) {
+                    writer.drawBorderedTable(
+                        headers = listOf("Keterangan"),
+                        rows = listOf(listOf("Belum ada data kelas yang tercatat.")),
+                        colWidths = listOf(511f)
+                    )
+                } else {
+                    // Class-level overview if multiple classes
+                    if (scopedClassrooms.size > 1) {
+                        val classSummaryRows = scopedClassrooms.mapIndexed { idx, cls ->
+                            val clsStu = scopedStudents.count { it.classroomId == cls.id }
+                            val clsAtt = monthAttendance.filter { it.classroomId == cls.id }
+                            val h = clsAtt.count { it.status == AttendanceStatus.HADIR }
+                            val s = clsAtt.count { it.status == AttendanceStatus.SAKIT }
+                            val i = clsAtt.count { it.status == AttendanceStatus.IZIN }
+                            val a = clsAtt.count { it.status == AttendanceStatus.ALPA }
+                            val pct = if (clsAtt.isEmpty()) 0 else ((h * 100f) / clsAtt.size).roundToInt()
+                            listOf("${idx + 1}", cls.name, "$clsStu", "$h", "$s", "$i", "$a", if (clsAtt.isEmpty()) "-" else "$pct%")
+                        } + listOf(
+                            listOf("", "TOTAL SEMUA KELAS", "${scopedStudents.size}", "$totalHadir", "$totalSakit", "$totalIzin", "$totalAlpa", if (totalAtt == 0) "-" else "$attendancePct%")
+                        )
+                        writer.drawBorderedTable(
+                            headers = listOf("No", "Nama Kelas", "Siswa", "H", "S", "I", "A", "% Hadir"),
+                            rows = classSummaryRows,
+                            colWidths = listOf(28f, 205f, 48f, 44f, 44f, 44f, 44f, 54f),
+                            highlightLastRow = true
+                        )
+                    }
+
+                    // Detailed per-student attendance per classroom
+                    scopedClassrooms.forEach { cls ->
+                        val clsStudents = scopedStudents
+                            .filter { it.classroomId == cls.id }
+                            .sortedBy { it.fullName.lowercase() }
+                        val clsAttByStudent = monthAttendance
+                            .filter { it.classroomId == cls.id }
+                            .groupBy { it.studentId }
+                        val clsRows = if (clsStudents.isEmpty()) {
+                            listOf(listOf("-", "Belum ada siswa di kelas ${cls.name}.", "-", "0", "0", "0", "0", "-"))
+                        } else {
+                            var cH = 0; var cS = 0; var cI = 0; var cA = 0
+                            clsStudents.mapIndexed { idx, stu ->
+                                val recs = clsAttByStudent[stu.id].orEmpty()
+                                val h = recs.count { it.status == AttendanceStatus.HADIR }
+                                val s = recs.count { it.status == AttendanceStatus.SAKIT }
+                                val i = recs.count { it.status == AttendanceStatus.IZIN }
+                                val a = recs.count { it.status == AttendanceStatus.ALPA }
+                                cH += h; cS += s; cI += i; cA += a
+                                val tot = h + s + i + a
+                                val pct = if (tot == 0) "-" else "${((h * 100f) / tot).roundToInt()}%"
+                                listOf("${idx + 1}", stu.fullName, stu.gender, "$h", "$s", "$i", "$a", pct)
+                            } + listOf(
+                                valTotalRow(cls.name, clsStudents.size, cH, cS, cI, cA)
+                            )
+                        }
+                        if (scopedClassrooms.size > 1) {
+                            writer.drawSectionHeading("Rincian Presensi ${cls.name} (${clsStudents.size} Siswa)")
+                        }
+                        writer.drawBorderedTable(
+                            headers = listOf("No", "Nama Lengkap Siswa", "L/P", "H", "S", "I", "A", "% Hadir"),
+                            rows = clsRows,
+                            colWidths = listOf(28f, 245f, 34f, 38f, 38f, 38f, 38f, 52f),
+                            highlightLastRow = clsStudents.isNotEmpty()
+                        )
+                    }
+                }
+            }
+
+            // Section B: Monthly Teaching Journals
+            if (includeJurnal) {
+                writer.drawSectionHeading("${sectionLetter++}. Rekap Jurnal Mengajar ($periodLabel • ${monthJournals.size} Pertemuan)")
+                val journalRows = if (monthJournals.isEmpty()) {
+                    listOf(listOf("-", "-", "-", "Belum ada jurnal mengajar pada periode $periodLabel.", "-", "-"))
+                } else {
+                    monthJournals.mapIndexed { idx, j ->
+                        val activity = buildString {
+                            append(j.topic)
+                            if (j.learningActivities.isNotBlank()) append("\nKegiatan: ${j.learningActivities}")
+                        }
+                        val refl = buildString {
+                            if (j.reflection.isNotBlank()) append(j.reflection)
+                            if (j.followUp.isNotBlank()) {
+                                if (isNotEmpty()) append("\n")
+                                append("TL: ${j.followUp}")
+                            }
+                            if (isEmpty()) append("-")
+                        }
+                        listOf(
+                            "${idx + 1}",
+                            "${j.dateIso}\n${j.lessonPeriod}",
+                            "${j.classroomName}\n${j.subject}",
+                            activity,
+                            refl,
+                            "H:${j.presentCount}\nA:${j.absentCount}"
+                        )
+                    }
+                }
+                writer.drawBorderedTable(
+                    headers = listOf("No", "Tanggal & JP", "Kelas & Mapel", "Materi / Kegiatan", "Refleksi & Tindak Lanjut", "H/A"),
+                    rows = journalRows,
+                    colWidths = listOf(24f, 66f, 86f, 152f, 145f, 38f)
+                )
+            }
+
+            // Section C: Kurikulum Merdeka Assessments
+            if (includePenilaian) {
+                writer.drawSectionHeading("${sectionLetter++}. Rekap Penilaian Kurikulum Merdeka (${scopedSummative.size} Sumatif • ${scopedFormative.size} Formatif)")
+                if (scopedClassrooms.isEmpty()) {
+                    writer.drawBorderedTable(
+                        headers = listOf("Keterangan"),
+                        rows = listOf(listOf("Belum ada data penilaian.")),
+                        colWidths = listOf(511f)
+                    )
+                } else {
+                    scopedClassrooms.forEach { cls ->
+                        val clsStudents = scopedStudents
+                            .filter { it.classroomId == cls.id }
+                            .sortedBy { it.fullName.lowercase() }
+                        val clsSum = scopedSummative.filter { it.classroomId == cls.id }
+                        val sumMap = clsSum.associateBy { it.id }
+                        val sumByStu = summativeEntries.filter { it.assessmentId in sumMap }.groupBy { it.studentId }
+                        val clsFormIds = scopedFormative.filter { it.classroomId == cls.id }.mapTo(HashSet()) { it.id }
+                        val formByStu = formativeEntries.filter { it.assessmentId in clsFormIds }.groupBy { it.studentId }
+
+                        val gradeRows = if (clsStudents.isEmpty()) {
+                            listOf(listOf("-", "Belum ada siswa di kelas ${cls.name}.", "-", "-", "-", "-"))
+                        } else {
+                            clsStudents.mapIndexed { idx, stu ->
+                                val sEntries = sumByStu[stu.id].orEmpty()
+                                var wSum = 0.0
+                                var wTot = 0
+                                for (e in sEntries) {
+                                    val meta = sumMap[e.assessmentId] ?: continue
+                                    wSum += e.score * meta.weightPercent
+                                    wTot += meta.weightPercent
+                                }
+                                val avg = if (wTot > 0) (wSum / wTot).roundToInt() else null
+                                val pred = when {
+                                    avg == null -> "Belum Dinilai"
+                                    avg >= 90 -> "Sangat Baik"
+                                    avg >= 80 -> "Baik"
+                                    avg >= 70 -> "Cukup"
+                                    else -> "Perlu Bimbingan"
+                                }
+                                val fEntries = formByStu[stu.id].orEmpty()
+                                val fSummary = if (fEntries.isEmpty()) {
+                                    "-"
+                                } else {
+                                    val sb = fEntries.count { it.level == KktpLevel.SANGAT_BERKEMBANG }
+                                    val bsh = fEntries.count { it.level == KktpLevel.BERKEMBANG_HARAPAN }
+                                    val mb = fEntries.count { it.level == KktpLevel.MULAI_BERKEMBANG }
+                                    val bb = fEntries.count { it.level == KktpLevel.BELUM_BERKEMBANG }
+                                    "SB:$sb BSH:$bsh MB:$mb BB:$bb"
+                                }
+                                listOf(
+                                    "${idx + 1}",
+                                    stu.fullName,
+                                    "${sEntries.size}/${clsSum.size}",
+                                    avg?.toString() ?: "-",
+                                    pred,
+                                    fSummary
+                                )
+                            }
+                        }
+                        if (scopedClassrooms.size > 1) {
+                            writer.drawSectionHeading("Nilai Kelas ${cls.name} (${clsSum.size} Sumatif • ${clsFormIds.size} Formatif)")
+                        }
+                        writer.drawBorderedTable(
+                            headers = listOf("No", "Nama Lengkap Siswa", "Sumatif", "Rapor", "Predikat", "Profil Formatif (KKTP)"),
+                            rows = gradeRows,
+                            colWidths = listOf(26f, 165f, 48f, 44f, 88f, 140f)
+                        )
+                    }
+                }
+            }
+
+            // Section D: Weekly Schedule
+            if (includeJadwal) {
+                writer.drawSectionHeading("${sectionLetter}. Jadwal Mengajar Mingguan (${scopedSchedules.size} Sesi / Minggu)")
+                val scheduleRows = if (scopedSchedules.isEmpty()) {
+                    listOf(listOf("-", "-", "-", "-", "Belum ada jadwal mengajar tercatat.", "-"))
+                } else {
+                    scopedSchedules.mapIndexed { idx, s ->
+                        listOf(
+                            "${idx + 1}",
+                            s.dayOfWeek.label,
+                            "${s.startTime} - ${s.endTime}",
+                            s.classroomName.ifBlank { "-" },
+                            s.subject,
+                            s.room.ifBlank { "Ruang Kelas" }
+                        )
+                    }
+                }
+                writer.drawBorderedTable(
+                    headers = listOf("No", "Hari", "Jam", "Kelas", "Mata Pelajaran", "Ruang"),
+                    rows = scheduleRows,
+                    colWidths = listOf(26f, 64f, 82f, 88f, 161f, 90f)
+                )
+            }
+
+            writer.drawSignatureBlock(
+                city = profile.kota.ifBlank { "Indonesia" },
+                dateText = formatDateId(),
+                principalName = profile.kepalaSekolah.ifBlank { "Kepala Sekolah" },
+                principalNip = profile.nipKepalaSekolah.ifBlank { "-" },
+                teacherRole = "Guru Mata Pelajaran / Wali Kelas",
+                teacherName = profile.namaGuru.ifBlank { "Guru" },
+                teacherNip = profile.nipGuru.ifBlank { "-" }
+            )
+
+            writer.finishToFile(pdfFile)
+            deliverPdf(
+                context = context,
+                pdfFile = pdfFile,
+                jobTitle = "Bundel Laporan Bulanan $periodLabel",
+                deliveryMode = deliveryMode
+            )
+            pdfFile
+        }
+    }
+
+    private fun valTotalRow(className: String, studentCount: Int, h: Int, s: Int, i: Int, a: Int): List<String> {
+        val tot = h + s + i + a
+        val pct = if (tot == 0) "-" else "${((h * 100f) / tot).roundToInt()}%"
+        return listOf("", "TOTAL $className ($studentCount Siswa)", "", "$h", "$s", "$i", "$a", pct)
+    }
 }
 
 private class A4PdfBuilder(

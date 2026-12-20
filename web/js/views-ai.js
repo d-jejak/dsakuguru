@@ -39,7 +39,7 @@ export const AI_FEATURES = [
   { code: "BAHAN_AJAR", label: "Bahan Ajar Siswa", icon: "📚", cat: "PELAKSANAAN", sub: "Bacaan siswa, contoh nyata & glosarium", grad: "linear-gradient(135deg,#EC4899,#BE185D)" },
   { code: "LKPD", label: "LKPD Kreatif", icon: "📝", cat: "PELAKSANAAN", sub: "Lembar Kerja individu / kelompok siap cetak", grad: "linear-gradient(135deg,#F43F5E,#BE123C)" },
   { code: "KKTP", label: "KKTP", icon: "📏", cat: "ASESMEN", sub: "Kriteria ketercapaian TP standar 2026", grad: "linear-gradient(135deg,#F97316,#C2410C)" },
-  { code: "SOAL", label: "Paket Soal & Kisi", icon: "📋", cat: "ASESMEN", sub: "Soal PG/Uraian, kisi-kisi, kunci & rubrik skor", grad: "linear-gradient(135deg,#F59E0B,#B45309)" },
+  { code: "SOAL", label: "Bank Soal & Paket Ujian", icon: "📋", cat: "ASESMEN", sub: "UH/STS/SAS siap fotokopi: kisi-kisi, kunci terpisah & rubrik", grad: "linear-gradient(135deg,#F59E0B,#B45309)" },
   { code: "RUBRIK_ASESMEN", label: "Rubrik Penilaian", icon: "⭐", cat: "ASESMEN", sub: "Rubrik praktik, proyek, presentasi & sikap", grad: "linear-gradient(135deg,#EAB308,#A16207)" },
   { code: "REMEDIAL_PENGAYAAN", label: "Remedial & Pengayaan", icon: "🔄", cat: "ASESMEN", sub: "Program tindak lanjut & tantangan HOTS", grad: "linear-gradient(135deg,#06B6D4,#0E7490)" },
   { code: "DESKRIPSI_RAPOR", label: "Narasi Rapor", icon: "🎓", cat: "ASESMEN", sub: "Bank kalimat deskripsi capaian siap e-Rapor", grad: "linear-gradient(135deg,#7C3AED,#4C1D95)" }
@@ -111,10 +111,18 @@ function ensureAiState(state) {
       catatanKhusus: "",
       options: {
         jumlahSoal: 15,
+        durasiUjian: "90 Menit",
         jenisAsesmen: "Sumatif Lingkup Materi / Ulangan Harian",
         bentukSoal: ["Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"],
         jumlahOpsiPg: "4 Opsi (A–D)",
         tingkatKesulitan: "Campuran Proporsional (LOTS–HOTS)",
+        pisahkanKunciJawaban: true,
+        kelengkapanSoal: [
+          "Kop Naskah & Identitas Siswa",
+          "Kisi-Kisi Soal",
+          "Kunci Jawaban Terpisah",
+          "Pembahasan & Rubrik Skor"
+        ],
         formatLkpd: "Kelompok / Kolaboratif",
         jenisAktivitasLkpd: "Eksperimen / Eksplorasi Kontekstual",
         fokusStrategiRpp: "Pembelajaran Mendalam (Deep Learning)",
@@ -140,6 +148,11 @@ function ensureAiState(state) {
       cloudSaveError: "",
       errorMsg: ""
     };
+  }
+  if (state.pendingAiFeature) {
+    state.ai.selectedFeature = state.pendingAiFeature;
+    if (state.pendingAiFeature === "SOAL") state.ai.category = "ASESMEN";
+    state.pendingAiFeature = null;
   }
   return state.ai;
 }
@@ -229,37 +242,82 @@ function renderQuotaCard(quota) {
 function renderSpecificFieldsHtml(ai) {
   const o = ai.options;
   switch (ai.selectedFeature) {
-    case "SOAL":
+    case "SOAL": {
+      const kelengkapanList = [
+        "Kop Naskah & Identitas Siswa",
+        "Kisi-Kisi Soal",
+        "Kunci Jawaban Terpisah",
+        "Pembahasan & Rubrik Skor",
+        "Kartu Soal"
+      ];
+      const activeKelengkapan = Array.isArray(o.kelengkapanSoal) ? o.kelengkapanSoal : kelengkapanList.slice(0, 4);
+      const isUhPreset = /Ulangan Harian/i.test(o.jenisAsesmen || "") && Number(o.jumlahSoal) === 15;
+      const isStsPreset = /STS|PTS/i.test(o.jenisAsesmen || "") && Number(o.jumlahSoal) === 25;
+      const isSasPreset = /SAS|PAS/i.test(o.jenisAsesmen || "") && Number(o.jumlahSoal) === 35;
       return `
+        <div class="field">
+          <label>⚡ Paket Ujian Cepat 1-Klik (Siap Fotokopi)</label>
+          <div class="chip-bar">
+            <button type="button" class="chip ${isUhPreset ? "active" : ""}" data-ai-soal-preset="UH">UH Cepat • 15 Soal (60m)</button>
+            <button type="button" class="chip ${isStsPreset ? "active" : ""}" data-ai-soal-preset="STS">STS / PTS • 25 Soal (90m)</button>
+            <button type="button" class="chip ${isSasPreset ? "active" : ""}" data-ai-soal-preset="SAS">SAS / PAS • 35 Soal (120m)</button>
+          </div>
+        </div>
         <div class="grid-3">
           <div class="field">
             <label>Jenis Asesmen / Ujian</label>
             <select class="select" data-ai-opt="jenisAsesmen">
-              ${["Sumatif Lingkup Materi / Ulangan Harian", "Sumatif Tengah Semester (STS / PTS)", "Sumatif Akhir Semester (SAS / PAS)", "Asesmen Diagnostik Awal", "Latihan Pengayaan / HOTS"].map((v) => `<option value="${esc(v)}" ${o.jenisAsesmen === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+              ${["Sumatif Lingkup Materi / Ulangan Harian", "Sumatif Tengah Semester (STS / PTS)", "Sumatif Akhir Semester (SAS / PAS)", "Asesmen Diagnostik Awal", "Asesmen AKM (Literasi & Numerasi)", "Latihan Pengayaan / HOTS"].map((v) => `<option value="${esc(v)}" ${o.jenisAsesmen === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
             </select>
           </div>
           <div class="field">
             <label>Total Jumlah Soal</label>
             <select class="select" data-ai-opt="jumlahSoal">
-              ${[5, 10, 15, 20, 25, 30, 40].map((n) => `<option value="${n}" ${Number(o.jumlahSoal) === n ? "selected" : ""}>${n} Butir Soal</option>`).join("")}
+              ${[5, 10, 15, 20, 25, 30, 35, 40].map((n) => `<option value="${n}" ${Number(o.jumlahSoal) === n ? "selected" : ""}>${n} Butir Soal</option>`).join("")}
             </select>
           </div>
           <div class="field">
-            <label>Tingkat Kesulitan</label>
+            <label>Durasi Pengerjaan Ujian</label>
+            <select class="select" data-ai-opt="durasiUjian">
+              ${["45 Menit", "60 Menit", "90 Menit", "120 Menit"].map((v) => `<option value="${esc(v)}" ${(o.durasiUjian || "90 Menit") === v ? "selected" : ""}>⏱ ${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Jumlah Opsi Pilihan Ganda</label>
+            <select class="select" data-ai-opt="jumlahOpsiPg">
+              ${["3 Opsi (A–C)", "4 Opsi (A–D)", "5 Opsi (A–E)"].map((v) => `<option value="${esc(v)}" ${(o.jumlahOpsiPg || "4 Opsi (A–D)") === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Tingkat Kesulitan & Kognitif</label>
             <select class="select" data-ai-opt="tingkatKesulitan">
               ${["Campuran Proporsional (LOTS–HOTS)", "Dasar / Pemahaman (LOTS–MOTS)", "Penalaran Tinggi (Dominan HOTS)"].map((v) => `<option value="${esc(v)}" ${o.tingkatKesulitan === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
             </select>
           </div>
         </div>
         <div class="field">
-          <label>Bentuk Soal</label>
+          <label>Bentuk Soal (Pilih satu atau lebih)</label>
           <div class="chip-bar">
-            ${["Pilihan Ganda (PG)", "PG Kompleks", "Isian Singkat", "Uraian / Esai", "Menjodohkan"].map((b) => `
+            ${["Pilihan Ganda (PG)", "PG Kompleks", "Isian Singkat", "Uraian / Esai", "Benar / Salah", "Menjodohkan"].map((b) => `
               <button type="button" class="chip ${(o.bentukSoal || []).includes(b) ? "active" : ""}" data-ai-toggle-bentuk="${esc(b)}">${esc(b)}</button>
             `).join("")}
           </div>
         </div>
+        <div class="field">
+          <label>Kelengkapan Paket Ujian Siap Cetak</label>
+          <div class="chip-bar">
+            ${kelengkapanList.map((k) => `
+              <button type="button" class="chip ${activeKelengkapan.includes(k) ? "active" : ""}" data-ai-toggle-kelengkapan="${esc(k)}">${esc(k)}</button>
+            `).join("")}
+            <button type="button" class="chip ${o.pisahkanKunciJawaban !== false ? "active" : ""}" id="ai-toggle-pisahkan-kunci">
+              ${o.pisahkanKunciJawaban !== false ? "✓ Kunci Dipisah di Akhir (Khusus Guru)" : "Kunci Digabung di Akhir"}
+            </button>
+          </div>
+        </div>
       `;
+    }
     case "LKPD":
       return `
         <div class="grid-2">
@@ -736,6 +794,60 @@ export function bindAsistenAiEvents(state, actions) {
       if (curr.has(val) && curr.size > 1) curr.delete(val);
       else curr.add(val);
       ai.options.bentukSoal = Array.from(curr);
+      actions.render();
+    });
+  });
+
+  document.querySelectorAll("[data-ai-toggle-kelengkapan]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.aiToggleKelengkapan;
+      const curr = new Set(ai.options.kelengkapanSoal || []);
+      if (curr.has(val)) curr.delete(val);
+      else curr.add(val);
+      ai.options.kelengkapanSoal = Array.from(curr);
+      ai.options.pisahkanKunciJawaban = ai.options.kelengkapanSoal.some((x) => /kunci jawaban/i.test(x));
+      actions.render();
+    });
+  });
+
+  document.getElementById("ai-toggle-pisahkan-kunci")?.addEventListener("click", () => {
+    ai.options.pisahkanKunciJawaban = !(ai.options.pisahkanKunciJawaban !== false);
+    actions.render();
+  });
+
+  document.querySelectorAll("[data-ai-soal-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const code = btn.dataset.aiSoalPreset;
+      const presets = {
+        UH: {
+          jenisAsesmen: "Sumatif Lingkup Materi / Ulangan Harian",
+          jumlahSoal: 15,
+          durasiUjian: "60 Menit"
+        },
+        STS: {
+          jenisAsesmen: "Sumatif Tengah Semester (STS / PTS)",
+          jumlahSoal: 25,
+          durasiUjian: "90 Menit"
+        },
+        SAS: {
+          jenisAsesmen: "Sumatif Akhir Semester (SAS / PAS)",
+          jumlahSoal: 35,
+          durasiUjian: "120 Menit"
+        }
+      };
+      const picked = presets[code];
+      if (!picked) return;
+      Object.assign(ai.options, picked, {
+        bentukSoal: ["Pilihan Ganda (PG)", "Isian Singkat", "Uraian / Esai"],
+        tingkatKesulitan: "Campuran Proporsional (LOTS–HOTS)",
+        pisahkanKunciJawaban: true,
+        kelengkapanSoal: [
+          "Kop Naskah & Identitas Siswa",
+          "Kisi-Kisi Soal",
+          "Kunci Jawaban Terpisah",
+          "Pembahasan & Rubrik Skor"
+        ]
+      });
       actions.render();
     });
   });
