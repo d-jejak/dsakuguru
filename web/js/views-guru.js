@@ -64,6 +64,33 @@ const CLOSING_QUOTES_ID = [
   "Terima kasih sudah bertahan, bersabar, dan memberi yang terbaik hari ini. Selamat beristirahat, Guru Inspiratif!"
 ];
 
+const SATURDAY_QUOTES_ID = [
+  "Selamat Hari Sabtu, Guru Hebat! Apresiasi diri Anda atas perjuangan sepekan penuh mendidik dengan hati. Saatnya bernapas lega dan menikmati akhir pekan!",
+  "Sabtu ceria! Rehat sejenak dari rutinitas papan tulis, nikmati secangkir teh hangat, dan syukuri setiap ilmu yang telah Anda bagikan pekan ini.",
+  "Selamat berakhir pekan! Guru yang memberi waktu istirahat untuk dirinya sendiri akan kembali ke kelas dengan energi dan inspirasi yang jauh lebih segar.",
+  "Hari Sabtu tiba! Tutup pekan ini dengan rasa bangga — setiap kesabaran dan bimbingan Anda pekan ini telah menumbuhkan harapan di hati siswa.",
+  "Selamat menikmati Hari Sabtu, Bapak/Ibu Guru! Luangkan waktu untuk hobi, keluarga, dan hal-hal kecil yang membuat hati kembali bahagia.",
+  "Satu pekan pembelajaran berhasil dilalui dengan baik! Selamat Hari Sabtu — semoga akhir pekan Anda dipenuhi ketenangan dan kebersamaan yang hangat."
+];
+
+const SUNDAY_QUOTES_ID = [
+  "Selamat Hari Minggu, Pahlawan Pendidikan! Nikmati waktu berkualitas bersama keluarga tercinta dan isi ulang semangat untuk pekan baru yang penuh berkah.",
+  "Minggu tenang, hati lapang! Lepaskan sejenak kepenatan administrasi dan nikmati hari istirahat ini sepenuhnya — Anda pantas mendapatkannya.",
+  "Selamat berakhir pekan di Hari Minggu! Semoga kedamaian hari ini memulihkan tenaga, menjernihkan pikiran, dan menumbuhkan inspirasi baru untuk esok hari.",
+  "Hari Minggu adalah waktu terbaik untuk merawat diri dan menyapa orang-orang tersayang. Guru yang bahagia akan menghadirkan kelas yang penuh cinta!",
+  "Selamat Hari Minggu, Guru Inspiratif! Syukuri segala kebaikan pekan lalu dan sambut hari Senin esok dengan senyum tulus serta energi baru.",
+  "Rehat yang cukup di Hari Minggu adalah bagian dari persiapan mengajar terbaik. Selamat menikmati hari yang hangat dan menenangkan bersama keluarga!"
+];
+
+const HOLIDAY_QUOTES_ID = [
+  "Selamat Hari Libur, Bapak/Ibu Guru! Saatnya beristirahat penuh, berkumpul bersama keluarga tercinta, dan mengisi ulang energi positif Anda.",
+  "Selamat menikmati Hari Libur! Terima kasih atas segala pengabdian tanpa lelah — nikmati waktu senggang ini dengan tenang dan penuh rasa syukur.",
+  "Hari libur tiba! Rehat sejenak dari ruang kelas agar jiwa kembali segar, tubuh bugar, dan semangat mendidik menyala lebih terang saat kembali bertugas.",
+  "Selamat berlibur, Guru Hebat! Semoga momen libur ini membawa kebahagiaan, kesehatan, dan kehangatan bersama orang-orang tercinta di rumah.",
+  "Jeda di hari libur bukanlah berhenti berkarya, melainkan cara bijak merawat semangat agar terus mampu menginspirasi generasi masa depan.",
+  "Selamat menikmati hari libur sekolah! Semoga setiap tawa dan istirahat hari ini mengganti segala lelah pengabdian Anda dengan keberkahan melimpah."
+];
+
 function getDayOfYearWeb(now = new Date()) {
   const start = new Date(now.getFullYear(), 0, 0);
   return Math.floor((now - start) / 86400000);
@@ -79,6 +106,21 @@ function getDailyClosingQuoteWeb(now = new Date()) {
   return CLOSING_QUOTES_ID[Math.abs(seed) % CLOSING_QUOTES_ID.length];
 }
 
+function getDailySaturdayQuoteWeb(now = new Date()) {
+  const seed = now.getFullYear() * 366 + getDayOfYearWeb(now) + 3;
+  return SATURDAY_QUOTES_ID[Math.abs(seed) % SATURDAY_QUOTES_ID.length];
+}
+
+function getDailySundayQuoteWeb(now = new Date()) {
+  const seed = now.getFullYear() * 366 + getDayOfYearWeb(now) + 7;
+  return SUNDAY_QUOTES_ID[Math.abs(seed) % SUNDAY_QUOTES_ID.length];
+}
+
+function getDailyHolidayQuoteWeb(now = new Date()) {
+  const seed = now.getFullYear() * 366 + getDayOfYearWeb(now) + 11;
+  return HOLIDAY_QUOTES_ID[Math.abs(seed) % HOLIDAY_QUOTES_ID.length];
+}
+
 function parseTimeMinutesWeb(raw) {
   const m = String(raw || "").trim().match(/(\d{1,2})[:.](\d{2})/);
   if (!m) return null;
@@ -88,7 +130,29 @@ function parseTimeMinutesWeb(raw) {
   return h * 60 + min;
 }
 
-function evaluateTodayScheduleWeb(todaySchedules, now = new Date()) {
+function evaluateTodayScheduleWeb(todaySchedules, holidayEvent = null, now = new Date()) {
+  const dow = now.getDay(); // 0=Sun, 6=Sat
+
+  if (holidayEvent) {
+    return {
+      phase: "holiday_weekend",
+      isHoliday: true,
+      badgeTitle: `🎉 Hari Libur • ${holidayEvent.title || "Libur Sekolah"}`,
+      occasionSubtitle: "Libur Kalender Pendidikan — pengingat jadwal dijeda otomatis.",
+      quote: getDailyHolidayQuoteWeb(now)
+    };
+  }
+
+  if (dow === 0) {
+    return {
+      phase: "holiday_weekend",
+      isHoliday: false,
+      badgeTitle: "☀️ Selamat Hari Minggu • Akhir Pekan",
+      occasionSubtitle: "Hari istirahat guru — nikmati waktu berkualitas bersama keluarga.",
+      quote: getDailySundayQuoteWeb(now)
+    };
+  }
+
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const parsed = todaySchedules
     .map((item) => {
@@ -100,6 +164,16 @@ function evaluateTodayScheduleWeb(todaySchedules, now = new Date()) {
     })
     .filter(Boolean)
     .sort((a, b) => a.startMin - b.startMin);
+
+  if (dow === 6 && parsed.length === 0) {
+    return {
+      phase: "holiday_weekend",
+      isHoliday: false,
+      badgeTitle: "🌿 Selamat Hari Sabtu • Akhir Pekan",
+      occasionSubtitle: "Tidak ada jadwal kelas hari ini — saatnya rehat sejenak.",
+      quote: getDailySaturdayQuoteWeb(now)
+    };
+  }
 
   if (parsed.length === 0) {
     const isMorning = nowMin < 12 * 60;
@@ -117,7 +191,7 @@ function evaluateTodayScheduleWeb(todaySchedules, now = new Date()) {
       firstClass: first.item,
       totalToday: parsed.length,
       minutesUntilStart: Math.max(1, first.startMin - nowMin),
-      quote: getDailyMorningQuoteWeb(now)
+      quote: dow === 6 ? getDailySaturdayQuoteWeb(now) : getDailyMorningQuoteWeb(now)
     };
   }
 
@@ -151,7 +225,7 @@ function evaluateTodayScheduleWeb(todaySchedules, now = new Date()) {
   return {
     phase: "all_done",
     totalCompleted: parsed.length,
-    quote: getDailyClosingQuoteWeb(now)
+    quote: dow === 6 ? getDailySaturdayQuoteWeb(now) : getDailyClosingQuoteWeb(now)
   };
 }
 
@@ -373,8 +447,20 @@ function buildSmartJournalContentWeb({ subject, topic, presentCount, absentCount
   };
 }
 
-function renderLiveScheduleCardHtml(todaySchedules) {
-  const info = evaluateTodayScheduleWeb(todaySchedules);
+function renderLiveScheduleCardHtml(todaySchedules, holidayEvent = null) {
+  const info = evaluateTodayScheduleWeb(todaySchedules, holidayEvent);
+
+  if (info.phase === "holiday_weekend") {
+    return `
+      <div class="motivation-box" style="background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(245,183,39,0.14));border-color:rgba(16,185,129,0.32);">
+        <div class="row-between">
+          <span class="pill ${info.isHoliday ? "pill-amber" : "pill-green"}">${esc(info.badgeTitle)}</span>
+        </div>
+        <p class="motivation-quote">“${esc(info.quote)}”</p>
+        <div class="muted" style="margin-top:8px;font-size:12px;font-weight:700;">${esc(info.occasionSubtitle)}</div>
+      </div>
+    `;
+  }
 
   if (info.phase === "before_first") {
     const fc = info.firstClass;
@@ -467,10 +553,19 @@ function renderLiveScheduleCardHtml(todaySchedules) {
 export function renderDashboardView(state) {
   const u = state.user;
   const extras = getLocalProfileExtras(u.id);
+  const todayIsoNow = todayIso();
   const todayDow = new Date().getDay(); // 1..6 (0=Sun)
-  const todaySchedules = state.schedules
-    .filter((s) => Number(s.day_order) === todayDow)
-    .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
+  const todayHolidayEvent = (state.calendarEvents || []).find((ev) => {
+    if (!ev.is_holiday) return false;
+    const s = String(ev.start_date_iso || "");
+    const e = String(ev.end_date_iso || s);
+    return s && todayIsoNow >= s && todayIsoNow <= e;
+  }) || null;
+  const todaySchedules = todayDow === 0
+    ? []
+    : state.schedules
+      .filter((s) => Number(s.day_order) === todayDow)
+      .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
   const todayAtt = state.attendance.filter((a) => a.date_iso === state.attendanceDate);
   const hadirToday = todayAtt.filter((a) => a.status_code === "HADIR").length;
 
@@ -554,7 +649,7 @@ export function renderDashboardView(state) {
             <h3 style="margin:0;font-size:16px;font-weight:900;">📅 Info Jadwal &amp; Motivasi Hari Ini</h3>
             <button class="btn btn-outline btn-sm" data-nav="jadwal">Lihat Semua</button>
           </div>
-          ${renderLiveScheduleCardHtml(todaySchedules)}
+          ${renderLiveScheduleCardHtml(todaySchedules, todayHolidayEvent)}
         </div>
 
         <div class="card">
@@ -2075,13 +2170,18 @@ export function bindJurnalEvents(state, actions) {
           ` : ""}
           <div class="grid-2">
             <div class="field"><label>Tanggal</label><input class="input" type="date" id="jf-date" name="date_iso" value="${esc(initialDate)}" required /></div>
-            <div class="field"><label>Kelas</label>
+            <div class="field"><label>Pilih Kelas</label>
               <select class="select" id="jf-class" name="classroom_id">
                 ${state.classrooms.length
                   ? state.classrooms.map((c) => `<option value="${esc(c.id)}" ${c.id === initialClassId ? "selected" : ""}>Kelas ${esc(c.name)}</option>`).join("")
                   : `<option value="umum">Umum</option>`}
+                <option value="__manual__">✏️ Lainnya / Isi Manual...</option>
               </select>
             </div>
+          </div>
+          <div class="field" id="jf-class-manual-wrap" style="display:none;">
+            <label>Nama Kelas (Isi Manual)</label>
+            <input class="input" id="jf-class-manual" name="manual_classroom_name" placeholder="Contoh: Kelas 5A / Kelas Gabungan" />
           </div>
 
           ${teacherSubjects.length ? `
@@ -2107,6 +2207,7 @@ export function bindJurnalEvents(state, actions) {
             </div>
             <select class="select" id="jf-topic-select" aria-label="Pilih Rekomendasi Materi Pokok">
               <option value="">-- Pilih Rekomendasi Materi Pokok / TP --</option>
+              <option value="__manual__">✏️ Lainnya / Isi Manual...</option>
             </select>
           </div>
 
@@ -2120,8 +2221,9 @@ export function bindJurnalEvents(state, actions) {
               <option value="praktik">Praktik / Eksplorasi</option>
               <option value="pbl">PBL / Studi Kasus</option>
               <option value="kuis">Latihan &amp; Asesmen</option>
+              <option value="__manual__">✏️ Lainnya / Isi Manual...</option>
             </select>
-            <textarea class="textarea" id="jf-activities" name="learning_activities" style="min-height:76px;"></textarea>
+            <textarea class="textarea" id="jf-activities" name="learning_activities" style="min-height:76px;" placeholder="Ketik ringkasan kegiatan pembelajaran atau pilih dari dropdown..."></textarea>
           </div>
 
           <div class="field">
@@ -2131,8 +2233,9 @@ export function bindJurnalEvents(state, actions) {
               <option value="kondusif">Kondusif &amp; Antusias</option>
               <option value="bimbingan">Sebagian Perlu Bimbingan</option>
               <option value="waktu">Kendala Waktu / Media</option>
+              <option value="__manual__">✏️ Lainnya / Isi Manual...</option>
             </select>
-            <textarea class="textarea" id="jf-reflection" name="reflection" style="min-height:68px;"></textarea>
+            <textarea class="textarea" id="jf-reflection" name="reflection" style="min-height:68px;" placeholder="Ketik refleksi &amp; hambatan siswa atau pilih dari dropdown..."></textarea>
           </div>
 
           <div class="field">
@@ -2142,8 +2245,9 @@ export function bindJurnalEvents(state, actions) {
               <option value="pengayaan">Pengayaan &amp; Remedial</option>
               <option value="mandiri">Latihan Mandiri</option>
               <option value="khusus">Pendampingan Khusus</option>
+              <option value="__manual__">✏️ Lainnya / Isi Manual...</option>
             </select>
-            <textarea class="textarea" id="jf-followup" name="follow_up" style="min-height:60px;"></textarea>
+            <textarea class="textarea" id="jf-followup" name="follow_up" style="min-height:60px;" placeholder="Ketik rencana tindak lanjut atau pilih dari dropdown..."></textarea>
           </div>
 
           <div id="jf-att-badge" style="margin-bottom:6px;font-size:12px;font-weight:700;color:#0F766E;">
@@ -2160,6 +2264,8 @@ export function bindJurnalEvents(state, actions) {
         document.getElementById("m-cancel")?.addEventListener("click", close);
         const dateEl = document.getElementById("jf-date");
         const classEl = document.getElementById("jf-class");
+        const classManualWrap = document.getElementById("jf-class-manual-wrap");
+        const classManualEl = document.getElementById("jf-class-manual");
         const subjEl = document.getElementById("jf-subject");
         const periodEl = document.getElementById("jf-period");
         const topicEl = document.getElementById("jf-topic");
@@ -2211,14 +2317,22 @@ export function bindJurnalEvents(state, actions) {
           const prevVal = topicSelectEl.value;
           topicSelectEl.innerHTML =
             `<option value="">-- Pilih Rekomendasi Materi Pokok / TP --</option>` +
-            topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
-          if (topics.includes(prevVal)) {
+            topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("") +
+            `<option value="__manual__">✏️ Lainnya / Isi Manual...</option>`;
+          if (prevVal === "__manual__" || topics.includes(prevVal)) {
             topicSelectEl.value = prevVal;
           }
         };
 
         topicSelectEl?.addEventListener("change", () => {
           const picked = topicSelectEl.value;
+          if (picked === "__manual__") {
+            if (topicEl) {
+              topicEl.value = "";
+              topicEl.focus();
+            }
+            return;
+          }
           if (picked) {
             applyAutofillAll(picked);
           }
@@ -2241,7 +2355,8 @@ export function bindJurnalEvents(state, actions) {
         });
 
         const syncAttendanceFields = () => {
-          const att = calcAttendance(classEl?.value || "", dateEl?.value || initialDate);
+          const cid = classEl?.value === "__manual__" ? "" : (classEl?.value || "");
+          const att = calcAttendance(cid, dateEl?.value || initialDate);
           if (presEl) presEl.value = String(att.present);
           if (absEl) absEl.value = String(att.absent);
           if (attBadgeEl) {
@@ -2255,6 +2370,13 @@ export function bindJurnalEvents(state, actions) {
 
         classEl?.addEventListener("change", () => {
           const cid = classEl.value;
+          if (cid === "__manual__") {
+            if (classManualWrap) classManualWrap.style.display = "block";
+            classManualEl?.focus();
+            syncAttendanceFields();
+            return;
+          }
+          if (classManualWrap) classManualWrap.style.display = "none";
           const sched = pickMostRelevantScheduleWeb(todaySchedules, cid);
           const room = state.classrooms.find((c) => c.id === cid);
           if (sched && sched.classroom_id === cid) {
@@ -2275,11 +2397,19 @@ export function bindJurnalEvents(state, actions) {
         });
 
         document.getElementById("jf-autofill-all")?.addEventListener("click", () => {
-          applyAutofillAll(topicSelectEl?.value || topicEl?.value || "");
+          const picked = topicSelectEl?.value === "__manual__" ? "" : (topicSelectEl?.value || "");
+          applyAutofillAll(picked || topicEl?.value || "");
         });
 
         actStyleSelectEl?.addEventListener("change", () => {
           if (!actStyleSelectEl.value) return;
+          if (actStyleSelectEl.value === "__manual__") {
+            if (actEl) {
+              actEl.value = "";
+              actEl.focus();
+            }
+            return;
+          }
           currentActStyle = actStyleSelectEl.value;
           const res = buildSmartJournalContentWeb({
             subject: subjEl?.value || "",
@@ -2295,6 +2425,13 @@ export function bindJurnalEvents(state, actions) {
 
         reflMoodSelectEl?.addEventListener("change", () => {
           if (!reflMoodSelectEl.value) return;
+          if (reflMoodSelectEl.value === "__manual__") {
+            if (reflEl) {
+              reflEl.value = "";
+              reflEl.focus();
+            }
+            return;
+          }
           currentReflMood = reflMoodSelectEl.value;
           const res = buildSmartJournalContentWeb({
             subject: subjEl?.value || "",
@@ -2310,6 +2447,13 @@ export function bindJurnalEvents(state, actions) {
 
         followPlanSelectEl?.addEventListener("change", () => {
           if (!followPlanSelectEl.value) return;
+          if (followPlanSelectEl.value === "__manual__") {
+            if (followEl) {
+              followEl.value = "";
+              followEl.focus();
+            }
+            return;
+          }
           currentFollowPlan = followPlanSelectEl.value;
           const res = buildSmartJournalContentWeb({
             subject: subjEl?.value || "",
@@ -2326,13 +2470,16 @@ export function bindJurnalEvents(state, actions) {
         document.getElementById("jurnal-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          const cid = String(fd.get("classroom_id") || "");
-          const roomObj = state.classrooms.find((c) => c.id === cid);
+          const rawCid = String(fd.get("classroom_id") || "");
+          const isManualClass = rawCid === "__manual__";
+          const manualClassName = String(fd.get("manual_classroom_name") || "").trim();
+          const cid = isManualClass ? "general" : rawCid;
+          const roomObj = isManualClass ? null : state.classrooms.find((c) => c.id === cid);
           const payload = {
             id: generateUuid(),
             owner_user_id: state.user.id,
             classroom_id: cid,
-            classroom_name: roomObj?.name || "Umum",
+            classroom_name: isManualClass ? (manualClassName || "Umum") : (roomObj?.name || "Umum"),
             date_iso: String(fd.get("date_iso") || state.attendanceDate),
             lesson_period: String(fd.get("lesson_period") || "Jam ke 1-2").trim(),
             subject: String(fd.get("subject") || "").trim(),

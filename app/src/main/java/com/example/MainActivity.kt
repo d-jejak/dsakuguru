@@ -876,6 +876,7 @@ private fun SignedInAppShell(
                                     readAnnouncementIds = readAnnouncementIds,
                                     unreadAnnouncementsCount = unreadAnnouncementsCount,
                                     allUsers = allUsers,
+                                    calendarEvents = calendarEvents,
                                     appUpdateState = appUpdateState,
                                     apkDownloadState = apkDownloadState,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },

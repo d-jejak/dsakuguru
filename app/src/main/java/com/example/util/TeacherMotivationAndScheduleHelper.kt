@@ -6,10 +6,18 @@ import kotlin.math.abs
 
 /**
  * Evaluates today's live teaching schedule state (before first class, in-progress,
- * auto-advancing between classes, or all-done) and provides varied daily Indonesian
- * teacher motivational quotes.
+ * auto-advancing between classes, all-done, or holiday/weekend) and provides varied
+ * daily Indonesian teacher motivational quotes including dedicated Holiday, Saturday,
+ * and Sunday collections.
  */
 sealed class TodaySchedulePhase {
+    data class HolidayOrWeekend(
+        val badgeTitle: String,
+        val occasionSubtitle: String,
+        val quote: String,
+        val isHoliday: Boolean
+    ) : TodaySchedulePhase()
+
     data class BeforeFirstClass(
         val firstClass: TeachingSchedule,
         val totalToday: Int,
@@ -89,6 +97,39 @@ object TeacherMotivationAndScheduleHelper {
         "Terima kasih sudah bertahan, bersabar, dan memberi yang terbaik hari ini. Selamat beristirahat, Guru Inspiratif!"
     )
 
+    private val saturdayQuotes = listOf(
+        "Selamat Hari Sabtu, Guru Hebat! Apresiasi diri Anda atas perjuangan sepekan penuh mendidik dengan hati. Saatnya bernapas lega dan menikmati akhir pekan!",
+        "Sabtu ceria! Rehat sejenak dari rutinitas papan tulis, nikmati secangkir teh hangat, dan syukuri setiap ilmu yang telah Anda bagikan pekan ini.",
+        "Selamat berakhir pekan! Guru yang memberi waktu istirahat untuk dirinya sendiri akan kembali ke kelas dengan energi dan inspirasi yang jauh lebih segar.",
+        "Hari Sabtu tiba! Tutup pekan ini dengan rasa bangga — setiap kesabaran dan bimbingan Anda pekan ini telah menumbuhkan harapan di hati siswa.",
+        "Selamat menikmati Hari Sabtu, Bapak/Ibu Guru! Luangkan waktu untuk hobi, keluarga, dan hal-hal kecil yang membuat hati kembali bahagia.",
+        "Sabtu adalah hadiah kecil setelah sepekan penuh pengabdian. Tetap jaga kesehatan, istirahat cukup, dan nikmati akhir pekan yang menyenangkan!",
+        "Satu pekan pembelajaran berhasil dilalui dengan baik! Selamat Hari Sabtu — semoga akhir pekan Anda dipenuhi ketenangan dan kebersamaan yang hangat.",
+        "Selamat Sabtu pagi! Izinkan pikiran beristirahat sejenak, karena ide mengajar paling kreatif sering lahir saat hati sedang tenang dan bahagia."
+    )
+
+    private val sundayQuotes = listOf(
+        "Selamat Hari Minggu, Pahlawan Pendidikan! Nikmati waktu berkualitas bersama keluarga tercinta dan isi ulang semangat untuk pekan baru yang penuh berkah.",
+        "Minggu tenang, hati lapang! Lepaskan sejenak kepenatan administrasi dan nikmati hari istirahat ini sepenuhnya — Anda pantas mendapatkannya.",
+        "Selamat berakhir pekan di Hari Minggu! Semoga kedamaian hari ini memulihkan tenaga, menjernihkan pikiran, dan menumbuhkan inspirasi baru untuk esok hari.",
+        "Hari Minggu adalah waktu terbaik untuk merawat diri dan menyapa orang-orang tersayang. Guru yang bahagia akan menghadirkan kelas yang penuh cinta!",
+        "Selamat Hari Minggu, Guru Inspiratif! Syukuri segala kebaikan pekan lalu dan sambut hari Senin esok dengan senyum tulus serta energi baru.",
+        "Rehat yang cukup di Hari Minggu adalah bagian dari persiapan mengajar terbaik. Selamat menikmati hari yang hangat dan menenangkan bersama keluarga!",
+        "Selamat Minggu ceria! Biarkan hari ini menjadi jeda yang menyegarkan jiwa sebelum kembali menjadi lentera bagi siswa-siswa hebat kita esok hari.",
+        "Nikmati setiap detik ketenangan di Hari Minggu ini, Bapak/Ibu Guru. Semoga esok kita melangkah ke sekolah dengan tubuh bugar dan hati gembira!"
+    )
+
+    private val holidayQuotes = listOf(
+        "Selamat Hari Libur, Bapak/Ibu Guru! Saatnya beristirahat penuh, berkumpul bersama keluarga tercinta, dan mengisi ulang energi positif Anda.",
+        "Selamat menikmati Hari Libur! Terima kasih atas segala pengabdian tanpa lelah — nikmati waktu senggang ini dengan tenang dan penuh rasa syukur.",
+        "Hari libur tiba! Rehat sejenak dari ruang kelas agar jiwa kembali segar, tubuh bugar, dan semangat mendidik menyala lebih terang saat kembali bertugas.",
+        "Selamat berlibur, Guru Hebat! Semoga momen libur ini membawa kebahagiaan, kesehatan, dan kehangatan bersama orang-orang tercinta di rumah.",
+        "Jeda di hari libur bukanlah berhenti berkarya, melainkan cara bijak merawat semangat agar terus mampu menginspirasi generasi masa depan.",
+        "Selamat menikmati hari libur sekolah! Semoga setiap tawa dan istirahat hari ini mengganti segala lelah pengabdian Anda dengan keberkahan melimpah.",
+        "Hari libur adalah kesempatan indah untuk menyegarkan hati dan pikiran. Selamat bersantai, Bapak/Ibu Guru kebanggaan bangsa!",
+        "Selamat Hari Libur! Tetap jaga kesehatan dan nikmati waktu berkualitas tanpa terburu-buru — kelas dan murid-murid hebat akan menanti energi terbaik Anda."
+    )
+
     fun parseTimeToMinutes(raw: String): Int? {
         val m = TIME_REGEX.find(raw.trim()) ?: return null
         val h = m.groupValues[1].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
@@ -109,10 +150,64 @@ object TeacherMotivationAndScheduleHelper {
         return closingQuotes[abs(seed) % closingQuotes.size]
     }
 
+    fun dailySaturdayQuote(cal: Calendar = Calendar.getInstance()): String {
+        val seed = cal.get(Calendar.YEAR) * 366 + cal.get(Calendar.DAY_OF_YEAR) + 3
+        return saturdayQuotes[abs(seed) % saturdayQuotes.size]
+    }
+
+    fun dailySundayQuote(cal: Calendar = Calendar.getInstance()): String {
+        val seed = cal.get(Calendar.YEAR) * 366 + cal.get(Calendar.DAY_OF_YEAR) + 5
+        return sundayQuotes[abs(seed) % sundayQuotes.size]
+    }
+
+    fun dailyHolidayQuote(cal: Calendar = Calendar.getInstance()): String {
+        val seed = cal.get(Calendar.YEAR) * 366 + cal.get(Calendar.DAY_OF_YEAR) + 11
+        return holidayQuotes[abs(seed) % holidayQuotes.size]
+    }
+
+    /**
+     * Picks the most fitting morning/day quote automatically based on whether today is a
+     * school holiday, Sunday, Saturday, or a regular school weekday.
+     */
+    fun dailyQuoteForCalendar(
+        cal: Calendar = Calendar.getInstance(),
+        isHoliday: Boolean = false
+    ): String {
+        if (isHoliday) return dailyHolidayQuote(cal)
+        return when (cal.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.SUNDAY -> dailySundayQuote(cal)
+            Calendar.SATURDAY -> dailySaturdayQuote(cal)
+            else -> dailyMorningQuote(cal)
+        }
+    }
+
     fun evaluateTodayPhase(
         todaySchedules: List<TeachingSchedule>,
-        cal: Calendar = Calendar.getInstance()
+        cal: Calendar = Calendar.getInstance(),
+        holidayTitle: String? = null
     ): TodaySchedulePhase {
+        val dow = cal.get(Calendar.DAY_OF_WEEK)
+
+        // 1. Registered School / National Holiday
+        if (!holidayTitle.isNullOrBlank()) {
+            return TodaySchedulePhase.HolidayOrWeekend(
+                badgeTitle = "Hari Libur • $holidayTitle",
+                occasionSubtitle = "Libur Kalender Pendidikan — pengingat jadwal dijeda otomatis",
+                quote = dailyHolidayQuote(cal),
+                isHoliday = true
+            )
+        }
+
+        // 2. Sunday (Hari Minggu)
+        if (dow == Calendar.SUNDAY) {
+            return TodaySchedulePhase.HolidayOrWeekend(
+                badgeTitle = "Selamat Hari Minggu • Akhir Pekan",
+                occasionSubtitle = "Hari istirahat guru — nikmati waktu berkualitas bersama keluarga",
+                quote = dailySundayQuote(cal),
+                isHoliday = false
+            )
+        }
+
         val nowMin = currentMinutesOfDay(cal)
         val sorted = todaySchedules
             .mapNotNull { item ->
@@ -124,6 +219,16 @@ object TeacherMotivationAndScheduleHelper {
             }
             .sortedBy { it.second }
 
+        // 3. Saturday (Hari Sabtu) with no classes scheduled (5-day school week)
+        if (dow == Calendar.SATURDAY && sorted.isEmpty()) {
+            return TodaySchedulePhase.HolidayOrWeekend(
+                badgeTitle = "Selamat Hari Sabtu • Akhir Pekan",
+                occasionSubtitle = "Tidak ada jadwal kelas hari ini — saatnya rehat sejenak",
+                quote = dailySaturdayQuote(cal),
+                isHoliday = false
+            )
+        }
+
         if (sorted.isEmpty()) {
             val isMorning = nowMin < 12 * 60
             return TodaySchedulePhase.NoClassesToday(
@@ -134,11 +239,12 @@ object TeacherMotivationAndScheduleHelper {
 
         val first = sorted.first()
         if (nowMin < first.second) {
+            val preQuote = if (dow == Calendar.SATURDAY) dailySaturdayQuote(cal) else dailyMorningQuote(cal)
             return TodaySchedulePhase.BeforeFirstClass(
                 firstClass = first.first,
                 totalToday = sorted.size,
                 minutesUntilStart = (first.second - nowMin).coerceAtLeast(1),
-                morningQuote = dailyMorningQuote(cal)
+                morningQuote = preQuote
             )
         }
 
@@ -170,9 +276,10 @@ object TeacherMotivationAndScheduleHelper {
         }
 
         // All scheduled classes for today have finished!
+        val doneQuote = if (dow == Calendar.SATURDAY) dailySaturdayQuote(cal) else dailyClosingQuote(cal)
         return TodaySchedulePhase.AllDone(
             totalCompleted = sorted.size,
-            closingQuote = dailyClosingQuote(cal)
+            closingQuote = doneQuote
         )
     }
 

@@ -67,14 +67,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import com.example.ai.AiQuotaHelper
 import com.example.ai.AiQuotaStatus
 import com.example.ai.DailyAiQuotaPolicy
 import com.example.model.AdminActivitySnapshot
 import com.example.model.AiHealthCheckState
 import com.example.model.TeacherActivityDigest
+import com.example.model.UserAccount
 import com.example.model.UserActivityItem
 import com.example.model.UserActivityType
+import com.example.model.UserRole
+import com.example.util.AwardsPosterExporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.MenuJadwalStart
 import com.example.ui.theme.MenuJurnalStart
@@ -730,8 +741,29 @@ private data class UserActivityStatsAcc(
     val distinctDays: MutableSet<String> = mutableSetOf()
 )
 
-fun computeFunUserAwards(items: List<UserActivityItem>): FunAwardsResult {
+fun computeFunUserAwards(
+    items: List<UserActivityItem>,
+    users: List<UserAccount> = emptyList()
+): FunAwardsResult {
     if (items.isEmpty()) return FunAwardsResult(emptyList(), emptyMap())
+
+    // Strictly exclude Admin accounts so only teacher users appear in Fun Awards
+    val adminUsers = users.filter { it.role == UserRole.ADMIN }
+    val adminIds = adminUsers.mapNotNull { it.id.trim().lowercase().takeIf(String::isNotBlank) }.toSet()
+    val adminEmails = adminUsers.mapNotNull { it.email.trim().lowercase().takeIf(String::isNotBlank) }.toSet()
+    val adminNames = adminUsers.mapNotNull { it.fullName.trim().lowercase().takeIf(String::isNotBlank) }.toSet()
+
+    fun isAdminActivity(item: UserActivityItem): Boolean {
+        val uid = item.userId.trim().lowercase()
+        val email = item.userEmail.trim().lowercase()
+        val name = item.userName.trim().lowercase()
+        if (uid.isNotBlank() && uid in adminIds) return true
+        if (email.isNotBlank() && email in adminEmails) return true
+        if (name.isNotBlank() && name in adminNames) return true
+        if (email.startsWith("admin@")) return true
+        if (name == "admin" || name == "administrator" || name == "admin sekolah") return true
+        return false
+    }
 
     val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     val perfTypes = setOf(
@@ -745,6 +777,7 @@ fun computeFunUserAwards(items: List<UserActivityItem>): FunAwardsResult {
     val accMap = linkedMapOf<String, UserActivityStatsAcc>()
 
     items.forEach { item ->
+        if (isAdminActivity(item)) return@forEach
         val key = item.userId.ifBlank { item.userEmail.ifBlank { item.userName } }.trim().lowercase()
         if (key.isBlank()) return@forEach
         val displayName = item.userName.ifBlank { "Guru" }
@@ -889,9 +922,14 @@ fun computeFunUserAwards(items: List<UserActivityItem>): FunAwardsResult {
 @Composable
 fun AdminFunUserAwardsCard(
     awards: List<UserFunAward>,
+    schoolName: String = "",
     modifier: Modifier = Modifier
 ) {
     if (awards.isEmpty()) return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isExportingPoster by remember { mutableStateOf(false) }
+
     SoftCard(
         modifier = modifier
             .fillMaxWidth()
@@ -903,7 +941,7 @@ fun AdminFunUserAwardsCard(
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
         )
         Text(
-            text = "Julukan seru otomatis berdasarkan keaktifan guru di aplikasi",
+            text = "Khusus guru pengguna aplikasi (akun Admin tidak diikutkan)",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -947,6 +985,68 @@ fun AdminFunUserAwardsCard(
                         )
                     }
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = {
+                if (isExportingPoster) return@Button
+                isExportingPoster = true
+                scope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) {
+                            AwardsPosterExporter.exportPosterPng(context, awards, schoolName)
+                        }
+                    }
+                    isExportingPoster = false
+                    result.onSuccess { exported ->
+                        val msg = if (exported.savedToGallery) {
+                            "Poster PNG tersimpan di Galeri (Pictures/D-Saku Guru) & siap dibagikan ke Grup WA!"
+                        } else {
+                            "Poster PNG siap dibagikan ke Grup WA!"
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        AwardsPosterExporter.sharePosterToWhatsAppOrChooser(context, exported.file, schoolName)
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            context,
+                            "Gagal membuat poster PNG: ${err.message ?: "Kesalahan sistem"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            },
+            enabled = !isExportingPoster,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("admin_export_awards_poster_button")
+        ) {
+            if (isExportingPoster) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Membuat Poster PNG...", fontWeight = FontWeight.Bold)
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Image,
+                    contentDescription = "Cetak Poster PNG",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Cetak Poster PNG & Share Grup WA", fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
     }

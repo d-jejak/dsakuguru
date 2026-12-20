@@ -72,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -883,6 +885,19 @@ private fun JournalFormDialog(
         }
     }
 
+    val manualOptionLabel = "✏️ Lainnya / Isi Manual"
+    var isManualClass by remember { mutableStateOf(classrooms.isEmpty() || (existing != null && selectedRoom == null)) }
+    var isManualTopic by remember { mutableStateOf(false) }
+    var isManualActivities by remember { mutableStateOf(false) }
+    var isManualReflection by remember { mutableStateOf(false) }
+    var isManualFollowUp by remember { mutableStateOf(false) }
+
+    val classFocusRequester = remember { FocusRequester() }
+    val topicFocusRequester = remember { FocusRequester() }
+    val activitiesFocusRequester = remember { FocusRequester() }
+    val reflectionFocusRequester = remember { FocusRequester() }
+    val followUpFocusRequester = remember { FocusRequester() }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -890,7 +905,7 @@ private fun JournalFormDialog(
                 Text(if (existing == null) "Catat Jurnal Mengajar" else "Edit Jurnal Mengajar")
                 if (existing == null) {
                     Text(
-                        text = "Pilih materi pokok — kegiatan, refleksi, tindak lanjut & presensi terisi otomatis!",
+                        text = "Pilih dari dropdown untuk isi otomatis, atau pilih Lainnya / Isi Manual.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MenuJurnalStart
                     )
@@ -902,12 +917,29 @@ private fun JournalFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // 0. Dropdown Pilih Kelas (with Lainnya / Isi Manual)
                 if (classrooms.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(classrooms, key = { it.id }) { room ->
-                            FilterChip(
-                                selected = selectedRoom?.id == room.id,
-                                onClick = {
+                    val classOptions = remember(classrooms) {
+                        classrooms.map { "Kelas ${it.name}" } + manualOptionLabel
+                    }
+                    JournalPresetDropdownButton(
+                        label = "Pilih Kelas",
+                        selectedDisplay = when {
+                            isManualClass -> manualOptionLabel
+                            selectedRoom != null -> "Kelas ${selectedRoom?.name}"
+                            className.isNotBlank() -> "Kelas $className"
+                            else -> "Ketuk untuk pilih kelas..."
+                        },
+                        options = classOptions,
+                        onSelect = { picked ->
+                            if (picked == manualOptionLabel) {
+                                isManualClass = true
+                                selectedRoom = null
+                                className = ""
+                            } else {
+                                val room = classrooms.firstOrNull { "Kelas ${it.name}" == picked }
+                                if (room != null) {
+                                    isManualClass = false
                                     selectedRoom = room
                                     className = room.name
                                     if (existing == null) {
@@ -922,18 +954,23 @@ private fun JournalFormDialog(
                                             subject = room.subjectFocus
                                         }
                                     }
-                                },
-                                label = { Text("Kls ${room.name}") }
-                            )
-                        }
-                    }
-                } else {
+                                }
+                            }
+                        },
+                        testTag = "jurnal_classroom_dropdown"
+                    )
+                }
+                if (isManualClass || classrooms.isEmpty()) {
                     OutlinedTextField(
                         value = className,
                         onValueChange = { className = it },
-                        label = { Text("Nama Kelas") },
+                        label = { Text("Nama Kelas (Isi Manual)") },
+                        placeholder = { Text("Contoh: Kelas 5A / Kelas Gabungan") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(classFocusRequester)
+                            .testTag("jurnal_manual_class_input")
                     )
                 }
 
@@ -1009,12 +1046,28 @@ private fun JournalFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // 1. Dropdown Pilih Materi Pokok (Otomatis Isi Kegiatan, Refleksi & Tindak Lanjut)
+                // 1. Dropdown Pilih Materi Pokok (Otomatis Isi Kegiatan, Refleksi & Tindak Lanjut + Lainnya / Isi Manual)
                 JournalPresetDropdownButton(
                     label = "Pilih Materi Pokok (Isi Otomatis)",
-                    selectedDisplay = topic.ifBlank { "Ketuk untuk pilih rekomendasi materi pokok..." },
-                    options = topicSuggestions,
-                    onSelect = { suggestion -> applySmartAutofill(suggestion) },
+                    selectedDisplay = when {
+                        isManualTopic -> manualOptionLabel
+                        topic.isNotBlank() -> topic
+                        else -> "Ketuk untuk pilih rekomendasi atau isi manual..."
+                    },
+                    options = topicSuggestions + manualOptionLabel,
+                    onSelect = { suggestion ->
+                        if (suggestion == manualOptionLabel) {
+                            isManualTopic = true
+                            topic = ""
+                            runCatching { topicFocusRequester.requestFocus() }
+                        } else {
+                            isManualTopic = false
+                            isManualActivities = false
+                            isManualReflection = false
+                            isManualFollowUp = false
+                            applySmartAutofill(suggestion)
+                        }
+                    },
                     accentHighlight = true,
                     testTag = "jurnal_topic_dropdown"
                 )
@@ -1022,23 +1075,36 @@ private fun JournalFormDialog(
                     value = topic,
                     onValueChange = { topic = it },
                     label = { Text("Materi Pokok / Tujuan Pembelajaran") },
+                    placeholder = { Text("Ketik materi pokok atau pilih dari dropdown di atas") },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(topicFocusRequester)
                         .testTag("jurnal_topic_input")
                 )
 
                 // 2. Dropdown Pilih Rekomendasi Ringkasan Kegiatan Pembelajaran
                 JournalPresetDropdownButton(
                     label = "Pilih Rekomendasi Kegiatan",
-                    selectedDisplay = if (activities.isNotBlank()) activityStyle.label else "Pilih model kegiatan pembelajaran...",
-                    options = SmartJournalAutofill.ActivityStyle.entries.map { it.label },
+                    selectedDisplay = when {
+                        isManualActivities -> manualOptionLabel
+                        activities.isNotBlank() -> activityStyle.label
+                        else -> "Pilih model kegiatan atau isi manual..."
+                    },
+                    options = SmartJournalAutofill.ActivityStyle.entries.map { it.label } + manualOptionLabel,
                     onSelect = { label ->
-                        val style = SmartJournalAutofill.ActivityStyle.entries.firstOrNull { it.label == label }
-                            ?: SmartJournalAutofill.ActivityStyle.DISKUSI_LKPD
-                        activityStyle = style
-                        val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
-                        if (topic.isBlank()) topic = tp
-                        activities = SmartJournalAutofill.buildActivities(subject, tp, style)
+                        if (label == manualOptionLabel) {
+                            isManualActivities = true
+                            activities = ""
+                            runCatching { activitiesFocusRequester.requestFocus() }
+                        } else {
+                            isManualActivities = false
+                            val style = SmartJournalAutofill.ActivityStyle.entries.firstOrNull { it.label == label }
+                                ?: SmartJournalAutofill.ActivityStyle.DISKUSI_LKPD
+                            activityStyle = style
+                            val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                            if (topic.isBlank()) topic = tp
+                            activities = SmartJournalAutofill.buildActivities(subject, tp, style)
+                        }
                     },
                     testTag = "jurnal_activities_dropdown"
                 )
@@ -1046,28 +1112,41 @@ private fun JournalFormDialog(
                     value = activities,
                     onValueChange = { activities = it },
                     label = { Text("Ringkasan Kegiatan Pembelajaran") },
+                    placeholder = { Text("Ketik ringkasan kegiatan pembelajaran secara manual...") },
                     minLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(activitiesFocusRequester)
                         .testTag("jurnal_activities_input")
                 )
 
                 // 3. Dropdown Pilih Rekomendasi Refleksi & Hambatan Siswa
                 JournalPresetDropdownButton(
                     label = "Pilih Rekomendasi Refleksi",
-                    selectedDisplay = if (reflection.isNotBlank()) reflectionMood.label else "Pilih kondisi / refleksi kelas...",
-                    options = SmartJournalAutofill.ReflectionMood.entries.map { it.label },
+                    selectedDisplay = when {
+                        isManualReflection -> manualOptionLabel
+                        reflection.isNotBlank() -> reflectionMood.label
+                        else -> "Pilih kondisi refleksi atau isi manual..."
+                    },
+                    options = SmartJournalAutofill.ReflectionMood.entries.map { it.label } + manualOptionLabel,
                     onSelect = { label ->
-                        val mood = SmartJournalAutofill.ReflectionMood.entries.firstOrNull { it.label == label }
-                            ?: SmartJournalAutofill.ReflectionMood.KONDUSIF
-                        reflectionMood = mood
-                        val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
-                        reflection = SmartJournalAutofill.buildReflection(
-                            topic = tp,
-                            presentCount = presentText.toIntOrNull() ?: autoPresent,
-                            absentCount = absentText.toIntOrNull() ?: autoAbsent,
-                            mood = mood
-                        )
+                        if (label == manualOptionLabel) {
+                            isManualReflection = true
+                            reflection = ""
+                            runCatching { reflectionFocusRequester.requestFocus() }
+                        } else {
+                            isManualReflection = false
+                            val mood = SmartJournalAutofill.ReflectionMood.entries.firstOrNull { it.label == label }
+                                ?: SmartJournalAutofill.ReflectionMood.KONDUSIF
+                            reflectionMood = mood
+                            val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                            reflection = SmartJournalAutofill.buildReflection(
+                                topic = tp,
+                                presentCount = presentText.toIntOrNull() ?: autoPresent,
+                                absentCount = absentText.toIntOrNull() ?: autoAbsent,
+                                mood = mood
+                            )
+                        }
                     },
                     testTag = "jurnal_reflection_dropdown"
                 )
@@ -1075,27 +1154,40 @@ private fun JournalFormDialog(
                     value = reflection,
                     onValueChange = { reflection = it },
                     label = { Text("Refleksi & Hambatan Siswa") },
+                    placeholder = { Text("Ketik refleksi & hambatan siswa secara manual...") },
                     minLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(reflectionFocusRequester)
                         .testTag("jurnal_reflection_input")
                 )
 
                 // 4. Dropdown Pilih Rekomendasi Tindak Lanjut / Pengayaan / Remedial
                 JournalPresetDropdownButton(
                     label = "Pilih Rekomendasi Tindak Lanjut",
-                    selectedDisplay = if (followUp.isNotBlank()) followUpPlan.label else "Pilih rencana pengayaan / remedial...",
-                    options = SmartJournalAutofill.FollowUpPlan.entries.map { it.label },
+                    selectedDisplay = when {
+                        isManualFollowUp -> manualOptionLabel
+                        followUp.isNotBlank() -> followUpPlan.label
+                        else -> "Pilih tindak lanjut atau isi manual..."
+                    },
+                    options = SmartJournalAutofill.FollowUpPlan.entries.map { it.label } + manualOptionLabel,
                     onSelect = { label ->
-                        val plan = SmartJournalAutofill.FollowUpPlan.entries.firstOrNull { it.label == label }
-                            ?: SmartJournalAutofill.FollowUpPlan.PENGAYAAN_REMEDIAL
-                        followUpPlan = plan
-                        val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
-                        followUp = SmartJournalAutofill.buildFollowUp(
-                            topic = tp,
-                            absentCount = absentText.toIntOrNull() ?: autoAbsent,
-                            plan = plan
-                        )
+                        if (label == manualOptionLabel) {
+                            isManualFollowUp = true
+                            followUp = ""
+                            runCatching { followUpFocusRequester.requestFocus() }
+                        } else {
+                            isManualFollowUp = false
+                            val plan = SmartJournalAutofill.FollowUpPlan.entries.firstOrNull { it.label == label }
+                                ?: SmartJournalAutofill.FollowUpPlan.PENGAYAAN_REMEDIAL
+                            followUpPlan = plan
+                            val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                            followUp = SmartJournalAutofill.buildFollowUp(
+                                topic = tp,
+                                absentCount = absentText.toIntOrNull() ?: autoAbsent,
+                                plan = plan
+                            )
+                        }
                     },
                     testTag = "jurnal_followup_dropdown"
                 )
@@ -1103,8 +1195,10 @@ private fun JournalFormDialog(
                     value = followUp,
                     onValueChange = { followUp = it },
                     label = { Text("Tindak Lanjut / Pengayaan / Remedial") },
+                    placeholder = { Text("Ketik rencana pengayaan / remedial secara manual...") },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(followUpFocusRequester)
                         .testTag("jurnal_followup_input")
                 )
 
@@ -1294,11 +1388,15 @@ private fun JournalPresetDropdownButton(
             modifier = Modifier.widthIn(min = 240.dp, max = 340.dp)
         ) {
             options.forEach { opt ->
+                val isManualChoice = opt.contains("Isi Manual", ignoreCase = true)
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = opt,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = if (isManualChoice) FontWeight.ExtraBold else FontWeight.Normal
+                            ),
+                            color = if (isManualChoice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )

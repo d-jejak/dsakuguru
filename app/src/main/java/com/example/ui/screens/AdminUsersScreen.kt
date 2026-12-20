@@ -177,8 +177,11 @@ fun AdminUsersScreen(
         }
     }
 
-    val funAwardsResult = remember(activitySnapshot.items) {
-        computeFunUserAwards(activitySnapshot.items)
+    val funAwardsResult = remember(activitySnapshot.items, users) {
+        computeFunUserAwards(activitySnapshot.items, users)
+    }
+    val awardsSchoolName = remember(users) {
+        users.firstOrNull { it.schoolName.isNotBlank() }?.schoolName ?: ""
     }
 
     val filteredActivities = remember(activitySnapshot.items, activityFilter, activitySearch) {
@@ -314,7 +317,10 @@ fun AdminUsersScreen(
                 }
                 if (funAwardsResult.spotlightAwards.isNotEmpty()) {
                     item {
-                        AdminFunUserAwardsCard(awards = funAwardsResult.spotlightAwards)
+                        AdminFunUserAwardsCard(
+                            awards = funAwardsResult.spotlightAwards,
+                            schoolName = awardsSchoolName
+                        )
                     }
                 }
                 if (activitySnapshot.teacherDigests.isNotEmpty()) {

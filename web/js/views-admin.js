@@ -23,13 +23,34 @@ function normalizeLogType(log) {
   return raw;
 }
 
-function computeFunUserAwardsWeb(logs) {
+function computeFunUserAwardsWeb(logs, allUsers = []) {
   if (!Array.isArray(logs) || logs.length === 0) {
     return { spotlightAwards: [], userLabelMap: {} };
   }
 
+  // Strictly exclude Admin accounts so only teacher users appear in Fun Awards
+  const adminUsers = (Array.isArray(allUsers) ? allUsers : []).filter(
+    (u) => String(u.role_code || "").toUpperCase() === "ADMIN"
+  );
+  const adminIds = new Set(adminUsers.map((u) => String(u.id || "").trim().toLowerCase()).filter(Boolean));
+  const adminEmails = new Set(adminUsers.map((u) => String(u.email || "").trim().toLowerCase()).filter(Boolean));
+  const adminNames = new Set(adminUsers.map((u) => String(u.full_name || "").trim().toLowerCase()).filter(Boolean));
+
+  const isAdminLog = (log) => {
+    const uid = String(log.user_id || "").trim().toLowerCase();
+    const email = String(log.user_email || "").trim().toLowerCase();
+    const name = String(log.user_name || "").trim().toLowerCase();
+    if (uid && adminIds.has(uid)) return true;
+    if (email && adminEmails.has(email)) return true;
+    if (name && adminNames.has(name)) return true;
+    if (email.startsWith("admin@")) return true;
+    if (name === "admin" || name === "administrator" || name === "admin sekolah") return true;
+    return false;
+  };
+
   const accMap = new Map();
   for (const log of logs) {
+    if (isAdminLog(log)) continue;
     const key = String(log.user_id || log.user_email || log.user_name || "").trim().toLowerCase();
     if (!key) continue;
     const displayName = String(log.user_name || "Guru").trim() || "Guru";
@@ -189,6 +210,208 @@ function computeFunUserAwardsWeb(logs) {
   return { spotlightAwards, userLabelMap };
 }
 
+function drawRoundedRectWeb(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function wrapCanvasLinesWeb(ctx, text, maxWidth) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = "";
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length ? lines : [""];
+}
+
+function renderAwardsPosterDataUrlWeb(awards, schoolName) {
+  const width = 1080;
+  const sidePad = 60;
+  const headerHeight = 350;
+  const cardGap = 24;
+  const footerHeight = 160;
+  const accents = ["#D97706", "#7C3AED", "#0F766E", "#2563EB", "#16A34A", "#CA8A04", "#9333EA"];
+  const safeSchool = String(schoolName || "").trim() || "Komunitas Guru Aktif";
+  const monthLabel = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date());
+
+  const measureCanvas = document.createElement("canvas");
+  const mctx = measureCanvas.getContext("2d");
+  const textMaxW = width - sidePad * 2 - 170;
+
+  const cards = awards.map((aw, idx) => {
+    mctx.font = "800 34px system-ui, -apple-system, Segoe UI, sans-serif";
+    const nameLines = wrapCanvasLinesWeb(mctx, aw.userName, textMaxW);
+    mctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
+    const titleLines = wrapCanvasLinesWeb(mctx, aw.title, textMaxW);
+    mctx.font = "600 24px system-ui, -apple-system, Segoe UI, sans-serif";
+    const statLines = wrapCanvasLinesWeb(mctx, aw.statText, textMaxW);
+    const innerH = nameLines.length * 42 + titleLines.length * 36 + statLines.length * 32 + 16;
+    const h = Math.max(154, innerH + 54);
+    return { aw, nameLines, titleLines, statLines, h, accent: accents[idx % accents.length] };
+  });
+
+  const cardsH = cards.reduce((sum, c) => sum + c.h, 0) + Math.max(0, cards.length - 1) * cardGap;
+  const totalHeight = Math.max(1080, headerHeight + 44 + cardsH + footerHeight);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = totalHeight;
+  const ctx = canvas.getContext("2d");
+
+  // 1. Background gradient
+  const bg = ctx.createLinearGradient(0, 0, width, totalHeight);
+  bg.addColorStop(0, "#F7F5FF");
+  bg.addColorStop(0.55, "#F1EDFF");
+  bg.addColorStop(1, "#FFFDF7");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, totalHeight);
+
+  // 2. Header Banner
+  const hdr = ctx.createLinearGradient(0, 0, width, headerHeight);
+  hdr.addColorStop(0, "#4C1D95");
+  hdr.addColorStop(0.55, "#6D28D9");
+  hdr.addColorStop(1, "#7C3AED");
+  drawRoundedRectWeb(ctx, 0, -40, width, headerHeight + 40, 48);
+  ctx.fillStyle = hdr;
+  ctx.fill();
+
+  // Decorative circles
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.beginPath();
+  ctx.arc(width - 90, 72, 145, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(245,183,39,0.2)";
+  ctx.beginPath();
+  ctx.arc(110, headerHeight - 32, 105, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Top gold pill
+  const badgeTxt = "D'SAKU GURU  •  APRESIASI PENGGUNA";
+  ctx.font = "800 23px system-ui, -apple-system, Segoe UI, sans-serif";
+  const badgeW = ctx.measureText(badgeTxt).width + 64;
+  drawRoundedRectWeb(ctx, (width - badgeW) / 2, 46, badgeW, 52, 26);
+  ctx.fillStyle = "#F5C443";
+  ctx.fill();
+  ctx.fillStyle = "#3B1676";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(badgeTxt, width / 2, 72);
+
+  // Main Title
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "900 50px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText("🏆 GELAR GURU TERAKTIF", width / 2, 168);
+
+  // School & Period
+  ctx.fillStyle = "#EDE9FE";
+  ctx.font = "600 29px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText(`${safeSchool}  •  ${monthLabel}`, width / 2, 232);
+
+  ctx.fillStyle = "#FDE68A";
+  ctx.font = "italic 600 24px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText("Julukan seru otomatis berdasarkan keaktifan guru di aplikasi", width / 2, 282);
+
+  // 3. Award cards
+  let y = headerHeight + 36;
+  ctx.textBaseline = "alphabetic";
+  for (const c of cards) {
+    // Shadow
+    drawRoundedRectWeb(ctx, sidePad, y + 8, width - sidePad * 2, c.h, 30);
+    ctx.fillStyle = "rgba(76, 29, 149, 0.09)";
+    ctx.fill();
+
+    // Card surface
+    drawRoundedRectWeb(ctx, sidePad, y, width - sidePad * 2, c.h, 30);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = "#E5DFF7";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Left accent stripe
+    drawRoundedRectWeb(ctx, sidePad + 12, y + 20, 12, c.h - 40, 6);
+    ctx.fillStyle = c.accent;
+    ctx.fill();
+
+    // Emoji badge
+    const cx = sidePad + 88;
+    const cy = y + c.h / 2;
+    ctx.fillStyle = `${c.accent}22`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = "46px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c.aw.emoji || "🏆", cx, cy + 2);
+
+    // Texts
+    const tx = sidePad + 154;
+    const totalTxtH = c.nameLines.length * 42 + c.titleLines.length * 36 + c.statLines.length * 32 + 8;
+    let ty = cy - totalTxtH / 2 + 30;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    ctx.fillStyle = "#1D2440";
+    ctx.font = "800 34px system-ui, -apple-system, Segoe UI, sans-serif";
+    for (const line of c.nameLines) {
+      ctx.fillText(line, tx, ty);
+      ty += 42;
+    }
+
+    ctx.fillStyle = c.accent;
+    ctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
+    for (const line of c.titleLines) {
+      ctx.fillText(line, tx, ty);
+      ty += 36;
+    }
+
+    ctx.fillStyle = "#64748B";
+    ctx.font = "600 24px system-ui, -apple-system, Segoe UI, sans-serif";
+    ty += 4;
+    for (const line of c.statLines) {
+      ctx.fillText(line, tx, ty);
+      ty += 32;
+    }
+
+    y += c.h + cardGap;
+  }
+
+  // 4. Footer
+  const footerTop = y + 14;
+  ctx.strokeStyle = "#DDD6FE";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sidePad + 60, footerTop);
+  ctx.lineTo(width - sidePad - 60, footerTop);
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#4C1D95";
+  ctx.font = "800 28px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText("Terima kasih atas semangat & dedikasi Bapak/Ibu Guru! 🎉", width / 2, footerTop + 56);
+
+  ctx.fillStyle = "#64748B";
+  ctx.font = "600 23px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText("Dicetak otomatis dari Aplikasi D'SAKU GURU", width / 2, footerTop + 98);
+
+  return canvas.toDataURL("image/png");
+}
+
 /* ==========================================================================
    ADMIN: KELOLA AKUN, KUOTA AI & LOG AKTIVITAS GURU (1:1 Android Admin)
    ========================================================================== */
@@ -283,13 +506,16 @@ export function renderAdminUsersView(state) {
           </table>
         </div>
       ` : (() => {
-        const { spotlightAwards, userLabelMap } = computeFunUserAwardsWeb(state.activityLogs);
+        const { spotlightAwards, userLabelMap } = computeFunUserAwardsWeb(state.activityLogs, state.allUsers);
         return `
         ${spotlightAwards.length > 0 ? `
           <div class="card">
-            <div style="margin-bottom:12px;">
-              <h3 style="margin:0;font-size:16px;font-weight:900;">🏆 Gelar Lucu Pengguna Teraktif</h3>
-              <div class="muted">Julukan seru otomatis berdasarkan keaktifan guru di aplikasi Web &amp; Android.</div>
+            <div class="row-between" style="margin-bottom:12px;gap:10px;flex-wrap:wrap;">
+              <div>
+                <h3 style="margin:0;font-size:16px;font-weight:900;">🏆 Gelar Lucu Pengguna Teraktif</h3>
+                <div class="muted">Khusus guru pengguna aplikasi (akun Admin tidak diikutkan).</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-admin-export-awards-poster">🖼️ Cetak Poster PNG (Share WA)</button>
             </div>
             <div class="award-spotlight-grid">
               ${spotlightAwards.map((aw) => `
@@ -359,6 +585,63 @@ export function bindAdminUsersEvents(state, actions) {
   document.getElementById("admin-user-search")?.addEventListener("input", (e) => {
     state.userSearch = e.target.value;
     actions.render();
+  });
+
+  document.getElementById("btn-admin-export-awards-poster")?.addEventListener("click", () => {
+    const { spotlightAwards } = computeFunUserAwardsWeb(state.activityLogs, state.allUsers);
+    if (!spotlightAwards.length) {
+      showToast("Belum ada data gelar guru untuk dicetak.", "error");
+      return;
+    }
+    const schoolName = (state.allUsers || []).find((u) => u.school_name)?.school_name || state.user?.school_name || "D'SAKU GURU";
+    const dataUrl = renderAwardsPosterDataUrlWeb(spotlightAwards, schoolName);
+    const fileName = `Poster-Gelar-Guru-${new Date().toISOString().slice(0, 10)}.png`;
+
+    const triggerDownload = () => {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast("Poster PNG berhasil diunduh! Siap dikirim ke Grup WA.", "success");
+    };
+
+    openModal({
+      title: "🖼️ Poster PNG Gelar Guru Teraktif",
+      bodyHtml: `
+        <div class="stack" style="gap:10px;align-items:center;">
+          <div class="muted" style="width:100%;">Pratinjau poster PNG siap unduh &amp; dibagikan langsung ke Grup WhatsApp sekolah.</div>
+          <img src="${dataUrl}" alt="Poster Gelar Guru Teraktif" style="width:100%;max-height:62vh;object-fit:contain;border-radius:16px;border:1px solid var(--border);box-shadow:var(--shadow-neu-sm);" />
+        </div>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-outline" id="poster-close-btn">Tutup</button>
+        <button type="button" class="btn btn-success" id="poster-share-btn">📤 Share ke WA</button>
+        <button type="button" class="btn btn-primary" id="poster-download-btn">⬇ Unduh PNG</button>
+      `,
+      onMount: ({ close }) => {
+        document.getElementById("poster-close-btn")?.addEventListener("click", close);
+        document.getElementById("poster-download-btn")?.addEventListener("click", triggerDownload);
+        document.getElementById("poster-share-btn")?.addEventListener("click", async () => {
+          const caption = `🏆 Apresiasi Gelar Guru Teraktif ${schoolName} — D'SAKU GURU! Terima kasih atas dedikasi Bapak/Ibu Guru! 🎉`;
+          try {
+            const resp = await fetch(dataUrl);
+            const blob = await resp.blob();
+            const file = new File([blob], fileName, { type: "image/png" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: "Gelar Guru Teraktif D'SAKU GURU", text: caption, files: [file] });
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+          triggerDownload();
+          await copyText(caption);
+          showToast("Poster diunduh & caption disalin! Lampirkan file PNG di Grup WA.", "success");
+        });
+      }
+    });
   });
 
   document.getElementById("btn-admin-open-ai-cfg")?.addEventListener("click", () => {

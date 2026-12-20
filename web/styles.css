@@ -932,8 +932,11 @@ a {
 .menu-bento-title {
   font-size: 13.5px;
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--text);
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
 }
 
 .menu-bento-badge {
@@ -960,7 +963,7 @@ a {
   }
   .menu-bento-card {
     padding: 12px 6px 11px;
-    min-height: 118px;
+    min-height: 124px;
     border-radius: 18px;
     gap: 6px;
   }
@@ -971,7 +974,12 @@ a {
     font-size: 19px;
   }
   .menu-bento-title {
-    font-size: 12px;
+    font-size: 11.5px;
+    line-height: 1.25;
+    min-height: 2.5em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .menu-bento-badge {
     font-size: 10px;

@@ -211,6 +211,7 @@ fun WelcomeDashboardScreen(
     readAnnouncementIds: Set<String> = emptySet(),
     unreadAnnouncementsCount: Int = 0,
     allUsers: List<UserAccount> = emptyList(),
+    calendarEvents: List<com.example.model.AcademicCalendarEvent> = emptyList(),
     appUpdateState: AppUpdateState = AppUpdateState.Idle,
     apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     onToggleTheme: () -> Unit,
@@ -273,16 +274,28 @@ fun WelcomeDashboardScreen(
         }
     }
 
+    val isSundayToday = remember(clockTick) {
+        liveCalendar.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+    }
     val todayDay = remember(clockTick) {
         DayOfWeekId.fromCalendarDayOfWeek(liveCalendar.get(Calendar.DAY_OF_WEEK))
     }
+    val todayDayLabel = if (isSundayToday) "Minggu" else todayDay.label
     val todayIso = remember(clockTick) { TeacherSuiteViewModel.todayIso() }
-
-    val todaySchedules = remember(schedules, todayDay) {
-        schedules.filter { it.dayOfWeek == todayDay }.sortedBy { it.startTime }
+    val todayHolidayEvent = remember(calendarEvents, todayIso) {
+        calendarEvents.firstOrNull { it.isHoliday && it.coversDate(todayIso) }
     }
-    val todaySchedulePhase = remember(todaySchedules, clockTick) {
-        TeacherMotivationAndScheduleHelper.evaluateTodayPhase(todaySchedules, liveCalendar)
+
+    val todaySchedules = remember(schedules, todayDay, isSundayToday) {
+        if (isSundayToday) emptyList()
+        else schedules.filter { it.dayOfWeek == todayDay }.sortedBy { it.startTime }
+    }
+    val todaySchedulePhase = remember(todaySchedules, todayHolidayEvent, clockTick) {
+        TeacherMotivationAndScheduleHelper.evaluateTodayPhase(
+            todaySchedules = todaySchedules,
+            cal = liveCalendar,
+            holidayTitle = todayHolidayEvent?.title
+        )
     }
 
     val todayAttendance = remember(attendanceRecords, todayIso) {
@@ -1006,7 +1019,8 @@ fun WelcomeDashboardScreen(
 
             // Today's Live Auto-Advancing Schedule / Daily Motivation Card (Full-width so text is never truncated)
             item(span = { GridItemSpan(columns) }) {
-                val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.BeforeFirstClass ||
+                val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.HolidayOrWeekend ||
+                    todaySchedulePhase is TodaySchedulePhase.BeforeFirstClass ||
                     todaySchedulePhase is TodaySchedulePhase.AllDone ||
                     todaySchedulePhase is TodaySchedulePhase.NoClassesToday
                 SoftCard(
@@ -1026,8 +1040,12 @@ fun WelcomeDashboardScreen(
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(
                                     Brush.linearGradient(
-                                        if (isMotivationMode) listOf(VioletPrimary, GoldAccent)
-                                        else listOf(MenuJadwalStart, MenuJadwalEnd)
+                                        when {
+                                            todaySchedulePhase is TodaySchedulePhase.HolidayOrWeekend ->
+                                                listOf(MenuPresensiStart, GoldAccent)
+                                            isMotivationMode -> listOf(VioletPrimary, GoldAccent)
+                                            else -> listOf(MenuJadwalStart, MenuJadwalEnd)
+                                        }
                                     )
                                 ),
                             contentAlignment = Alignment.Center
@@ -1035,6 +1053,7 @@ fun WelcomeDashboardScreen(
                             Icon(
                                 imageVector = when (todaySchedulePhase) {
                                     is TodaySchedulePhase.AllDone -> Icons.Rounded.CheckCircle
+                                    is TodaySchedulePhase.HolidayOrWeekend,
                                     is TodaySchedulePhase.BeforeFirstClass,
                                     is TodaySchedulePhase.NoClassesToday -> Icons.Rounded.AutoAwesome
                                     else -> Icons.Rounded.Schedule
@@ -1046,12 +1065,13 @@ fun WelcomeDashboardScreen(
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = when (todaySchedulePhase) {
-                                is TodaySchedulePhase.BeforeFirstClass -> "Semangat Pagi • ${todayDay.label}"
-                                is TodaySchedulePhase.InProgress -> "Sedang Mengajar • ${todayDay.label}"
-                                is TodaySchedulePhase.BetweenClasses -> "Jadwal Berikutnya • ${todayDay.label}"
-                                is TodaySchedulePhase.AllDone -> "Selesai Mengajar • ${todayDay.label}"
-                                is TodaySchedulePhase.NoClassesToday -> "Motivasi Hari Ini • ${todayDay.label}"
+                            text = when (val phase = todaySchedulePhase) {
+                                is TodaySchedulePhase.HolidayOrWeekend -> phase.badgeTitle
+                                is TodaySchedulePhase.BeforeFirstClass -> "Semangat Pagi • $todayDayLabel"
+                                is TodaySchedulePhase.InProgress -> "Sedang Mengajar • $todayDayLabel"
+                                is TodaySchedulePhase.BetweenClasses -> "Jadwal Berikutnya • $todayDayLabel"
+                                is TodaySchedulePhase.AllDone -> "Selesai Mengajar • $todayDayLabel"
+                                is TodaySchedulePhase.NoClassesToday -> "Motivasi Hari Ini • $todayDayLabel"
                             },
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -1060,6 +1080,32 @@ fun WelcomeDashboardScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     when (val phase = todaySchedulePhase) {
+                        is TodaySchedulePhase.HolidayOrWeekend -> {
+                            Text(
+                                text = "“${phase.quote}”",
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                color = (if (phase.isHoliday) GoldAccent else MenuPresensiStart).copy(
+                                    alpha = if (isDarkTheme) 0.24f else 0.14f
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = phase.occasionSubtitle,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (phase.isHoliday) {
+                                        if (isDarkTheme) GoldAccent else MenuJadwalStart
+                                    } else {
+                                        if (isDarkTheme) MenuPresensiEnd else MenuPresensiStart
+                                    },
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
                         is TodaySchedulePhase.BeforeFirstClass -> {
                             Text(
                                 text = "“${phase.morningQuote}”",
@@ -1199,20 +1245,22 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // 6-Item Bento Square Grid (Menu Kinerja Guru — matches Asisten AI grid style!)
+            // 6-Item Bento Square Grid (Menu Kinerja Guru — matches Asisten AI grid style, full 2-line titles without truncation!)
             items(menuItems, key = { it.destination.name }) { item ->
                 val accentTextColor = if (isDarkTheme) item.gradientEnd else item.gradientStart
                 SoftCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 104.dp)
+                        .heightIn(min = 116.dp)
                         .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
                     cornerRadius = 18.dp,
                     onClick = { onOpenWorkspace(item.destination) },
-                    contentPadding = 10.dp
+                    contentPadding = 8.dp
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -1247,19 +1295,20 @@ fun WelcomeDashboardScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(7.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
                             text = item.title,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 11.5.sp,
-                                lineHeight = 14.sp
+                                lineHeight = 14.5.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
+                            minLines = 2,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))

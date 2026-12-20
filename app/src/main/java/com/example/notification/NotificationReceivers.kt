@@ -169,8 +169,13 @@ class DailyMotivationAndTransitionReceiver : BroadcastReceiver() {
 
         when (type) {
             NotificationScheduler.LIFECYCLE_MORNING -> {
-                val hint = if (isHoliday) null else intent.getStringExtra(NotificationScheduler.EXTRA_FIRST_CLASS_HINT)
-                val quote = com.example.util.TeacherMotivationAndScheduleHelper.dailyMorningQuote()
+                val cal = java.util.Calendar.getInstance()
+                val isSunday = cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY
+                val hint = if (isHoliday || isSunday) null else intent.getStringExtra(NotificationScheduler.EXTRA_FIRST_CLASS_HINT)
+                val quote = com.example.util.TeacherMotivationAndScheduleHelper.dailyQuoteForCalendar(
+                    cal = cal,
+                    isHoliday = isHoliday
+                )
                 AppNotificationHelper.showMorningMotivationNotification(appCtx, hint, quote)
             }
             NotificationScheduler.LIFECYCLE_TRANSITION -> {
