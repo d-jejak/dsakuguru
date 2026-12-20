@@ -8,14 +8,19 @@ export const APP_VERSION_LABEL = "v1.6 • Sinkron Android & Web";
 
 export const LATEST_CHANGELOG_HIGHLIGHTS = [
   {
-    icon: "💬",
-    title: "Kirim Info Kehadiran ke Grup WA Kelas",
-    detail: "Susun rekap kehadiran harian/bulanan otomatis di menu Presensi, simpan Link Grup WA per kelas, lalu kirim langsung ke Grup WA orang tua."
+    icon: "🗓",
+    title: "Menu Kinerja Guru Grid Ringkas & Jadwal Otomatis",
+    detail: "Tampilan 6 menu kinerja guru berbentuk kotak rapi, kartu jadwal otomatis berpindah antar sesi, serta sapaan & kata motivasi harian."
   },
   {
-    icon: "⋮",
-    title: "Menu Titik 3 & Keluar Aplikasi Universal",
-    detail: "Tombol menu cepat (Sinkron Cloud, Mode Siang/Malam, Notifikasi Pesan, Pengaturan Supabase, dan Keluar Aplikasi) tersedia di semua halaman."
+    icon: "📘",
+    title: "Jurnal Mengajar Isi Otomatis (Dropdown & Mapel Diampu)",
+    detail: "Pilih Materi Pokok, Ringkasan Kegiatan, Refleksi, dan Tindak Lanjut lewat tombol dropdown sesuai mapel SD/SMP yang diampu."
+  },
+  {
+    icon: "💬",
+    title: "Presensi Harian Batal Pilih, Rekap Bulanan & Grup WA",
+    detail: "Batalkan salah pilih status kehadiran dengan ketuk ulang, pantau tabel rekap bulanan, dan kirim info kehadiran ke Grup WA kelas."
   },
   {
     icon: "📅",
@@ -28,19 +33,9 @@ export const LATEST_CHANGELOG_HIGHLIGHTS = [
     detail: "Catat capaian KKTP (BB/MB/BSH/SB), input nilai sumatif, dan susun deskripsi rapor Kurikulum Merdeka otomatis siap salin & cetak."
   },
   {
-    icon: "📘",
-    title: "Jurnal Mengajar A4/Excel & Arsip Perangkat Ajar",
-    detail: "Catat jurnal harian siap cetak A4 dan buka, cetak, atau unduh dokumen AI (RPP, Modul Ajar, ATP, LKPD, Soal) ke format Word (.doc)."
-  },
-  {
     icon: "👨‍👩‍👧",
     title: "Hubungi Orang Tua via WhatsApp, Import Siswa & Catatan Perkembangan",
     detail: "Import daftar siswa massal dari Excel/CSV, simpan catatan prestasi/sikap/konseling, dan kirim kabar langsung ke WhatsApp wali murid."
-  },
-  {
-    icon: "🛡",
-    title: "Kuota AI Harian, Pesan Guru Tertentu & Log Aktivitas Admin",
-    detail: "Admin dapat mengatur kuota AI harian, mengirim pesan khusus ke guru tertentu, serta memantau aktivitas penggunaan aplikasi."
   }
 ];
 

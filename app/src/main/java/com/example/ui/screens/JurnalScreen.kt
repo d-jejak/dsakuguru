@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -48,6 +49,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1006,72 +1009,15 @@ private fun JournalFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Smart 1-Tap Topic Suggestions -> Auto-fills Activities, Reflection & Follow-up
-                Surface(
-                    color = MenuJurnalStart.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MenuJurnalStart.copy(alpha = 0.25f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MenuJurnalStart,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Pilih Materi Pokok (Isi Otomatis)",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MenuJurnalStart
-                                )
-                            }
-                            TextButton(
-                                onClick = { applySmartAutofill(topic) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("jurnal_autofill_all_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Bolt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text("Isi Semua")
-                            }
-                        }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(topicSuggestions, key = { it }) { suggestion ->
-                                FilterChip(
-                                    selected = topic.equals(suggestion, ignoreCase = true),
-                                    onClick = { applySmartAutofill(suggestion) },
-                                    label = {
-                                        Text(
-                                            text = suggestion,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
+                // 1. Dropdown Pilih Materi Pokok (Otomatis Isi Kegiatan, Refleksi & Tindak Lanjut)
+                JournalPresetDropdownButton(
+                    label = "Pilih Materi Pokok (Isi Otomatis)",
+                    selectedDisplay = topic.ifBlank { "Ketuk untuk pilih rekomendasi materi pokok..." },
+                    options = topicSuggestions,
+                    onSelect = { suggestion -> applySmartAutofill(suggestion) },
+                    accentHighlight = true,
+                    testTag = "jurnal_topic_dropdown"
+                )
                 OutlinedTextField(
                     value = topic,
                     onValueChange = { topic = it },
@@ -1081,6 +1027,21 @@ private fun JournalFormDialog(
                         .testTag("jurnal_topic_input")
                 )
 
+                // 2. Dropdown Pilih Rekomendasi Ringkasan Kegiatan Pembelajaran
+                JournalPresetDropdownButton(
+                    label = "Pilih Rekomendasi Kegiatan",
+                    selectedDisplay = if (activities.isNotBlank()) activityStyle.label else "Pilih model kegiatan pembelajaran...",
+                    options = SmartJournalAutofill.ActivityStyle.entries.map { it.label },
+                    onSelect = { label ->
+                        val style = SmartJournalAutofill.ActivityStyle.entries.firstOrNull { it.label == label }
+                            ?: SmartJournalAutofill.ActivityStyle.DISKUSI_LKPD
+                        activityStyle = style
+                        val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                        if (topic.isBlank()) topic = tp
+                        activities = SmartJournalAutofill.buildActivities(subject, tp, style)
+                    },
+                    testTag = "jurnal_activities_dropdown"
+                )
                 OutlinedTextField(
                     value = activities,
                     onValueChange = { activities = it },
@@ -1090,21 +1051,26 @@ private fun JournalFormDialog(
                         .fillMaxWidth()
                         .testTag("jurnal_activities_input")
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SmartJournalAutofill.ActivityStyle.entries) { style ->
-                        FilterChip(
-                            selected = activityStyle == style && activities.isNotBlank(),
-                            onClick = {
-                                activityStyle = style
-                                val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
-                                if (topic.isBlank()) topic = tp
-                                activities = SmartJournalAutofill.buildActivities(subject, tp, style)
-                            },
-                            label = { Text(style.label) }
-                        )
-                    }
-                }
 
+                // 3. Dropdown Pilih Rekomendasi Refleksi & Hambatan Siswa
+                JournalPresetDropdownButton(
+                    label = "Pilih Rekomendasi Refleksi",
+                    selectedDisplay = if (reflection.isNotBlank()) reflectionMood.label else "Pilih kondisi / refleksi kelas...",
+                    options = SmartJournalAutofill.ReflectionMood.entries.map { it.label },
+                    onSelect = { label ->
+                        val mood = SmartJournalAutofill.ReflectionMood.entries.firstOrNull { it.label == label }
+                            ?: SmartJournalAutofill.ReflectionMood.KONDUSIF
+                        reflectionMood = mood
+                        val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                        reflection = SmartJournalAutofill.buildReflection(
+                            topic = tp,
+                            presentCount = presentText.toIntOrNull() ?: autoPresent,
+                            absentCount = absentText.toIntOrNull() ?: autoAbsent,
+                            mood = mood
+                        )
+                    },
+                    testTag = "jurnal_reflection_dropdown"
+                )
                 OutlinedTextField(
                     value = reflection,
                     onValueChange = { reflection = it },
@@ -1114,25 +1080,25 @@ private fun JournalFormDialog(
                         .fillMaxWidth()
                         .testTag("jurnal_reflection_input")
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SmartJournalAutofill.ReflectionMood.entries) { mood ->
-                        FilterChip(
-                            selected = reflectionMood == mood && reflection.isNotBlank(),
-                            onClick = {
-                                reflectionMood = mood
-                                val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
-                                reflection = SmartJournalAutofill.buildReflection(
-                                    topic = tp,
-                                    presentCount = presentText.toIntOrNull() ?: autoPresent,
-                                    absentCount = absentText.toIntOrNull() ?: autoAbsent,
-                                    mood = mood
-                                )
-                            },
-                            label = { Text(mood.label) }
-                        )
-                    }
-                }
 
+                // 4. Dropdown Pilih Rekomendasi Tindak Lanjut / Pengayaan / Remedial
+                JournalPresetDropdownButton(
+                    label = "Pilih Rekomendasi Tindak Lanjut",
+                    selectedDisplay = if (followUp.isNotBlank()) followUpPlan.label else "Pilih rencana pengayaan / remedial...",
+                    options = SmartJournalAutofill.FollowUpPlan.entries.map { it.label },
+                    onSelect = { label ->
+                        val plan = SmartJournalAutofill.FollowUpPlan.entries.firstOrNull { it.label == label }
+                            ?: SmartJournalAutofill.FollowUpPlan.PENGAYAAN_REMEDIAL
+                        followUpPlan = plan
+                        val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
+                        followUp = SmartJournalAutofill.buildFollowUp(
+                            topic = tp,
+                            absentCount = absentText.toIntOrNull() ?: autoAbsent,
+                            plan = plan
+                        )
+                    },
+                    testTag = "jurnal_followup_dropdown"
+                )
                 OutlinedTextField(
                     value = followUp,
                     onValueChange = { followUp = it },
@@ -1141,23 +1107,6 @@ private fun JournalFormDialog(
                         .fillMaxWidth()
                         .testTag("jurnal_followup_input")
                 )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SmartJournalAutofill.FollowUpPlan.entries) { plan ->
-                        FilterChip(
-                            selected = followUpPlan == plan && followUp.isNotBlank(),
-                            onClick = {
-                                followUpPlan = plan
-                                val tp = topic.ifBlank { topicSuggestions.firstOrNull() ?: "Materi Pokok Hari Ini" }
-                                followUp = SmartJournalAutofill.buildFollowUp(
-                                    topic = tp,
-                                    absentCount = absentText.toIntOrNull() ?: autoAbsent,
-                                    plan = plan
-                                )
-                            },
-                            label = { Text(plan.label) }
-                        )
-                    }
-                }
 
                 if (autoPresent + autoAbsent > 0) {
                     Text(
@@ -1276,6 +1225,92 @@ private fun JournalFormDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
+}
+
+@Composable
+private fun JournalPresetDropdownButton(
+    label: String,
+    selectedDisplay: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    accentHighlight: Boolean = false,
+    testTag: String
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            onClick = { expanded = true },
+            shape = RoundedCornerShape(12.dp),
+            color = if (accentHighlight) {
+                MenuJurnalStart.copy(alpha = 0.10f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            },
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (accentHighlight) {
+                    MenuJurnalStart.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                }
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag(testTag)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = if (accentHighlight) MenuJurnalStart else MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = selectedDisplay,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = "Buka pilihan $label",
+                    tint = if (accentHighlight) MenuJurnalStart else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(min = 240.dp, max = 340.dp)
+        ) {
+            options.forEach { opt ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = opt,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(opt)
+                    }
+                )
+            }
+        }
+    }
 }
 
 private fun formatMonthYearId(yyyyMm: String): String {

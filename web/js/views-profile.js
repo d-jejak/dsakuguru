@@ -194,10 +194,10 @@ export function renderProfilView(state) {
       <div class="card">
         <div class="row-between" style="margin-bottom:14px;">
           <div>
-            <h3 style="margin:0;font-size:16.5px;font-weight:900;">✨ Info Pembaruan & Perubahan Fitur Terbaru</h3>
-            <div class="muted">Ringkasan pembaruan terbaru yang aktif pada D'SAKU GURU Android & Versi Web Laptop.</div>
+            <h3 style="margin:0;font-size:16.5px;font-weight:900;">✨ ${u.role_code === "ADMIN" ? "Info Pembaruan & Perubahan Fitur Terbaru" : "Ringkasan Fitur Terbaru Aplikasi"}</h3>
+            ${u.role_code === "ADMIN" ? `<div class="muted">Ringkasan pembaruan terbaru yang aktif pada D'SAKU GURU Android &amp; Versi Web Laptop.</div>` : ""}
           </div>
-          <span class="pill pill-primary">${esc(APP_VERSION_LABEL)}</span>
+          ${u.role_code === "ADMIN" ? `<span class="pill pill-primary">${esc(APP_VERSION_LABEL)}</span>` : ""}
         </div>
         <div class="grid-2">
           ${LATEST_CHANGELOG_HIGHLIGHTS.map((item) => `

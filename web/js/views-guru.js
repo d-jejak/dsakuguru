@@ -415,7 +415,6 @@ function renderLiveScheduleCardHtml(todaySchedules) {
         ` : `<div class="muted" style="margin-top:8px;font-size:12px;">✨ Ini sesi terakhir Anda hari ini.</div>`}
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-sm" data-nav="jurnal">📘 Catat Jurnal Cepat</button>
-          <button type="button" class="btn btn-outline btn-sm" data-nav="presensi">✓ Presensi</button>
         </div>
       </div>
     `;
@@ -2102,44 +2101,49 @@ export function bindJurnalEvents(state, actions) {
           </div>
 
           <div class="smart-autofill-box">
-            <div class="row-between">
-              <strong style="font-size:12.5px;color:var(--primary);">✨ Pilih Materi Pokok / TP (Otomatis Isi Kegiatan, Refleksi &amp; Tindak Lanjut)</strong>
+            <div class="row-between" style="margin-bottom:8px;">
+              <strong style="font-size:12.5px;color:var(--primary);">✨ Pilih Materi Pokok / TP (Otomatis Isi Jurnal)</strong>
               <button type="button" class="btn btn-outline btn-sm" id="jf-autofill-all">⚡ Isi Semua</button>
             </div>
-            <div class="smart-chip-row" id="jf-topic-chips"></div>
+            <select class="select" id="jf-topic-select" aria-label="Pilih Rekomendasi Materi Pokok">
+              <option value="">-- Pilih Rekomendasi Materi Pokok / TP --</option>
+            </select>
           </div>
 
-          <div class="field"><label>Materi Pokok / Tujuan Pembelajaran</label><input class="input" id="jf-topic" name="topic" required placeholder="Ketuk rekomendasi di atas atau ketik manual" /></div>
+          <div class="field"><label>Materi Pokok / Tujuan Pembelajaran</label><input class="input" id="jf-topic" name="topic" required placeholder="Pilih dari dropdown di atas atau ketik manual" /></div>
 
           <div class="field">
             <label>Ringkasan Kegiatan Pembelajaran</label>
+            <select class="select" id="jf-act-style-select" aria-label="Pilih Rekomendasi Ringkasan Kegiatan" style="margin-bottom:8px;">
+              <option value="">-- Pilih Rekomendasi Ringkasan Kegiatan --</option>
+              <option value="diskusi">Diskusi &amp; LKPD</option>
+              <option value="praktik">Praktik / Eksplorasi</option>
+              <option value="pbl">PBL / Studi Kasus</option>
+              <option value="kuis">Latihan &amp; Asesmen</option>
+            </select>
             <textarea class="textarea" id="jf-activities" name="learning_activities" style="min-height:76px;"></textarea>
-            <div class="smart-chip-row" id="jf-act-styles">
-              <button type="button" class="smart-chip active" data-act-style="diskusi">Diskusi &amp; LKPD</button>
-              <button type="button" class="smart-chip" data-act-style="praktik">Praktik / Eksplorasi</button>
-              <button type="button" class="smart-chip" data-act-style="pbl">PBL / Studi Kasus</button>
-              <button type="button" class="smart-chip" data-act-style="kuis">Latihan &amp; Asesmen</button>
-            </div>
           </div>
 
           <div class="field">
             <label>Refleksi &amp; Hambatan Siswa</label>
+            <select class="select" id="jf-refl-mood-select" aria-label="Pilih Rekomendasi Refleksi Siswa" style="margin-bottom:8px;">
+              <option value="">-- Pilih Rekomendasi Refleksi &amp; Hambatan --</option>
+              <option value="kondusif">Kondusif &amp; Antusias</option>
+              <option value="bimbingan">Sebagian Perlu Bimbingan</option>
+              <option value="waktu">Kendala Waktu / Media</option>
+            </select>
             <textarea class="textarea" id="jf-reflection" name="reflection" style="min-height:68px;"></textarea>
-            <div class="smart-chip-row" id="jf-refl-moods">
-              <button type="button" class="smart-chip active" data-refl-mood="kondusif">Kondusif &amp; Antusias</button>
-              <button type="button" class="smart-chip" data-refl-mood="bimbingan">Sebagian Perlu Bimbingan</button>
-              <button type="button" class="smart-chip" data-refl-mood="waktu">Kendala Waktu / Media</button>
-            </div>
           </div>
 
           <div class="field">
             <label>Tindak Lanjut / Pengayaan / Remedial</label>
+            <select class="select" id="jf-follow-plan-select" aria-label="Pilih Rekomendasi Tindak Lanjut" style="margin-bottom:8px;">
+              <option value="">-- Pilih Rekomendasi Tindak Lanjut --</option>
+              <option value="pengayaan">Pengayaan &amp; Remedial</option>
+              <option value="mandiri">Latihan Mandiri</option>
+              <option value="khusus">Pendampingan Khusus</option>
+            </select>
             <textarea class="textarea" id="jf-followup" name="follow_up" style="min-height:60px;"></textarea>
-            <div class="smart-chip-row" id="jf-follow-plans">
-              <button type="button" class="smart-chip active" data-follow-plan="pengayaan">Pengayaan &amp; Remedial</button>
-              <button type="button" class="smart-chip" data-follow-plan="mandiri">Latihan Mandiri</button>
-              <button type="button" class="smart-chip" data-follow-plan="khusus">Pendampingan Khusus</button>
-            </div>
           </div>
 
           <div id="jf-att-badge" style="margin-bottom:6px;font-size:12px;font-weight:700;color:#0F766E;">
@@ -2165,7 +2169,10 @@ export function bindJurnalEvents(state, actions) {
         const presEl = document.getElementById("jf-present");
         const absEl = document.getElementById("jf-absent");
         const attBadgeEl = document.getElementById("jf-att-badge");
-        const chipsBox = document.getElementById("jf-topic-chips");
+        const topicSelectEl = document.getElementById("jf-topic-select");
+        const actStyleSelectEl = document.getElementById("jf-act-style-select");
+        const reflMoodSelectEl = document.getElementById("jf-refl-mood-select");
+        const followPlanSelectEl = document.getElementById("jf-follow-plan-select");
         const mapelChipsBox = document.getElementById("jf-mapel-chips");
 
         let currentActStyle = "diskusi";
@@ -2193,22 +2200,29 @@ export function bindJurnalEvents(state, actions) {
           if (actEl) actEl.value = res.activities;
           if (reflEl) reflEl.value = res.reflection;
           if (followEl) followEl.value = res.followUp;
+          if (actStyleSelectEl) actStyleSelectEl.value = currentActStyle;
+          if (reflMoodSelectEl) reflMoodSelectEl.value = currentReflMood;
+          if (followPlanSelectEl) followPlanSelectEl.value = currentFollowPlan;
         };
 
-        const renderTopicChips = () => {
-          if (!chipsBox) return;
+        const renderTopicDropdown = () => {
+          if (!topicSelectEl) return;
           const topics = getSmartJournalTopicsWeb(subjEl?.value || "", state.documents, currentJenjangForClass());
-          chipsBox.innerHTML = topics
-            .map((t) => `<button type="button" class="smart-chip" data-topic-pick="${esc(t)}">${esc(t)}</button>`)
-            .join("");
-          chipsBox.querySelectorAll("[data-topic-pick]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              chipsBox.querySelectorAll("[data-topic-pick]").forEach((b) => b.classList.remove("active"));
-              btn.classList.add("active");
-              applyAutofillAll(btn.dataset.topicPick);
-            });
-          });
+          const prevVal = topicSelectEl.value;
+          topicSelectEl.innerHTML =
+            `<option value="">-- Pilih Rekomendasi Materi Pokok / TP --</option>` +
+            topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+          if (topics.includes(prevVal)) {
+            topicSelectEl.value = prevVal;
+          }
         };
+
+        topicSelectEl?.addEventListener("change", () => {
+          const picked = topicSelectEl.value;
+          if (picked) {
+            applyAutofillAll(picked);
+          }
+        });
 
         const syncMapelChipHighlight = () => {
           if (!mapelChipsBox) return;
@@ -2222,7 +2236,7 @@ export function bindJurnalEvents(state, actions) {
           btn.addEventListener("click", () => {
             if (subjEl) subjEl.value = btn.dataset.mapelPick;
             syncMapelChipHighlight();
-            renderTopicChips();
+            renderTopicDropdown();
           });
         });
 
@@ -2237,7 +2251,7 @@ export function bindJurnalEvents(state, actions) {
           }
         };
 
-        renderTopicChips();
+        renderTopicDropdown();
 
         classEl?.addEventListener("change", () => {
           const cid = classEl.value;
@@ -2251,71 +2265,62 @@ export function bindJurnalEvents(state, actions) {
           }
           syncAttendanceFields();
           syncMapelChipHighlight();
-          renderTopicChips();
+          renderTopicDropdown();
         });
 
         dateEl?.addEventListener("change", syncAttendanceFields);
         subjEl?.addEventListener("input", () => {
           syncMapelChipHighlight();
-          renderTopicChips();
+          renderTopicDropdown();
         });
 
         document.getElementById("jf-autofill-all")?.addEventListener("click", () => {
-          applyAutofillAll(topicEl?.value || "");
+          applyAutofillAll(topicSelectEl?.value || topicEl?.value || "");
         });
 
-        document.querySelectorAll("[data-act-style]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            currentActStyle = btn.dataset.actStyle;
-            document.querySelectorAll("[data-act-style]").forEach((b) => b.classList.remove("active"));
-            btn.classList.add("active");
-            const res = buildSmartJournalContentWeb({
-              subject: subjEl?.value || "",
-              topic: topicEl?.value || "",
-              presentCount: presEl?.value || 0,
-              absentCount: absEl?.value || 0,
-              actStyle: currentActStyle,
-              reflMood: currentReflMood,
-              followPlan: currentFollowPlan
-            });
-            if (actEl) actEl.value = res.activities;
+        actStyleSelectEl?.addEventListener("change", () => {
+          if (!actStyleSelectEl.value) return;
+          currentActStyle = actStyleSelectEl.value;
+          const res = buildSmartJournalContentWeb({
+            subject: subjEl?.value || "",
+            topic: topicEl?.value || "",
+            presentCount: presEl?.value || 0,
+            absentCount: absEl?.value || 0,
+            actStyle: currentActStyle,
+            reflMood: currentReflMood,
+            followPlan: currentFollowPlan
           });
+          if (actEl) actEl.value = res.activities;
         });
 
-        document.querySelectorAll("[data-refl-mood]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            currentReflMood = btn.dataset.reflMood;
-            document.querySelectorAll("[data-refl-mood]").forEach((b) => b.classList.remove("active"));
-            btn.classList.add("active");
-            const res = buildSmartJournalContentWeb({
-              subject: subjEl?.value || "",
-              topic: topicEl?.value || "",
-              presentCount: presEl?.value || 0,
-              absentCount: absEl?.value || 0,
-              actStyle: currentActStyle,
-              reflMood: currentReflMood,
-              followPlan: currentFollowPlan
-            });
-            if (reflEl) reflEl.value = res.reflection;
+        reflMoodSelectEl?.addEventListener("change", () => {
+          if (!reflMoodSelectEl.value) return;
+          currentReflMood = reflMoodSelectEl.value;
+          const res = buildSmartJournalContentWeb({
+            subject: subjEl?.value || "",
+            topic: topicEl?.value || "",
+            presentCount: presEl?.value || 0,
+            absentCount: absEl?.value || 0,
+            actStyle: currentActStyle,
+            reflMood: currentReflMood,
+            followPlan: currentFollowPlan
           });
+          if (reflEl) reflEl.value = res.reflection;
         });
 
-        document.querySelectorAll("[data-follow-plan]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            currentFollowPlan = btn.dataset.followPlan;
-            document.querySelectorAll("[data-follow-plan]").forEach((b) => b.classList.remove("active"));
-            btn.classList.add("active");
-            const res = buildSmartJournalContentWeb({
-              subject: subjEl?.value || "",
-              topic: topicEl?.value || "",
-              presentCount: presEl?.value || 0,
-              absentCount: absEl?.value || 0,
-              actStyle: currentActStyle,
-              reflMood: currentReflMood,
-              followPlan: currentFollowPlan
-            });
-            if (followEl) followEl.value = res.followUp;
+        followPlanSelectEl?.addEventListener("change", () => {
+          if (!followPlanSelectEl.value) return;
+          currentFollowPlan = followPlanSelectEl.value;
+          const res = buildSmartJournalContentWeb({
+            subject: subjEl?.value || "",
+            topic: topicEl?.value || "",
+            presentCount: presEl?.value || 0,
+            absentCount: absEl?.value || 0,
+            actStyle: currentActStyle,
+            reflMood: currentReflMood,
+            followPlan: currentFollowPlan
           });
+          if (followEl) followEl.value = res.followUp;
         });
 
         document.getElementById("jurnal-form")?.addEventListener("submit", async (e) => {

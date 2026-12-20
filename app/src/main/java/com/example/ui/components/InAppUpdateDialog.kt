@@ -148,12 +148,14 @@ fun InAppUpdateDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val keySuffix = installedKeyShort?.let { " • Kunci: $it" }.orEmpty()
-                Text(
-                    text = "Terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})$keySuffix",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (isAdmin) {
+                    val keySuffix = installedKeyShort?.let { " • Kunci: $it" }.orEmpty()
+                    Text(
+                        text = "Terpasang: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})$keySuffix",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 // Active in-app download / verification / install state takes priority
                 when (apkDownloadState) {
@@ -288,113 +290,139 @@ fun InAppUpdateDialog(
                     }
 
                     ApkDownloadState.Idle -> {
-                        when (appUpdateState) {
-                            AppUpdateState.Checking -> {
+                        if (!isAdmin) {
+                            if (appUpdateState is AppUpdateState.Checking) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.padding(vertical = 8.dp)
+                                    modifier = Modifier.padding(vertical = 4.dp)
                                 ) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(18.dp),
                                         strokeWidth = 2.5.dp,
                                         color = MenuPresensiStart
                                     )
                                     Text(
-                                        text = "Memeriksa rilis terbaru...",
-                                        style = MaterialTheme.typography.bodyMedium
+                                        text = "Memeriksa pembaruan...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
+                            ReleaseChangelogCard(
+                                heading = "Ringkasan Fitur Terbaru Aplikasi",
+                                githubReleaseNotes = "",
+                                showBuiltInFallback = true
+                            )
+                        } else {
+                            when (appUpdateState) {
+                                AppUpdateState.Checking -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.5.dp,
+                                            color = MenuPresensiStart
+                                        )
+                                        Text(
+                                            text = "Memeriksa rilis terbaru...",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
 
-                            is AppUpdateState.UpdateAvailable -> {
-                                val rel = appUpdateState.release
-                                val sizePart = rel.formattedSizeMb?.let { " • $it" }.orEmpty()
-                                val datePart = rel.publishedAt.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
-                                UpdateStatusPill(
-                                    bgColor = StatusSuccessBg,
-                                    fgColor = StatusSuccessFg,
-                                    icon = Icons.Rounded.SystemUpdate,
-                                    text = "Versi terbaru ${rel.tagName}$sizePart$datePart siap dipasang langsung di dalam aplikasi."
-                                )
-                                ReleaseChangelogCard(
-                                    heading = "Yang Baru di ${rel.tagName}",
-                                    githubReleaseNotes = rel.releaseNotes,
-                                    showBuiltInFallback = isGenericReleaseNote(rel.releaseNotes)
-                                )
-                                Text(
-                                    text = "Aplikasi akan mengunduh berkas secara aman dan langsung membuka layar Perbarui tanpa menghapus data guru.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            is AppUpdateState.UpToDate -> {
-                                UpdateStatusPill(
-                                    bgColor = StatusSuccessBg,
-                                    fgColor = StatusSuccessFg,
-                                    icon = Icons.Rounded.CheckCircle,
-                                    text = "Aplikasi sudah menggunakan versi terbaru (v${appUpdateState.currentVersion})."
-                                )
-                                ReleaseChangelogCard(
-                                    heading = "Perubahan Fitur Versi v${appUpdateState.currentVersion}",
-                                    githubReleaseNotes = appUpdateState.releaseNotes.takeIf { !isGenericReleaseNote(it) }.orEmpty(),
-                                    showBuiltInFallback = true
-                                )
-                            }
-
-                            is AppUpdateState.Error -> {
-                                UpdateStatusPill(
-                                    bgColor = StatusWarningBg,
-                                    fgColor = StatusWarningFg,
-                                    icon = Icons.Rounded.ErrorOutline,
-                                    text = appUpdateState.message
-                                )
-                                ReleaseChangelogCard(
-                                    heading = "Pembaruan Fitur di Versi Terpasang (v${BuildConfig.VERSION_NAME})",
-                                    githubReleaseNotes = "",
-                                    showBuiltInFallback = true
-                                )
-                            }
-
-                            AppUpdateState.NotConfigured -> {
-                                UpdateStatusPill(
-                                    bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                    fgColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    icon = Icons.Rounded.SystemUpdate,
-                                    text = "Masukkan repositori GitHub (contoh: user/dsaku-guru) untuk mengecek dan memasang pembaruan langsung."
-                                )
-                                if (allowRepoConfig) {
-                                    OutlinedTextField(
-                                        value = repoInput,
-                                        onValueChange = { repoInput = it },
-                                        label = { Text("Repositori GitHub") },
-                                        placeholder = { Text("owner/repo") },
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("profile_github_repo_input")
+                                is AppUpdateState.UpdateAvailable -> {
+                                    val rel = appUpdateState.release
+                                    val sizePart = rel.formattedSizeMb?.let { " • $it" }.orEmpty()
+                                    val datePart = rel.publishedAt.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+                                    UpdateStatusPill(
+                                        bgColor = StatusSuccessBg,
+                                        fgColor = StatusSuccessFg,
+                                        icon = Icons.Rounded.SystemUpdate,
+                                        text = "Versi terbaru ${rel.tagName}$sizePart$datePart siap dipasang langsung di dalam aplikasi."
+                                    )
+                                    ReleaseChangelogCard(
+                                        heading = "Yang Baru di ${rel.tagName}",
+                                        githubReleaseNotes = rel.releaseNotes,
+                                        showBuiltInFallback = isGenericReleaseNote(rel.releaseNotes)
+                                    )
+                                    Text(
+                                        text = "Aplikasi akan mengunduh berkas secara aman dan langsung membuka layar Perbarui tanpa menghapus data guru.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                ReleaseChangelogCard(
-                                    heading = "Pembaruan Fitur di Versi v${BuildConfig.VERSION_NAME}",
-                                    githubReleaseNotes = "",
-                                    showBuiltInFallback = true
-                                )
-                            }
 
-                            AppUpdateState.Idle -> {
-                                Text(
-                                    text = "Tekan Cek Ulang untuk memeriksa versi terbaru aplikasi.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                ReleaseChangelogCard(
-                                    heading = "Perubahan Fitur Versi v${BuildConfig.VERSION_NAME}",
-                                    githubReleaseNotes = "",
-                                    showBuiltInFallback = true
-                                )
+                                is AppUpdateState.UpToDate -> {
+                                    UpdateStatusPill(
+                                        bgColor = StatusSuccessBg,
+                                        fgColor = StatusSuccessFg,
+                                        icon = Icons.Rounded.CheckCircle,
+                                        text = "Aplikasi sudah menggunakan versi terbaru (v${appUpdateState.currentVersion})."
+                                    )
+                                    ReleaseChangelogCard(
+                                        heading = "Perubahan Fitur Versi v${appUpdateState.currentVersion}",
+                                        githubReleaseNotes = appUpdateState.releaseNotes.takeIf { !isGenericReleaseNote(it) }.orEmpty(),
+                                        showBuiltInFallback = true
+                                    )
+                                }
+
+                                is AppUpdateState.Error -> {
+                                    UpdateStatusPill(
+                                        bgColor = StatusWarningBg,
+                                        fgColor = StatusWarningFg,
+                                        icon = Icons.Rounded.ErrorOutline,
+                                        text = appUpdateState.message
+                                    )
+                                    ReleaseChangelogCard(
+                                        heading = "Pembaruan Fitur di Versi Terpasang (v${BuildConfig.VERSION_NAME})",
+                                        githubReleaseNotes = "",
+                                        showBuiltInFallback = true
+                                    )
+                                }
+
+                                AppUpdateState.NotConfigured -> {
+                                    UpdateStatusPill(
+                                        bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                        fgColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        icon = Icons.Rounded.SystemUpdate,
+                                        text = "Masukkan repositori GitHub (contoh: user/dsaku-guru) untuk mengecek dan memasang pembaruan langsung."
+                                    )
+                                    if (allowRepoConfig) {
+                                        OutlinedTextField(
+                                            value = repoInput,
+                                            onValueChange = { repoInput = it },
+                                            label = { Text("Repositori GitHub") },
+                                            placeholder = { Text("owner/repo") },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("profile_github_repo_input")
+                                        )
+                                    }
+                                    ReleaseChangelogCard(
+                                        heading = "Pembaruan Fitur di Versi v${BuildConfig.VERSION_NAME}",
+                                        githubReleaseNotes = "",
+                                        showBuiltInFallback = true
+                                    )
+                                }
+
+                                AppUpdateState.Idle -> {
+                                    Text(
+                                        text = "Tekan Cek Ulang untuk memeriksa versi terbaru aplikasi.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    ReleaseChangelogCard(
+                                        heading = "Perubahan Fitur Versi v${BuildConfig.VERSION_NAME}",
+                                        githubReleaseNotes = "",
+                                        showBuiltInFallback = true
+                                    )
+                                }
                             }
                         }
                     }
@@ -664,12 +692,21 @@ fun InAppUpdateDialog(
                         }
 
                         AppUpdateState.NotConfigured -> {
-                            Button(
-                                onClick = { onSaveRepo(repoInput) },
-                                enabled = repoInput.isNotBlank(),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Simpan & Cek", fontWeight = FontWeight.Bold)
+                            if (isAdmin && allowRepoConfig) {
+                                Button(
+                                    onClick = { onSaveRepo(repoInput) },
+                                    enabled = repoInput.isNotBlank(),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Simpan & Cek", fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                Button(
+                                    onClick = onRecheck,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Cek Ulang", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
 
@@ -690,7 +727,7 @@ fun InAppUpdateDialog(
             if (!isDownloadingOrVerifying) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     val rel = (appUpdateState as? AppUpdateState.UpdateAvailable)?.release
-                    if (apkDownloadState is ApkDownloadState.Idle && rel != null && !rel.apkDownloadUrl.isNullOrBlank()) {
+                    if (isAdmin && apkDownloadState is ApkDownloadState.Idle && rel != null && !rel.apkDownloadUrl.isNullOrBlank()) {
                         TextButton(
                             onClick = { onOpenBrowserUrl(rel.primaryDownloadUrl) },
                             modifier = Modifier
@@ -751,12 +788,16 @@ private data class AppChangelogItem(
 
 private val latestAppChangelogHighlights = listOf(
     AppChangelogItem(
-        title = "Kirim Info Kehadiran ke Grup WA Kelas",
-        detail = "Susun rekap kehadiran harian/bulanan otomatis di menu Presensi, simpan Link Grup WA per kelas, lalu kirim langsung ke Grup WA orang tua."
+        title = "Menu Kinerja Guru Grid Ringkas & Jadwal Otomatis",
+        detail = "Tampilan 6 menu kinerja guru berbentuk kotak rapi, kartu jadwal otomatis berpindah antar sesi, serta sapaan & kata motivasi harian lengkap dengan notifikasi layar atas HP."
     ),
     AppChangelogItem(
-        title = "Menu Titik 3 & Keluar Aplikasi Universal",
-        detail = "Tombol menu cepat (Sinkron Cloud, Mode Siang/Malam, Notifikasi Pesan, dan Keluar Aplikasi) kini tersedia di semua halaman utama."
+        title = "Jurnal Mengajar Isi Otomatis (Dropdown & Mapel Diampu)",
+        detail = "Pilih Materi Pokok, Ringkasan Kegiatan, Refleksi, dan Tindak Lanjut lewat tombol dropdown sesuai mapel SD/SMP yang diampu, plus jumlah hadir otomatis dan lampiran foto kelas."
+    ),
+    AppChangelogItem(
+        title = "Presensi Harian Batal Pilih, Rekap Bulanan & Grup WA",
+        detail = "Ketuk ulang status kehadiran untuk membatalkan salah pilih, pantau tabel rekap presensi bulanan per kelas, dan kirim laporan langsung ke Grup WA orang tua."
     ),
     AppChangelogItem(
         title = "Cetak Jadwal Mengajar & Kalender Pendidikan",
@@ -764,19 +805,11 @@ private val latestAppChangelogHighlights = listOf(
     ),
     AppChangelogItem(
         title = "Deskripsi Rapor Kurikulum Merdeka Otomatis",
-        detail = "Susun narasi capaian rapor per siswa secara offline tanpa memotong kuota AI, siap disalin atau diekspor ke PDF/Excel."
-    ),
-    AppChangelogItem(
-        title = "Jurnal Mengajar PDF/Excel & Foto Bukti Kelas",
-        detail = "Cetak rekap jurnal pembelajaran lengkap dengan lampiran foto kegiatan kelas dari galeri HP."
+        detail = "Susun narasi capaian rapor per siswa secara cepat tanpa memotong kuota AI, siap disalin atau diekspor ke PDF/Excel."
     ),
     AppChangelogItem(
         title = "Hubungi Orang Tua via WhatsApp & Catatan Siswa",
         detail = "Kirim kabar kehadiran atau perkembangan anak langsung ke WhatsApp wali murid serta catat rekam perkembangan siswa."
-    ),
-    AppChangelogItem(
-        title = "Kuota AI Harian & Pengaturan Admin",
-        detail = "Batas pembuatan dokumen AI harian yang dapat disesuaikan Admin untuk menjaga performa layanan bagi seluruh guru."
     )
 )
 

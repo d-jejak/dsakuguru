@@ -704,16 +704,20 @@ fun WelcomeDashboardScreen(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = Color.White
                             )
-                            val previewLine = release.releaseNotes
-                                .lineSequence()
-                                .map { it.trim().trimStart('-', '*', '•', '#').trim() }
-                                .firstOrNull { it.isNotBlank() }
-                                ?.take(95)
+                            val previewLine = if (currentUser.role == UserRole.ADMIN) {
+                                release.releaseNotes
+                                    .lineSequence()
+                                    .map { it.trim().trimStart('-', '*', '•', '#').trim() }
+                                    .firstOrNull { it.isNotBlank() }
+                                    ?.take(95)
+                            } else {
+                                null
+                            }
                             Text(
                                 text = if (!previewLine.isNullOrBlank()) {
                                     "Baru: $previewLine — Ketuk untuk rincian fitur & perbarui."
                                 } else {
-                                    "Ketuk untuk lihat perubahan fitur terbaru & perbarui langsung di aplikasi."
+                                    "Ketuk untuk lihat Ringkasan Fitur Terbaru Aplikasi & perbarui."
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.92f),
@@ -1000,229 +1004,169 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Today's Live Auto-Advancing Schedule / Daily Motivation Card + Attendance Ring
+            // Today's Live Auto-Advancing Schedule / Daily Motivation Card (Full-width so text is never truncated)
             item(span = { GridItemSpan(columns) }) {
-                val scheduleCard: @Composable (Modifier) -> Unit = { cardMod ->
-                    val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.BeforeFirstClass ||
-                        todaySchedulePhase is TodaySchedulePhase.AllDone ||
-                        todaySchedulePhase is TodaySchedulePhase.NoClassesToday
-                    SoftCard(
-                        modifier = cardMod.testTag("dashboard_live_schedule_card"),
-                        onClick = { onOpenWorkspace(TeacherWorkspaceDestination.JADWAL) },
-                        contentPadding = 14.dp
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            if (isMotivationMode) listOf(VioletPrimary, GoldAccent)
-                                            else listOf(MenuJadwalStart, MenuJadwalEnd)
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = when (todaySchedulePhase) {
-                                        is TodaySchedulePhase.AllDone -> Icons.Rounded.CheckCircle
-                                        is TodaySchedulePhase.BeforeFirstClass,
-                                        is TodaySchedulePhase.NoClassesToday -> Icons.Rounded.AutoAwesome
-                                        else -> Icons.Rounded.Schedule
-                                    },
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = when (todaySchedulePhase) {
-                                    is TodaySchedulePhase.BeforeFirstClass -> "Semangat Pagi • ${todayDay.label}"
-                                    is TodaySchedulePhase.InProgress -> "Sedang Mengajar"
-                                    is TodaySchedulePhase.BetweenClasses -> "Jadwal Berikutnya"
-                                    is TodaySchedulePhase.AllDone -> "Selesai Mengajar"
-                                    is TodaySchedulePhase.NoClassesToday -> "Motivasi Hari Ini"
-                                },
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        when (val phase = todaySchedulePhase) {
-                            is TodaySchedulePhase.BeforeFirstClass -> {
-                                Text(
-                                    text = "“${phase.morningQuote}”",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Surface(
-                                    color = MenuJadwalStart.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(
-                                        text = "Sesi 1 • ${phase.firstClass.startTime} • ${phase.firstClass.subject} (${phase.firstClass.classroomName})",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            is TodaySchedulePhase.InProgress -> {
-                                Surface(
-                                    color = StatusSuccessFg.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Text(
-                                        text = "${phase.currentClass.startTime}–${phase.currentClass.endTime} • Sisa ${phase.minutesRemaining} mnt",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = StatusSuccessFg,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "${phase.currentClass.subject} • Kelas ${phase.currentClass.classroomName}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val nextCls = phase.nextClass
-                                if (nextCls != null) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Selanjutnya: ${nextCls.startTime} ${nextCls.subject} (${nextCls.classroomName})",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MenuJadwalStart,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            is TodaySchedulePhase.BetweenClasses -> {
-                                Surface(
-                                    color = MenuJadwalStart.copy(alpha = if (isDarkTheme) 0.24f else 0.13f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Text(
-                                        text = "Mulai ${phase.nextClass.startTime} (${phase.minutesUntilNext} mnt lagi) • ${phase.completedCount}/${phase.totalToday} selesai",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "${phase.nextClass.subject} • Kelas ${phase.nextClass.classroomName}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (phase.nextClass.room.isNotBlank()) {
-                                    Text(
-                                        text = phase.nextClass.room,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                            is TodaySchedulePhase.AllDone -> {
-                                Text(
-                                    text = "“${phase.closingQuote}”",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Surface(
-                                    color = StatusSuccessFg.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Text(
-                                        text = "✓ ${phase.totalCompleted} Sesi Hari Ini Tuntas",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = StatusSuccessFg,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            is TodaySchedulePhase.NoClassesToday -> {
-                                Text(
-                                    text = "“${phase.dailyQuote}”",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Ketuk untuk kelola jadwal mengajar",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                val attendanceCard: @Composable (Modifier) -> Unit = { cardMod ->
-                    SoftCard(
-                        modifier = cardMod,
-                        onClick = { onOpenWorkspace(TeacherWorkspaceDestination.PRESENSI) },
-                        contentPadding = 14.dp
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "Presensi Hari Ini",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MenuPresensiStart,
-                                maxLines = 1
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            SoftRingProgress(
-                                progress = if (todayAttendance.isEmpty()) 0.1f else todayAttendancePercent / 100f,
-                                centerTitle = if (todayAttendance.isEmpty()) "0%" else "$todayAttendancePercent%",
-                                centerSubtitle = "${todayPresentCount}H",
-                                size = 74.dp,
-                                ringColor = MenuPresensiEnd,
-                                trackColor = if (isDarkTheme) MenuPresensiTintDark else MenuPresensiTintLight
-                            )
-                        }
-                    }
-                }
-
-                if (stackTodayCards) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        scheduleCard(Modifier.fillMaxWidth())
-                        attendanceCard(Modifier.fillMaxWidth())
-                    }
-                } else {
+                val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.BeforeFirstClass ||
+                    todaySchedulePhase is TodaySchedulePhase.AllDone ||
+                    todaySchedulePhase is TodaySchedulePhase.NoClassesToday
+                SoftCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_live_schedule_card"),
+                    onClick = { onOpenWorkspace(TeacherWorkspaceDestination.JADWAL) },
+                    contentPadding = 16.dp
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        scheduleCard(Modifier.weight(1.22f))
-                        attendanceCard(Modifier.weight(0.88f))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        if (isMotivationMode) listOf(VioletPrimary, GoldAccent)
+                                        else listOf(MenuJadwalStart, MenuJadwalEnd)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = when (todaySchedulePhase) {
+                                    is TodaySchedulePhase.AllDone -> Icons.Rounded.CheckCircle
+                                    is TodaySchedulePhase.BeforeFirstClass,
+                                    is TodaySchedulePhase.NoClassesToday -> Icons.Rounded.AutoAwesome
+                                    else -> Icons.Rounded.Schedule
+                                },
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = when (todaySchedulePhase) {
+                                is TodaySchedulePhase.BeforeFirstClass -> "Semangat Pagi • ${todayDay.label}"
+                                is TodaySchedulePhase.InProgress -> "Sedang Mengajar • ${todayDay.label}"
+                                is TodaySchedulePhase.BetweenClasses -> "Jadwal Berikutnya • ${todayDay.label}"
+                                is TodaySchedulePhase.AllDone -> "Selesai Mengajar • ${todayDay.label}"
+                                is TodaySchedulePhase.NoClassesToday -> "Motivasi Hari Ini • ${todayDay.label}"
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    when (val phase = todaySchedulePhase) {
+                        is TodaySchedulePhase.BeforeFirstClass -> {
+                            Text(
+                                text = "“${phase.morningQuote}”",
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                color = MenuJadwalStart.copy(alpha = if (isDarkTheme) 0.24f else 0.12f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Sesi 1 • ${phase.firstClass.startTime}–${phase.firstClass.endTime} • ${phase.firstClass.subject} (Kelas ${phase.firstClass.classroomName})",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                        is TodaySchedulePhase.InProgress -> {
+                            Surface(
+                                color = StatusSuccessFg.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "${phase.currentClass.startTime}–${phase.currentClass.endTime} • Sisa ${phase.minutesRemaining} mnt",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = StatusSuccessFg,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "${phase.currentClass.subject} • Kelas ${phase.currentClass.classroomName}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val nextCls = phase.nextClass
+                            if (nextCls != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Selanjutnya otomatis: ${nextCls.startTime} ${nextCls.subject} (Kelas ${nextCls.classroomName})",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart
+                                )
+                            }
+                        }
+                        is TodaySchedulePhase.BetweenClasses -> {
+                            Surface(
+                                color = MenuJadwalStart.copy(alpha = if (isDarkTheme) 0.24f else 0.13f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Mulai ${phase.nextClass.startTime} (${phase.minutesUntilNext} mnt lagi) • ${phase.completedCount}/${phase.totalToday} sesi selesai",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = if (isDarkTheme) MenuJadwalEnd else MenuJadwalStart,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "${phase.nextClass.subject} • Kelas ${phase.nextClass.classroomName}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (phase.nextClass.room.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = phase.nextClass.room,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        is TodaySchedulePhase.AllDone -> {
+                            Text(
+                                text = "“${phase.closingQuote}”",
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                color = StatusSuccessFg.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "✓ ${phase.totalCompleted} Sesi Mengajar Hari Ini Tuntas",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = StatusSuccessFg,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        is TodaySchedulePhase.NoClassesToday -> {
+                            Text(
+                                text = "“${phase.dailyQuote}”",
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Ketuk untuk kelola jadwal mengajar",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
