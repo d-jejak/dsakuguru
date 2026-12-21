@@ -759,6 +759,39 @@ fun PortfolioScreen(
                         )
                     }
 
+                    // Kontak Person (Email & WhatsApp) right below Identitas & Moto Diri
+                    item {
+                        SoftCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Kontak Person (Email & WhatsApp)",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = config.contactEmail,
+                                onValueChange = { config = config.copy(contactEmail = it) },
+                                label = { Text("Email Kontak Person") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("portfolio_contact_email_input")
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = config.contactWhatsapp,
+                                onValueChange = { config = config.copy(contactWhatsapp = it) },
+                                label = { Text("Nomor WhatsApp Kontak Person") },
+                                placeholder = { Text("0812xxxxxxxx") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("portfolio_contact_wa_input")
+                            )
+                        }
+                    }
+
                     // 6. Riwayat Kerja (multi-entry)
                     item {
                         PortfolioDynamicListCard(
@@ -831,30 +864,12 @@ fun PortfolioScreen(
                         )
                     }
 
-                    // Optional Public Contact & Web Base Override
+                    // Optional Web Base Override
                     item {
                         SoftCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Kontak Publik & Alamat Web (Opsional)",
+                                text = "Pengaturan Alamat Web (Opsional)",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = config.contactEmail,
-                                onValueChange = { config = config.copy(contactEmail = it) },
-                                label = { Text("Email Publik (kosongkan jika disembunyikan)") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = config.contactWhatsapp,
-                                onValueChange = { config = config.copy(contactWhatsapp = it) },
-                                label = { Text("Nomor WhatsApp Publik (Opsional)") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
@@ -977,20 +992,6 @@ fun PortfolioScreen(
                                 text = "Nama siswa, nilai individu, presensi, dan kontak orang tua TIDAK PERNAH ditampilkan di halaman portofolio publik.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            PortfolioToggleRow(
-                                title = "Tampilkan Ringkasan Statistik Kinerja",
-                                subtitle = "${classrooms.size} Kelas • ${journals.size} Jurnal • ${schedules.size} Sesi Jadwal",
-                                checked = config.showTeachingStats,
-                                onCheckedChange = { config = config.copy(showTeachingStats = it) }
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            PortfolioToggleRow(
-                                title = "Tampilkan Ringkasan Jadwal Mengajar",
-                                subtitle = "Hari, jam & mapel mengajar tanpa data siswa",
-                                checked = config.showScheduleSummary,
-                                onCheckedChange = { config = config.copy(showScheduleSummary = it) }
                             )
                         }
                     }
