@@ -9,10 +9,18 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,8 +86,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -1260,11 +1270,63 @@ private fun PortfolioStatusHeroCard(
     journalsCount: Int,
     onTogglePublished: (Boolean) -> Unit
 ) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(durationMillis = 420),
+        label = "portfolioHeroAlpha"
+    )
+    val enterOffsetPx = with(LocalDensity.current) { 18.dp.toPx() }
+    val enterTranslationY by animateFloatAsState(
+        targetValue = if (appeared) 0f else enterOffsetPx,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "portfolioHeroSlide"
+    )
+    val cardScale by animateFloatAsState(
+        targetValue = when {
+            !appeared -> 0.96f
+            isPressed -> 0.985f
+            isHovered -> 1.015f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "portfolioHeroScale"
+    )
+    val badgeScale by animateFloatAsState(
+        targetValue = if (isHovered) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "portfolioHeroBadgeScale"
+    )
+    val hoverLiftPx = with(LocalDensity.current) { (-3).dp.toPx() }
+    val hoverTranslationY by animateFloatAsState(
+        targetValue = if (isHovered) hoverLiftPx else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "portfolioHeroHoverLift"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .hoverable(interactionSource = interactionSource)
+            .graphicsLayer {
+                alpha = enterAlpha
+                translationY = enterTranslationY + hoverTranslationY
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(GradHeroStart, GradHeroEnd)))
+            .border(
+                width = if (isHovered) 1.5.dp else 1.dp,
+                color = Color.White.copy(alpha = if (isHovered) 0.36f else 0.14f),
+                shape = RoundedCornerShape(22.dp)
+            )
             .padding(16.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1277,8 +1339,12 @@ private fun PortfolioStatusHeroCard(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
+                            .graphicsLayer {
+                                scaleX = badgeScale
+                                scaleY = badgeScale
+                            }
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f)),
+                            .background(Color.White.copy(alpha = if (isHovered) 0.26f else 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

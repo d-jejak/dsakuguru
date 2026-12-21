@@ -1,9 +1,18 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,8 +61,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,7 +106,59 @@ fun PortfolioIdentityProfileCard(
         }
     }
 
-    SoftCard(modifier = Modifier.fillMaxWidth()) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+
+    val cardInteractionSource = remember { MutableInteractionSource() }
+    val isCardHovered by cardInteractionSource.collectIsHoveredAsState()
+    val avatarInteractionSource = remember { MutableInteractionSource() }
+    val isAvatarHovered by avatarInteractionSource.collectIsHoveredAsState()
+    val isAvatarPressed by avatarInteractionSource.collectIsPressedAsState()
+
+    val enterAlpha by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(durationMillis = 420),
+        label = "profileCardAlpha"
+    )
+    val enterOffsetPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val enterTranslationY by animateFloatAsState(
+        targetValue = if (appeared) 0f else enterOffsetPx,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "profileCardSlide"
+    )
+    val hoverLiftPx = with(LocalDensity.current) { (-2.5).dp.toPx() }
+    val cardHoverY by animateFloatAsState(
+        targetValue = if (isCardHovered) hoverLiftPx else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "profileCardHoverY"
+    )
+    val cardScale by animateFloatAsState(
+        targetValue = if (isCardHovered) 1.008f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "profileCardScale"
+    )
+    val avatarScale by animateFloatAsState(
+        targetValue = when {
+            !appeared -> 0.86f
+            isAvatarPressed -> 0.93f
+            isAvatarHovered -> 1.07f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "profileAvatarScale"
+    )
+
+    SoftCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .hoverable(interactionSource = cardInteractionSource)
+            .graphicsLayer {
+                alpha = enterAlpha
+                translationY = enterTranslationY + cardHoverY
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+    ) {
         Text(
             text = "1. Foto Profil & Identitas Utama",
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
@@ -110,10 +174,24 @@ fun PortfolioIdentityProfileCard(
             Box(
                 modifier = Modifier
                     .size(76.dp)
+                    .graphicsLayer {
+                        scaleX = avatarScale
+                        scaleY = avatarScale
+                    }
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(GradHeroStart, GradHeroEnd)))
-                    .border(2.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape)
-                    .clickable(onClick = onPickPhoto)
+                    .border(
+                        width = if (isAvatarHovered || isAvatarPressed) 3.dp else 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(
+                            alpha = if (isAvatarHovered || isAvatarPressed) 0.85f else 0.4f
+                        ),
+                        shape = CircleShape
+                    )
+                    .clickable(
+                        interactionSource = avatarInteractionSource,
+                        indication = LocalIndication.current,
+                        onClick = onPickPhoto
+                    )
                     .testTag("portfolio_avatar_picker"),
                 contentAlignment = Alignment.Center
             ) {

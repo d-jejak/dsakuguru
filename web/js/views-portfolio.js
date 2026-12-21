@@ -868,7 +868,7 @@ export function renderPortofolioManagerView(state) {
 
   return `
     <div class="stack">
-      <div class="hero-card">
+      <div class="hero-card pf-hero-animated">
         <div class="row-between" style="position:relative;z-index:1;gap:14px;flex-wrap:wrap;">
           <div style="min-width:0;flex:1;">
             <span class="pill" style="background:${draft.isPublished ? "rgba(16,185,129,0.28)" : "rgba(245,158,11,0.32)"};color:#fff;">

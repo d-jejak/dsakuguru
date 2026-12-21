@@ -2819,7 +2819,241 @@ tr:last-child td {
   }
 }
 
+/* Smooth Entrance & Interactive Hover Animations for Teacher Profile Cards */
+@keyframes pfFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pfAvatarSpringIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pf-clean-header {
+  animation: pfFadeSlideUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pf-clean-photo {
+  animation: pfAvatarSpringIn 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.pf-clean-photo:hover {
+  transform: translateY(-4px) scale(1.055);
+  box-shadow: 0 16px 34px rgba(91, 33, 182, 0.3), 0 0 0 5px rgba(124, 58, 237, 0.34);
+}
+
+.pf-clean-photo img {
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-clean-photo:hover img {
+  transform: scale(1.06);
+}
+
+.pf-clean-name {
+  animation: pfFadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.pf-clean-school {
+  animation: pfFadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.pf-clean-jenjang-tag {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.22s ease,
+              box-shadow 0.22s ease;
+}
+
+.pf-clean-jenjang-tag:hover {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 4px 10px rgba(124, 58, 237, 0.18);
+}
+
+.pf-clean-nip {
+  animation: pfFadeSlideUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.pf-clean-subjects {
+  animation: pfFadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.pf-subject-chip {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.22s ease,
+              border-color 0.22s ease,
+              background-color 0.22s ease;
+}
+
+.pf-subject-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 6px 14px rgba(124, 58, 237, 0.16);
+}
+
+.pf-moto-card {
+  animation: pfFadeSlideUp 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.28s ease;
+}
+
+.pf-moto-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(91, 33, 182, 0.12);
+  border-color: rgba(124, 58, 237, 0.35);
+}
+
+.pf-contact-box {
+  animation: pfFadeSlideUp 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.28s ease;
+}
+
+.pf-contact-box:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(91, 33, 182, 0.12);
+  border-color: rgba(124, 58, 237, 0.32);
+}
+
+.pf-contact-email,
+.pf-contact-wa {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.22s ease,
+              border-color 0.22s ease,
+              filter 0.22s ease;
+}
+
+.pf-contact-email:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(124, 58, 237, 0.14);
+}
+
+.pf-contact-wa:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(22, 163, 74, 0.36);
+}
+
+.pf-contact-email:active,
+.pf-contact-wa:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.pf-section-block {
+  animation: pfFadeSlideUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+
+.pf-section-banner {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.25s ease;
+}
+
+.pf-section-banner:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(30, 17, 69, 0.2);
+}
+
+.pf-doc-card {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.25s ease,
+              border-color 0.25s ease;
+}
+
+.pf-doc-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(124, 58, 237, 0.35);
+  box-shadow: 0 12px 24px rgba(91, 33, 182, 0.12);
+}
+
+/* Manager Profile Hero & Avatar Hover/Entrance */
+.pf-hero-animated {
+  animation: pfFadeSlideUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-hero-animated:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 36px rgba(91, 33, 182, 0.26);
+}
+
+.pf-avatar-circle {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-avatar-circle:hover {
+  transform: scale(1.06);
+  box-shadow: 0 12px 26px rgba(91, 33, 182, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-clean-header,
+  .pf-clean-photo,
+  .pf-clean-name,
+  .pf-clean-school,
+  .pf-clean-nip,
+  .pf-clean-subjects,
+  .pf-moto-card,
+  .pf-contact-box,
+  .pf-section-block,
+  .pf-hero-animated {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .pf-clean-photo,
+  .pf-clean-photo img,
+  .pf-clean-jenjang-tag,
+  .pf-subject-chip,
+  .pf-moto-card,
+  .pf-contact-box,
+  .pf-contact-email,
+  .pf-contact-wa,
+  .pf-section-banner,
+  .pf-doc-card,
+  .pf-hero-animated,
+  .pf-avatar-circle {
+    transition: none !important;
+  }
+}
+
 @media print {
+  .pf-clean-header,
+  .pf-clean-photo,
+  .pf-clean-name,
+  .pf-clean-school,
+  .pf-clean-nip,
+  .pf-clean-subjects,
+  .pf-moto-card,
+  .pf-contact-box,
+  .pf-section-block,
+  .pf-hero-animated {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
   .pf-section-banner {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
