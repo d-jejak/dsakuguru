@@ -1,0 +1,6 @@
+- **Portofolio & Arsip Digital Guru**: Bagikan CV pribadi lengkap (Foto Profil, Identitas, Moto Diri, Kontak Person Email & WhatsApp, Riwayat Kerja, Organisasi, Karya & Inovasi, Penghargaan, dan Administrasi Pembelajaran dari Arsip) melalui link khusus, link pendek otomatis, serta Kartu QR PNG siap cetak.
+- **Kontrol Aktif/Nonaktif Dokumen Arsip Portofolio**: Pilih dokumen perangkat ajar tertentu yang ingin ditampilkan atau disembunyikan di halaman portofolio publik dengan tombol cepat Aktifkan/Nonaktifkan Semua.
+- **Jurnal Mengajar Dropdown & Isi Manual**: Pilih kelas, materi pokok sesuai mapel SD/SMP yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual sesuai kebutuhan kelas.
+- **Motivasi Hari Libur & Tampilan Kinerja Guru Responsif**: Tambahan sapaan dan kata motivasi di hari libur (Sabtu & Minggu) serta penyempurnaan tombol menu kinerja guru agar rapi tanpa teks terpotong.
+- **Cetak Poster Gelar Guru PNG (Admin)**: Bagikan poster peringkat gelar keaktifan guru berformat PNG langsung ke Grup WA dari Dashboard Admin.
+- **Presensi Harian, Rekap Bulanan & Deskripsi Rapor Otomatis**: Ketuk ulang status kehadiran untuk batal pilih, pantau rekap bulanan per kelas, kirim info ke Grup WA, dan susun deskripsi rapor Kurikulum Merdeka otomatis.

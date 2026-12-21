@@ -887,6 +887,11 @@ fun PortfolioScreen(
                 // TAB 2: 9. ADMINISTRASI PEMBELAJARAN & PRIVASI
                 2 -> {
                     item {
+                        val activeDocCount = if (config.shareAllDocuments) {
+                            savedDocuments.size
+                        } else {
+                            config.selectedDocumentIds.count { id -> savedDocuments.any { it.id == id } }
+                        }
                         SoftCard(modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -897,25 +902,27 @@ fun PortfolioScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "9. Administrasi Pembelajaran (${savedDocuments.size} Dokumen)",
+                                        text = "9. Administrasi Pembelajaran",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
                                     )
                                     Text(
-                                        text = "Otomatis terhubung dengan seluruh perangkat ajar di menu Arsip Anda.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "$activeDocCount dari ${savedDocuments.size} dokumen Arsip aktif ditampilkan",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             PortfolioToggleRow(
                                 title = "Tampilkan Semua Dokumen di Arsip",
-                                subtitle = "RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Bahan Ajar & Bank Soal",
+                                subtitle = "Otomatis tampilkan semua perangkat ajar (atau atur satu per satu di bawah)",
                                 checked = config.shareAllDocuments,
                                 onCheckedChange = { checked ->
                                     config = config.copy(
                                         shareAllDocuments = checked,
-                                        selectedDocumentIds = if (!checked && config.selectedDocumentIds.isEmpty()) {
+                                        selectedDocumentIds = if (checked) {
+                                            savedDocuments.map { it.id }
+                                        } else if (config.selectedDocumentIds.isEmpty()) {
                                             savedDocuments.map { it.id }
                                         } else {
                                             config.selectedDocumentIds
@@ -924,45 +931,135 @@ fun PortfolioScreen(
                                 }
                             )
 
-                            if (!config.shareAllDocuments) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                if (savedDocuments.isEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (savedDocuments.isEmpty()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Text(
                                         text = "Belum ada perangkat pembelajaran di menu Arsip. Buat dokumen melalui Asisten AI terlebih dahulu.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(12.dp)
                                     )
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        savedDocuments.take(40).forEach { doc ->
-                                            val isChecked = config.selectedDocumentIds.contains(doc.id)
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            config = config.copy(
+                                                shareAllDocuments = true,
+                                                selectedDocumentIds = savedDocuments.map { it.id }
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("portfolio_docs_select_all_button")
+                                    ) {
+                                        Text("Aktifkan Semua", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            config = config.copy(
+                                                shareAllDocuments = false,
+                                                selectedDocumentIds = emptyList()
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("portfolio_docs_clear_all_button")
+                                    ) {
+                                        Text("Nonaktifkan Semua", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Pilih dokumen yang ingin ditampilkan atau dinonaktifkan:",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    savedDocuments.forEach { doc ->
+                                        val isActive = config.shareAllDocuments || config.selectedDocumentIds.contains(doc.id)
+                                        val toggleDoc: () -> Unit = {
+                                            val currentActiveIds = if (config.shareAllDocuments) {
+                                                savedDocuments.map { it.id }
+                                            } else {
+                                                config.selectedDocumentIds
+                                            }
+                                            val nextIds = if (isActive) {
+                                                currentActiveIds.filterNot { it == doc.id }
+                                            } else {
+                                                (currentActiveIds + doc.id).distinct()
+                                            }
+                                            config = config.copy(
+                                                shareAllDocuments = false,
+                                                selectedDocumentIds = nextIds
+                                            )
+                                        }
+                                        Surface(
+                                            color = if (isActive) {
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable(onClick = toggleDoc)
+                                                .testTag("portfolio_doc_item_${doc.id}")
+                                        ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .clickable {
-                                                        val next = if (isChecked) {
-                                                            config.selectedDocumentIds - doc.id
-                                                        } else {
-                                                            config.selectedDocumentIds + doc.id
-                                                        }
-                                                        config = config.copy(selectedDocumentIds = next.distinct())
-                                                    }
-                                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                                    .heightIn(min = 56.dp)
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Checkbox(checked = isChecked, onCheckedChange = null)
+                                                Checkbox(
+                                                    checked = isActive,
+                                                    onCheckedChange = { toggleDoc() }
+                                                )
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
                                                         text = doc.judul,
-                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = if (isActive) {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        }
                                                     )
                                                     Text(
                                                         text = "${doc.featureType.shortLabel} • ${doc.mapel} • ${doc.kelas}",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Surface(
+                                                    color = if (isActive) StatusSuccessBg else MaterialTheme.colorScheme.surfaceVariant,
+                                                    shape = RoundedCornerShape(999.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (isActive) "Aktif" else "Nonaktif",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = if (isActive) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                     )
                                                 }
                                             }

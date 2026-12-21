@@ -4,38 +4,38 @@
  * Android Changelog highlights, and 14-table Supabase SQL reference.
  */
 
-export const APP_VERSION_LABEL = "v1.6 • Sinkron Android & Web";
+export const APP_VERSION_LABEL = "v1.7 • Sinkron Android & Web";
 
 export const LATEST_CHANGELOG_HIGHLIGHTS = [
   {
-    icon: "🗓",
-    title: "Menu Kinerja Guru Grid Ringkas & Jadwal Otomatis",
-    detail: "Tampilan 6 menu kinerja guru berbentuk kotak rapi, kartu jadwal otomatis berpindah antar sesi, serta sapaan & kata motivasi harian."
+    icon: "🌐",
+    title: "Portofolio & Arsip Digital Guru",
+    detail: "Bagikan CV pribadi lengkap (Foto Profil, Identitas, Moto Diri, Kontak Person Email & WhatsApp, Riwayat Kerja, Organisasi, Karya & Inovasi, Penghargaan, dan Administrasi Pembelajaran) lewat link khusus, link pendek, dan Kartu QR PNG."
+  },
+  {
+    icon: "📁",
+    title: "Kontrol Aktif/Nonaktif Dokumen Arsip Portofolio",
+    detail: "Pilih dokumen perangkat ajar tertentu yang ingin ditampilkan atau disembunyikan di halaman portofolio publik dengan tombol cepat Aktifkan/Nonaktifkan Semua."
   },
   {
     icon: "📘",
-    title: "Jurnal Mengajar Isi Otomatis (Dropdown & Mapel Diampu)",
-    detail: "Pilih Materi Pokok, Ringkasan Kegiatan, Refleksi, dan Tindak Lanjut lewat tombol dropdown sesuai mapel SD/SMP yang diampu."
+    title: "Jurnal Mengajar Dropdown & Isi Manual",
+    detail: "Pilih kelas, materi pokok sesuai mapel SD/SMP yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual."
+  },
+  {
+    icon: "🗓",
+    title: "Motivasi Hari Libur & Menu Kinerja Guru Responsif",
+    detail: "Tambahan sapaan dan kata motivasi di hari libur (Sabtu & Minggu) serta penyempurnaan tombol menu kinerja guru agar rapi tanpa teks terpotong."
+  },
+  {
+    icon: "🏆",
+    title: "Cetak Poster Gelar Guru PNG (Admin)",
+    detail: "Bagikan poster peringkat gelar keaktifan guru berformat PNG langsung ke Grup WA dari Dashboard Admin."
   },
   {
     icon: "💬",
-    title: "Presensi Harian Batal Pilih, Rekap Bulanan & Grup WA",
-    detail: "Batalkan salah pilih status kehadiran dengan ketuk ulang, pantau tabel rekap bulanan, dan kirim info kehadiran ke Grup WA kelas."
-  },
-  {
-    icon: "📅",
-    title: "Cetak Jadwal Mengajar & Kalender Pendidikan",
-    detail: "Cetak jadwal mengajar mingguan A4, ekspor ke CSV/Excel, serta kelola hari libur nasional & kalender pendidikan sekolah."
-  },
-  {
-    icon: "📊",
-    title: "Asesmen Formatif KKTP, Sumatif & Deskripsi Rapor Otomatis",
-    detail: "Catat capaian KKTP (BB/MB/BSH/SB), input nilai sumatif, dan susun deskripsi rapor Kurikulum Merdeka otomatis siap salin & cetak."
-  },
-  {
-    icon: "👨‍👩‍👧",
-    title: "Hubungi Orang Tua via WhatsApp, Import Siswa & Catatan Perkembangan",
-    detail: "Import daftar siswa massal dari Excel/CSV, simpan catatan prestasi/sikap/konseling, dan kirim kabar langsung ke WhatsApp wali murid."
+    title: "Presensi Harian, Rekap Bulanan & Deskripsi Rapor Otomatis",
+    detail: "Batalkan salah pilih status kehadiran dengan ketuk ulang, pantau rekap bulanan per kelas, kirim laporan ke Grup WA, dan susun deskripsi rapor Kurikulum Merdeka otomatis."
   }
 ];
 

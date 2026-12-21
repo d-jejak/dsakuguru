@@ -291,29 +291,64 @@ fun InAppUpdateDialog(
 
                     ApkDownloadState.Idle -> {
                         if (!isAdmin) {
-                            if (appUpdateState is AppUpdateState.Checking) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.5.dp,
-                                        color = MenuPresensiStart
+                            when (appUpdateState) {
+                                AppUpdateState.Checking -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.5.dp,
+                                            color = MenuPresensiStart
+                                        )
+                                        Text(
+                                            text = "Memeriksa pembaruan...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    ReleaseChangelogCard(
+                                        heading = "Ringkasan Fitur Terbaru Aplikasi",
+                                        githubReleaseNotes = "",
+                                        showBuiltInFallback = true
                                     )
-                                    Text(
-                                        text = "Memeriksa pembaruan...",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+
+                                is AppUpdateState.UpdateAvailable -> {
+                                    val rel = appUpdateState.release
+                                    val incomingFeatures = remember(rel.releaseNotes) {
+                                        extractPublicFeatureSummary(rel.releaseNotes)
+                                    }
+                                    ReleaseChangelogCard(
+                                        heading = "Ringkasan Fitur Terbaru (${rel.tagName})",
+                                        githubReleaseNotes = "",
+                                        parsedFeatures = incomingFeatures,
+                                        showBuiltInFallback = incomingFeatures.isEmpty()
+                                    )
+                                }
+
+                                is AppUpdateState.UpToDate -> {
+                                    val remoteFeatures = remember(appUpdateState.releaseNotes) {
+                                        extractPublicFeatureSummary(appUpdateState.releaseNotes)
+                                    }
+                                    ReleaseChangelogCard(
+                                        heading = "Ringkasan Fitur Terbaru Aplikasi",
+                                        githubReleaseNotes = "",
+                                        parsedFeatures = remoteFeatures,
+                                        showBuiltInFallback = remoteFeatures.isEmpty()
+                                    )
+                                }
+
+                                else -> {
+                                    ReleaseChangelogCard(
+                                        heading = "Ringkasan Fitur Terbaru Aplikasi",
+                                        githubReleaseNotes = "",
+                                        showBuiltInFallback = true
                                     )
                                 }
                             }
-                            ReleaseChangelogCard(
-                                heading = "Ringkasan Fitur Terbaru Aplikasi",
-                                githubReleaseNotes = "",
-                                showBuiltInFallback = true
-                            )
                         } else {
                             when (appUpdateState) {
                                 AppUpdateState.Checking -> {
@@ -788,28 +823,28 @@ private data class AppChangelogItem(
 
 private val latestAppChangelogHighlights = listOf(
     AppChangelogItem(
-        title = "Menu Kinerja Guru Grid Ringkas & Jadwal Otomatis",
-        detail = "Tampilan 6 menu kinerja guru berbentuk kotak rapi, kartu jadwal otomatis berpindah antar sesi, serta sapaan & kata motivasi harian lengkap dengan notifikasi layar atas HP."
+        title = "Portofolio & Arsip Digital Guru",
+        detail = "Bagikan CV pribadi lengkap (Foto Profil, Identitas, Moto Diri, Kontak Person Email & WhatsApp, Riwayat Kerja, Organisasi, Karya & Inovasi, Penghargaan, dan Administrasi Pembelajaran) lewat link khusus, link pendek, dan Kartu QR PNG."
     ),
     AppChangelogItem(
-        title = "Jurnal Mengajar Isi Otomatis (Dropdown & Mapel Diampu)",
-        detail = "Pilih Materi Pokok, Ringkasan Kegiatan, Refleksi, dan Tindak Lanjut lewat tombol dropdown sesuai mapel SD/SMP yang diampu, plus jumlah hadir otomatis dan lampiran foto kelas."
+        title = "Kontrol Aktif/Nonaktif Dokumen Arsip Portofolio",
+        detail = "Pilih dokumen perangkat ajar tertentu yang ingin ditampilkan atau disembunyikan di halaman portofolio publik dengan tombol cepat Aktifkan/Nonaktifkan Semua."
     ),
     AppChangelogItem(
-        title = "Presensi Harian Batal Pilih, Rekap Bulanan & Grup WA",
-        detail = "Ketuk ulang status kehadiran untuk membatalkan salah pilih, pantau tabel rekap presensi bulanan per kelas, dan kirim laporan langsung ke Grup WA orang tua."
+        title = "Jurnal Mengajar Dropdown & Isi Manual",
+        detail = "Pilih kelas, materi pokok sesuai mapel SD/SMP yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual sesuai kebutuhan kelas."
     ),
     AppChangelogItem(
-        title = "Cetak Jadwal Mengajar & Kalender Pendidikan",
-        detail = "Ekspor jadwal mengajar mingguan ke PDF/Excel serta atur hari libur sekolah agar pengingat otomatis dijeda saat libur."
+        title = "Motivasi Hari Libur & Menu Kinerja Guru Responsif",
+        detail = "Tambahan sapaan dan kata motivasi di hari libur (Sabtu & Minggu) serta penyempurnaan tombol menu kinerja guru agar rapi tanpa teks terpotong."
     ),
     AppChangelogItem(
-        title = "Deskripsi Rapor Kurikulum Merdeka Otomatis",
-        detail = "Susun narasi capaian rapor per siswa secara cepat tanpa memotong kuota AI, siap disalin atau diekspor ke PDF/Excel."
+        title = "Cetak Poster Gelar Guru PNG (Admin)",
+        detail = "Bagikan poster peringkat gelar keaktifan guru berformat PNG langsung ke Grup WA dari Dashboard Admin."
     ),
     AppChangelogItem(
-        title = "Hubungi Orang Tua via WhatsApp & Catatan Siswa",
-        detail = "Kirim kabar kehadiran atau perkembangan anak langsung ke WhatsApp wali murid serta catat rekam perkembangan siswa."
+        title = "Presensi Harian, Rekap Bulanan & Deskripsi Rapor Otomatis",
+        detail = "Ketuk ulang status kehadiran untuk batal pilih, pantau tabel rekap bulanan per kelas, kirim laporan ke Grup WA, dan susun deskripsi rapor Kurikulum Merdeka otomatis."
     )
 )
 
@@ -819,17 +854,100 @@ private fun isGenericReleaseNote(notes: String): Boolean {
         clean.equals("Pembaruan fitur dan peningkatan stabilitas aplikasi D'SAKU GURU.", ignoreCase = true)
 }
 
+/**
+ * Extracts clean, user-facing Ringkasan Fitur items from a remote GitHub Release body
+ * so teachers can read the new version's features BEFORE downloading/installing the APK.
+ */
+private fun extractPublicFeatureSummary(rawNotes: String): List<AppChangelogItem> {
+    if (rawNotes.isBlank()) return emptyList()
+    val normalized = rawNotes.replace("\r\n", "\n").trim()
+
+    val startMarker = "<!-- RINGKASAN_FITUR_START -->"
+    val endMarker = "<!-- RINGKASAN_FITUR_END -->"
+    val startIdx = normalized.indexOf(startMarker)
+    val endIdx = normalized.indexOf(endMarker)
+
+    val sectionText = if (startIdx >= 0 && endIdx > startIdx) {
+        normalized.substring(startIdx + startMarker.length, endIdx).trim()
+    } else {
+        // Backward compatibility for older releases without markers: filter out admin/technical lines
+        normalized.lineSequence()
+            .map { it.trim() }
+            .filter { line ->
+                line.isNotBlank() &&
+                    !line.startsWith("Pembaruan terbaru aplikasi", ignoreCase = true) &&
+                    !line.startsWith("Kunci tanda tangan", ignoreCase = true) &&
+                    !line.startsWith("PERINGATAN ADMIN", ignoreCase = true) &&
+                    !line.startsWith("**Cara Memperbarui", ignoreCase = true) &&
+                    !line.startsWith("Cara Memperbarui", ignoreCase = true) &&
+                    !line.startsWith("1. Buka aplikasi", ignoreCase = true) &&
+                    !line.startsWith("2. Ketuk", ignoreCase = true) &&
+                    !line.startsWith("2. Baca", ignoreCase = true) &&
+                    !line.contains("DEBUG_KEYSTORE_BASE64", ignoreCase = true) &&
+                    !line.contains("debug.keystore", ignoreCase = true)
+            }
+            .joinToString("\n")
+            .trim()
+    }
+
+    if (sectionText.isBlank() || isGenericReleaseNote(sectionText)) return emptyList()
+
+    val parsed = mutableListOf<AppChangelogItem>()
+    val boldBulletRegex = Regex("^[-*•]?\\s*\\*\\*(.+?)\\*\\*\\s*[:\\-–—]?\\s*(.*)$")
+
+    sectionText.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !it.startsWith("#") }
+        .forEach { line ->
+            val cleanLine = line.replace("`", "")
+            val boldMatch = boldBulletRegex.matchEntire(cleanLine)
+            if (boldMatch != null) {
+                val title = boldMatch.groupValues[1].trim()
+                val detail = boldMatch.groupValues[2].trim()
+                if (title.isNotBlank()) {
+                    parsed.add(AppChangelogItem(title = title, detail = detail))
+                }
+            } else {
+                val stripped = cleanLine.trimStart('-', '*', '•').trim()
+                if (stripped.isNotBlank() && !isGenericReleaseNote(stripped)) {
+                    val sepIdx = stripped.indexOf(": ").takeIf { it in 3..70 }
+                        ?: stripped.indexOf(" — ").takeIf { it in 3..70 }
+                    if (sepIdx != null) {
+                        val title = stripped.substring(0, sepIdx).replace("**", "").trim()
+                        val detail = stripped.substring(sepIdx + 2).trimStart('—', '-', ' ').replace("**", "").trim()
+                        parsed.add(AppChangelogItem(title = title, detail = detail))
+                    } else {
+                        parsed.add(AppChangelogItem(title = stripped.replace("**", ""), detail = ""))
+                    }
+                }
+            }
+        }
+
+    return parsed.take(10)
+}
+
 @Composable
 private fun ReleaseChangelogCard(
     heading: String,
     githubReleaseNotes: String,
-    showBuiltInFallback: Boolean
+    showBuiltInFallback: Boolean,
+    parsedFeatures: List<AppChangelogItem> = emptyList()
 ) {
     val cleanedNotes = remember(githubReleaseNotes) {
         githubReleaseNotes
+            .replace("<!-- RINGKASAN_FITUR_START -->", "")
+            .replace("<!-- RINGKASAN_FITUR_END -->", "")
             .trim()
             .replace("\r\n", "\n")
             .take(2400)
+    }
+
+    val displayItems = remember(parsedFeatures, showBuiltInFallback) {
+        when {
+            parsedFeatures.isNotEmpty() -> parsedFeatures
+            showBuiltInFallback -> latestAppChangelogHighlights
+            else -> emptyList()
+        }
     }
 
     Surface(
@@ -870,7 +988,7 @@ private fun ReleaseChangelogCard(
                 )
             }
 
-            if (showBuiltInFallback) {
+            if (displayItems.isNotEmpty()) {
                 if (cleanedNotes.isNotBlank() && !isGenericReleaseNote(cleanedNotes)) {
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
@@ -894,7 +1012,7 @@ private fun ReleaseChangelogCard(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    latestAppChangelogHighlights.forEach { item ->
+                    displayItems.forEach { item ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Top
@@ -911,11 +1029,13 @@ private fun ReleaseChangelogCard(
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Text(
-                                    text = item.detail,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (item.detail.isNotBlank()) {
+                                    Text(
+                                        text = item.detail,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

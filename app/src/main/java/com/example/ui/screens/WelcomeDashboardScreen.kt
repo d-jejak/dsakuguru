@@ -714,7 +714,7 @@ fun WelcomeDashboardScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Pembaruan Tersedia (${release.tagName})",
+                                text = "Versi Tersedia (${release.tagName})",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = Color.White
                             )

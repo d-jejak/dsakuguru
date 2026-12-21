@@ -178,13 +178,31 @@ jobs:
             NOTES="${COMMIT_MSG:-Peningkatan fitur dan perbaikan stabilitas aplikasi.}"
           fi
 
+          FEATURE_SUMMARY=""
+          if [ -f CHANGELOG_FITUR.md ]; then
+            FEATURE_SUMMARY="$(cat CHANGELOG_FITUR.md)"
+          fi
+
           SIGN_NOTE="Kunci tanda tangan: **PERMANEN** (\`${SIGN_SHA256_SHORT}\`) — bisa langsung **Perbarui / Update** di dalam aplikasi tanpa uninstall dan data lokal tetap aman."
           if [ "$KEYSTORE_PERMANENT" != "true" ]; then
             SIGN_NOTE="PERINGATAN ADMIN: Build ini menggunakan **KUNCI SEMENTARA** (\`${SIGN_SHA256_SHORT}\`) karena secret \`DEBUG_KEYSTORE_BASE64\` dan file \`debug.keystore.base64\` belum tersedia di GitHub. Simpan isi \`debug.keystore.base64\` ke GitHub Secret \`DEBUG_KEYSTORE_BASE64\` agar rilis berikutnya tidak bentrok."
           fi
 
-          printf 'Pembaruan terbaru aplikasi **D'\''SAKU GURU** (%s).\n\n%s\n\n%s\n\n**Cara Memperbarui di HP Guru:**\n1. Buka aplikasi D'\''SAKU GURU lalu ketuk banner **Pembaruan Tersedia** (atau menu **Profil → Cek Pembaruan**).\n2. Ketuk **Perbarui Sekarang** — aplikasi akan mengunduh dan membuka pemasangan otomatis menimpa versi lama tanpa kehilangan data.\n' \
-            "$TAG_NAME" "$NOTES" "$SIGN_NOTE" > release-out/notes.md
+          {
+            printf 'Pembaruan terbaru aplikasi **D'\''SAKU GURU** (%s).\n\n' "$TAG_NAME"
+            echo "<!-- RINGKASAN_FITUR_START -->"
+            if [ -n "$INPUT_NOTES" ]; then
+              printf '%s\n\n' "$INPUT_NOTES"
+            fi
+            if [ -n "$FEATURE_SUMMARY" ]; then
+              printf '%s\n' "$FEATURE_SUMMARY"
+            elif [ -z "$INPUT_NOTES" ]; then
+              printf -- '- %s\n' "$NOTES"
+            fi
+            echo "<!-- RINGKASAN_FITUR_END -->"
+            printf '\n%s\n\n' "$SIGN_NOTE"
+            printf '**Cara Memperbarui di HP Guru:**\n1. Buka aplikasi D'\''SAKU GURU lalu ketuk banner **Versi Tersedia** (atau menu **Profil → Versi Tersedia**).\n2. Baca **Ringkasan Fitur Terbaru Aplikasi**, lalu ketuk **Perbarui Sekarang** untuk memasang otomatis tanpa menghapus data.\n'
+          } > release-out/notes.md
 
       - name: Unggah APK sebagai Artifact
         uses: actions/upload-artifact@v4

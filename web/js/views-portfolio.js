@@ -1009,34 +1009,45 @@ export function renderPortofolioManagerView(state) {
         <div class="pf-two-col">
           <div class="card stack" style="gap:10px;">
             <div>
-              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">📁 9. Administrasi Pembelajaran (${(state.documents || []).length} Dokumen)</h3>
-              <div class="muted">Terhubung otomatis dengan menu Arsip Perangkat Ajar Anda. Pengawas dapat langsung membaca, mencetak PDF A4, dan mengunduh Word (.doc).</div>
+              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">📁 9. Administrasi Pembelajaran</h3>
+              <div class="muted" style="color:var(--primary);font-weight:700;">
+                ${draft.stats.documentsCount} dari ${(state.documents || []).length} dokumen Arsip aktif ditampilkan di halaman publik.
+              </div>
             </div>
             <label class="pf-check-row">
               <input type="checkbox" id="pf-share-all-docs" ${draft.shareAllDocuments ? "checked" : ""} />
               <div>
-                <strong>Tampilkan Semua Administrasi Pembelajaran di Arsip</strong>
-                <div class="muted" style="font-size:12px;">RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Bahan Ajar &amp; Bank Soal</div>
+                <strong>Tampilkan Semua Dokumen di Arsip (Otomatis)</strong>
+                <div class="muted" style="font-size:12px;">Centang untuk otomatis menampilkan semua, atau aktifkan/nonaktifkan dokumen tertentu di bawah.</div>
               </div>
             </label>
-            ${!draft.shareAllDocuments ? `
-              <div class="stack" style="gap:6px;max-height:340px;overflow:auto;">
-                ${(state.documents || []).length === 0
-                  ? `<div class="muted">Belum ada perangkat pembelajaran di menu Arsip.</div>`
-                  : (state.documents || []).map((d) => {
-                      const checked = (draft.selectedDocumentIds || []).includes(d.id);
-                      return `
-                        <label class="pf-check-row">
+            ${(state.documents || []).length === 0
+              ? `<div class="pf-empty-box">Belum ada perangkat pembelajaran di menu Arsip.</div>`
+              : `
+                <div class="toolbar-group">
+                  <button type="button" class="btn btn-outline btn-sm" id="pf-docs-select-all">✓ Aktifkan Semua</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="pf-docs-clear-all">✕ Nonaktifkan Semua</button>
+                </div>
+                <div class="stack" style="gap:6px;max-height:420px;overflow:auto;">
+                  ${(state.documents || []).map((d) => {
+                    const checked = draft.shareAllDocuments || (draft.selectedDocumentIds || []).includes(d.id);
+                    return `
+                      <label class="pf-check-row" style="justify-content:space-between;align-items:center;">
+                        <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
                           <input type="checkbox" class="pf-doc-checkbox" data-doc-id="${esc(d.id)}" ${checked ? "checked" : ""} />
                           <div style="min-width:0;">
                             <strong style="display:block;overflow-wrap:anywhere;">${esc(d.judul)}</strong>
                             <div class="muted" style="font-size:11.5px;">${esc(d.feature_code)} • ${esc(d.mapel)} • ${esc(d.kelas)}</div>
                           </div>
-                        </label>
-                      `;
-                    }).join("")}
-              </div>
-            ` : ""}
+                        </div>
+                        <span class="pill ${checked ? "pill-teal" : ""}" style="flex-shrink:0;${checked ? "" : "background:var(--border);color:var(--text-muted);"}">
+                          ${checked ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </label>
+                    `;
+                  }).join("")}
+                </div>
+              `}
           </div>
 
           <div class="card stack" style="gap:12px;">
@@ -1283,18 +1294,33 @@ export function bindPortofolioManagerEvents(state, actions) {
   // 9. Administrasi Pembelajaran & Privasi
   document.getElementById("pf-share-all-docs")?.addEventListener("change", (e) => {
     draft.shareAllDocuments = e.target.checked;
-    if (!draft.shareAllDocuments && (!draft.selectedDocumentIds || draft.selectedDocumentIds.length === 0)) {
+    if (draft.shareAllDocuments || !draft.selectedDocumentIds || draft.selectedDocumentIds.length === 0) {
       draft.selectedDocumentIds = (state.documents || []).map((d) => d.id);
     }
+    actions.render();
+  });
+  document.getElementById("pf-docs-select-all")?.addEventListener("click", () => {
+    draft.shareAllDocuments = true;
+    draft.selectedDocumentIds = (state.documents || []).map((d) => d.id);
+    actions.render();
+  });
+  document.getElementById("pf-docs-clear-all")?.addEventListener("click", () => {
+    draft.shareAllDocuments = false;
+    draft.selectedDocumentIds = [];
     actions.render();
   });
   document.querySelectorAll(".pf-doc-checkbox").forEach((cb) => {
     cb.addEventListener("change", () => {
       const id = cb.dataset.docId;
-      const set = new Set(draft.selectedDocumentIds || []);
+      const baseIds = draft.shareAllDocuments
+        ? (state.documents || []).map((d) => d.id)
+        : (draft.selectedDocumentIds || []);
+      const set = new Set(baseIds);
       if (cb.checked) set.add(id);
       else set.delete(id);
+      draft.shareAllDocuments = false;
       draft.selectedDocumentIds = Array.from(set);
+      actions.render();
     });
   });
 

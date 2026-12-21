@@ -443,16 +443,27 @@ fun ProfileSupabaseScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 )
 
+                val isUpdateAvailable = appUpdateState is AppUpdateState.UpdateAvailable
                 ProfileMenuRow(
                     icon = Icons.Rounded.SystemUpdate,
                     iconTint = MenuPresensiStart,
-                    title = "Cek Pembaruan",
-                    subtitle = updateSubtitle,
-                    highlightSubtitle = appUpdateState is AppUpdateState.UpdateAvailable,
-                    badgeText = if (appUpdateState is AppUpdateState.UpdateAvailable) "Baru" else null,
+                    title = if (appUpdateState is AppUpdateState.UpdateAvailable) {
+                        "Versi Tersedia (${appUpdateState.release.tagName})"
+                    } else {
+                        "Cek Pembaruan"
+                    },
+                    subtitle = if (isUpdateAvailable) {
+                        "Ketuk untuk lihat Ringkasan Fitur Terbaru & perbarui"
+                    } else {
+                        updateSubtitle
+                    },
+                    highlightSubtitle = isUpdateAvailable,
+                    badgeText = if (isUpdateAvailable) "Baru" else null,
                     onClick = {
                         showUpdateDialog = true
-                        onCheckForUpdate()
+                        if (!isUpdateAvailable && appUpdateState !is AppUpdateState.Checking) {
+                            onCheckForUpdate()
+                        }
                     },
                     modifier = Modifier.testTag("profile_check_update_button")
                 )
