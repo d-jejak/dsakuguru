@@ -52,6 +52,10 @@ import {
   mountPublicPortfolioPage,
   renderPortofolioManagerView
 } from "./views-portfolio.js";
+import {
+  bindPrincipalDashboardEvents,
+  renderPrincipalDashboardView
+} from "./views-principal.js";
 
 const LS_SESSION_KEY = "dsaku_web_session_user";
 const LS_THEME_KEY = "dsaku_web_theme";
@@ -429,7 +433,21 @@ function renderAuthScreen() {
           ` : `
             <form id="register-form">
               <div class="field"><label>Nama Lengkap & Gelar</label><input class="input" name="full_name" required placeholder="cth: Budi Santoso, S.Pd." /></div>
+              <div class="field">
+                <label>Peran / Jenis Akun</label>
+                <select class="select" name="role_code" id="reg-role-select" required>
+                  <option value="GURU" selected>Guru (Guru Kelas / Mapel)</option>
+                  <option value="GURU_BK">Guru BK (Bimbingan &amp; Konseling)</option>
+                  <option value="KEPALA_SEKOLAH">Kepala Sekolah</option>
+                </select>
+                <div class="muted" style="font-size:11.5px;margin-top:3px;">Peran yang diajukan akan diverifikasi Admin sebelum akun aktif.</div>
+              </div>
               <div class="field"><label>Nama Sekolah</label><input class="input" name="school_name" required placeholder="cth: SDN 01 Nusantara" /></div>
+              <div class="field">
+                <label>NPSN Sekolah (8 Digit Angka) *</label>
+                <input class="input" name="npsn" id="reg-npsn-input" inputmode="numeric" maxlength="8" pattern="\\d{8}" required placeholder="cth: 20219876" />
+                <div class="muted" style="font-size:11.5px;margin-top:3px;">Wajib 8 digit angka resmi sekolah untuk pengelompokan satu instansi.</div>
+              </div>
               <div class="grid-2">
                 <div class="field"><label>Jenjang</label>
                   <select class="select" name="jenjang_code"><option value="SD">SD / MI</option><option value="SMP">SMP / MTs</option></select>
@@ -438,7 +456,7 @@ function renderAuthScreen() {
               </div>
               <div class="field"><label>Email</label><input class="input" type="email" name="email" required /></div>
               <div class="field"><label>Kata Sandi (min. 6 karakter)</label><input class="input" type="password" name="password" minlength="6" required /></div>
-              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Daftar Akun Guru</button>
+              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Ajukan Pendaftaran</button>
             </form>
           `}
 
@@ -522,11 +540,41 @@ function bindAuthEvents() {
     }
   });
 
+  document.getElementById("reg-npsn-input")?.addEventListener("input", (e) => {
+    e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 8);
+  });
+
   document.getElementById("register-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const fullName = String(fd.get("full_name") || "").trim();
+    const schoolName = String(fd.get("school_name") || "").trim();
+    const nip = String(fd.get("nip") || "-").trim() || "-";
+    const jenjangCode = String(fd.get("jenjang_code") || "SD");
     const email = String(fd.get("email") || "").trim().toLowerCase();
     const password = String(fd.get("password") || "");
+    const cleanNpsn = String(fd.get("npsn") || "").replace(/\D/g, "").slice(0, 8);
+    // Security invariant: self-registration can NEVER grant ADMIN role
+    const requestedRoleRaw = String(fd.get("role_code") || "GURU").toUpperCase();
+    const safeRole = ["GURU", "GURU_BK", "KEPALA_SEKOLAH"].includes(requestedRoleRaw) ? requestedRoleRaw : "GURU";
+    const roleLabel = safeRole === "GURU_BK" ? "Guru BK" : safeRole === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : "Guru";
+
+    if (fullName.length < 3) {
+      showToast("Nama lengkap minimal 3 karakter.", "error");
+      return;
+    }
+    if (schoolName.length < 3) {
+      showToast("Nama sekolah wajib diisi (minimal 3 karakter).", "error");
+      return;
+    }
+    if (!/^\d{8}$/.test(cleanNpsn)) {
+      showToast("NPSN sekolah wajib diisi tepat 8 digit angka.", "error");
+      return;
+    }
+    if (password.length < 6) {
+      showToast("Kata sandi minimal 6 karakter.", "error");
+      return;
+    }
     try {
       const existing = await sb.select("dsaku_users", { email: `eq.${email}`, limit: 1 });
       if (Array.isArray(existing) && existing.length > 0) {
@@ -534,19 +582,37 @@ function bindAuthEvents() {
         return;
       }
       const hashed = await hashPassword(password);
+      const newUserId = generateUuid();
+      const nowMs = Date.now();
       await sb.upsert("dsaku_users", {
-        id: generateUuid(),
-        full_name: String(fd.get("full_name") || "").trim(),
+        id: newUserId,
+        full_name: fullName,
         email,
         password_hash: hashed,
-        nip: String(fd.get("nip") || "-").trim() || "-",
-        school_name: String(fd.get("school_name") || "").trim(),
-        jenjang_code: String(fd.get("jenjang_code") || "SD"),
-        role_code: "GURU",
+        nip,
+        school_name: schoolName,
+        jenjang_code: jenjangCode,
+        role_code: safeRole,
         status_code: "PENDING",
-        created_at_ms: Date.now()
+        created_at_ms: nowMs
       });
-      showToast("Pendaftaran berhasil! Tunggu persetujuan Admin lalu masuk.", "success");
+      await sb.upsert("dsaku_app_settings", {
+        key: `school_npsn_user_${newUserId}`,
+        value: JSON.stringify({
+          userId: newUserId,
+          fullName,
+          email,
+          nip,
+          schoolName,
+          npsn: cleanNpsn,
+          roleCode: safeRole,
+          statusCode: "PENDING",
+          updatedAtMs: nowMs
+        }),
+        updated_by: fullName,
+        updated_at_ms: nowMs
+      }, "key").catch(() => {});
+      showToast(`Pendaftaran sebagai ${roleLabel} (NPSN ${cleanNpsn}) berhasil! Akun menunggu verifikasi Admin.`, "success");
       state.authTab = "login";
       render();
     } catch (err) {
@@ -569,11 +635,13 @@ const PAGES_META = {
   profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sinkron cloud Supabase, sandi & pembaruan fitur" },
   panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
-  admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman ke semua guru, sekolah, atau guru tertentu" }
+  admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman ke semua guru, sekolah, atau guru tertentu" },
+  kepala_sekolah: { title: "Dashboard Kepala Sekolah", sub: "Supervisi portofolio & kesiapan perangkat guru satu sekolah (NPSN)" }
 };
 
 function renderAppShell() {
   const isAdmin = state.user.role_code === "ADMIN";
+  const isPrincipal = state.user.role_code === "KEPALA_SEKOLAH" || isAdmin;
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const meta = PAGES_META[state.activePage] || PAGES_META.dashboard;
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
@@ -589,6 +657,7 @@ function renderAppShell() {
     case "penilaian": pageHtml = renderPenilaianView(state); break;
     case "arsip": pageHtml = renderArsipView(state); break;
     case "portofolio": pageHtml = renderPortofolioManagerView(state); break;
+    case "kepala_sekolah": pageHtml = isPrincipal ? renderPrincipalDashboardView(state) : renderDashboardView(state); break;
     case "profil": pageHtml = renderProfilView(state); break;
     case "panduan": pageHtml = renderPanduanView(); break;
     case "admin_users": pageHtml = isAdmin ? renderAdminUsersView(state) : renderDashboardView(state); break;
@@ -620,6 +689,11 @@ function renderAppShell() {
         <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian"><span class="nav-icon-dot">📊</span> Penilaian & Rapor</button>
         <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Perangkat</button>
         <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Digital</button>
+
+        ${isPrincipal ? `
+          <div class="nav-group-label">Supervisi Sekolah</div>
+          <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">🏫</span> Dashboard Kepsek</button>
+        ` : ""}
 
         ${isAdmin ? `
           <div class="nav-group-label">Administrasi</div>
@@ -793,6 +867,7 @@ function bindShellEvents() {
     case "penilaian": bindPenilaianEvents(state, actions); break;
     case "arsip": bindArsipEvents(state, actions); break;
     case "portofolio": bindPortofolioManagerEvents(state, actions); break;
+    case "kepala_sekolah": bindPrincipalDashboardEvents(state, actions); break;
     case "profil": bindProfilEvents(state, actions); break;
     case "admin_users": bindAdminUsersEvents(state, actions); break;
     case "admin_messages": bindAdminMessagesEvents(state, actions); break;

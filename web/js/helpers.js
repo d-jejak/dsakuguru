@@ -258,6 +258,7 @@ export function getLocalProfileExtras(uid) {
     return {
       kepalaSekolah: parsed.kepalaSekolah || "",
       nipKepalaSekolah: parsed.nipKepalaSekolah || "",
+      npsn: String(parsed.npsn || "").replace(/\D/g, "").slice(0, 8),
       kota: parsed.kota || "",
       academicYear: parsed.academicYear || "2026/2027",
       semester: parsed.semester || "Semester 1 (Ganjil)",
@@ -270,6 +271,7 @@ export function getLocalProfileExtras(uid) {
     return {
       kepalaSekolah: "",
       nipKepalaSekolah: "",
+      npsn: "",
       kota: "",
       academicYear: "2026/2027",
       semester: "Semester 1 (Ganjil)",

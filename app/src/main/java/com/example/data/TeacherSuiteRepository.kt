@@ -22,11 +22,13 @@ import com.example.model.Classroom
 import com.example.model.FormativeAssessment
 import com.example.model.FormativeEntry
 import com.example.model.JenjangPendidikan
+import com.example.model.NpsnHelper
 import com.example.model.SchoolAnnouncement
 import com.example.model.Student
 import com.example.model.StudentDevelopmentNote
 import com.example.model.SummativeAssessment
 import com.example.model.SummativeEntry
+import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
@@ -36,6 +38,7 @@ import com.example.model.UserRole
 import android.content.Context
 import com.example.util.LoginSecurityGuard
 import com.example.util.PasswordHasher
+import com.example.util.SchoolNpsnRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -152,15 +155,22 @@ class TeacherSuiteRepository(
         email: String,
         password: String,
         nip: String,
-        schoolName: String
+        schoolName: String,
+        npsn: String = "",
+        requestedRole: UserRole = UserRole.GURU
     ): AuthResult = withContext(Dispatchers.IO) {
         val cleanEmail = email.trim().lowercase()
         val cleanName = fullName.trim()
         val cleanSchool = schoolName.trim()
+        val cleanNpsn = NpsnHelper.normalize(npsn)
+        // Security invariant: self-registration can NEVER grant ADMIN role
+        val safeRole = if (requestedRole == UserRole.ADMIN) UserRole.GURU else requestedRole
+
         if (cleanName.length < 3) return@withContext AuthResult.Error("Nama lengkap minimal 3 karakter.")
         if (!isValidEmail(cleanEmail)) return@withContext AuthResult.Error("Format email tidak valid.")
         if (password.length < 6) return@withContext AuthResult.Error("Kata sandi minimal 6 karakter.")
         if (cleanSchool.length < 3) return@withContext AuthResult.Error("Nama sekolah wajib diisi.")
+        if (!NpsnHelper.isValid(cleanNpsn)) return@withContext AuthResult.Error("NPSN sekolah wajib diisi tepat 8 digit angka.")
 
         // Scoped single-email lookup (never downloads other teachers' accounts)
         cloudSync.syncAccountByEmail(dao, cleanEmail)
@@ -177,16 +187,32 @@ class TeacherSuiteRepository(
             nip = nip.trim().ifBlank { "-" },
             schoolName = cleanSchool,
             jenjangCode = JenjangPendidikan.SD.code,
-            roleCode = UserRole.GURU.code,
+            roleCode = safeRole.code,
             statusCode = AccountStatus.PENDING.code,
             createdAt = System.currentTimeMillis()
         )
         dao.upsertUser(entity)
         cloudSync.pushUser(entity)
+        appContext?.let { ctx ->
+            val domainUser = entity.toDomain()
+            SchoolNpsnRepository.pushUserNpsnRecord(
+                context = ctx,
+                user = domainUser,
+                profile = TeacherProfile(
+                    namaGuru = cleanName,
+                    nipGuru = entity.nip,
+                    namaSekolah = cleanSchool,
+                    npsn = cleanNpsn
+                )
+            )
+        }
         AuthResult.PendingApproval(
-            "Pendaftaran berhasil! Akun Anda menunggu persetujuan Admin D'Saku Guru sebelum dapat masuk."
+            "Pendaftaran sebagai ${safeRole.label} (NPSN $cleanNpsn) berhasil! Akun menunggu verifikasi & persetujuan Admin sebelum dapat masuk."
         )
     }
+
+    suspend fun pullCloudNpsnForUser(userId: String): String =
+        appContext?.let { SchoolNpsnRepository.pullUserNpsn(it, userId) }.orEmpty()
 
     suspend fun login(email: String, password: String): AuthResult = withContext(Dispatchers.IO) {
         val cleanEmail = email.trim().lowercase()

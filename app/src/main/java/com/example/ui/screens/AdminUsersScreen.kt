@@ -44,7 +44,9 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -557,10 +559,11 @@ fun AdminUsersScreen(
                 selectedManageUser = null
                 onSuspend(latestTarget.id)
             },
-            onToggleRole = {
-                val nextRole = if (latestTarget.role == UserRole.ADMIN) UserRole.GURU else UserRole.ADMIN
-                selectedManageUser = null
-                onToggleRole(latestTarget.id, nextRole)
+            onSelectRole = { nextRole ->
+                if (nextRole != latestTarget.role) {
+                    selectedManageUser = null
+                    onToggleRole(latestTarget.id, nextRole)
+                }
             },
             onOpenCustomQuota = {
                 selectedManageUser = null
@@ -690,7 +693,12 @@ private fun AdminUserListRow(
         AccountStatus.PENDING -> StatusWarningBg to StatusWarningFg
         AccountStatus.REJECTED, AccountStatus.SUSPENDED -> StatusErrorBg to StatusErrorFg
     }
-    val avatarColor = if (user.role == UserRole.ADMIN) VioletPrimary else badgeFg
+    val avatarColor = when (user.role) {
+        UserRole.ADMIN -> VioletPrimary
+        UserRole.KEPALA_SEKOLAH -> StatusWarningFg
+        UserRole.GURU_BK -> MaterialTheme.colorScheme.tertiary
+        UserRole.GURU -> badgeFg
+    }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -717,10 +725,11 @@ private fun AdminUserListRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (user.role == UserRole.ADMIN) {
-                        Icons.Rounded.AdminPanelSettings
-                    } else {
-                        Icons.Rounded.Person
+                    imageVector = when (user.role) {
+                        UserRole.ADMIN -> Icons.Rounded.AdminPanelSettings
+                        UserRole.KEPALA_SEKOLAH -> Icons.Rounded.School
+                        UserRole.GURU_BK -> Icons.Rounded.Psychology
+                        UserRole.GURU -> Icons.Rounded.Person
                     },
                     contentDescription = null,
                     tint = avatarColor,
@@ -764,6 +773,30 @@ private fun AdminUserListRow(
                                 text = "Admin",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = VioletPrimary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else if (user.role == UserRole.KEPALA_SEKOLAH) {
+                        Surface(
+                            color = StatusWarningBg,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "Kepsek",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = StatusWarningFg,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else if (user.role == UserRole.GURU_BK) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "Guru BK",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -828,6 +861,7 @@ private fun AdminUserListRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminUserManageDialog(
     user: UserAccount,
@@ -837,7 +871,7 @@ private fun AdminUserManageDialog(
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onSuspend: () -> Unit,
-    onToggleRole: () -> Unit,
+    onSelectRole: (UserRole) -> Unit,
     onOpenCustomQuota: () -> Unit,
     onOpenReset: () -> Unit,
     onOpenDelete: () -> Unit
@@ -972,16 +1006,31 @@ private fun AdminUserManageDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Nonaktifkan Sementara")
                             }
-                            OutlinedButton(
-                                onClick = onToggleRole,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                            Text(
+                                text = "Atur Peran Akun:",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(if (user.role == UserRole.ADMIN) "Ubah Jadi Guru" else "Ubah Jadi Admin")
+                                listOf(
+                                    UserRole.GURU to "Guru",
+                                    UserRole.GURU_BK to "Guru BK",
+                                    UserRole.KEPALA_SEKOLAH to "Kepala Sekolah",
+                                    UserRole.ADMIN to "Admin"
+                                ).forEach { (roleOpt, labelOpt) ->
+                                    FilterChip(
+                                        selected = user.role == roleOpt,
+                                        onClick = { onSelectRole(roleOpt) },
+                                        label = { Text(labelOpt) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("admin_role_${roleOpt.code}_${user.id}")
+                                    )
+                                }
                             }
                         }
 

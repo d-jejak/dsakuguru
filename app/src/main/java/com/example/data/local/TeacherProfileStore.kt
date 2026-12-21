@@ -22,6 +22,7 @@ class TeacherProfileStore(private val context: Context) {
         val NAMA_GURU = stringPreferencesKey("nama_guru")
         val NIP_GURU = stringPreferencesKey("nip_guru")
         val NAMA_SEKOLAH = stringPreferencesKey("nama_sekolah")
+        val NPSN = stringPreferencesKey("npsn")
         val KEPALA_SEKOLAH = stringPreferencesKey("kepala_sekolah")
         val NIP_KEPALA_SEKOLAH = stringPreferencesKey("nip_kepala_sekolah")
         val KOTA = stringPreferencesKey("kota")
@@ -53,7 +54,8 @@ class TeacherProfileStore(private val context: Context) {
             tahunAjaran = prefs[Keys.TAHUN_AJARAN] ?: default.tahunAjaran,
             defaultJenjang = JenjangPendidikan.fromCode(prefs[Keys.DEFAULT_JENJANG]),
             isGuruKelasSd = prefs[Keys.IS_GURU_KELAS_SD] ?: default.isGuruKelasSd,
-            mataPelajaranDiampu = parsedSubjects
+            mataPelajaranDiampu = parsedSubjects,
+            npsn = prefs[Keys.NPSN] ?: default.npsn
         )
     }
 
@@ -130,6 +132,7 @@ class TeacherProfileStore(private val context: Context) {
                 .filter { it.isNotBlank() }
                 .distinct()
                 .joinToString("||")
+            prefs[Keys.NPSN] = profile.npsn.filter { it in '0'..'9' }.take(8)
         }
     }
 

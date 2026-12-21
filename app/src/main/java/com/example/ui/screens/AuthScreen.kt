@@ -15,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +53,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,6 +90,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.NpsnHelper
 import com.example.model.UserRole
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
@@ -104,9 +108,10 @@ import com.example.util.SavedLoginAccount
 
 private enum class AuthTab(val label: String) {
     LOGIN("Masuk"),
-    REGISTER("Daftar Guru")
+    REGISTER("Daftar Akun")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
     isDarkTheme: Boolean,
@@ -124,7 +129,7 @@ fun AuthScreen(
     onLogin: (String, String, Boolean) -> Unit,
     onQuickLoginSavedAccount: (String) -> Unit,
     onForgetSavedAccount: (String) -> Unit,
-    onRegisterTeacher: (String, String, String, String, String) -> Unit,
+    onRegisterTeacher: (String, String, String, String, String, String, UserRole) -> Unit,
     onSetupInitialAdmin: (fullName: String, email: String, password: String, schoolName: String) -> Unit,
     onResetTeacherAccount: (String, String, String) -> Unit,
     onClearBanner: () -> Unit,
@@ -134,6 +139,8 @@ fun AuthScreen(
     var fullName by remember { mutableStateOf("") }
     var nip by remember { mutableStateOf("") }
     var schoolName by remember { mutableStateOf("") }
+    var npsn by remember { mutableStateOf("") }
+    var requestedRole by remember { mutableStateOf(UserRole.GURU) }
     var email by remember { mutableStateOf(initialSavedEmail) }
     var password by remember { mutableStateOf(initialSavedPassword) }
     var rememberCredentials by remember { mutableStateOf(true) }
@@ -367,7 +374,7 @@ fun AuthScreen(
                         text = if (activeTab == AuthTab.LOGIN) {
                             "Satu portal login untuk semua guru — kelola kelas, presensi, jurnal, nilai & Asisten AI."
                         } else {
-                            "Daftar akun guru sekali saja tanpa pemisahan jenjang. Akun akan disetujui Admin."
+                            "Pilih peran (Guru, Guru BK, atau Kepala Sekolah) dan masukkan NPSN 8 digit. Akun aktif setelah diverifikasi Admin."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.9f),
@@ -536,12 +543,51 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
-                        label = { Text("Nama Lengkap Guru") },
+                        label = { Text("Nama Lengkap & Gelar") },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_fullname_input")
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Peran / Jenis Akun",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_role_selector")
+                    ) {
+                        listOf(
+                            UserRole.GURU to "Guru",
+                            UserRole.GURU_BK to "Guru BK",
+                            UserRole.KEPALA_SEKOLAH to "Kepala Sekolah"
+                        ).forEach { (roleOpt, labelOpt) ->
+                            FilterChip(
+                                selected = requestedRole == roleOpt,
+                                onClick = { requestedRole = roleOpt },
+                                label = {
+                                    Text(
+                                        text = labelOpt,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("auth_role_chip_${roleOpt.code}")
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Peran akan diverifikasi Admin sebelum akun aktif.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -564,6 +610,32 @@ fun AuthScreen(
                             .testTag("auth_school_input")
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    val npsnHasError = npsn.isNotEmpty() && !NpsnHelper.isValid(npsn)
+                    OutlinedTextField(
+                        value = npsn,
+                        onValueChange = { input ->
+                            npsn = NpsnHelper.normalize(input)
+                        },
+                        label = { Text("NPSN Sekolah (8 Digit Angka) *") },
+                        placeholder = { Text("cth: 20219876") },
+                        singleLine = true,
+                        isError = npsnHasError,
+                        supportingText = {
+                            Text(
+                                text = if (npsnHasError) {
+                                    "NPSN harus tepat 8 digit angka (${npsn.length}/8)."
+                                } else {
+                                    "Menghubungkan akun Anda dengan sekolah yang sama."
+                                }
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_npsn_input")
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
                 OutlinedTextField(
@@ -644,13 +716,13 @@ fun AuthScreen(
                 }
 
                 SoftGlowingPillButton(
-                    text = if (activeTab == AuthTab.LOGIN) "Masuk Pengguna" else "Ajukan Pendaftaran Guru",
+                    text = if (activeTab == AuthTab.LOGIN) "Masuk Pengguna" else "Ajukan Pendaftaran",
                     icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
                     onClick = {
                         if (activeTab == AuthTab.LOGIN) {
                             onLogin(email, password, rememberCredentials)
                         } else {
-                            onRegisterTeacher(fullName, email, password, nip, schoolName)
+                            onRegisterTeacher(fullName, email, password, nip, schoolName, npsn, requestedRole)
                         }
                     },
                     modifier = Modifier

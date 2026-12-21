@@ -2,12 +2,59 @@ package com.example.model
 
 enum class UserRole(val code: String, val label: String) {
     ADMIN("ADMIN", "Admin"),
+    KEPALA_SEKOLAH("KEPALA_SEKOLAH", "Kepala Sekolah"),
+    GURU_BK("GURU_BK", "Guru BK"),
     GURU("GURU", "Guru");
 
     companion object {
-        fun fromCode(code: String?): UserRole = entries.firstOrNull { it.code == code } ?: GURU
+        fun fromCode(code: String?): UserRole = entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: GURU
     }
 }
+
+object NpsnHelper {
+    private val NPSN_REGEX = Regex("^\\d{8}$")
+
+    fun normalize(raw: String?): String = raw.orEmpty().filter { it in '0'..'9' }.take(8)
+
+    fun isValid(raw: String?): Boolean = NPSN_REGEX.matches(raw.orEmpty().trim())
+}
+
+enum class SupervisionStatus(val code: String, val label: String) {
+    MENUNGGU("MENUNGGU", "Menunggu Supervisi"),
+    DISETUJUI("DISETUJUI", "Disetujui"),
+    PERLU_REVISI("PERLU_REVISI", "Perlu Revisi");
+
+    companion object {
+        fun fromCode(code: String?): SupervisionStatus =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: MENUNGGU
+    }
+}
+
+data class SchoolSupervisionReview(
+    val npsn: String,
+    val teacherUserId: String,
+    val status: SupervisionStatus = SupervisionStatus.MENUNGGU,
+    val note: String = "",
+    val principalId: String = "",
+    val principalName: String = "",
+    val updatedAtMs: Long = 0L
+)
+
+data class PrincipalTeacherSummary(
+    val userId: String,
+    val fullName: String,
+    val nip: String,
+    val schoolName: String,
+    val jenjangCode: String,
+    val npsn: String,
+    val portfolioPublished: Boolean = false,
+    val portfolioUrl: String = "",
+    val documentsCount: Int = 0,
+    val classroomsCount: Int = 0,
+    val journalsCount: Int = 0,
+    val subjectsSummary: String = "",
+    val supervision: SchoolSupervisionReview? = null
+)
 
 enum class AccountStatus(val code: String, val label: String) {
     PENDING("PENDING", "Menunggu Persetujuan"),

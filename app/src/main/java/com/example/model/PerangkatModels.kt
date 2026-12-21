@@ -845,7 +845,8 @@ data class TeacherProfile(
     val tahunAjaran: String = "2026/2027",
     val defaultJenjang: JenjangPendidikan = JenjangPendidikan.SD,
     val isGuruKelasSd: Boolean = true,
-    val mataPelajaranDiampu: List<String> = emptyList()
+    val mataPelajaranDiampu: List<String> = emptyList(),
+    val npsn: String = ""
 ) {
     fun resolvedSubjects(forJenjang: JenjangPendidikan = defaultJenjang): List<String> {
         val cleaned = mataPelajaranDiampu.map { it.trim() }.filter { it.isNotBlank() }.distinct()

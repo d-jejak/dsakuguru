@@ -489,7 +489,18 @@ export function renderAdminUsersView(state) {
                       <div>${esc(u.email)}</div>
                       <div class="muted" style="font-size:11px;">🔒 Sandi terenkripsi (PBKDF2)</div>
                     </td>
-                    <td><span class="pill pill-primary">${esc(u.role_code)}</span></td>
+                    <td>
+                      ${isSelf ? `
+                        <span class="pill pill-primary">${esc(u.role_code === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : u.role_code === "GURU_BK" ? "Guru BK" : u.role_code)}</span>
+                      ` : `
+                        <select class="select" style="padding:5px 8px;font-size:12px;min-width:130px;" data-u-role="${esc(u.id)}">
+                          <option value="GURU" ${u.role_code === "GURU" ? "selected" : ""}>Guru</option>
+                          <option value="GURU_BK" ${u.role_code === "GURU_BK" ? "selected" : ""}>Guru BK</option>
+                          <option value="KEPALA_SEKOLAH" ${u.role_code === "KEPALA_SEKOLAH" ? "selected" : ""}>Kepala Sekolah</option>
+                          <option value="ADMIN" ${u.role_code === "ADMIN" ? "selected" : ""}>Admin</option>
+                        </select>
+                      `}
+                    </td>
                     <td><span class="pill ${badge}">${esc(u.status_code)}</span></td>
                     <td>
                       <div class="toolbar-group">
@@ -664,6 +675,22 @@ export function bindAdminUsersEvents(state, actions) {
     } catch (err) {
       showToast(err.message, "error");
     }
+  });
+
+  document.querySelectorAll("[data-u-role]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      if (state.user?.role_code !== "ADMIN") return;
+      const nextRole = String(sel.value || "GURU").toUpperCase();
+      if (!["GURU", "GURU_BK", "KEPALA_SEKOLAH", "ADMIN"].includes(nextRole)) return;
+      try {
+        await sb.patchEq("dsaku_users", "id", sel.dataset.uRole, { role_code: nextRole });
+        const roleLabel = nextRole === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : nextRole === "GURU_BK" ? "Guru BK" : nextRole === "ADMIN" ? "Admin" : "Guru";
+        showToast(`Peran pengguna diubah menjadi ${roleLabel}.`, "success");
+        await actions.refreshAll();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
   });
 
   document.querySelectorAll("[data-u-status]").forEach((btn) => {

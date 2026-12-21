@@ -37,7 +37,7 @@ export function renderProfilView(state) {
             <div class="hero-avatar-box">${esc(getInitials(u.full_name))}</div>
             <div>
               <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                ${esc(u.role_code === "ADMIN" ? "🛡 Admin" : "👩‍🏫 Akun Guru")} • ${esc(u.status_code)}
+                ${esc(u.role_code === "ADMIN" ? "🛡 Admin" : u.role_code === "KEPALA_SEKOLAH" ? "🏫 Kepala Sekolah" : u.role_code === "GURU_BK" ? "🤝 Guru BK" : "👩‍🏫 Akun Guru")} • ${esc(u.status_code)}
               </span>
               <h2 style="margin:6px 0 2px;font-size:22px;font-weight:900;">${esc(u.full_name)}</h2>
               <p>${esc(u.email)} • ${esc(u.school_name || "Sekolah belum diisi")}</p>
@@ -94,6 +94,11 @@ export function renderProfilView(state) {
             <div class="field">
               <label>Nama Sekolah</label>
               <input class="input" name="school_name" required value="${esc(u.school_name || "")}" />
+            </div>
+            <div class="field">
+              <label>NPSN Sekolah (8 Digit Angka)</label>
+              <input class="input" name="npsn" inputmode="numeric" maxlength="8" pattern="\\d{8}" value="${esc(extras.npsn || "")}" placeholder="cth: 20219876" />
+              <div class="muted" style="font-size:11.5px;margin-top:3px;">Menghubungkan akun Anda dengan Kepala Sekolah satu instansi (NPSN yang sama).</div>
             </div>
             <div class="grid-2">
               <div class="field">
@@ -330,9 +335,15 @@ export function bindProfilEvents(state, actions) {
     const finalSubjects = formSelectedSubjects.length
       ? [...new Set(formSelectedSubjects)]
       : (jenjangCode === "SD" && formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : []);
+    const rawNpsn = String(fd.get("npsn") || "").replace(/\D/g, "").slice(0, 8);
+    if (rawNpsn.length > 0 && rawNpsn.length !== 8) {
+      showToast("NPSN sekolah harus tepat 8 digit angka (atau kosongkan sementara).", "error");
+      return;
+    }
     const extrasPayload = {
       kepalaSekolah: String(fd.get("kepalaSekolah") || "").trim(),
       nipKepalaSekolah: String(fd.get("nipKepalaSekolah") || "").trim(),
+      npsn: rawNpsn,
       kota: String(fd.get("kota") || "").trim(),
       academicYear: String(fd.get("academicYear") || "2026/2027").trim(),
       semester: String(fd.get("semester") || "Semester 1 (Ganjil)"),
@@ -340,7 +351,7 @@ export function bindProfilEvents(state, actions) {
       mataPelajaranDiampu: finalSubjects
     };
     try {
-      await Promise.all([
+      const tasks = [
         sb.patchEq("dsaku_users", "id", state.user.id, patch),
         sb.upsert("dsaku_app_settings", {
           key: `profile_meta_${state.user.id}`,
@@ -348,10 +359,34 @@ export function bindProfilEvents(state, actions) {
           updated_by: patch.full_name,
           updated_at_ms: Date.now()
         }, "key")
-      ]);
+      ];
+      if (rawNpsn.length === 8) {
+        const subjectSummary = jenjangCode === "SD" && extrasPayload.isGuruKelasSd
+          ? `Guru Kelas SD (${finalSubjects.length} mapel)`
+          : (finalSubjects.slice(0, 2).join(", ") + (finalSubjects.length > 2 ? ` +${finalSubjects.length - 2}` : ""));
+        tasks.push(
+          sb.upsert("dsaku_app_settings", {
+            key: `school_npsn_user_${state.user.id}`,
+            value: JSON.stringify({
+              userId: state.user.id,
+              npsn: rawNpsn,
+              fullName: patch.full_name,
+              nip: patch.nip,
+              schoolName: patch.school_name,
+              jenjangCode,
+              subjectsSummary: subjectSummary,
+              roleCode: state.user.role_code || "GURU",
+              updatedAtMs: Date.now()
+            }),
+            updated_by: patch.full_name,
+            updated_at_ms: Date.now()
+          }, "key")
+        );
+      }
+      await Promise.all(tasks);
       saveLocalProfileExtras(state.user.id, extrasPayload);
       actions.updateCurrentUser(patch);
-      showToast("Identitas guru, mata pelajaran diampu & sekolah berhasil disimpan ke cloud!", "success");
+      showToast("Identitas guru, NPSN & sekolah berhasil disimpan ke cloud!", "success");
       await actions.refreshAll();
     } catch (err) {
       showToast(err.message, "error");

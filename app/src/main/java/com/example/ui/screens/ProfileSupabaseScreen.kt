@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -143,6 +144,7 @@ fun ProfileSupabaseScreen(
     onSaveProfile: (TeacherProfile) -> Unit,
     onSyncNow: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
+    onOpenPrincipalDashboard: () -> Unit = {},
     onOpenPortfolio: () -> Unit = {},
     onOpenGuide: () -> Unit,
     onSaveGithubRepo: (String) -> Unit = {},
@@ -357,13 +359,71 @@ fun ProfileSupabaseScreen(
                 }
             }
 
+            // Principal School Supervision Dashboard Card (for Kepala Sekolah & Admin)
+            if (currentUser.role == UserRole.KEPALA_SEKOLAH || currentUser.role == UserRole.ADMIN) {
+                val npsnLabel = teacherProfile.npsn.filter { it in '0'..'9' }.take(8)
+                SoftCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_open_principal_button"),
+                    onClick = onOpenPrincipalDashboard,
+                    contentPadding = 16.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(StatusWarningBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.School,
+                                contentDescription = null,
+                                tint = StatusWarningFg,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Dashboard Kepala Sekolah",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (npsnLabel.length == 8) {
+                                    "Supervisi guru & portofolio sekolah (NPSN: $npsnLabel)"
+                                } else {
+                                    "Lengkapi 8 digit NPSN di Identitas untuk menampilkan guru sekolah Anda"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (npsnLabel.length == 8) MaterialTheme.colorScheme.onSurfaceVariant else StatusWarningFg
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
             // Clean Grouped Menu Actions Card (Zero Clutter)
             SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+                val npsnSubtitle = teacherProfile.npsn.filter { it in '0'..'9' }.let {
+                    if (it.length == 8) "NPSN $it" else "NPSN belum diisi"
+                }
                 ProfileMenuRow(
                     icon = Icons.Rounded.Badge,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Identitas Guru & Sekolah",
-                    subtitle = "${teacherProfile.defaultJenjang.code} • ${teacherProfile.subjectSummaryLabel()} • ${teacherProfile.tahunAjaran}",
+                    subtitle = "${teacherProfile.defaultJenjang.code} • $npsnSubtitle • ${teacherProfile.tahunAjaran}",
                     onClick = { showIdentityDialog = true },
                     modifier = Modifier.testTag("profile_identity_menu_row")
                 )
@@ -686,6 +746,7 @@ private fun EditTeacherIdentityDialog(
     var namaGuru by remember { mutableStateOf(initialProfile.namaGuru) }
     var nipGuru by remember { mutableStateOf(initialProfile.nipGuru) }
     var namaSekolah by remember { mutableStateOf(initialProfile.namaSekolah) }
+    var npsn by remember { mutableStateOf(initialProfile.npsn.filter { it in '0'..'9' }.take(8)) }
     var kepalaSekolah by remember { mutableStateOf(initialProfile.kepalaSekolah) }
     var nipKepalaSekolah by remember { mutableStateOf(initialProfile.nipKepalaSekolah) }
     var kota by remember { mutableStateOf(initialProfile.kota) }
@@ -843,6 +904,26 @@ private fun EditTeacherIdentityDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    value = npsn,
+                    onValueChange = { npsn = it.filter { ch -> ch in '0'..'9' }.take(8) },
+                    label = { Text("NPSN Sekolah (8 Digit Angka)") },
+                    placeholder = { Text("cth: 20219876") },
+                    supportingText = {
+                        Text(
+                            if (npsn.isEmpty()) "Menghubungkan akun Anda dengan Kepala Sekolah satu instansi"
+                            else if (npsn.length == 8) "Format NPSN valid (8 digit)"
+                            else "NPSN wajib tepat 8 digit angka (${npsn.length}/8)"
+                        )
+                    },
+                    isError = npsn.isNotEmpty() && npsn.length != 8,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_npsn_input")
+                )
+                OutlinedTextField(
                     value = kepalaSekolah,
                     onValueChange = { kepalaSekolah = it },
                     label = { Text("Kepala Sekolah") },
@@ -903,10 +984,12 @@ private fun EditTeacherIdentityDialog(
                             tahunAjaran = tahunAjaran.ifBlank { "2026/2027" },
                             defaultJenjang = defaultJenjang,
                             isGuruKelasSd = if (defaultJenjang == JenjangPendidikan.SD) isGuruKelasSd else false,
-                            mataPelajaranDiampu = finalSubjects
+                            mataPelajaranDiampu = finalSubjects,
+                            npsn = npsn.filter { it in '0'..'9' }.take(8)
                         )
                     )
                 },
+                enabled = npsn.isEmpty() || npsn.length == 8,
                 modifier = Modifier.testTag("save_profile_button")
             ) {
                 Text("Simpan", fontWeight = FontWeight.Bold)

@@ -48,7 +48,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +97,8 @@ import com.example.ui.screens.KelasScreen
 import com.example.ui.screens.PanduanScreen
 import com.example.ui.screens.PenilaianScreen
 import com.example.ui.screens.PortfolioScreen
+import com.example.ui.screens.PrincipalDashboardScreen
+import com.example.util.SchoolNpsnRepository
 import com.example.ui.screens.PresensiScreen
 import com.example.ui.screens.ProfileSupabaseScreen
 import com.example.ui.screens.SiswaScreen
@@ -335,6 +339,7 @@ private fun SignedInAppShell(
     val selectedJenjang by viewModel.selectedJenjang.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val teacherProfile by viewModel.teacherProfile.collectAsStateWithLifecycle()
+    val npsnScope = rememberCoroutineScope()
     val userPhotoPath by viewModel.userPhotoPath.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
@@ -717,6 +722,18 @@ private fun SignedInAppShell(
                         modifier = subModifier
                     )
 
+                    TeacherWorkspaceDestination.KEPALA_SEKOLAH -> PrincipalDashboardScreen(
+                        currentUser = currentUser,
+                        teacherProfile = teacherProfile,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onOpenProfileSettings = {
+                            suiteViewModel.closeWorkspaceToHub()
+                            viewModel.selectTab(MainTab.DATABASE)
+                        },
+                        onNotify = viewModel::showMessage,
+                        modifier = subModifier
+                    )
+
                     TeacherWorkspaceDestination.HUB -> Unit
                 }
             }
@@ -1009,10 +1026,18 @@ private fun SignedInAppShell(
                                             else "Aktifkan izin notifikasi di pengaturan HP terlebih dahulu."
                                         )
                                     },
-                                    onSaveProfile = viewModel::saveTeacherProfile,
+                                    onSaveProfile = { updatedProfile ->
+                                        viewModel.saveTeacherProfile(updatedProfile)
+                                        npsnScope.launch {
+                                            SchoolNpsnRepository.pushUserNpsnRecord(appContext, currentUser, updatedProfile)
+                                        }
+                                    },
                                     onSyncNow = { syncEverything(false) },
                                     onOpenAdminDashboard = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.ADMIN_USERS)
+                                    },
+                                    onOpenPrincipalDashboard = {
+                                        suiteViewModel.openWorkspace(TeacherWorkspaceDestination.KEPALA_SEKOLAH)
                                     },
                                     onOpenPortfolio = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO)

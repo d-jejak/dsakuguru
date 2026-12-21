@@ -72,7 +72,8 @@ enum class TeacherWorkspaceDestination {
     JURNAL,
     PENILAIAN,
     PANDUAN,
-    PORTOFOLIO
+    PORTOFOLIO,
+    KEPALA_SEKOLAH
 }
 
 class TeacherSuiteViewModel(
@@ -400,6 +401,12 @@ class TeacherSuiteViewModel(
                 repository.syncAllAccountsForAdmin()
             }
             refreshAdminActivities()
+        } else if (destination == TeacherWorkspaceDestination.KEPALA_SEKOLAH) {
+            val current = (_sessionState.value as? SessionState.SignedIn)?.user
+            if (current == null || (current.role != UserRole.KEPALA_SEKOLAH && current.role != UserRole.ADMIN)) {
+                _statusMessage.value = "Akses ditolak: menu ini khusus Kepala Sekolah."
+                return
+            }
         }
         if (classroomId != null) {
             _selectedClassroomId.value = classroomId
@@ -474,10 +481,12 @@ class TeacherSuiteViewModel(
         email: String,
         password: String,
         nip: String,
-        schoolName: String
+        schoolName: String,
+        npsn: String = "",
+        requestedRole: UserRole = UserRole.GURU
     ) {
         viewModelScope.launch {
-            when (val result = repository.registerTeacher(fullName, email, password, nip, schoolName)) {
+            when (val result = repository.registerTeacher(fullName, email, password, nip, schoolName, npsn, requestedRole)) {
                 is AuthResult.Success -> {
                     savedLoginVault.saveAccount(
                         email = result.user.email,
@@ -589,6 +598,11 @@ class TeacherSuiteViewModel(
 
     private suspend fun syncProfileWithUser(user: UserAccount) {
         val currentProfile = profileStore.profileFlow.first()
+        val resolvedNpsn = if (currentProfile.npsn.filter { it in '0'..'9' }.length == 8) {
+            currentProfile.npsn
+        } else {
+            repository.pullCloudNpsnForUser(user.id).ifBlank { currentProfile.npsn }
+        }
         profileStore.saveProfile(
             TeacherProfile(
                 namaGuru = user.fullName,
@@ -600,7 +614,8 @@ class TeacherSuiteViewModel(
                 tahunAjaran = currentProfile.tahunAjaran,
                 defaultJenjang = currentProfile.defaultJenjang,
                 isGuruKelasSd = currentProfile.isGuruKelasSd,
-                mataPelajaranDiampu = currentProfile.mataPelajaranDiampu
+                mataPelajaranDiampu = currentProfile.mataPelajaranDiampu,
+                npsn = resolvedNpsn
             )
         )
     }
