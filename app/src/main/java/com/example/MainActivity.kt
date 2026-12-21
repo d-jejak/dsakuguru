@@ -704,10 +704,14 @@ private fun SignedInAppShell(
                     TeacherWorkspaceDestination.PORTOFOLIO -> PortfolioScreen(
                         currentUser = currentUser,
                         teacherProfile = teacherProfile,
+                        userPhotoPath = userPhotoPath,
                         savedDocuments = allDocuments,
                         classrooms = classrooms,
                         schedules = schedules,
                         journals = journals,
+                        onPickUserPhotoUri = { uri ->
+                            viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri, currentUser.email)
+                        },
                         onBack = suiteViewModel::closeWorkspaceToHub,
                         onNotify = viewModel::showMessage,
                         modifier = subModifier

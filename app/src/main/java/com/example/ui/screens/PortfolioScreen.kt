@@ -6,12 +6,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,7 +38,10 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
@@ -42,6 +49,7 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.WorkHistory
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -75,8 +83,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.model.Classroom
 import com.example.model.PerangkatDocument
@@ -86,6 +95,8 @@ import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
+import com.example.ui.components.PortfolioDynamicListCard
+import com.example.ui.components.PortfolioIdentityProfileCard
 import com.example.ui.components.SoftCard
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.GradHeroEnd
@@ -95,6 +106,7 @@ import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
 import com.example.util.PortfolioCloudRepository
+import com.example.util.ProfilePhotoHelper
 import com.example.util.QrCodePosterExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,10 +116,12 @@ import kotlinx.coroutines.withContext
 fun PortfolioScreen(
     currentUser: UserAccount,
     teacherProfile: TeacherProfile,
+    userPhotoPath: String?,
     savedDocuments: List<PerangkatDocument>,
     classrooms: List<Classroom>,
     schedules: List<TeachingSchedule>,
     journals: List<TeachingJournal>,
+    onPickUserPhotoUri: (Uri) -> Unit = {},
     onBack: () -> Unit,
     onNotify: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -117,7 +131,7 @@ fun PortfolioScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Link & QR, 1 = CV & Profil, 2 = Arsip & Privasi
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Link & QR, 1 = Biodata & CV, 2 = Administrasi
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var isShortening by remember { mutableStateOf(false) }
@@ -155,12 +169,7 @@ fun PortfolioScreen(
             kota = teacherProfile.kota,
             academicYear = teacherProfile.tahunAjaran,
             subjectsTaught = teacherProfile.resolvedSubjects(),
-            headline = if (teacherProfile.defaultJenjang.code == "SD" && teacherProfile.isGuruKelasSd) {
-                "Guru Kelas SD • Pendidik Kurikulum Merdeka"
-            } else {
-                "Guru ${teacherProfile.subjectSummaryLabel()} • Kurikulum Merdeka"
-            },
-            bio = "Mendidik dengan hati, menumbuhkan karakter Profil Pelajar Pancasila, dan menghadirkan pembelajaran bermakna setiap hari.",
+            bio = "Mendidik dengan hati, menumbuhkan karakter Profil Pelajar Pancasila, dan menghadirkan pembelajaran bermakna.",
             contactEmail = currentUser.email,
             shareAllDocuments = true,
             showTeachingStats = true,
@@ -173,21 +182,50 @@ fun PortfolioScreen(
     var slugInput by remember { mutableStateOf(initialDefaultConfig.slug) }
     var pinInput by remember { mutableStateOf("") }
 
+    // Zero-permission Android Photo Picker for Foto Profil Portofolio
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onPickUserPhotoUri(uri)
+            scope.launch {
+                val dataUrl = withContext(Dispatchers.IO) {
+                    ProfilePhotoHelper.encodeUriToDataUrl(context, uri)
+                }
+                if (dataUrl.isNotBlank()) {
+                    config = config.copy(photoDataUrl = dataUrl)
+                    onNotify("Foto profil portofolio diperbarui. Klik Simpan agar tampil di halaman publik!")
+                } else {
+                    onNotify("Gagal memproses foto profil.")
+                }
+            }
+        }
+    }
+
     LaunchedEffect(currentUser.id) {
         isLoading = true
         val loaded = PortfolioCloudRepository.loadFromCloud(context, currentUser.id)
         if (loaded.globalWebBaseUrl.isNotBlank()) {
             globalWebBaseUrl = loaded.globalWebBaseUrl
         }
-        val merged = (loaded.config ?: initialDefaultConfig).copy(
+        val localAvatarDataUrl = withContext(Dispatchers.IO) {
+            if (loaded.config?.photoDataUrl.isNullOrBlank()) {
+                ProfilePhotoHelper.encodeFileToDataUrl(userPhotoPath)
+            } else {
+                ""
+            }
+        }
+        val base = loaded.config ?: initialDefaultConfig
+        val merged = base.copy(
             userId = currentUser.id,
-            fullName = (loaded.config?.fullName?.ifBlank { currentUser.fullName }) ?: currentUser.fullName,
-            nip = (loaded.config?.nip?.ifBlank { currentUser.nip }) ?: currentUser.nip,
-            schoolName = (loaded.config?.schoolName?.ifBlank { currentUser.schoolName }) ?: currentUser.schoolName,
-            jenjangCode = currentUser.jenjang.code,
+            photoDataUrl = base.photoDataUrl.ifBlank { localAvatarDataUrl },
+            fullName = base.fullName.ifBlank { currentUser.fullName },
+            nip = base.nip.ifBlank { currentUser.nip },
+            schoolName = base.schoolName.ifBlank { currentUser.schoolName },
+            jenjangCode = base.jenjangCode.ifBlank { currentUser.jenjang.code },
             kota = teacherProfile.kota,
             academicYear = teacherProfile.tahunAjaran,
-            subjectsTaught = teacherProfile.resolvedSubjects(),
+            subjectsTaught = base.subjectsTaught.ifEmpty { teacherProfile.resolvedSubjects() },
             authorNameForDocs = currentUser.fullName.ifBlank { teacherProfile.namaGuru }
         )
         config = merged
@@ -246,11 +284,11 @@ fun PortfolioScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Top Header Bar
+        // Responsive Top Header Bar (zero text clipping)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
@@ -263,26 +301,28 @@ fun PortfolioScreen(
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp)
+            ) {
                 Text(
-                    text = "Portofolio & Arsip Digital",
+                    text = "Portofolio Digital Guru",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
                 Text(
-                    text = "CV Pribadi, Perangkat Ajar & Link Supervisi",
+                    text = "CV, Karya & Administrasi Pembelajaran",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2
                 )
             }
             FilledTonalButton(
                 onClick = { persistPortfolio() },
                 enabled = !isSaving && !isLoading,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("portfolio_top_save_button")
@@ -290,54 +330,58 @@ fun PortfolioScreen(
                 if (isSaving) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Simpan", fontWeight = FontWeight.Bold)
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Simpan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
 
-        // Section Tabs (48.dp touch target)
+        // Responsive 3-Tab Switcher (Stacked Icon + Centered Label — never clips on narrow phones!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 14.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
                 Triple(0, "Link & QR", Icons.Rounded.QrCode2),
-                Triple(1, "CV & Profil", Icons.Rounded.Person),
-                Triple(2, "Arsip & Privasi", Icons.Rounded.Shield)
+                Triple(1, "Biodata & CV", Icons.Rounded.Person),
+                Triple(2, "Administrasi", Icons.Rounded.Description)
             ).forEach { (idx, label, icon) ->
                 val selected = selectedTab == idx
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable { selectedTab = idx }
                         .testTag("portfolio_tab_$idx")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
                             tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                lineHeight = 14.sp
+                            ),
                             color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
                         )
                     }
                 }
@@ -357,7 +401,7 @@ fun PortfolioScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (selectedTab) {
@@ -381,7 +425,7 @@ fun PortfolioScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Atur nama link pribadi Anda (misal: dsakuguru-budi). Kepala sekolah atau pengawas cukup klik link ini tanpa perlu login.",
+                                text = "Atur nama link pribadi Anda (misal: dsakuguru-budi). Kepala sekolah atau pengawas cukup klik link ini tanpa login.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -412,7 +456,7 @@ fun PortfolioScreen(
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = fullUrl.ifBlank { "Isi Alamat Web Dasar di tab CV & Profil terlebih dahulu" },
+                                        text = fullUrl.ifBlank { "Alamat Web Dasar belum terdeteksi — atur di tab Biodata & CV." },
                                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -420,8 +464,6 @@ fun PortfolioScreen(
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
-
-                            // 1-Click Automatic Shortlink + Optional Custom s.id Field
                             Text(
                                 text = "Perpendek Link (Otomatis / s.id)",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -449,6 +491,7 @@ fun PortfolioScreen(
                                     }
                                 },
                                 enabled = !isShortening && fullUrl.isNotBlank(),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -461,7 +504,11 @@ fun PortfolioScreen(
                                 } else {
                                     Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Buat Link Pendek Otomatis (Gratis)", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "Buat Link Pendek Otomatis (Gratis)",
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                             }
 
@@ -469,7 +516,7 @@ fun PortfolioScreen(
                             OutlinedTextField(
                                 value = config.customShortUrl,
                                 onValueChange = { config = config.copy(customShortUrl = it.trim()) },
-                                label = { Text("Link Pendek Aktif (is.gd / s.id opsional)") },
+                                label = { Text("Link Pendek Aktif (is.gd / s.id)") },
                                 placeholder = { Text("https://is.gd/dsakuguru_budi atau https://s.id/...") },
                                 singleLine = true,
                                 modifier = Modifier
@@ -479,69 +526,114 @@ fun PortfolioScreen(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Action Row: Copy, Share WA, Open Web
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        if (shareableUrl.isBlank()) {
-                                            onNotify("Link portofolio belum tersedia.")
-                                        } else {
-                                            copyToClipboard(context, shareableUrl)
-                                            onNotify("Link portofolio disalin: $shareableUrl")
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("portfolio_copy_link_button")
-                                ) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Salin", maxLines = 1)
-                                }
-                                Button(
-                                    onClick = {
-                                        if (shareableUrl.isBlank()) {
-                                            onNotify("Link portofolio belum tersedia.")
-                                        } else {
-                                            sharePortfolioLinkText(context, liveConfig, shareableUrl)
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("portfolio_share_wa_button")
-                                ) {
-                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Kirim WA", maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        if (shareableUrl.isBlank()) {
-                                            onNotify("Link portofolio belum tersedia.")
-                                        } else {
-                                            runCatching {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(shareableUrl)).apply {
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                                context.startActivity(intent)
-                                            }.onFailure {
-                                                onNotify("Gagal membuka browser.")
+                            // Responsive Action Buttons (never clipped on narrow screens!)
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val compact = maxWidth < 360.dp
+                                val btnPad = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                                if (compact) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (shareableUrl.isBlank()) onNotify("Link belum tersedia.")
+                                                    else {
+                                                        copyToClipboard(context, shareableUrl)
+                                                        onNotify("Link disalin: $shareableUrl")
+                                                    }
+                                                },
+                                                contentPadding = btnPad,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("portfolio_copy_link_button")
+                                            ) {
+                                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text("Salin Link", fontSize = 13.sp)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { openInBrowser(context, shareableUrl, onNotify) },
+                                                contentPadding = btnPad,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("portfolio_open_web_button")
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text("Buka Web", fontSize = 13.sp)
                                             }
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("portfolio_open_web_button")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Buka", maxLines = 1)
+                                        Button(
+                                            onClick = {
+                                                if (shareableUrl.isBlank()) onNotify("Link belum tersedia.")
+                                                else sharePortfolioLinkText(context, liveConfig, shareableUrl)
+                                            },
+                                            contentPadding = btnPad,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("portfolio_share_wa_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Bagikan Link ke WhatsApp", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                if (shareableUrl.isBlank()) onNotify("Link belum tersedia.")
+                                                else {
+                                                    copyToClipboard(context, shareableUrl)
+                                                    onNotify("Link disalin: $shareableUrl")
+                                                }
+                                            },
+                                            contentPadding = btnPad,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("portfolio_copy_link_button")
+                                        ) {
+                                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Salin", fontSize = 12.5.sp)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                if (shareableUrl.isBlank()) onNotify("Link belum tersedia.")
+                                                else sharePortfolioLinkText(context, liveConfig, shareableUrl)
+                                            },
+                                            contentPadding = btnPad,
+                                            modifier = Modifier
+                                                .weight(1.2f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("portfolio_share_wa_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Kirim WA", fontSize = 12.5.sp)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { openInBrowser(context, shareableUrl, onNotify) },
+                                            contentPadding = btnPad,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("portfolio_open_web_button")
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Buka", fontSize = 12.5.sp)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -571,7 +663,6 @@ fun PortfolioScreen(
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
-
                             Box(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentAlignment = Alignment.Center
@@ -632,6 +723,7 @@ fun PortfolioScreen(
                                     }
                                 },
                                 enabled = shareableUrl.isNotBlank() && !isExportingQr,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -639,142 +731,136 @@ fun PortfolioScreen(
                                     .testTag("portfolio_export_qr_png_button")
                             ) {
                                 if (isExportingQr) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = Color.White
-                                    )
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Menyiapkan Poster QR...")
                                 } else {
                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Cetak Kartu QR PNG & Share WA", fontWeight = FontWeight.Bold)
+                                    Text("Cetak Kartu QR PNG & Share WA", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                                 }
                             }
                         }
                     }
                 }
 
+                // TAB 1: BIODATA & CV LENGKAP (Items 1–8 & 10)
                 1 -> {
+                    item {
+                        PortfolioIdentityProfileCard(
+                            config = config,
+                            onPickPhoto = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onRemovePhoto = { config = config.copy(photoDataUrl = "") },
+                            onUpdateConfig = { config = it }
+                        )
+                    }
+
+                    // 6. Riwayat Kerja (multi-entry)
+                    item {
+                        PortfolioDynamicListCard(
+                            sectionTitle = "6. Riwayat Kerja",
+                            sectionHint = "Input semua riwayat mengajar atau jabatan kerja Anda.",
+                            emptyText = "Belum ada riwayat kerja ditambahkan. Ketuk tombol di bawah untuk menambahkan.",
+                            addButtonLabel = "Tambah Riwayat Kerja",
+                            titleLabel = "Jabatan / Posisi (cth: Guru Kelas V)",
+                            subtitleLabel = "Nama Instansi / Sekolah",
+                            periodLabel = "Tahun / Periode (cth: 2018 – Sekarang)",
+                            descriptionLabel = "Uraian Tugas / Keterangan (Opsional)",
+                            icon = Icons.Rounded.WorkHistory,
+                            items = config.workHistory,
+                            onItemsChanged = { config = config.copy(workHistory = it) },
+                            testTagPrefix = "portfolio_work"
+                        )
+                    }
+
+                    // 7. Pengalaman Organisasi (multi-entry)
+                    item {
+                        PortfolioDynamicListCard(
+                            sectionTitle = "7. Pengalaman Organisasi",
+                            sectionHint = "Input organisasi profesi/komunitas (PGRI, KKG/MGMP, Komunitas Belajar, Pramuka, dll).",
+                            emptyText = "Belum ada pengalaman organisasi. Tambahkan semua pengalaman organisasi Anda.",
+                            addButtonLabel = "Tambah Pengalaman Organisasi",
+                            titleLabel = "Nama Organisasi (cth: KKG Gugus 2 / PGRI)",
+                            subtitleLabel = "Jabatan / Peran (cth: Sekretaris / Pengurus)",
+                            periodLabel = "Tahun / Periode (cth: 2022 – 2025)",
+                            descriptionLabel = "Peran & Kegiatan Utama (Opsional)",
+                            icon = Icons.Rounded.Groups,
+                            items = config.organizations,
+                            onItemsChanged = { config = config.copy(organizations = it) },
+                            testTagPrefix = "portfolio_org"
+                        )
+                    }
+
+                    // 8. Karya & Inovasi (multi-entry)
+                    item {
+                        PortfolioDynamicListCard(
+                            sectionTitle = "8. Karya & Inovasi",
+                            sectionHint = "Input buku, artikel, media ajar, PTK, video pembelajaran, atau inovasi kelas Anda.",
+                            emptyText = "Belum ada karya & inovasi. Tambahkan semua karya terbaik Anda.",
+                            addButtonLabel = "Tambah Karya & Inovasi",
+                            titleLabel = "Judul Karya / Inovasi",
+                            subtitleLabel = "Jenis / Media (cth: Buku, PTK, Media Ajar Digital)",
+                            periodLabel = "Tahun Terbit / Dibuat (cth: 2025)",
+                            descriptionLabel = "Deskripsi Singkat / Tautan Karya (Opsional)",
+                            icon = Icons.Rounded.Lightbulb,
+                            items = config.worksAndInnovations,
+                            onItemsChanged = { config = config.copy(worksAndInnovations = it) },
+                            testTagPrefix = "portfolio_works"
+                        )
+                    }
+
+                    // 10. Penghargaan & Prestasi (multi-entry)
+                    item {
+                        PortfolioDynamicListCard(
+                            sectionTitle = "10. Penghargaan & Prestasi",
+                            sectionHint = "Input semua penghargaan, juara lomba guru, atau sertifikat apresiasi Anda.",
+                            emptyText = "Belum ada penghargaan & prestasi. Ketuk tombol di bawah untuk menambahkan.",
+                            addButtonLabel = "Tambah Penghargaan & Prestasi",
+                            titleLabel = "Nama Penghargaan / Prestasi",
+                            subtitleLabel = "Penyelenggara / Tingkat (cth: Dinas Pendidikan Kab.)",
+                            periodLabel = "Tahun (cth: 2024)",
+                            descriptionLabel = "Keterangan Tambahan (Opsional)",
+                            icon = Icons.Rounded.EmojiEvents,
+                            items = config.awardsAndAchievements,
+                            onItemsChanged = { config = config.copy(awardsAndAchievements = it) },
+                            testTagPrefix = "portfolio_awards"
+                        )
+                    }
+
+                    // Optional Public Contact & Web Base Override
                     item {
                         SoftCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "CV & Biodata Profesional Guru",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                                text = "Kontak Publik & Alamat Web (Opsional)",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Nama, NIP, Sekolah, dan Mapel Diampu otomatis diambil dari Identitas Guru Anda.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            OutlinedTextField(
-                                value = config.headline,
-                                onValueChange = { config = config.copy(headline = it) },
-                                label = { Text("Jabatan / Tagline Singkat") },
-                                placeholder = { Text("Guru Kelas SD • Penggerak Literasi") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("portfolio_headline_input")
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = config.bio,
-                                onValueChange = { config = config.copy(bio = it) },
-                                label = { Text("Tentang Saya / Moto Mengajar") },
-                                minLines = 2,
-                                maxLines = 4,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = config.education,
-                                onValueChange = { config = config.copy(education = it) },
-                                label = { Text("Riwayat Pendidikan (1 baris per jenjang)") },
-                                placeholder = { Text("S1 PGSD - Universitas Pendidikan Indonesia (2015)") },
-                                minLines = 2,
-                                maxLines = 5,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = config.experience,
-                                onValueChange = { config = config.copy(experience = it) },
-                                label = { Text("Pengalaman Mengajar & Tugas Tambahan") },
-                                placeholder = { Text("Guru Kelas SDN 01 Nusantara (2016 – Sekarang)\nWali Kelas & Koordinator Literasi") },
-                                minLines = 2,
-                                maxLines = 5,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = config.certifications,
-                                onValueChange = { config = config.copy(certifications = it) },
-                                label = { Text("Sertifikat, Diklat & Pelatihan (PMM/GP)") },
-                                placeholder = { Text("Guru Penggerak Angkatan 9\nPelatihan Implementasi Kurikulum Merdeka") },
-                                minLines = 2,
-                                maxLines = 5,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            OutlinedTextField(
-                                value = config.achievements,
-                                onValueChange = { config = config.copy(achievements = it) },
-                                label = { Text("Prestasi & Karya Inovatif (Opsional)") },
-                                placeholder = { Text("Juara 1 Guru Berprestasi Tingkat Kecamatan 2025") },
-                                minLines = 2,
-                                maxLines = 4,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-
+                            Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = config.contactEmail,
                                 onValueChange = { config = config.copy(contactEmail = it) },
-                                label = { Text("Email Publik (Kosongkan jika ingin disembunyikan)") },
+                                label = { Text("Email Publik (kosongkan jika disembunyikan)") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
-
+                            Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = config.contactWhatsapp,
                                 onValueChange = { config = config.copy(contactWhatsapp = it) },
-                                label = { Text("Nomor WhatsApp Publik (Opsional, mis. 0812...)") },
+                                label = { Text("Nomor WhatsApp Publik (Opsional)") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                 modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    item {
-                        SoftCard(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Alamat Web Dasar (Opsional)",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Otomatis memakai web bawaan aplikasi (${defaultBaseUrl.ifBlank { "belum diatur" }}). Ubah hanya jika sekolah memakai domain sendiri.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = config.webBaseUrlOverride,
                                 onValueChange = { config = config.copy(webBaseUrlOverride = it.trim()) },
-                                label = { Text("Override URL Web (Opsional)") },
+                                label = { Text("Override URL Web Dasar (Opsional)") },
                                 placeholder = { Text(defaultBaseUrl.ifBlank { "https://username.github.io/dsakuguru" }) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -783,33 +869,116 @@ fun PortfolioScreen(
                     }
                 }
 
+                // TAB 2: 9. ADMINISTRASI PEMBELAJARAN & PRIVASI
                 2 -> {
+                    item {
+                        SoftCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Description,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "9. Administrasi Pembelajaran (${savedDocuments.size} Dokumen)",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                                    )
+                                    Text(
+                                        text = "Otomatis terhubung dengan seluruh perangkat ajar di menu Arsip Anda.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            PortfolioToggleRow(
+                                title = "Tampilkan Semua Dokumen di Arsip",
+                                subtitle = "RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Bahan Ajar & Bank Soal",
+                                checked = config.shareAllDocuments,
+                                onCheckedChange = { checked ->
+                                    config = config.copy(
+                                        shareAllDocuments = checked,
+                                        selectedDocumentIds = if (!checked && config.selectedDocumentIds.isEmpty()) {
+                                            savedDocuments.map { it.id }
+                                        } else {
+                                            config.selectedDocumentIds
+                                        }
+                                    )
+                                }
+                            )
+
+                            if (!config.shareAllDocuments) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                if (savedDocuments.isEmpty()) {
+                                    Text(
+                                        text = "Belum ada perangkat pembelajaran di menu Arsip. Buat dokumen melalui Asisten AI terlebih dahulu.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        savedDocuments.take(40).forEach { doc ->
+                                            val isChecked = config.selectedDocumentIds.contains(doc.id)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        val next = if (isChecked) {
+                                                            config.selectedDocumentIds - doc.id
+                                                        } else {
+                                                            config.selectedDocumentIds + doc.id
+                                                        }
+                                                        config = config.copy(selectedDocumentIds = next.distinct())
+                                                    }
+                                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Checkbox(checked = isChecked, onCheckedChange = null)
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = doc.judul,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                                    )
+                                                    Text(
+                                                        text = "${doc.featureType.shortLabel} • ${doc.mapel} • ${doc.kelas}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         SoftCard(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shield,
-                                    contentDescription = null,
-                                    tint = StatusSuccessFg
-                                )
+                                Icon(imageVector = Icons.Rounded.Shield, contentDescription = null, tint = StatusSuccessFg)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Keamanan & Privasi Data Siswa Terjaga",
+                                    text = "Privasi Data Siswa Terjaga",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                     color = StatusSuccessFg
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Halaman portofolio publik HANYA menampilkan CV Anda, perangkat ajar yang Anda pilih, dan angka ringkasan mengajar. Nama siswa, nilai individu, absensi, dan nomor WA orang tua tidak pernah dibagikan.",
+                                text = "Nama siswa, nilai individu, presensi, dan kontak orang tua TIDAK PERNAH ditampilkan di halaman portofolio publik.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
-
+                            Spacer(modifier = Modifier.height(10.dp))
                             PortfolioToggleRow(
                                 title = "Tampilkan Ringkasan Statistik Kinerja",
                                 subtitle = "${classrooms.size} Kelas • ${journals.size} Jurnal • ${schedules.size} Sesi Jadwal",
@@ -819,14 +988,13 @@ fun PortfolioScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             PortfolioToggleRow(
                                 title = "Tampilkan Ringkasan Jadwal Mengajar",
-                                subtitle = "Menampilkan jadwal hari, jam & mapel tanpa data siswa",
+                                subtitle = "Hari, jam & mapel mengajar tanpa data siswa",
                                 checked = config.showScheduleSummary,
                                 onCheckedChange = { config = config.copy(showScheduleSummary = it) }
                             )
                         }
                     }
 
-                    // PIN Protection Card
                     item {
                         SoftCard(modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -838,14 +1006,14 @@ fun PortfolioScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "PIN Akses Kepala Sekolah / Pengawas (Opsional)",
+                                        text = "PIN Akses Supervisi (Opsional)",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
                                     )
                                     Text(
                                         text = if (config.hasAccessPin) {
                                             "PIN aktif — pengunjung harus memasukkan PIN untuk membuka portofolio."
                                         } else {
-                                            "Tanpa PIN — siapa pun yang memiliki link dapat langsung melihat portofolio."
+                                            "Tanpa PIN — siapa pun pemilik link bisa langsung membuka portofolio."
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -868,14 +1036,14 @@ fun PortfolioScreen(
                                 )
                                 FilledTonalButton(
                                     onClick = {
-                                        if (pinInput.length < 4) {
-                                            onNotify("PIN minimal 4 angka.")
-                                        } else {
+                                        if (pinInput.length < 4) onNotify("PIN minimal 4 angka.")
+                                        else {
                                             config = config.copy(accessPinHash = PortfolioSlugHelper.sha256Hex(pinInput))
                                             pinInput = ""
                                             onNotify("PIN dipasang. Klik Simpan agar aktif di halaman publik.")
                                         }
                                     },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text("Pasang")
@@ -897,92 +1065,6 @@ fun PortfolioScreen(
                             }
                         }
                     }
-
-                    // Perangkat Ajar Selection Card
-                    item {
-                        SoftCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Description,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Etalase Perangkat Ajar (${savedDocuments.size} Dokumen)",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            PortfolioToggleRow(
-                                title = "Tampilkan Semua Perangkat Ajar",
-                                subtitle = "Otomatis memuat semua RPP, Modul Ajar, ATP, LKPD & Soal milik Anda",
-                                checked = config.shareAllDocuments,
-                                onCheckedChange = { checked ->
-                                    config = config.copy(
-                                        shareAllDocuments = checked,
-                                        selectedDocumentIds = if (!checked && config.selectedDocumentIds.isEmpty()) {
-                                            savedDocuments.map { it.id }
-                                        } else {
-                                            config.selectedDocumentIds
-                                        }
-                                    )
-                                }
-                            )
-
-                            if (!config.shareAllDocuments) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                if (savedDocuments.isEmpty()) {
-                                    Text(
-                                        text = "Belum ada dokumen perangkat ajar tersimpan. Buat dokumen lewat Asisten AI terlebih dahulu.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        savedDocuments.take(30).forEach { doc ->
-                                            val isChecked = config.selectedDocumentIds.contains(doc.id)
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .clickable {
-                                                        val next = if (isChecked) {
-                                                            config.selectedDocumentIds - doc.id
-                                                        } else {
-                                                            config.selectedDocumentIds + doc.id
-                                                        }
-                                                        config = config.copy(selectedDocumentIds = next.distinct())
-                                                    }
-                                                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Checkbox(
-                                                    checked = isChecked,
-                                                    onCheckedChange = null
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = doc.judul,
-                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = "${doc.featureType.shortLabel} • ${doc.mapel} • ${doc.kelas}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
@@ -991,29 +1073,23 @@ fun PortfolioScreen(
                 Button(
                     onClick = { persistPortfolio() },
                     enabled = !isSaving,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 52.dp)
                         .testTag("portfolio_bottom_save_button")
                 ) {
                     if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White
-                        )
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Menyimpan ke Cloud...")
                     } else {
                         Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (config.isPublished) {
-                                "Simpan & Publikasikan Portofolio"
-                            } else {
-                                "Simpan Perubahan Portofolio"
-                            },
-                            fontWeight = FontWeight.Bold
+                            text = if (config.isPublished) "Simpan & Publikasikan Portofolio" else "Simpan Perubahan Portofolio",
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -1066,12 +1142,13 @@ private fun PortfolioStatusHeroCard(
                             color = Color.White
                         )
                         Text(
-                            text = "$documentsCount Perangkat Ajar • $journalsCount Jurnal${if (hasAccessPin) " • 🔒 PIN" else ""}",
+                            text = "$documentsCount Administrasi • $journalsCount Jurnal${if (hasAccessPin) " • 🔒 PIN" else ""}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.88f)
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Switch(
                     checked = isPublished,
                     onCheckedChange = onTogglePublished,
@@ -1085,7 +1162,7 @@ private fun PortfolioStatusHeroCard(
             ) {
                 Text(
                     text = if (isPublished) {
-                        "Siap diberikan ke Kepala Sekolah / Pengawas sebagai Arsip Digital & CV Guru."
+                        "Siap diberikan ke Kepala Sekolah / Pengawas sebagai Portofolio & Administrasi Pembelajaran."
                     } else {
                         "Aktifkan sakelar di atas lalu klik Simpan agar link dapat dibuka oleh publik."
                     },
@@ -1130,6 +1207,21 @@ private fun PortfolioToggleRow(
     }
 }
 
+private fun openInBrowser(context: Context, url: String, onNotify: (String) -> Unit) {
+    if (url.isBlank()) {
+        onNotify("Link portofolio belum tersedia.")
+        return
+    }
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }.onFailure {
+        onNotify("Gagal membuka browser.")
+    }
+}
+
 private fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     cm.setPrimaryClip(ClipData.newPlainText("Link Portofolio D'Saku Guru", text))
@@ -1139,12 +1231,12 @@ private fun sharePortfolioLinkText(context: Context, config: TeacherPortfolioCon
     val pinInfo = if (config.hasAccessPin) "\n(Catatan: Portofolio dilindungi PIN akses khusus)" else ""
     val msg = buildString {
         append("Assalamu'alaikum / Selamat pagi.\n")
-        append("Berikut tautan *Portofolio & Arsip Perangkat Ajar Digital* saya:\n\n")
-        append("👤 Guru: ${config.fullName}\n")
-        if (config.schoolName.isNotBlank()) append("🏫 Sekolah: ${config.schoolName}\n")
+        append("Berikut tautan *Portofolio Digital & Administrasi Pembelajaran* saya:\n\n")
+        append("👤 Nama: ${config.fullName}\n")
+        if (config.schoolName.isNotBlank()) append("🏫 Instansi: ${config.schoolName} (${config.jenjangCode})\n")
         append("🔗 Link Portofolio: $shareUrl")
         append(pinInfo)
-        append("\n\nDapat langsung dibuka, dicetak PDF A4, atau diunduh dalam format Word (.doc) tanpa perlu login.\nTerima kasih.")
+        append("\n\nDapat langsung dibuka, dicetak PDF A4, atau diunduh Word (.doc) tanpa perlu login.\nTerima kasih.")
     }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

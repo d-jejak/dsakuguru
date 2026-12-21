@@ -4,19 +4,67 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.UUID
+
+/**
+ * Reusable structured entry for multi-item CV sections:
+ * - Riwayat Kerja (title = Jabatan/Posisi, subtitle = Instansi/Sekolah, period = Tahun, description = Uraian)
+ * - Pengalaman Organisasi (title = Nama Organisasi, subtitle = Jabatan/Peran, period = Tahun, description = Kegiatan)
+ * - Karya & Inovasi (title = Judul Karya/Inovasi, subtitle = Jenis/Media, period = Tahun, description = Deskripsi/Link)
+ * - Penghargaan & Prestasi (title = Nama Penghargaan/Prestasi, subtitle = Penyelenggara/Tingkat, period = Tahun, description = Keterangan)
+ */
+data class PortfolioEntryItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "",
+    val subtitle: String = "",
+    val period: String = "",
+    val description: String = ""
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("title", title)
+        put("subtitle", subtitle)
+        put("period", period)
+        put("description", description)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): PortfolioEntryItem? {
+            if (obj == null) return null
+            val t = obj.optString("title", "").trim()
+            if (t.isBlank()) return null
+            return PortfolioEntryItem(
+                id = obj.optString("id", "").ifBlank { UUID.randomUUID().toString() },
+                title = t,
+                subtitle = obj.optString("subtitle", "").trim(),
+                period = obj.optString("period", "").trim(),
+                description = obj.optString("description", "").trim()
+            )
+        }
+    }
+}
 
 /**
  * Teacher Digital Portfolio & CV configuration synchronized between Android and Web
  * via Supabase `dsaku_app_settings` (keys: `portfolio_user_<userId>` and `portfolio_slug_<slug>`).
  *
- * PRIVACY GUARANTEE: Only teacher CV, chosen Perangkat Ajar IDs, and aggregate teaching counts
- * are stored here. Student personal data (names, grades, attendance details, parent contacts)
- * is NEVER included.
+ * Covers all 10 structured educator portfolio sections:
+ * 1. Foto Profil (`photoDataUrl`)
+ * 2. Nama (`fullName`)
+ * 3. Nama Instansi Kerja (`schoolName`)
+ * 4. Mata Pelajaran (`subjectsTaught`)
+ * 5. Jenjang Pendidikan SD/SMP (`jenjangCode`)
+ * 6. Riwayat Kerja (`workHistory`)
+ * 7. Pengalaman Organisasi (`organizations`)
+ * 8. Karya & Inovasi (`worksAndInnovations`)
+ * 9. Administrasi Pembelajaran (`shareAllDocuments` / `selectedDocumentIds` from Arsip)
+ * 10. Penghargaan & Prestasi (`awardsAndAchievements`)
  */
 data class TeacherPortfolioConfig(
     val userId: String = "",
     val slug: String = "",
     val isPublished: Boolean = false,
+    val photoDataUrl: String = "",
     val fullName: String = "",
     val nip: String = "-",
     val schoolName: String = "",
@@ -26,10 +74,10 @@ data class TeacherPortfolioConfig(
     val subjectsTaught: List<String> = emptyList(),
     val headline: String = "",
     val bio: String = "",
-    val education: String = "",
-    val experience: String = "",
-    val certifications: String = "",
-    val achievements: String = "",
+    val workHistory: List<PortfolioEntryItem> = emptyList(),
+    val organizations: List<PortfolioEntryItem> = emptyList(),
+    val worksAndInnovations: List<PortfolioEntryItem> = emptyList(),
+    val awardsAndAchievements: List<PortfolioEntryItem> = emptyList(),
     val contactEmail: String = "",
     val contactWhatsapp: String = "",
     val shareAllDocuments: Boolean = true,
@@ -70,6 +118,7 @@ data class TeacherPortfolioConfig(
         root.put("userId", userId)
         root.put("slug", slug)
         root.put("isPublished", isPublished)
+        root.put("photoDataUrl", photoDataUrl)
         root.put("fullName", fullName)
         root.put("nip", nip)
         root.put("schoolName", schoolName)
@@ -79,10 +128,10 @@ data class TeacherPortfolioConfig(
         root.put("subjectsTaught", JSONArray(subjectsTaught))
         root.put("headline", headline)
         root.put("bio", bio)
-        root.put("education", education)
-        root.put("experience", experience)
-        root.put("certifications", certifications)
-        root.put("achievements", achievements)
+        root.put("workHistory", JSONArray().apply { workHistory.forEach { put(it.toJson()) } })
+        root.put("organizations", JSONArray().apply { organizations.forEach { put(it.toJson()) } })
+        root.put("worksAndInnovations", JSONArray().apply { worksAndInnovations.forEach { put(it.toJson()) } })
+        root.put("awardsAndAchievements", JSONArray().apply { awardsAndAchievements.forEach { put(it.toJson()) } })
         root.put("contactEmail", contactEmail)
         root.put("contactWhatsapp", contactWhatsapp)
         root.put("shareAllDocuments", shareAllDocuments)
@@ -112,10 +161,20 @@ data class TeacherPortfolioConfig(
             return runCatching {
                 val root = JSONObject(json)
                 val stats = root.optJSONObject("stats")
+
+                // Backward-compatible migration if older plain-text fields exist
+                val parsedWork = readEntryList(root.optJSONArray("workHistory")).ifEmpty {
+                    linesToEntries(root.optString("experience", ""))
+                }
+                val parsedAwards = readEntryList(root.optJSONArray("awardsAndAchievements")).ifEmpty {
+                    linesToEntries(root.optString("achievements", ""))
+                }
+
                 TeacherPortfolioConfig(
                     userId = root.optString("userId", ""),
                     slug = root.optString("slug", ""),
                     isPublished = root.optBoolean("isPublished", false),
+                    photoDataUrl = root.optString("photoDataUrl", ""),
                     fullName = root.optString("fullName", ""),
                     nip = root.optString("nip", "-"),
                     schoolName = root.optString("schoolName", ""),
@@ -125,10 +184,10 @@ data class TeacherPortfolioConfig(
                     subjectsTaught = readStringList(root.optJSONArray("subjectsTaught")),
                     headline = root.optString("headline", ""),
                     bio = root.optString("bio", ""),
-                    education = root.optString("education", ""),
-                    experience = root.optString("experience", ""),
-                    certifications = root.optString("certifications", ""),
-                    achievements = root.optString("achievements", ""),
+                    workHistory = parsedWork,
+                    organizations = readEntryList(root.optJSONArray("organizations")),
+                    worksAndInnovations = readEntryList(root.optJSONArray("worksAndInnovations")),
+                    awardsAndAchievements = parsedAwards,
                     contactEmail = root.optString("contactEmail", ""),
                     contactWhatsapp = root.optString("contactWhatsapp", ""),
                     shareAllDocuments = root.optBoolean("shareAllDocuments", true),
@@ -158,6 +217,22 @@ data class TeacherPortfolioConfig(
                 }
             }
         }
+
+        private fun readEntryList(arr: JSONArray?): List<PortfolioEntryItem> {
+            if (arr == null) return emptyList()
+            return buildList {
+                for (i in 0 until arr.length()) {
+                    PortfolioEntryItem.fromJson(arr.optJSONObject(i))?.let { add(it) }
+                }
+            }
+        }
+
+        private fun linesToEntries(raw: String): List<PortfolioEntryItem> {
+            return raw.lines()
+                .map { it.trim().removePrefix("-").removePrefix("•").trim() }
+                .filter { it.isNotBlank() }
+                .map { PortfolioEntryItem(title = it) }
+        }
     }
 }
 
@@ -165,9 +240,6 @@ object PortfolioSlugHelper {
     private val NON_ALNUM = Regex("[^a-z0-9]+")
     private val MULTI_DASH = Regex("-{2,}")
 
-    /**
-     * Generates a friendly default slug like `dsakuguru-budi` from a teacher's name.
-     */
     fun suggestDefaultSlug(fullName: String, fallbackSeed: String = "guru"): String {
         val withoutTitles = fullName
             .substringBefore(",")
@@ -187,9 +259,6 @@ object PortfolioSlugHelper {
         return sanitizeSlug("dsakuguru-$cleanedToken")
     }
 
-    /**
-     * Sanitizes any user-entered custom slug to lowercase alphanumeric + hyphens, max 42 chars.
-     */
     fun sanitizeSlug(raw: String): String {
         return raw
             .trim()
@@ -200,9 +269,6 @@ object PortfolioSlugHelper {
             .take(42)
     }
 
-    /**
-     * Builds an is.gd-compatible alias (letters, digits, underscores only; max 30 chars).
-     */
     fun toShortenerAlias(slug: String): String {
         return sanitizeSlug(slug)
             .replace('-', '_')
@@ -210,9 +276,6 @@ object PortfolioSlugHelper {
             .trim('_')
     }
 
-    /**
-     * Derives the default GitHub Pages Web URL from `owner/repo` configured in BuildConfig.
-     */
     fun deriveWebBaseUrlFromGithubRepo(githubRepo: String, globalOverride: String = ""): String {
         val override = globalOverride.trim().trimEnd('/')
         if (override.startsWith("http://") || override.startsWith("https://")) {
@@ -232,9 +295,6 @@ object PortfolioSlugHelper {
         return ""
     }
 
-    /**
-     * Computes SHA-256 hex digest for optional Principal/Supervisor Access PIN verification.
-     */
     fun sha256Hex(raw: String): String {
         val bytes = MessageDigest.getInstance("SHA-256")
             .digest(raw.toByteArray(Charsets.UTF_8))

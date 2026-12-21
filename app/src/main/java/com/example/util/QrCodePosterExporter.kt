@@ -96,7 +96,7 @@ object QrCodePosterExporter {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
         // 2. Curved Violet Header
-        val headerH = 385f
+        val headerH = 420f
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, width.toFloat(), headerH,
@@ -117,52 +117,77 @@ object QrCodePosterExporter {
         val badgeText = "D'SAKU GURU  •  PORTOFOLIO & ARSIP DIGITAL"
         val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#3B1676")
-            textSize = 23f
+            textSize = 22f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val badgeW = badgeTextPaint.measureText(badgeText) + 64f
-        val badgeRect = RectF((width - badgeW) / 2f, 48f, (width + badgeW) / 2f, 102f)
-        canvas.drawRoundRect(badgeRect, 30f, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5C443") })
+        val badgeW = badgeTextPaint.measureText(badgeText) + 60f
+        val badgeRect = RectF((width - badgeW) / 2f, 40f, (width + badgeW) / 2f, 90f)
+        canvas.drawRoundRect(badgeRect, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5C443") })
         canvas.drawText(badgeText, width / 2f, badgeRect.centerY() + 8f, badgeTextPaint)
 
-        // Teacher Name & School
+        // Optional circular teacher avatar + wrapped Name & School
+        val avatarBmp = ProfilePhotoHelper.decodeDataUrlToBitmap(config.photoDataUrl)
+        var textTop = 114f
+        if (avatarBmp != null) {
+            val avSize = 96f
+            val avLeft = (width - avSize) / 2f
+            val avTop = 104f
+            canvas.drawCircle(width / 2f, avTop + avSize / 2f, avSize / 2f + 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5C443") })
+            val clipPath = android.graphics.Path().apply {
+                addCircle(width / 2f, avTop + avSize / 2f, avSize / 2f, android.graphics.Path.Direction.CW)
+            }
+            canvas.save()
+            canvas.clipPath(clipPath)
+            canvas.drawBitmap(avatarBmp, null, RectF(avLeft, avTop, avLeft + avSize, avTop + avSize), null)
+            canvas.restore()
+            avatarBmp.recycle()
+            textTop = avTop + avSize + 16f
+        }
+
         val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 48f
+            textSize = 42f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val safeName = config.fullName.trim().ifBlank { "Guru D'Saku Guru" }
         val nameLayout = buildCenteredLayout(safeName, namePaint, width - 120)
         canvas.save()
-        canvas.translate(60f, 134f)
+        canvas.translate(60f, textTop)
         nameLayout.draw(canvas)
         canvas.restore()
 
-        val schoolPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val schoolPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#EDE9FE")
-            textSize = 29f
+            textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            textAlign = Paint.Align.CENTER
         }
         val safeSchool = config.schoolName.trim().ifBlank { "Satuan Pendidikan" }
         val schoolLine = "$safeSchool  •  Jenjang ${config.jenjangCode}"
-        canvas.drawText(schoolLine, width / 2f, 134f + nameLayout.height + 44f, schoolPaint)
+        val schoolLayout = buildCenteredLayout(schoolLine, schoolPaint, width - 120)
+        canvas.save()
+        canvas.translate(60f, textTop + nameLayout.height + 10f)
+        schoolLayout.draw(canvas)
+        canvas.restore()
 
-        val headlineLine = config.headline.trim().ifBlank {
-            "CV Profesional & Etalase Perangkat Ajar Kurikulum Merdeka"
+        val mapelText = config.subjectsTaught.take(4).joinToString(" • ")
+        val headlineLine = mapelText.ifBlank {
+            config.headline.trim().ifBlank { "CV Profesional & Administrasi Pembelajaran" }
         }
-        val headlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FDE68A")
-            textSize = 24f
+            textSize = 22f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-            textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(headlineLine.take(64), width / 2f, 134f + nameLayout.height + 88f, headlinePaint)
+        val headlineLayout = buildCenteredLayout(headlineLine, headlinePaint, width - 140)
+        canvas.save()
+        canvas.translate(70f, textTop + nameLayout.height + schoolLayout.height + 18f)
+        headlineLayout.draw(canvas)
+        canvas.restore()
 
         // 3. White Center Card with QR Code
         val cardLeft = 90f
-        val cardTop = headerH - 42f
+        val cardTop = headerH - 22f
         val cardRight = width - 90f
         val cardBottom = 1175f
         val cardRect = RectF(cardLeft, cardTop, cardRight, cardBottom)

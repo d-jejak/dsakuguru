@@ -330,4 +330,53 @@ object ProfilePhotoHelper {
             else -> "${parts[0].first()}${parts[1].first()}".uppercase()
         }
     }
+
+    /**
+     * Encodes a saved avatar file (or Photo Picker URI) into a compact 220x220 JPEG Data URL
+     * (~10-18 KB) suitable for syncing inside the teacher's Cloud Digital Portfolio JSON.
+     */
+    fun encodeFileToDataUrl(path: String?, maxDim: Int = 220, quality: Int = 78): String {
+        if (path.isNullOrBlank()) return ""
+        val file = File(path)
+        if (!file.exists() || !file.isFile || file.length() == 0L) return ""
+        return runCatching {
+            val raw = BitmapFactory.decodeFile(file.absolutePath) ?: return ""
+            val encoded = bitmapToSquareJpegDataUrl(raw, maxDim, quality)
+            raw.recycle()
+            encoded
+        }.getOrDefault("")
+    }
+
+    fun encodeUriToDataUrl(context: Context, uri: Uri, maxDim: Int = 220, quality: Int = 78): String {
+        return runCatching {
+            val raw = decodeBitmapFromUri(context.applicationContext, uri) ?: return ""
+            val encoded = bitmapToSquareJpegDataUrl(raw, maxDim, quality)
+            raw.recycle()
+            encoded
+        }.getOrDefault("")
+    }
+
+    private fun bitmapToSquareJpegDataUrl(source: Bitmap, maxDim: Int, quality: Int): String {
+        val soft = if (source.config == Bitmap.Config.ARGB_8888) source else source.copy(Bitmap.Config.ARGB_8888, false)
+        val sq = min(soft.width, soft.height).coerceAtLeast(1)
+        val crop = Bitmap.createBitmap(soft, (soft.width - sq) / 2, (soft.height - sq) / 2, sq, sq)
+        val scaled = if (sq > maxDim) Bitmap.createScaledBitmap(crop, maxDim, maxDim, true) else crop
+        val baos = java.io.ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+        if (scaled !== crop) scaled.recycle()
+        if (crop !== soft) crop.recycle()
+        if (soft !== source) soft.recycle()
+        val b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
+        return "data:image/jpeg;base64,$b64"
+    }
+
+    fun decodeDataUrlToBitmap(dataUrl: String?): Bitmap? {
+        if (dataUrl.isNullOrBlank()) return null
+        val comma = dataUrl.indexOf(',')
+        if (comma < 0) return null
+        return runCatching {
+            val bytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+    }
 }

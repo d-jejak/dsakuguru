@@ -1,5 +1,8 @@
 import { markdownToHtml } from "./ai-service.js";
+import { generateUuid } from "./crypto.js";
 import {
+  MAPEL_SD_ALL,
+  MAPEL_SMP_ALL,
   copyText,
   downloadWordDoc,
   esc,
@@ -15,7 +18,7 @@ import {
 import { sb } from "./supabase.js";
 
 /* ==========================================================================
-   SHARED HELPERS: SLUG, SHA-256 PIN, PUBLIC ROUTE PARSER & SHORTLINK
+   SHARED HELPERS: SLUG, SHA-256 PIN, IMAGE COMPRESSOR, PUBLIC ROUTE & SHORTLINK
    ========================================================================== */
 export function sanitizePortfolioSlug(raw) {
   return String(raw || "")
@@ -81,6 +84,56 @@ export async function sha256HexWeb(raw) {
   const data = new TextEncoder().encode(String(raw || ""));
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function compressPhotoFileToDataUrl(file, maxDim = 220, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const sq = Math.min(img.width, img.height);
+        const sx = Math.floor((img.width - sq) / 2);
+        const sy = Math.floor((img.height - sq) / 2);
+        const size = Math.min(sq, maxDim);
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, sx, sy, sq, sq, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => reject(new Error("Format gambar tidak didukung."));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("Gagal membaca file foto."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function normalizeEntryList(arr, legacyText = "") {
+  if (Array.isArray(arr) && arr.length > 0) {
+    return arr
+      .map((item) => ({
+        id: String(item?.id || generateUuid()),
+        title: String(item?.title || "").trim(),
+        subtitle: String(item?.subtitle || "").trim(),
+        period: String(item?.period || "").trim(),
+        description: String(item?.description || "").trim()
+      }))
+      .filter((item) => item.title.length > 0);
+  }
+  const lines = String(legacyText || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim().replace(/^[-•*]\s*/, ""))
+    .filter(Boolean);
+  return lines.map((line) => ({
+    id: generateUuid(),
+    title: line,
+    subtitle: "",
+    period: "",
+    description: ""
+  }));
 }
 
 function toIsGdAlias(slug) {
@@ -420,14 +473,35 @@ function drawQrOnCanvas(canvas, text, darkColor = "#1E1145") {
   return true;
 }
 
-function downloadQrPosterPng(config, shareUrl) {
+function drawWrappedCenterText(ctx, text, cx, startY, maxWidth, lineHeight, maxLines = 2) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = "";
+  for (const w of words) {
+    const test = current ? `${current} ${w}` : w;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = w;
+      if (lines.length >= maxLines - 1) break;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  lines.slice(0, maxLines).forEach((ln, idx) => {
+    ctx.fillText(ln, cx, startY + idx * lineHeight);
+  });
+  return Math.max(1, Math.min(lines.length, maxLines)) * lineHeight;
+}
+
+async function downloadQrPosterPng(config, shareUrl) {
   const matrix = encodeQrMatrix(shareUrl);
   if (!matrix) {
     showToast("Link terlalu panjang atau tidak valid untuk QR Code.", "error");
     return;
   }
   const width = 1080;
-  const height = 1420;
+  const height = 1440;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -443,7 +517,6 @@ function downloadQrPosterPng(config, shareUrl) {
     ctx.closePath();
   };
 
-  // Background
   const bg = ctx.createLinearGradient(0, 0, width, height);
   bg.addColorStop(0, "#F5F3FF");
   bg.addColorStop(0.5, "#EDE9FE");
@@ -451,8 +524,7 @@ function downloadQrPosterPng(config, shareUrl) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Header
-  const headerH = 385;
+  const headerH = 425;
   const hg = ctx.createLinearGradient(0, 0, width, headerH);
   hg.addColorStop(0, "#4C1D95");
   hg.addColorStop(0.55, "#6D28D9");
@@ -461,46 +533,69 @@ function downloadQrPosterPng(config, shareUrl) {
   roundRect(0, -40, width, headerH + 40, 54);
   ctx.fill();
 
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.beginPath();
-  ctx.arc(width - 90, 70, 150, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "rgba(245,196,67,0.18)";
-  ctx.beginPath();
-  ctx.arc(110, headerH - 35, 115, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Top gold pill
   const badgeText = "D'SAKU GURU  •  PORTOFOLIO & ARSIP DIGITAL";
   ctx.font = "800 22px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const bw = ctx.measureText(badgeText).width + 64;
+  const bw = ctx.measureText(badgeText).width + 60;
   ctx.fillStyle = "#F5C443";
-  roundRect((width - bw) / 2, 48, bw, 52, 26);
+  roundRect((width - bw) / 2, 40, bw, 50, 25);
   ctx.fill();
   ctx.fillStyle = "#3B1676";
   ctx.textAlign = "center";
-  ctx.fillText(badgeText, width / 2, 82);
+  ctx.fillText(badgeText, width / 2, 72);
 
-  // Teacher Name & School
+  let textY = 148;
+  if (config.photoDataUrl && config.photoDataUrl.startsWith("data:image")) {
+    await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const avSize = 96;
+        const cx = width / 2;
+        const cy = 152;
+        ctx.fillStyle = "#F5C443";
+        ctx.beginPath();
+        ctx.arc(cx, cy, avSize / 2 + 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, avSize / 2, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(img, cx - avSize / 2, cy - avSize / 2, avSize, avSize);
+        ctx.restore();
+        textY = 248;
+        resolve();
+      };
+      img.onerror = resolve;
+      img.src = config.photoDataUrl;
+    });
+  }
+
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "900 46px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText((config.fullName || "Guru D'Saku Guru").slice(0, 36), width / 2, 182);
+  ctx.font = "900 40px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const nameH = drawWrappedCenterText(ctx, config.fullName || "Guru D'Saku Guru", width / 2, textY, width - 120, 48, 2);
 
   ctx.fillStyle = "#EDE9FE";
-  ctx.font = "600 28px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText(`${config.schoolName || "Satuan Pendidikan"}  •  Jenjang ${config.jenjangCode || "SD"}`, width / 2, 236);
+  ctx.font = "600 26px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const schoolH = drawWrappedCenterText(
+    ctx,
+    `${config.schoolName || "Satuan Pendidikan"} • Jenjang ${config.jenjangCode || "SD"}`,
+    width / 2,
+    textY + nameH + 4,
+    width - 120,
+    34,
+    2
+  );
 
+  const mapelStr = (config.subjectsTaught || []).slice(0, 4).join(" • ") || "Portofolio & Administrasi Pembelajaran";
   ctx.fillStyle = "#FDE68A";
-  ctx.font = "italic 600 23px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText((config.headline || "CV Profesional & Etalase Perangkat Ajar Kurikulum Merdeka").slice(0, 62), width / 2, 286);
+  ctx.font = "italic 600 22px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, mapelStr, width / 2, textY + nameH + schoolH + 6, width - 140, 28, 1);
 
-  // Center QR Card
-  const cardTop = headerH - 42;
+  const cardTop = headerH - 18;
   ctx.fillStyle = "rgba(76, 29, 149, 0.10)";
-  roundRect(90, cardTop + 10, width - 180, 1175 - cardTop, 42);
+  roundRect(90, cardTop + 10, width - 180, 1205 - cardTop, 42);
   ctx.fill();
   ctx.fillStyle = "#FFFFFF";
-  roundRect(90, cardTop, width - 180, 1175 - cardTop, 42);
+  roundRect(90, cardTop, width - 180, 1205 - cardTop, 42);
   ctx.fill();
   ctx.strokeStyle = "#DDD6FE";
   ctx.lineWidth = 3;
@@ -508,12 +603,11 @@ function downloadQrPosterPng(config, shareUrl) {
 
   ctx.fillStyle = "#5B21B6";
   ctx.font = "800 30px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("Pindai QR untuk Membuka Portofolio", width / 2, cardTop + 68);
+  ctx.fillText("Pindai QR untuk Membuka Portofolio", width / 2, cardTop + 66);
 
-  // Draw QR inside card
-  const qrSize = 510;
+  const qrSize = 500;
   const qrLeft = (width - qrSize) / 2;
-  const qrTop = cardTop + 98;
+  const qrTop = cardTop + 94;
   ctx.fillStyle = "#F5F3FF";
   roundRect(qrLeft - 18, qrTop - 18, qrSize + 36, qrSize + 36, 28);
   ctx.fill();
@@ -533,45 +627,93 @@ function downloadQrPosterPng(config, shareUrl) {
     }
   }
 
-  // Link box
   ctx.fillStyle = "#F5F3FF";
-  roundRect(136, 1015, width - 272, 116, 22);
+  roundRect(136, 1045, width - 272, 114, 22);
   ctx.fill();
   ctx.fillStyle = "#4C1D95";
-  ctx.font = "700 24px ui-monospace, SFMono-Regular, monospace";
+  ctx.font = "700 23px ui-monospace, SFMono-Regular, monospace";
   const cleanDisp = shareUrl.replace(/^https?:\/\//, "");
-  ctx.fillText(cleanDisp.length > 48 ? cleanDisp.slice(0, 48) + "…" : cleanDisp, width / 2, 1082);
+  drawWrappedCenterText(ctx, cleanDisp, width / 2, 1094, width - 310, 30, 2);
 
-  // Footer summary
-  const parts = [];
-  if (config.stats?.documentsCount > 0) parts.push(`${config.stats.documentsCount} Perangkat Ajar`);
-  if (config.stats?.classroomsCount > 0) parts.push(`${config.stats.classroomsCount} Kelas Diampu`);
-  if (config.stats?.journalsCount > 0) parts.push(`${config.stats.journalsCount} Jurnal Mengajar`);
   ctx.fillStyle = "#4C1D95";
-  ctx.font = "800 26px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText(parts.join("  •  ") || "CV Pribadi  •  Arsip Perangkat Ajar  •  Siap Supervisi", width / 2, 1248);
-
+  ctx.font = "800 25px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.fillText(
+    `${config.stats?.documentsCount || 0} Administrasi Pembelajaran  •  ${config.workHistory?.length || 0} Riwayat Kerja  •  ${config.awardsAndAchievements?.length || 0} Prestasi`,
+    width / 2,
+    1272
+  );
   ctx.fillStyle = "#64748B";
   ctx.font = "500 22px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.fillText(
     config.accessPinHash
-      ? "🔒 Dilindungi PIN Akses Kepala Sekolah / Pengawas"
-      : "🌐 Dapat diakses langsung tanpa login • Siap Cetak A4 & Unduh Word",
+      ? "🔒 Dilindungi PIN Akses Supervisi"
+      : "🌐 Dapat diakses langsung tanpa login • Cetak A4 & Unduh Word",
     width / 2,
-    1296
+    1320
   );
-  ctx.fillText("Dibuat otomatis dengan Aplikasi D'SAKU GURU", width / 2, 1344);
+  ctx.fillText("Dibuat otomatis dengan Aplikasi D'SAKU GURU", width / 2, 1366);
 
   const a = document.createElement("a");
   a.href = canvas.toDataURL("image/png");
   a.download = `QR_Portofolio_${config.slug || "guru"}.png`;
   a.click();
-  showToast("Kartu QR Portofolio PNG berhasil diunduh! Siap kirim ke WA.", "success");
+  showToast("Kartu QR Portofolio PNG berhasil diunduh!", "success");
 }
 
 /* ==========================================================================
-   LOGGED-IN TEACHER PORTFOLIO MANAGER VIEW (ANDROID 1:1 PARITY)
+   LOGGED-IN TEACHER PORTFOLIO MANAGER VIEW (ALL 10 STRUCTURED SECTIONS)
    ========================================================================== */
+const DYNAMIC_SECTIONS_META = {
+  workHistory: {
+    num: "6",
+    title: "6. Riwayat Kerja",
+    hint: "Input semua riwayat mengajar atau jabatan kerja Anda.",
+    addLabel: "+ Tambah Riwayat Kerja",
+    empty: "Belum ada riwayat kerja ditambahkan.",
+    titleLabel: "Jabatan / Posisi (cth: Guru Kelas V)",
+    subtitleLabel: "Nama Instansi / Sekolah",
+    periodLabel: "Tahun / Periode (cth: 2018 – Sekarang)",
+    descLabel: "Uraian Tugas / Keterangan (Opsional)",
+    icon: "💼"
+  },
+  organizations: {
+    num: "7",
+    title: "7. Pengalaman Organisasi",
+    hint: "Input organisasi profesi/komunitas (PGRI, KKG/MGMP, Komunitas Belajar, Pramuka, dll).",
+    addLabel: "+ Tambah Pengalaman Organisasi",
+    empty: "Belum ada pengalaman organisasi ditambahkan.",
+    titleLabel: "Nama Organisasi",
+    subtitleLabel: "Jabatan / Peran",
+    periodLabel: "Tahun / Periode",
+    descLabel: "Kegiatan / Kontribusi (Opsional)",
+    icon: "🤝"
+  },
+  worksAndInnovations: {
+    num: "8",
+    title: "8. Karya & Inovasi",
+    hint: "Input buku, artikel, media ajar, PTK, video pembelajaran, atau inovasi kelas Anda.",
+    addLabel: "+ Tambah Karya & Inovasi",
+    empty: "Belum ada karya & inovasi ditambahkan.",
+    titleLabel: "Judul Karya / Inovasi",
+    subtitleLabel: "Jenis / Media (cth: Buku, PTK, Media Ajar Digital)",
+    periodLabel: "Tahun",
+    descLabel: "Deskripsi Singkat / Tautan (Opsional)",
+    icon: "💡"
+  },
+  awardsAndAchievements: {
+    num: "10",
+    title: "10. Penghargaan & Prestasi",
+    hint: "Input semua penghargaan, juara lomba guru, atau apresiasi profesional Anda.",
+    addLabel: "+ Tambah Penghargaan & Prestasi",
+    empty: "Belum ada penghargaan & prestasi ditambahkan.",
+    titleLabel: "Nama Penghargaan / Prestasi",
+    subtitleLabel: "Penyelenggara / Tingkat",
+    periodLabel: "Tahun",
+    descLabel: "Keterangan Tambahan (Opsional)",
+    icon: "🏆"
+  }
+};
+
 function getPortfolioDraft(state) {
   const u = state.user;
   const extras = getLocalProfileExtras(u.id);
@@ -584,7 +726,7 @@ function getPortfolioDraft(state) {
       saved = null;
     }
   }
-  const subjects = resolveTeacherSubjectsWeb(u, extras);
+  const defaultSubjects = resolveTeacherSubjectsWeb(u, extras);
   const scheduleSummary = (state.schedules || [])
     .slice()
     .sort((a, b) => (a.day_order - b.day_order) || String(a.start_time).localeCompare(String(b.start_time)))
@@ -600,21 +742,20 @@ function getPortfolioDraft(state) {
       slug: saved?.slug || suggestPortfolioSlug(u.full_name, u.id.slice(0, 4)),
       previousSlug: saved?.slug || "",
       isPublished: saved ? Boolean(saved.isPublished) : true,
+      photoDataUrl: saved?.photoDataUrl || "",
       fullName: saved?.fullName || u.full_name || "",
       nip: saved?.nip || u.nip || "-",
       schoolName: saved?.schoolName || u.school_name || "",
-      jenjangCode: u.jenjang_code || "SD",
+      jenjangCode: saved?.jenjangCode || u.jenjang_code || "SD",
       kota: extras.kota || "",
       academicYear: extras.academicYear || "2026/2027",
-      subjectsTaught: subjects,
-      headline: saved?.headline || (u.jenjang_code === "SD" && extras.isGuruKelasSd !== false
-        ? "Guru Kelas SD • Pendidik Kurikulum Merdeka"
-        : `Guru ${subjects.slice(0, 2).join(", ")} • Kurikulum Merdeka`),
-      bio: saved?.bio || "Mendidik dengan hati, menumbuhkan karakter Profil Pelajar Pancasila, dan menghadirkan pembelajaran bermakna setiap hari.",
-      education: saved?.education || "",
-      experience: saved?.experience || "",
-      certifications: saved?.certifications || "",
-      achievements: saved?.achievements || "",
+      subjectsTaught: Array.isArray(saved?.subjectsTaught) && saved.subjectsTaught.length > 0 ? saved.subjectsTaught : defaultSubjects,
+      headline: saved?.headline || "",
+      bio: saved?.bio || "Mendidik dengan hati, menumbuhkan karakter Profil Pelajar Pancasila, dan menghadirkan pembelajaran bermakna.",
+      workHistory: normalizeEntryList(saved?.workHistory, saved?.experience),
+      organizations: normalizeEntryList(saved?.organizations),
+      worksAndInnovations: normalizeEntryList(saved?.worksAndInnovations),
+      awardsAndAchievements: normalizeEntryList(saved?.awardsAndAchievements, saved?.achievements),
       contactEmail: saved?.contactEmail ?? (u.email || ""),
       contactWhatsapp: saved?.contactWhatsapp || "",
       shareAllDocuments: saved ? saved.shareAllDocuments !== false : true,
@@ -641,13 +782,6 @@ function getPortfolioDraft(state) {
     documentsCount: docsCount
   };
   draft.scheduleSummary = scheduleSummary;
-  draft.subjectsTaught = subjects;
-  draft.fullName = u.full_name || draft.fullName;
-  draft.nip = u.nip || draft.nip;
-  draft.schoolName = u.school_name || draft.schoolName;
-  draft.jenjangCode = u.jenjang_code || draft.jenjangCode;
-  draft.kota = extras.kota || draft.kota;
-  draft.academicYear = extras.academicYear || draft.academicYear;
   draft.authorNameForDocs = u.full_name || draft.authorNameForDocs;
   return draft;
 }
@@ -661,27 +795,62 @@ function resolvePortfolioUrlsWeb(draft) {
   return { base, slug, fullUrl, shareUrl };
 }
 
+function renderDynamicSectionEditor(sectionKey, items) {
+  const m = DYNAMIC_SECTIONS_META[sectionKey];
+  return `
+    <div class="card stack" style="gap:10px;">
+      <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+        <div style="min-width:0;flex:1;">
+          <h3 style="margin:0 0 2px;font-size:16px;font-weight:900;">${m.icon} ${esc(m.title)}</h3>
+          <div class="muted">${esc(m.hint)}</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-pf-add="${sectionKey}">${esc(m.addLabel)}</button>
+      </div>
+      ${items.length === 0
+        ? `<div class="pf-empty-box">${esc(m.empty)}</div>`
+        : `<div class="stack" style="gap:8px;">
+            ${items.map((it) => `
+              <div class="pf-entry-card">
+                <div style="min-width:0;flex:1;">
+                  <div class="pf-entry-title">${esc(it.title)}</div>
+                  ${(it.subtitle || it.period) ? `<div class="pf-entry-meta">${esc([it.subtitle, it.period].filter(Boolean).join(" • "))}</div>` : ""}
+                  ${it.description ? `<div class="pf-entry-desc">${esc(it.description)}</div>` : ""}
+                </div>
+                <div class="toolbar-group" style="flex-shrink:0;">
+                  <button type="button" class="btn btn-outline btn-sm" data-pf-edit="${sectionKey}" data-entry-id="${esc(it.id)}">✏ Ubah</button>
+                  <button type="button" class="btn btn-outline btn-sm" style="color:var(--rose);" data-pf-del="${sectionKey}" data-entry-id="${esc(it.id)}">🗑</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>`}
+    </div>
+  `;
+}
+
 export function renderPortofolioManagerView(state) {
   const draft = getPortfolioDraft(state);
   const { fullUrl, shareUrl } = resolvePortfolioUrlsWeb(draft);
   const tab = draft.tab || "link";
+  const allSubjectChoices = Array.from(
+    new Set([...(draft.jenjangCode === "SMP" ? MAPEL_SMP_ALL : MAPEL_SD_ALL), ...(draft.subjectsTaught || [])])
+  );
 
   return `
     <div class="stack">
       <div class="hero-card">
         <div class="row-between" style="position:relative;z-index:1;gap:14px;flex-wrap:wrap;">
-          <div>
+          <div style="min-width:0;flex:1;">
             <span class="pill" style="background:${draft.isPublished ? "rgba(16,185,129,0.28)" : "rgba(245,158,11,0.32)"};color:#fff;">
               ${draft.isPublished ? "🌐 Portofolio Publik Aktif" : "🔒 Portofolio Nonaktif (Privat)"}
               ${draft.accessPinHash ? " • PIN Aktif" : ""}
             </span>
-            <h2 style="margin:6px 0 4px;font-size:22px;font-weight:900;">Portofolio &amp; Arsip Digital Guru</h2>
-            <p style="margin:0;">Satu tautan profesional berisi CV pribadi, perangkat ajar siap cetak/unduh Word, &amp; bukti kinerja untuk Kepala Sekolah atau Pengawas.</p>
+            <h2 style="margin:6px 0 4px;font-size:21px;font-weight:900;">Portofolio Digital &amp; Administrasi Guru</h2>
+            <p style="margin:0;">Memuat Foto Profil, Identitas, Riwayat Kerja, Organisasi, Karya &amp; Inovasi, Administrasi Pembelajaran dari Arsip, serta Penghargaan.</p>
           </div>
           <div class="toolbar-group">
             <label class="pf-switch-pill">
               <input type="checkbox" id="pf-publish-toggle" ${draft.isPublished ? "checked" : ""} />
-              <span>${draft.isPublished ? "Aktif di Publik" : "Nonaktifkan"}</span>
+              <span>${draft.isPublished ? "Aktif di Publik" : "Privat"}</span>
             </label>
             <button type="button" class="btn" style="background:#F5C443;color:#3B1676;font-weight:900;" id="pf-save-top-btn">
               💾 Simpan &amp; Publikasikan
@@ -690,22 +859,18 @@ export function renderPortofolioManagerView(state) {
         </div>
       </div>
 
-      <div class="toolbar">
-        <div class="toolbar-group">
-          <button type="button" class="btn ${tab === "link" ? "btn-primary" : "btn-outline"}" data-pf-tab="link">🔗 Link Khusus &amp; QR</button>
-          <button type="button" class="btn ${tab === "cv" ? "btn-primary" : "btn-outline"}" data-pf-tab="cv">👤 CV &amp; Biodata Guru</button>
-          <button type="button" class="btn ${tab === "privacy" ? "btn-primary" : "btn-outline"}" data-pf-tab="privacy">📁 Arsip &amp; Privasi (${draft.stats.documentsCount})</button>
-        </div>
-        ${fullUrl ? `
-          <a class="btn btn-outline" href="${esc(fullUrl)}" target="_blank" rel="noopener">👁 Pratinjau Halaman Publik</a>
-        ` : ""}
+      <div class="pf-tab-bar">
+        <button type="button" class="btn ${tab === "link" ? "btn-primary" : "btn-outline"}" data-pf-tab="link">🔗 Link &amp; QR</button>
+        <button type="button" class="btn ${tab === "cv" ? "btn-primary" : "btn-outline"}" data-pf-tab="cv">👤 Biodata &amp; CV (1–8, 10)</button>
+        <button type="button" class="btn ${tab === "privacy" ? "btn-primary" : "btn-outline"}" data-pf-tab="privacy">📁 9. Administrasi (${draft.stats.documentsCount})</button>
+        ${fullUrl ? `<a class="btn btn-outline" href="${esc(fullUrl)}" target="_blank" rel="noopener">👁 Pratinjau Publik</a>` : ""}
       </div>
 
       ${tab === "link" ? `
-        <div class="grid-2">
+        <div class="pf-two-col">
           <div class="card stack" style="gap:12px;">
             <div>
-              <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;">🔗 Alamat Link Khusus &amp; Shortlink</h3>
+              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">🔗 Alamat Link Khusus &amp; Link Pendek</h3>
               <div class="muted">Buat nama link unik Anda sendiri (contoh: <strong>dsakuguru-budi</strong>), lalu perpendek otomatis 1-klik atau tempel link s.id pribadi.</div>
             </div>
 
@@ -719,9 +884,8 @@ export function renderPortofolioManagerView(state) {
               <div class="pf-url-mono" id="pf-full-url-preview">${esc(fullUrl || "-")}</div>
             </div>
 
-            <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+            <div class="toolbar-group">
               <button type="button" class="btn btn-primary" id="pf-shorten-btn">⚡ Buat Link Pendek Otomatis (Gratis)</button>
-              <span class="muted" style="font-size:11.5px;">Menggunakan is.gd tanpa perlu daftar/login</span>
             </div>
 
             <div class="field" style="margin:0;">
@@ -731,20 +895,20 @@ export function renderPortofolioManagerView(state) {
 
             <div class="toolbar-group">
               <button type="button" class="btn btn-outline" id="pf-copy-btn">📋 Salin Link</button>
-              <button type="button" class="btn btn-primary" id="pf-wa-btn">💬 Kirim via WhatsApp</button>
-              ${shareUrl ? `<a class="btn btn-outline" href="${esc(shareUrl)}" target="_blank" rel="noopener">↗ Buka Link</a>` : ""}
+              <button type="button" class="btn btn-primary" id="pf-wa-btn">💬 Kirim WA</button>
+              ${shareUrl ? `<a class="btn btn-outline" href="${esc(shareUrl)}" target="_blank" rel="noopener">↗ Buka</a>` : ""}
             </div>
           </div>
 
           <div class="card stack" style="gap:12px;align-items:center;text-align:center;">
             <div>
-              <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;">📱 Kartu QR Portofolio Digital</h3>
+              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">📱 Kartu QR Portofolio Digital</h3>
               <div class="muted">Pindai langsung dari HP Kepala Sekolah / Pengawas atau cetak di sampul map supervisi.</div>
             </div>
             <div class="pf-qr-frame">
               <canvas id="pf-qr-canvas" width="240" height="240"></canvas>
             </div>
-            <div class="muted" style="font-size:12px;font-family:ui-monospace,monospace;word-break:break-all;">
+            <div class="muted" style="font-size:12px;font-family:ui-monospace,monospace;overflow-wrap:anywhere;">
               ${esc(shareUrl || "")}
             </div>
             <button type="button" class="btn btn-primary" id="pf-download-qr-btn">🖼 Unduh Kartu QR Poster (PNG)</button>
@@ -753,58 +917,132 @@ export function renderPortofolioManagerView(state) {
       ` : ""}
 
       ${tab === "cv" ? `
-        <div class="card stack" style="gap:12px;">
-          <div>
-            <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;">👤 CV &amp; Profil Profesional Guru</h3>
-            <div class="muted">Nama (${esc(draft.fullName)}), NIP (${esc(draft.nip)}), Sekolah (${esc(draft.schoolName || "-")}), dan Mapel Diampu otomatis tersinkron dari menu Profil.</div>
-          </div>
-          <div class="field" style="margin:0;">
-            <label>Jabatan / Tagline Profesional</label>
-            <input class="input" id="pf-headline" value="${esc(draft.headline)}" placeholder="Guru Kelas SD • Penggerak Literasi" />
-          </div>
-          <div class="field" style="margin:0;">
-            <label>Tentang Saya / Moto Mengajar</label>
-            <textarea class="textarea" id="pf-bio" rows="3" placeholder="Tuliskan filosofi atau moto mengajar Anda...">${esc(draft.bio)}</textarea>
-          </div>
-          <div class="grid-2">
-            <div class="field" style="margin:0;">
-              <label>Riwayat Pendidikan (1 baris per jenjang)</label>
-              <textarea class="textarea" id="pf-education" rows="4" placeholder="S1 PGSD - UPI Bandung (2015)&#10;PPG Dalam Jabatan (2022)">${esc(draft.education)}</textarea>
+        <div class="stack" style="gap:14px;">
+          <!-- 1–5: Foto Profil, Nama, Instansi Kerja, Mata Pelajaran, Jenjang -->
+          <div class="card stack" style="gap:14px;">
+            <h3 style="margin:0;font-size:16.5px;font-weight:900;">👤 1–5. Foto Profil &amp; Identitas Utama</h3>
+
+            <div class="pf-avatar-upload-row">
+              <div class="pf-avatar-circle">
+                ${draft.photoDataUrl
+                  ? `<img src="${esc(draft.photoDataUrl)}" alt="Foto Profil Guru" />`
+                  : `<span>${esc(getInitials(draft.fullName))}</span>`}
+              </div>
+              <div style="flex:1;min-width:200px;">
+                <strong style="display:block;margin-bottom:3px;">1. Foto Profil Portofolio</strong>
+                <div class="muted" style="font-size:12px;margin-bottom:8px;">Otomatis tersinkron ke halaman publik, Web &amp; Android.</div>
+                <div class="toolbar-group">
+                  <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                    📷 ${draft.photoDataUrl ? "Ganti Foto Profil" : "Unggah Foto Profil"}
+                    <input type="file" id="pf-photo-file" accept="image/*" style="display:none;" />
+                  </label>
+                  ${draft.photoDataUrl ? `<button type="button" class="btn btn-outline btn-sm" id="pf-photo-remove">Hapus Foto</button>` : ""}
+                </div>
+              </div>
             </div>
+
+            <div class="pf-two-col">
+              <div class="field" style="margin:0;">
+                <label>2. Nama Lengkap &amp; Gelar</label>
+                <input class="input" id="pf-fullname" value="${esc(draft.fullName)}" placeholder="Budi Santoso, S.Pd." />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>3. Nama Instansi Kerja / Sekolah</label>
+                <input class="input" id="pf-schoolname" value="${esc(draft.schoolName)}" placeholder="SDN 01 Nusantara" />
+              </div>
+            </div>
+
+            <div class="pf-two-col">
+              <div class="field" style="margin:0;">
+                <label>5. Jenjang Pendidikan</label>
+                <select class="select" id="pf-jenjang">
+                  <option value="SD" ${draft.jenjangCode === "SD" ? "selected" : ""}>SD / MI</option>
+                  <option value="SMP" ${draft.jenjangCode === "SMP" ? "selected" : ""}>SMP / MTs</option>
+                </select>
+              </div>
+              <div class="field" style="margin:0;">
+                <label>NIP (Opsional)</label>
+                <input class="input" id="pf-nip" value="${esc(draft.nip)}" placeholder="-" />
+              </div>
+            </div>
+
+            <div>
+              <label style="display:block;font-weight:800;font-size:13px;margin-bottom:4px;">4. Mata Pelajaran yang Diampu</label>
+              <div class="muted" style="font-size:12px;margin-bottom:8px;">Klik untuk memilih/membatalkan atau tambahkan mapel lainnya.</div>
+              <div class="smart-chip-row">
+                ${allSubjectChoices.map((m) => {
+                  const active = (draft.subjectsTaught || []).some((x) => x.toLowerCase() === m.toLowerCase());
+                  return `<button type="button" class="smart-chip ${active ? "active" : ""}" data-pf-mapel="${esc(m)}">${esc(m)}</button>`;
+                }).join("")}
+              </div>
+              <div class="toolbar-group" style="margin-top:8px;">
+                <input class="input" id="pf-custom-mapel-input" placeholder="Tambah mapel lain (mis. Bahasa Daerah)" style="max-width:280px;" />
+                <button type="button" class="btn btn-outline btn-sm" id="pf-add-mapel-btn">+ Tambah Mapel</button>
+              </div>
+            </div>
+
             <div class="field" style="margin:0;">
-              <label>Pengalaman Mengajar &amp; Tugas Tambahan</label>
-              <textarea class="textarea" id="pf-experience" rows="4" placeholder="Guru Kelas SDN 01 Nusantara (2016 – Sekarang)&#10;Koordinator Literasi Sekolah">${esc(draft.experience)}</textarea>
+              <label>Moto / Profil Singkat Guru (Opsional)</label>
+              <textarea class="textarea" id="pf-bio" rows="2">${esc(draft.bio)}</textarea>
+            </div>
+
+            <div class="pf-two-col">
+              <div class="field" style="margin:0;">
+                <label>Email Publik (opsional)</label>
+                <input class="input" id="pf-contact-email" value="${esc(draft.contactEmail)}" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Nomor WhatsApp Publik (opsional)</label>
+                <input class="input" id="pf-contact-wa" value="${esc(draft.contactWhatsapp)}" placeholder="0812xxxxxxxx" />
+              </div>
             </div>
           </div>
-          <div class="grid-2">
-            <div class="field" style="margin:0;">
-              <label>Sertifikat, Diklat &amp; Pelatihan (PMM / Guru Penggerak)</label>
-              <textarea class="textarea" id="pf-certifications" rows="4" placeholder="Guru Penggerak Angkatan 9&#10;Sertifikat Kurikulum Merdeka PMM">${esc(draft.certifications)}</textarea>
-            </div>
-            <div class="field" style="margin:0;">
-              <label>Prestasi &amp; Karya Inovatif (Opsional)</label>
-              <textarea class="textarea" id="pf-achievements" rows="4" placeholder="Juara 1 Guru Berprestasi Tingkat Kecamatan 2025">${esc(draft.achievements)}</textarea>
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="field" style="margin:0;">
-              <label>Email Publik (kosongkan jika ingin disembunyikan)</label>
-              <input class="input" id="pf-contact-email" value="${esc(draft.contactEmail)}" placeholder="nama@sekolah.id" />
-            </div>
-            <div class="field" style="margin:0;">
-              <label>Nomor WhatsApp Publik (Opsional)</label>
-              <input class="input" id="pf-contact-wa" value="${esc(draft.contactWhatsapp)}" placeholder="0812xxxxxxxx" />
-            </div>
-          </div>
+
+          ${renderDynamicSectionEditor("workHistory", draft.workHistory || [])}
+          ${renderDynamicSectionEditor("organizations", draft.organizations || [])}
+          ${renderDynamicSectionEditor("worksAndInnovations", draft.worksAndInnovations || [])}
+          ${renderDynamicSectionEditor("awardsAndAchievements", draft.awardsAndAchievements || [])}
         </div>
       ` : ""}
 
       ${tab === "privacy" ? `
-        <div class="grid-2">
+        <div class="pf-two-col">
+          <div class="card stack" style="gap:10px;">
+            <div>
+              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">📁 9. Administrasi Pembelajaran (${(state.documents || []).length} Dokumen)</h3>
+              <div class="muted">Terhubung otomatis dengan menu Arsip Perangkat Ajar Anda. Pengawas dapat langsung membaca, mencetak PDF A4, dan mengunduh Word (.doc).</div>
+            </div>
+            <label class="pf-check-row">
+              <input type="checkbox" id="pf-share-all-docs" ${draft.shareAllDocuments ? "checked" : ""} />
+              <div>
+                <strong>Tampilkan Semua Administrasi Pembelajaran di Arsip</strong>
+                <div class="muted" style="font-size:12px;">RPP, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Bahan Ajar &amp; Bank Soal</div>
+              </div>
+            </label>
+            ${!draft.shareAllDocuments ? `
+              <div class="stack" style="gap:6px;max-height:340px;overflow:auto;">
+                ${(state.documents || []).length === 0
+                  ? `<div class="muted">Belum ada perangkat pembelajaran di menu Arsip.</div>`
+                  : (state.documents || []).map((d) => {
+                      const checked = (draft.selectedDocumentIds || []).includes(d.id);
+                      return `
+                        <label class="pf-check-row">
+                          <input type="checkbox" class="pf-doc-checkbox" data-doc-id="${esc(d.id)}" ${checked ? "checked" : ""} />
+                          <div style="min-width:0;">
+                            <strong style="display:block;overflow-wrap:anywhere;">${esc(d.judul)}</strong>
+                            <div class="muted" style="font-size:11.5px;">${esc(d.feature_code)} • ${esc(d.mapel)} • ${esc(d.kelas)}</div>
+                          </div>
+                        </label>
+                      `;
+                    }).join("")}
+              </div>
+            ` : ""}
+          </div>
+
           <div class="card stack" style="gap:12px;">
             <div>
-              <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;">🛡 Privasi Data &amp; PIN Supervisi</h3>
-              <div class="muted" style="color:var(--teal);font-weight:700;">✓ Data pribadi siswa (nama, nilai individu, presensi, kontak ortu) TIDAK PERNAH ditampilkan di halaman publik.</div>
+              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">🛡 Privasi Data &amp; PIN Supervisi</h3>
+              <div class="muted" style="color:var(--teal);font-weight:700;">✓ Data pribadi siswa (nama, nilai, presensi, kontak ortu) TIDAK PERNAH ditampilkan di halaman publik.</div>
             </div>
             <label class="pf-check-row">
               <input type="checkbox" id="pf-show-stats" ${draft.showTeachingStats ? "checked" : ""} />
@@ -817,7 +1055,7 @@ export function renderPortofolioManagerView(state) {
               <input type="checkbox" id="pf-show-schedule" ${draft.showScheduleSummary ? "checked" : ""} />
               <div>
                 <strong>Tampilkan Ringkasan Jadwal Mengajar</strong>
-                <div class="muted" style="font-size:12px;">Menampilkan hari, jam, mapel &amp; nama kelas saja</div>
+                <div class="muted" style="font-size:12px;">Hari, jam, mapel &amp; nama kelas saja</div>
               </div>
             </label>
 
@@ -825,68 +1063,92 @@ export function renderPortofolioManagerView(state) {
               <strong style="font-size:13px;">🔒 PIN Akses Kepala Sekolah / Pengawas (Opsional)</strong>
               <div class="muted" style="font-size:12px;margin:4px 0 8px;">
                 ${draft.accessPinHash
-                  ? "Status: <strong>PIN AKTIF</strong> — Pengunjung wajib memasukkan PIN untuk membuka portofolio."
-                  : "Status: <strong>Terbuka Tanpa PIN</strong> — Siapa pun pemilik link bisa langsung melihat portofolio."}
+                  ? "Status: <strong>PIN AKTIF</strong> — Pengunjung wajib memasukkan PIN."
+                  : "Status: <strong>Terbuka Tanpa PIN</strong>."}
               </div>
               <div class="toolbar-group">
                 <input class="input" id="pf-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="PIN 4–6 angka" style="max-width:160px;" />
-                <button type="button" class="btn btn-primary" id="pf-set-pin-btn">Pasang PIN</button>
-                ${draft.accessPinHash ? `<button type="button" class="btn btn-outline" id="pf-clear-pin-btn">Hapus PIN</button>` : ""}
+                <button type="button" class="btn btn-primary btn-sm" id="pf-set-pin-btn">Pasang PIN</button>
+                ${draft.accessPinHash ? `<button type="button" class="btn btn-outline btn-sm" id="pf-clear-pin-btn">Hapus PIN</button>` : ""}
               </div>
             </div>
-          </div>
-
-          <div class="card stack" style="gap:10px;">
-            <div>
-              <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;">📁 Etalase Perangkat Ajar (${(state.documents || []).length} Dokumen)</h3>
-              <div class="muted">Dokumen yang dipilih dapat langsung dibaca, dicetak PDF A4, dan diunduh Word (.doc) oleh Kepala Sekolah / Pengawas.</div>
-            </div>
-            <label class="pf-check-row">
-              <input type="checkbox" id="pf-share-all-docs" ${draft.shareAllDocuments ? "checked" : ""} />
-              <div>
-                <strong>Tampilkan Semua Perangkat Ajar Saya</strong>
-                <div class="muted" style="font-size:12px;">Otomatis menampilkan seluruh RPP, Modul Ajar, ATP, LKPD &amp; Bank Soal terbaru</div>
-              </div>
-            </label>
-            ${!draft.shareAllDocuments ? `
-              <div class="stack" style="gap:6px;max-height:320px;overflow:auto;">
-                ${(state.documents || []).length === 0
-                  ? `<div class="muted">Belum ada perangkat ajar tersimpan. Buat dokumen di menu Asisten AI terlebih dahulu.</div>`
-                  : (state.documents || []).map((d) => {
-                      const checked = (draft.selectedDocumentIds || []).includes(d.id);
-                      return `
-                        <label class="pf-check-row">
-                          <input type="checkbox" class="pf-doc-checkbox" data-doc-id="${esc(d.id)}" ${checked ? "checked" : ""} />
-                          <div style="min-width:0;">
-                            <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(d.judul)}</strong>
-                            <div class="muted" style="font-size:11.5px;">${esc(d.feature_code)} • ${esc(d.mapel)} • ${esc(d.kelas)}</div>
-                          </div>
-                        </label>
-                      `;
-                    }).join("")}
-              </div>
-            ` : ""}
           </div>
         </div>
       ` : ""}
 
       <div class="row-between card" style="flex-wrap:wrap;gap:10px;">
-        <div class="muted">Jangan lupa klik Simpan setelah mengubah slug, CV, PIN, atau link pendek agar tersinkron ke Cloud &amp; Android.</div>
+        <div class="muted">Klik Simpan setelah mengubah biodata, foto, riwayat, karya, atau link agar tersinkron ke Cloud &amp; Android.</div>
         <button type="button" class="btn btn-primary" id="pf-save-bottom-btn">💾 Simpan &amp; Publikasikan Portofolio</button>
       </div>
     </div>
   `;
 }
 
+function openEntryEditorModal(sectionKey, existingItem, draft, actions) {
+  const m = DYNAMIC_SECTIONS_META[sectionKey];
+  const isNew = !existingItem;
+  const item = existingItem || { id: generateUuid(), title: "", subtitle: "", period: "", description: "" };
+  openModal({
+    title: isNew ? m.addLabel.replace(/^\+\s*/, "") : `Ubah ${m.title}`,
+    bodyHtml: `
+      <form id="pf-entry-modal-form" class="stack" style="gap:10px;">
+        <div class="field" style="margin:0;">
+          <label>${esc(m.titleLabel)} *</label>
+          <input class="input" name="title" required value="${esc(item.title)}" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>${esc(m.subtitleLabel)}</label>
+          <input class="input" name="subtitle" value="${esc(item.subtitle)}" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>${esc(m.periodLabel)}</label>
+          <input class="input" name="period" value="${esc(item.period)}" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>${esc(m.descLabel)}</label>
+          <textarea class="textarea" name="description" rows="3">${esc(item.description)}</textarea>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-outline" id="pf-entry-cancel">Batal</button>
+      <button type="submit" form="pf-entry-modal-form" class="btn btn-primary">Simpan Item</button>
+    `,
+    onMount: ({ close }) => {
+      document.getElementById("pf-entry-cancel")?.addEventListener("click", close);
+      document.getElementById("pf-entry-modal-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const title = String(fd.get("title") || "").trim();
+        if (!title) return;
+        const updated = {
+          id: item.id,
+          title,
+          subtitle: String(fd.get("subtitle") || "").trim(),
+          period: String(fd.get("period") || "").trim(),
+          description: String(fd.get("description") || "").trim()
+        };
+        const list = Array.isArray(draft[sectionKey]) ? [...draft[sectionKey]] : [];
+        if (isNew) list.push(updated);
+        else {
+          const idx = list.findIndex((x) => x.id === updated.id);
+          if (idx >= 0) list[idx] = updated;
+          else list.push(updated);
+        }
+        draft[sectionKey] = list;
+        close();
+        actions.render();
+      });
+    }
+  });
+}
+
 export function bindPortofolioManagerEvents(state, actions) {
   const draft = getPortfolioDraft(state);
-  const { fullUrl, shareUrl } = resolvePortfolioUrlsWeb(draft);
+  const { shareUrl } = resolvePortfolioUrlsWeb(draft);
 
-  // Render live QR preview on canvas if visible
   const qrCanvas = document.getElementById("pf-qr-canvas");
-  if (qrCanvas && shareUrl) {
-    drawQrOnCanvas(qrCanvas, shareUrl);
-  }
+  if (qrCanvas && shareUrl) drawQrOnCanvas(qrCanvas, shareUrl);
 
   document.querySelectorAll("[data-pf-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -948,7 +1210,7 @@ export function bindPortofolioManagerEvents(state, actions) {
     const urls = resolvePortfolioUrlsWeb(draft);
     if (!urls.shareUrl) return;
     const pinNote = draft.accessPinHash ? "\n(Dilindungi PIN akses khusus)" : "";
-    const text = `Assalamu'alaikum / Selamat pagi.\nBerikut tautan *Portofolio & Arsip Perangkat Ajar Digital* saya:\n\n👤 Guru: ${draft.fullName}\n🏫 Sekolah: ${draft.schoolName || "-"}\n🔗 Link: ${urls.shareUrl}${pinNote}\n\nDapat langsung dibuka, dicetak PDF A4, atau diunduh format Word (.doc) tanpa login. Terima kasih.`;
+    const text = `Assalamu'alaikum / Selamat pagi.\nBerikut tautan *Portofolio Digital & Administrasi Pembelajaran* saya:\n\n👤 Nama: ${draft.fullName}\n🏫 Instansi: ${draft.schoolName || "-"} (${draft.jenjangCode})\n🔗 Link: ${urls.shareUrl}${pinNote}\n\nDapat langsung dibuka, dicetak PDF A4, atau diunduh Word (.doc) tanpa login. Terima kasih.`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   });
 
@@ -958,22 +1220,81 @@ export function bindPortofolioManagerEvents(state, actions) {
     downloadQrPosterPng(draft, urls.shareUrl);
   });
 
-  // CV inputs
+  // 1. Foto Profil upload & remove
+  document.getElementById("pf-photo-file")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      draft.photoDataUrl = await compressPhotoFileToDataUrl(file);
+      showToast("Foto profil diunggah. Klik Simpan agar tampil di halaman publik!", "success");
+      actions.render();
+    } catch (err) {
+      showToast(err.message || "Gagal mengunggah foto.", "error");
+    }
+  });
+  document.getElementById("pf-photo-remove")?.addEventListener("click", () => {
+    draft.photoDataUrl = "";
+    actions.render();
+  });
+
+  // 2–5. Identitas fields
   const bindVal = (id, key) => {
     document.getElementById(id)?.addEventListener("input", (e) => {
       draft[key] = e.target.value;
     });
   };
-  bindVal("pf-headline", "headline");
+  bindVal("pf-fullname", "fullName");
+  bindVal("pf-schoolname", "schoolName");
+  bindVal("pf-nip", "nip");
   bindVal("pf-bio", "bio");
-  bindVal("pf-education", "education");
-  bindVal("pf-experience", "experience");
-  bindVal("pf-certifications", "certifications");
-  bindVal("pf-achievements", "achievements");
   bindVal("pf-contact-email", "contactEmail");
   bindVal("pf-contact-wa", "contactWhatsapp");
 
-  // Privacy & Document checkboxes
+  document.getElementById("pf-jenjang")?.addEventListener("change", (e) => {
+    draft.jenjangCode = e.target.value;
+    actions.render();
+  });
+
+  document.querySelectorAll("[data-pf-mapel]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const m = btn.dataset.pfMapel;
+      const list = Array.isArray(draft.subjectsTaught) ? [...draft.subjectsTaught] : [];
+      const exists = list.some((x) => x.toLowerCase() === m.toLowerCase());
+      draft.subjectsTaught = exists ? list.filter((x) => x.toLowerCase() !== m.toLowerCase()) : [...list, m];
+      actions.render();
+    });
+  });
+
+  document.getElementById("pf-add-mapel-btn")?.addEventListener("click", () => {
+    const inp = document.getElementById("pf-custom-mapel-input");
+    const val = String(inp?.value || "").trim();
+    if (!val) return;
+    const list = Array.isArray(draft.subjectsTaught) ? [...draft.subjectsTaught] : [];
+    if (!list.some((x) => x.toLowerCase() === val.toLowerCase())) list.push(val);
+    draft.subjectsTaught = list;
+    actions.render();
+  });
+
+  // 6, 7, 8, 10 Dynamic List Actions
+  document.querySelectorAll("[data-pf-add]").forEach((btn) => {
+    btn.addEventListener("click", () => openEntryEditorModal(btn.dataset.pfAdd, null, draft, actions));
+  });
+  document.querySelectorAll("[data-pf-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.pfEdit;
+      const item = (draft[key] || []).find((x) => x.id === btn.dataset.entryId);
+      if (item) openEntryEditorModal(key, item, draft, actions);
+    });
+  });
+  document.querySelectorAll("[data-pf-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.pfDel;
+      draft[key] = (draft[key] || []).filter((x) => x.id !== btn.dataset.entryId);
+      actions.render();
+    });
+  });
+
+  // 9. Administrasi Pembelajaran & Privasi
   document.getElementById("pf-show-stats")?.addEventListener("change", (e) => {
     draft.showTeachingStats = e.target.checked;
   });
@@ -1021,7 +1342,6 @@ export function bindPortofolioManagerEvents(state, actions) {
       return;
     }
     try {
-      // Check slug collision
       const existing = await sb.select("dsaku_app_settings", { key: `eq.portfolio_slug_${cleanSlug}`, limit: 1 });
       if (Array.isArray(existing) && existing.length > 0) {
         try {
@@ -1031,7 +1351,7 @@ export function bindPortofolioManagerEvents(state, actions) {
             return;
           }
         } catch {
-          // ignore malformed
+          // ignore
         }
       }
 
@@ -1041,6 +1361,7 @@ export function bindPortofolioManagerEvents(state, actions) {
         userId: draft.userId,
         slug: cleanSlug,
         isPublished: Boolean(draft.isPublished),
+        photoDataUrl: draft.photoDataUrl || "",
         fullName: draft.fullName,
         nip: draft.nip,
         schoolName: draft.schoolName,
@@ -1050,10 +1371,10 @@ export function bindPortofolioManagerEvents(state, actions) {
         subjectsTaught: draft.subjectsTaught || [],
         headline: draft.headline || "",
         bio: draft.bio || "",
-        education: draft.education || "",
-        experience: draft.experience || "",
-        certifications: draft.certifications || "",
-        achievements: draft.achievements || "",
+        workHistory: draft.workHistory || [],
+        organizations: draft.organizations || [],
+        worksAndInnovations: draft.worksAndInnovations || [],
+        awardsAndAchievements: draft.awardsAndAchievements || [],
         contactEmail: draft.contactEmail || "",
         contactWhatsapp: draft.contactWhatsapp || "",
         shareAllDocuments: Boolean(draft.shareAllDocuments),
@@ -1090,7 +1411,6 @@ export function bindPortofolioManagerEvents(state, actions) {
         }
       ];
 
-      // Auto-register live hosted HTTPS base URL so Android knows the live GitHub Pages URL
       const liveBase = getWebBaseUrl();
       if (/^https:\/\//i.test(liveBase) && !/localhost|127\.0\.0\.1/i.test(liveBase)) {
         rows.push({
@@ -1119,7 +1439,6 @@ export function bindPortofolioManagerEvents(state, actions) {
 
       await sb.upsert("dsaku_app_settings", rows, "key");
       draft.previousSlug = cleanSlug;
-      // Keep local state.appSettings in sync
       state.appSettings = [
         ...(state.appSettings || []).filter((s) => s.key !== `portfolio_user_${draft.userId}`),
         rows[0]
@@ -1141,7 +1460,7 @@ export function bindPortofolioManagerEvents(state, actions) {
 }
 
 /* ==========================================================================
-   PUBLIC PORTFOLIO VIEWER (ZERO LOGIN REQUIRED — FOR PRINCIPALS & SUPERVISORS)
+   PUBLIC PORTFOLIO VIEWER (ALL 10 SECTIONS, ZERO LOGIN, FULLY RESPONSIVE)
    ========================================================================== */
 const publicViewState = {
   slug: "",
@@ -1171,10 +1490,7 @@ export async function mountPublicPortfolioPage(slug, rootEl, onExitToLogin) {
   paint();
 
   try {
-    const slugRows = await sb.select("dsaku_app_settings", {
-      key: `eq.portfolio_slug_${slug}`,
-      limit: 1
-    });
+    const slugRows = await sb.select("dsaku_app_settings", { key: `eq.portfolio_slug_${slug}`, limit: 1 });
     if (!Array.isArray(slugRows) || slugRows.length === 0) {
       publicViewState.loading = false;
       publicViewState.error = `Portofolio dengan alamat "${slug}" tidak ditemukan.`;
@@ -1198,10 +1514,7 @@ export async function mountPublicPortfolioPage(slug, rootEl, onExitToLogin) {
       return;
     }
 
-    const userRows = await sb.select("dsaku_app_settings", {
-      key: `eq.portfolio_user_${pointer.userId}`,
-      limit: 1
-    });
+    const userRows = await sb.select("dsaku_app_settings", { key: `eq.portfolio_user_${pointer.userId}`, limit: 1 });
     if (!Array.isArray(userRows) || userRows.length === 0) {
       publicViewState.loading = false;
       publicViewState.error = "Profil portofolio guru belum tersedia.";
@@ -1260,13 +1573,23 @@ async function loadPublicPortfolioDocuments(pf) {
   }
 }
 
-function renderLinesList(text) {
-  const lines = String(text || "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length === 0) return "";
-  return `<ul class="pf-cv-list">${lines.map((l) => `<li>${esc(l.replace(/^[-•*]\s*/, ""))}</li>`).join("")}</ul>`;
+function renderPublicTimelineCard(icon, title, items, emptyNote) {
+  return `
+    <div class="card stack" style="gap:10px;">
+      <h3 style="margin:0;font-size:16px;font-weight:900;">${icon} ${esc(title)}</h3>
+      ${items.length === 0
+        ? `<div class="muted" style="font-size:13px;">${esc(emptyNote)}</div>`
+        : `<div class="pf-timeline-list">
+            ${items.map((it) => `
+              <div class="pf-timeline-item">
+                <div class="pf-entry-title">${esc(it.title)}</div>
+                ${(it.subtitle || it.period) ? `<div class="pf-entry-meta">${esc([it.subtitle, it.period].filter(Boolean).join(" • "))}</div>` : ""}
+                ${it.description ? `<div class="pf-entry-desc">${esc(it.description)}</div>` : ""}
+              </div>
+            `).join("")}
+          </div>`}
+    </div>
+  `;
 }
 
 function renderPublicHtml() {
@@ -1283,8 +1606,8 @@ function renderPublicHtml() {
   if (publicViewState.error || !publicViewState.portfolio) {
     return `
       <div class="pf-public-shell">
-        <div class="card" style="max-width:520px;margin:60px auto;text-align:center;padding:32px 24px;">
-          <img src="./assets/logo_dsaku_guru.png" alt="Logo" style="width:64px;height:64px;margin-bottom:12px;" />
+        <div class="card" style="max-width:520px;margin:48px auto;text-align:center;padding:28px 20px;">
+          <img src="./assets/logo_dsaku_guru.png" alt="Logo" style="width:60px;height:60px;margin-bottom:12px;" />
           <h2 style="margin:0 0 8px;">Portofolio Tidak Tersedia</h2>
           <p class="muted" style="margin-bottom:20px;">${esc(publicViewState.error || "Halaman tidak ditemukan.")}</p>
           <button type="button" class="btn btn-primary" id="pf-pub-go-app">Masuk ke Aplikasi D'SAKU GURU</button>
@@ -1298,9 +1621,9 @@ function renderPublicHtml() {
   if (!publicViewState.unlocked) {
     return `
       <div class="pf-public-shell">
-        <div class="card" style="max-width:440px;margin:64px auto;text-align:center;padding:30px 24px;">
-          <div class="hero-avatar-box" style="margin:0 auto 14px;background:linear-gradient(135deg,#5B21B6,#7C3AED);color:#fff;">
-            ${esc(getInitials(pf.fullName))}
+        <div class="card" style="max-width:440px;margin:56px auto;text-align:center;padding:28px 20px;">
+          <div class="pf-avatar-circle" style="margin:0 auto 14px;">
+            ${pf.photoDataUrl ? `<img src="${esc(pf.photoDataUrl)}" alt="Foto Profil" />` : `<span>${esc(getInitials(pf.fullName))}</span>`}
           </div>
           <span class="pill pill-primary">🔒 Portofolio Dilindungi PIN</span>
           <h2 style="margin:10px 0 4px;">${esc(pf.fullName)}</h2>
@@ -1314,6 +1637,10 @@ function renderPublicHtml() {
     `;
   }
 
+  const workHistory = normalizeEntryList(pf.workHistory, pf.experience);
+  const organizations = normalizeEntryList(pf.organizations);
+  const worksAndInnovations = normalizeEntryList(pf.worksAndInnovations);
+  const awardsAndAchievements = normalizeEntryList(pf.awardsAndAchievements, pf.achievements);
   const docs = publicViewState.documents || [];
   const categories = ["ALL", ...Array.from(new Set(docs.map((d) => d.feature_code).filter(Boolean)))];
   const q = publicViewState.docSearch.trim().toLowerCase();
@@ -1323,132 +1650,116 @@ function renderPublicHtml() {
     return matchType && matchQ;
   });
   const waPhone = normalizePhoneId(pf.contactWhatsapp);
+  const jenjangLabel = String(pf.jenjangCode || "SD").toUpperCase() === "SMP"
+    ? "SMP / MTs (Sekolah Menengah Pertama)"
+    : "SD / MI (Sekolah Dasar)";
 
   return `
     <div class="pf-public-shell">
       <div class="pf-public-topbar no-print">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" style="width:34px;height:34px;" />
-          <div>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" style="width:34px;height:34px;flex-shrink:0;" />
+          <div style="min-width:0;">
             <div style="font-weight:900;font-size:14px;color:var(--primary);">D'SAKU GURU</div>
-            <div class="muted" style="font-size:11px;">Portofolio &amp; Arsip Perangkat Ajar Digital</div>
+            <div class="muted" style="font-size:11px;">Portofolio &amp; Administrasi Pembelajaran</div>
           </div>
         </div>
         <div class="toolbar-group">
-          <button type="button" class="btn btn-outline" id="pf-pub-print-cv">🖨 Cetak CV (PDF)</button>
-          <button type="button" class="btn btn-primary" id="pf-pub-go-app">Masuk Aplikasi</button>
+          <button type="button" class="btn btn-outline btn-sm" id="pf-pub-print-cv">🖨 Cetak CV (PDF)</button>
+          <button type="button" class="btn btn-primary btn-sm" id="pf-pub-go-app">Masuk Aplikasi</button>
         </div>
       </div>
 
-      <!-- Educator Hero Banner -->
+      <!-- 1–5: Foto Profil, Nama, Nama Instansi Kerja, Mata Pelajaran, Jenjang Pendidikan -->
       <div class="hero-card pf-public-hero">
         <div class="pf-hero-flex">
-          <div class="hero-avatar-box" style="width:78px;height:78px;font-size:28px;">${esc(getInitials(pf.fullName))}</div>
-          <div style="flex:1;min-width:220px;">
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-              <span class="pill" style="background:rgba(245,196,67,0.92);color:#3B1676;">✓ Portofolio Terverifikasi D'SAKU GURU</span>
-              <span class="pill" style="background:rgba(255,255,255,0.2);color:#fff;">Jenjang ${esc(pf.jenjangCode || "SD")} • TA ${esc(pf.academicYear || "2026/2027")}</span>
+          <div class="pf-hero-photo">
+            ${pf.photoDataUrl
+              ? `<img src="${esc(pf.photoDataUrl)}" alt="Foto Profil ${esc(pf.fullName)}" />`
+              : `<span>${esc(getInitials(pf.fullName))}</span>`}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              <span class="pill" style="background:rgba(245,196,67,0.94);color:#3B1676;">✓ Portofolio Guru D'SAKU GURU</span>
+              <span class="pill" style="background:rgba(255,255,255,0.2);color:#fff;">🎓 ${esc(jenjangLabel)}</span>
             </div>
-            <h1 style="margin:4px 0 4px;font-size:26px;font-weight:900;line-height:1.2;">${esc(pf.fullName)}</h1>
-            <div style="font-size:14.5px;font-weight:700;color:#FDE68A;margin-bottom:6px;">${esc(pf.headline || "Pendidik Kurikulum Merdeka")}</div>
-            <div style="font-size:13.5px;opacity:0.94;">
-              🏫 ${esc(pf.schoolName || "Satuan Pendidikan")}
-              ${pf.kota ? ` • 📍 ${esc(pf.kota)}` : ""}
-              ${pf.nip && pf.nip !== "-" ? ` • 🆔 NIP. ${esc(pf.nip)}` : ""}
+            <h1 class="pf-hero-name">${esc(pf.fullName)}</h1>
+            <div class="pf-hero-meta">
+              <span>🏫 <strong>Instansi Kerja:</strong> ${esc(pf.schoolName || "-")}</span>
+              ${pf.nip && pf.nip !== "-" ? `<span>🆔 <strong>NIP:</strong> ${esc(pf.nip)}</span>` : ""}
+              ${pf.kota ? `<span>📍 ${esc(pf.kota)}</span>` : ""}
             </div>
             ${Array.isArray(pf.subjectsTaught) && pf.subjectsTaught.length > 0 ? `
-              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
-                ${pf.subjectsTaught.map((m) => `<span class="pill" style="background:rgba(255,255,255,0.18);color:#fff;font-size:11.5px;">📚 ${esc(m)}</span>`).join("")}
+              <div style="margin-top:10px;">
+                <div style="font-size:11.5px;font-weight:700;opacity:0.88;margin-bottom:5px;">📚 Mata Pelajaran Diampu:</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${pf.subjectsTaught.map((m) => `<span class="pill" style="background:rgba(255,255,255,0.18);color:#fff;font-size:11.5px;">${esc(m)}</span>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+            ${pf.bio ? `<p class="pf-hero-bio">“${esc(pf.bio)}”</p>` : ""}
+            ${(pf.contactEmail || waPhone) ? `
+              <div class="toolbar-group no-print" style="margin-top:12px;">
+                ${pf.contactEmail ? `<a class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;" href="mailto:${esc(pf.contactEmail)}">✉ ${esc(pf.contactEmail)}</a>` : ""}
+                ${waPhone ? `<a class="btn btn-sm" style="background:#F5C443;color:#3B1676;font-weight:800;" href="https://wa.me/${esc(waPhone)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}
               </div>
             ` : ""}
           </div>
         </div>
       </div>
 
-      <!-- Aggregate Teaching Stats (Zero Student PII) -->
       ${pf.showTeachingStats !== false ? `
-        <div class="grid-4" style="margin-top:16px;">
+        <div class="pf-stat-grid" style="margin-top:16px;">
           <div class="stat-card">
-            <div class="stat-label">Perangkat Ajar Publik</div>
+            <div class="stat-label">Administrasi Ajar</div>
             <div class="stat-value">${docs.length}</div>
-            <div class="muted" style="font-size:11.5px;">Siap baca, cetak &amp; Word</div>
+            <div class="muted" style="font-size:11.5px;">Dokumen siap cetak</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Kelas Diampu</div>
-            <div class="stat-value">${Number(pf.stats?.classroomsCount || 0)}</div>
-            <div class="muted" style="font-size:11.5px;">Rombel aktif</div>
+            <div class="stat-label">Riwayat Kerja</div>
+            <div class="stat-value">${workHistory.length}</div>
+            <div class="muted" style="font-size:11.5px;">Pengalaman tercatat</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Jurnal Mengajar</div>
-            <div class="stat-value">${Number(pf.stats?.journalsCount || 0)}</div>
-            <div class="muted" style="font-size:11.5px;">Rekam pembelajaran</div>
+            <div class="stat-label">Karya &amp; Inovasi</div>
+            <div class="stat-value">${worksAndInnovations.length}</div>
+            <div class="muted" style="font-size:11.5px;">Karya pendidik</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Sesi Jadwal / Pekan</div>
-            <div class="stat-value">${Number(pf.stats?.schedulesCount || 0)}</div>
-            <div class="muted" style="font-size:11.5px;">Agenda mengajar rutin</div>
+            <div class="stat-label">Penghargaan</div>
+            <div class="stat-value">${awardsAndAchievements.length}</div>
+            <div class="muted" style="font-size:11.5px;">Prestasi &amp; apresiasi</div>
           </div>
         </div>
       ` : ""}
 
-      <!-- CV & Professional Profile Section -->
-      <div class="grid-2" style="margin-top:16px;">
-        <div class="card stack" style="gap:12px;">
-          <h3 style="margin:0;font-size:16.5px;font-weight:900;">👤 Profil &amp; Moto Mengajar</h3>
-          <p style="margin:0;line-height:1.65;">${esc(pf.bio || "Pendidik profesional yang berkomitmen menghadirkan pembelajaran aktif, bermakna, dan berpihak pada murid.")}</p>
-          ${pf.education ? `
-            <div>
-              <strong style="font-size:13.5px;color:var(--primary);">🎓 Riwayat Pendidikan</strong>
-              ${renderLinesList(pf.education)}
-            </div>
-          ` : ""}
-          ${pf.experience ? `
-            <div>
-              <strong style="font-size:13.5px;color:var(--primary);">💼 Pengalaman Mengajar &amp; Tugas Tambahan</strong>
-              ${renderLinesList(pf.experience)}
-            </div>
-          ` : ""}
-        </div>
-
-        <div class="card stack" style="gap:12px;">
-          <h3 style="margin:0;font-size:16.5px;font-weight:900;">🏅 Sertifikasi, Prestasi &amp; Kontak</h3>
-          ${pf.certifications ? `
-            <div>
-              <strong style="font-size:13.5px;color:var(--primary);">📜 Sertifikat &amp; Pelatihan</strong>
-              ${renderLinesList(pf.certifications)}
-            </div>
-          ` : `<div class="muted">Informasi sertifikasi &amp; pelatihan dapat dilengkapi guru melalui aplikasi.</div>`}
-          ${pf.achievements ? `
-            <div>
-              <strong style="font-size:13.5px;color:var(--primary);">🏆 Prestasi &amp; Karya Inovatif</strong>
-              ${renderLinesList(pf.achievements)}
-            </div>
-          ` : ""}
-          ${(pf.contactEmail || waPhone) ? `
-            <div class="toolbar-group no-print" style="margin-top:4px;">
-              ${pf.contactEmail ? `<a class="btn btn-outline" href="mailto:${esc(pf.contactEmail)}">✉ ${esc(pf.contactEmail)}</a>` : ""}
-              ${waPhone ? `<a class="btn btn-primary" href="https://wa.me/${esc(waPhone)}" target="_blank" rel="noopener">💬 Hubungi via WhatsApp</a>` : ""}
-            </div>
-          ` : ""}
-        </div>
+      <!-- 6. Riwayat Kerja & 7. Pengalaman Organisasi -->
+      <div class="pf-two-col" style="margin-top:16px;">
+        ${renderPublicTimelineCard("💼", "Riwayat Kerja", workHistory, "Belum ada riwayat kerja yang ditambahkan.")}
+        ${renderPublicTimelineCard("🤝", "Pengalaman Organisasi", organizations, "Belum ada pengalaman organisasi yang ditambahkan.")}
       </div>
 
-      <!-- Optional Teaching Schedule Summary -->
+      <!-- 8. Karya & Inovasi & 10. Penghargaan & Prestasi -->
+      <div class="pf-two-col" style="margin-top:16px;">
+        ${renderPublicTimelineCard("💡", "Karya & Inovasi", worksAndInnovations, "Belum ada karya & inovasi yang ditambahkan.")}
+        ${renderPublicTimelineCard("🏆", "Penghargaan & Prestasi", awardsAndAchievements, "Belum ada penghargaan & prestasi yang ditambahkan.")}
+      </div>
+
       ${pf.showScheduleSummary && Array.isArray(pf.scheduleSummary) && pf.scheduleSummary.length > 0 ? `
         <div class="card" style="margin-top:16px;">
-          <h3 style="margin:0 0 10px;font-size:16px;font-weight:900;">📅 Ringkasan Jadwal Mengajar Mingguan</h3>
+          <h3 style="margin:0 0 10px;font-size:16px;font-weight:900;">📅 Ringkasan Jadwal Mengajar</h3>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            ${pf.scheduleSummary.map((line) => `<span class="pill pill-primary">${esc(line)}</span>`).join("")}
+            ${pf.scheduleSummary.map((line) => `<span class="pill pill-primary" style="white-space:normal;text-align:left;">${esc(line)}</span>`).join("")}
           </div>
         </div>
       ` : ""}
 
-      <!-- Etalase Perangkat Ajar Digital -->
+      <!-- 9. Administrasi Pembelajaran (Dari Menu Arsip) -->
       <div class="card stack" style="margin-top:16px;gap:12px;">
         <div class="row-between" style="flex-wrap:wrap;gap:10px;">
-          <div>
-            <h3 style="margin:0;font-size:17px;font-weight:900;">📁 Etalase Perangkat Ajar Digital (${docs.length} Dokumen)</h3>
-            <div class="muted">Kepala Sekolah / Pengawas dapat langsung membaca, mencetak PDF A4, atau mengunduh versi Word (.doc).</div>
+          <div style="min-width:0;flex:1;">
+            <h3 style="margin:0;font-size:17px;font-weight:900;">📁 Administrasi Pembelajaran (${docs.length} Dokumen)</h3>
+            <div class="muted">Perangkat pembelajaran langsung dari Arsip Guru — dapat dibaca, dicetak PDF A4, atau diunduh Word (.doc).</div>
           </div>
           <input class="input no-print" id="pf-pub-doc-search" placeholder="Cari judul, mapel, kelas..." value="${esc(publicViewState.docSearch)}" style="max-width:260px;" />
         </div>
@@ -1465,24 +1776,24 @@ function renderPublicHtml() {
 
         ${visibleDocs.length === 0 ? `
           <div class="empty-state">
-            <p>${docs.length === 0 ? "Belum ada perangkat ajar yang dipublikasikan pada etalase ini." : "Tidak ada dokumen yang cocok dengan pencarian."}</p>
+            <p>${docs.length === 0 ? "Belum ada dokumen administrasi pembelajaran yang dipublikasikan." : "Tidak ada dokumen yang cocok dengan pencarian."}</p>
           </div>
         ` : `
-          <div class="grid-2">
+          <div class="pf-two-col">
             ${visibleDocs.map((d) => `
-              <div class="card" style="padding:14px;border:1px solid var(--border);background:var(--surface-alt);">
-                <div class="row-between" style="gap:8px;margin-bottom:6px;">
+              <div class="pf-doc-card">
+                <div class="row-between" style="gap:8px;flex-wrap:wrap;margin-bottom:6px;">
                   <span class="pill pill-primary">${esc(d.feature_code)}</span>
                   <span class="muted" style="font-size:11px;">${esc(formatShortDate(d.created_at_ms))}</span>
                 </div>
-                <div style="font-weight:800;font-size:14.5px;margin-bottom:4px;">${esc(d.judul)}</div>
-                <div class="muted" style="font-size:12px;margin-bottom:10px;">
-                  ${esc(d.mapel)} • ${esc(d.kelas)} ${d.fase ? `(${esc(d.fase)})` : ""} • ${esc(d.semester || "")}
+                <div class="pf-doc-title">${esc(d.judul)}</div>
+                <div class="muted" style="font-size:12px;margin-bottom:10px;overflow-wrap:anywhere;">
+                  ${esc(d.mapel)} • ${esc(d.kelas)} ${d.fase ? `(${esc(d.fase)})` : ""} ${d.semester ? `• ${esc(d.semester)}` : ""}
                 </div>
                 <div class="toolbar-group no-print">
-                  <button type="button" class="btn btn-primary" data-pub-view="${esc(d.id)}">👁 Baca</button>
-                  <button type="button" class="btn btn-outline" data-pub-print="${esc(d.id)}">🖨 PDF A4</button>
-                  <button type="button" class="btn btn-outline" data-pub-word="${esc(d.id)}">⬇ Word</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-pub-view="${esc(d.id)}">👁 Baca</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-pub-print="${esc(d.id)}">🖨 PDF A4</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-pub-word="${esc(d.id)}">⬇ Word</button>
                 </div>
               </div>
             `).join("")}
@@ -1491,7 +1802,7 @@ function renderPublicHtml() {
       </div>
 
       <footer class="muted" style="text-align:center;padding:24px 12px 36px;font-size:12px;">
-        Portofolio &amp; Arsip Digital ini diterbitkan secara resmi melalui <strong>D'SAKU GURU</strong> • Terakhir diperbarui ${esc(formatShortDate(pf.updatedAtMs))}
+        Portofolio Digital &amp; Administrasi Pembelajaran • <strong>D'SAKU GURU</strong> • Diperbarui ${esc(formatShortDate(pf.updatedAtMs))}
       </footer>
     </div>
   `;
@@ -1503,9 +1814,7 @@ function bindPublicEvents(paint, onExitToLogin) {
     onExitToLogin();
   });
 
-  document.getElementById("pf-pub-print-cv")?.addEventListener("click", () => {
-    window.print();
-  });
+  document.getElementById("pf-pub-print-cv")?.addEventListener("click", () => window.print());
 
   document.getElementById("pf-pub-pin-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
