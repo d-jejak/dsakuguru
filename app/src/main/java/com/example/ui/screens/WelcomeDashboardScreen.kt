@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MoreVert
@@ -1413,6 +1414,92 @@ fun WelcomeDashboardScreen(
                             text = "PDF A4",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = if (isDarkTheme) MenuNilaiEnd else VioletPrimary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            // Portofolio & Arsip Digital Guru Quick Banner
+            item(span = { GridItemSpan(columns) }) {
+                val pfShape = RoundedCornerShape(24.dp)
+                val pfInteraction = remember { MutableInteractionSource() }
+                val pfBg = if (isDarkTheme) {
+                    Brush.linearGradient(listOf(MenuJadwalTintDark, MaterialTheme.colorScheme.surface))
+                } else {
+                    Brush.linearGradient(listOf(Color.White, MenuJadwalTintLight))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .clayPressBounce(pfInteraction, pressedScale = 0.975f)
+                        .neumorphicShadow(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            blurRadius = 11.dp,
+                            offset = 4.dp
+                        )
+                        .clip(pfShape)
+                        .background(pfBg)
+                        .clayInnerBevel(
+                            cornerRadius = 24.dp,
+                            darkTheme = isDarkTheme,
+                            strokeWidth = 1.8.dp
+                        )
+                        .clickable(
+                            interactionSource = pfInteraction,
+                            indication = androidx.compose.material3.ripple()
+                        ) { onOpenWorkspace(TeacherWorkspaceDestination.PORTOFOLIO) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .testTag("dashboard_open_portfolio_card"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .claymorphicGlow(
+                                cornerRadius = 14.dp,
+                                glowColor = VioletPrimary,
+                                darkTheme = isDarkTheme,
+                                blurRadius = 8.dp,
+                                offsetY = 3.dp
+                            )
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(VioletPrimary, GoldAccent)))
+                            .clayInnerBevel(cornerRadius = 14.dp, darkTheme = false, strokeWidth = 1.5.dp, brightAlpha = 0.52f, shadeAlpha = 0.25f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Language,
+                            contentDescription = "Portofolio & Arsip Digital Guru",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Portofolio & Arsip Digital Guru",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Link kustom CV, etalase perangkat ajar, link pendek & kartu QR supervisi",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        color = VioletPrimary.copy(alpha = if (isDarkTheme) 0.28f else 0.12f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "Link & QR",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = if (isDarkTheme) GoldAccent else VioletPrimary,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }

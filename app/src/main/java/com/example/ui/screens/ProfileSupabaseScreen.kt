@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.MenuBook
@@ -142,6 +143,7 @@ fun ProfileSupabaseScreen(
     onSaveProfile: (TeacherProfile) -> Unit,
     onSyncNow: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
+    onOpenPortfolio: () -> Unit = {},
     onOpenGuide: () -> Unit,
     onSaveGithubRepo: (String) -> Unit = {},
     onCheckForUpdate: () -> Unit = {},
@@ -364,6 +366,21 @@ fun ProfileSupabaseScreen(
                     subtitle = "${teacherProfile.defaultJenjang.code} • ${teacherProfile.subjectSummaryLabel()} • ${teacherProfile.tahunAjaran}",
                     onClick = { showIdentityDialog = true },
                     modifier = Modifier.testTag("profile_identity_menu_row")
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+
+                ProfileMenuRow(
+                    icon = Icons.Rounded.Language,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = "Portofolio & Link CV Guru",
+                    subtitle = "Link khusus, CV pribadi, perangkat ajar, link pendek & kartu QR",
+                    badgeText = "Baru",
+                    onClick = onOpenPortfolio,
+                    modifier = Modifier.testTag("profile_portfolio_menu_row")
                 )
 
                 HorizontalDivider(

@@ -71,7 +71,8 @@ enum class TeacherWorkspaceDestination {
     PRESENSI,
     JURNAL,
     PENILAIAN,
-    PANDUAN
+    PANDUAN,
+    PORTOFOLIO
 }
 
 class TeacherSuiteViewModel(

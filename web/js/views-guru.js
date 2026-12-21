@@ -682,6 +682,14 @@ export function renderDashboardView(state) {
         <button type="button" class="btn btn-primary no-print" id="btn-open-monthly-bundle">🖨 Cetak Bundel Bulanan</button>
       </div>
 
+      <div class="card row-between" style="background:linear-gradient(135deg,rgba(124,58,237,0.11),rgba(245,183,39,0.14));border-color:rgba(124,58,237,0.28);">
+        <div>
+          <strong>🌐 Portofolio &amp; Arsip Digital Guru (Link Khusus + QR)</strong>
+          <div class="muted">Buat alamat link pribadi (mis. <em>dsakuguru-nama</em>), CV guru, etalase perangkat ajar siap cetak/Word, link pendek gratis &amp; Kartu QR supervisi.</div>
+        </div>
+        <button type="button" class="btn btn-primary no-print" data-nav="portofolio">🔗 Kelola Portofolio</button>
+      </div>
+
       <div class="grid-2">
         <div class="card row-between" style="background:linear-gradient(135deg,rgba(159,91,255,0.12),rgba(124,58,237,0.06));border-color:rgba(124,58,237,0.28);">
           <div>

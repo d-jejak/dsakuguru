@@ -2305,3 +2305,110 @@ tr:last-child td {
   .main-area, .content { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
   .card, .table-wrap, .slim-list { box-shadow: none !important; border: 1px solid #bbb !important; background: #fff !important; }
 }
+
+/* Portofolio & Arsip Digital Guru (Manager + Public Webpage) */
+.pf-public-shell {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 18px 18px 40px;
+}
+
+.pf-public-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.pf-hero-flex {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+
+.pf-url-box {
+  background: var(--primary-soft);
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.pf-url-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-all;
+  margin-top: 3px;
+}
+
+.pf-qr-frame {
+  padding: 14px;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-qr-frame canvas {
+  display: block;
+  width: 210px;
+  height: 210px;
+}
+
+.pf-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pf-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.pf-check-row input[type="checkbox"] {
+  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.pf-cv-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.6;
+  font-size: 13.5px;
+}
+
+.pf-cv-list li {
+  margin-bottom: 4px;
+}
+

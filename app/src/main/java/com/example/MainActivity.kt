@@ -94,6 +94,7 @@ import com.example.ui.screens.JurnalScreen
 import com.example.ui.screens.KelasScreen
 import com.example.ui.screens.PanduanScreen
 import com.example.ui.screens.PenilaianScreen
+import com.example.ui.screens.PortfolioScreen
 import com.example.ui.screens.PresensiScreen
 import com.example.ui.screens.ProfileSupabaseScreen
 import com.example.ui.screens.SiswaScreen
@@ -700,6 +701,18 @@ private fun SignedInAppShell(
                         modifier = subModifier
                     )
 
+                    TeacherWorkspaceDestination.PORTOFOLIO -> PortfolioScreen(
+                        currentUser = currentUser,
+                        teacherProfile = teacherProfile,
+                        savedDocuments = allDocuments,
+                        classrooms = classrooms,
+                        schedules = schedules,
+                        journals = journals,
+                        onBack = suiteViewModel::closeWorkspaceToHub,
+                        onNotify = viewModel::showMessage,
+                        modifier = subModifier
+                    )
+
                     TeacherWorkspaceDestination.HUB -> Unit
                 }
             }
@@ -996,6 +1009,9 @@ private fun SignedInAppShell(
                                     onSyncNow = { syncEverything(false) },
                                     onOpenAdminDashboard = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.ADMIN_USERS)
+                                    },
+                                    onOpenPortfolio = {
+                                        suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO)
                                     },
                                     onOpenGuide = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PANDUAN)

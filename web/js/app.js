@@ -46,6 +46,12 @@ import {
   renderAsistenAiView
 } from "./views-ai.js";
 import { openMonthlyBundleModal } from "./monthly-bundle.js";
+import {
+  bindPortofolioManagerEvents,
+  extractPublicPortfolioSlugFromUrl,
+  mountPublicPortfolioPage,
+  renderPortofolioManagerView
+} from "./views-portfolio.js";
 
 const LS_SESSION_KEY = "dsaku_web_session_user";
 const LS_THEME_KEY = "dsaku_web_theme";
@@ -157,6 +163,7 @@ function clearLoadedData() {
   state.allUsers = [];
   state.appSettings = [];
   state.ai = null;
+  state.portfolioDraft = null;
 }
 
 function sanitizePostgrestLike(raw) {
@@ -558,6 +565,7 @@ const PAGES_META = {
   jurnal: { title: "Jurnal Mengajar", sub: "Catatan pembelajaran harian, refleksi & cetak A4" },
   penilaian: { title: "Penilaian & Rapor", sub: "Asesmen formatif KKTP, sumatif & deskripsi rapor otomatis" },
   arsip: { title: "Arsip Perangkat Ajar", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen AI dari Web & Android" },
+  portofolio: { title: "Portofolio & Arsip Digital Guru", sub: "Link khusus CV pribadi, etalase perangkat ajar, link pendek & kartu QR" },
   profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sinkron cloud Supabase, sandi & pembaruan fitur" },
   panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
@@ -580,6 +588,7 @@ function renderAppShell() {
     case "jurnal": pageHtml = renderJurnalView(state); break;
     case "penilaian": pageHtml = renderPenilaianView(state); break;
     case "arsip": pageHtml = renderArsipView(state); break;
+    case "portofolio": pageHtml = renderPortofolioManagerView(state); break;
     case "profil": pageHtml = renderProfilView(state); break;
     case "panduan": pageHtml = renderPanduanView(); break;
     case "admin_users": pageHtml = isAdmin ? renderAdminUsersView(state) : renderDashboardView(state); break;
@@ -610,6 +619,7 @@ function renderAppShell() {
         <button class="nav-item ${state.activePage === "jurnal" ? "active" : ""}" data-nav="jurnal"><span class="nav-icon-dot">📘</span> Jurnal Mengajar</button>
         <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian"><span class="nav-icon-dot">📊</span> Penilaian & Rapor</button>
         <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Perangkat</button>
+        <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Digital</button>
 
         ${isAdmin ? `
           <div class="nav-group-label">Administrasi</div>
@@ -782,6 +792,7 @@ function bindShellEvents() {
     case "jurnal": bindJurnalEvents(state, actions); break;
     case "penilaian": bindPenilaianEvents(state, actions); break;
     case "arsip": bindArsipEvents(state, actions); break;
+    case "portofolio": bindPortofolioManagerEvents(state, actions); break;
     case "profil": bindProfilEvents(state, actions); break;
     case "admin_users": bindAdminUsersEvents(state, actions); break;
     case "admin_messages": bindAdminMessagesEvents(state, actions); break;
@@ -804,9 +815,24 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+let activePublicSlug = "";
+
 function render() {
   const root = document.getElementById("app");
   if (!root) return;
+  const pubSlug = extractPublicPortfolioSlugFromUrl();
+  if (pubSlug) {
+    if (activePublicSlug !== pubSlug) {
+      activePublicSlug = pubSlug;
+      mountPublicPortfolioPage(pubSlug, root, () => {
+        activePublicSlug = "";
+        document.title = "D'SAKU GURU — Semua Urusan Guru, Cukup Dari Saku";
+        render();
+      });
+    }
+    return;
+  }
+  activePublicSlug = "";
   if (!state.user) {
     root.innerHTML = renderAuthScreen();
     bindAuthEvents();
@@ -815,6 +841,14 @@ function render() {
     bindShellEvents();
   }
 }
+
+window.addEventListener("hashchange", () => {
+  const nextSlug = extractPublicPortfolioSlugFromUrl();
+  if (nextSlug || activePublicSlug) {
+    activePublicSlug = "";
+    render();
+  }
+});
 
 // Boot
 (function init() {
@@ -827,12 +861,13 @@ function render() {
     state.user = null;
   }
   render();
-  if (state.user) {
+  if (state.user && !extractPublicPortfolioSlugFromUrl()) {
     refreshAll();
   }
   // Auto-advance live teaching schedule & motivation card on Beranda every 60s
   setInterval(() => {
     if (
+      !activePublicSlug &&
       state.user &&
       state.activePage === "dashboard" &&
       !document.querySelector(".modal-backdrop") &&
