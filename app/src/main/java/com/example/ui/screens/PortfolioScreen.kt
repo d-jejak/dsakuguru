@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
@@ -106,6 +107,7 @@ import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
 import com.example.util.PortfolioCloudRepository
+import com.example.util.PortfolioCvPdfExporter
 import com.example.util.ProfilePhotoHelper
 import com.example.util.QrCodePosterExporter
 import kotlinx.coroutines.Dispatchers
@@ -136,6 +138,7 @@ fun PortfolioScreen(
     var isSaving by remember { mutableStateOf(false) }
     var isShortening by remember { mutableStateOf(false) }
     var isExportingQr by remember { mutableStateOf(false) }
+    var isPrintingPdf by remember { mutableStateOf(false) }
 
     var globalWebBaseUrl by remember {
         mutableStateOf(PortfolioCloudRepository.loadCachedGlobalWebBaseUrl(context))
@@ -738,6 +741,59 @@ fun PortfolioScreen(
                                     Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Cetak Kartu QR PNG & Share WA", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    if (isPrintingPdf) return@OutlinedButton
+                                    val activeDocs = if (liveConfig.shareAllDocuments) {
+                                        savedDocuments
+                                    } else {
+                                        savedDocuments.filter { liveConfig.selectedDocumentIds.contains(it.id) }
+                                    }
+                                    scope.launch {
+                                        isPrintingPdf = true
+                                        val res = withContext(Dispatchers.IO) {
+                                            PortfolioCvPdfExporter.generateCvPdfFile(
+                                                context = context,
+                                                config = liveConfig,
+                                                activeDocuments = activeDocs,
+                                                shareUrl = shareableUrl
+                                            )
+                                        }
+                                        res.onSuccess { pdfFile ->
+                                            runCatching {
+                                                PortfolioCvPdfExporter.launchPrintOrShare(
+                                                    context = context,
+                                                    pdfFile = pdfFile,
+                                                    teacherName = liveConfig.fullName
+                                                )
+                                            }.onFailure { err ->
+                                                onNotify("Gagal membuka dialog cetak PDF: ${err.message}")
+                                            }
+                                        }.onFailure { err ->
+                                            onNotify("Gagal mencetak PDF: ${err.message}")
+                                        }
+                                        isPrintingPdf = false
+                                    }
+                                },
+                                enabled = !isPrintingPdf,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("portfolio_print_pdf_button")
+                            ) {
+                                if (isPrintingPdf) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Menyiapkan PDF...")
+                                } else {
+                                    Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Cetak PDF", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                                 }
                             }
                         }

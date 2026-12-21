@@ -18,7 +18,8 @@ data class PortfolioEntryItem(
     val title: String = "",
     val subtitle: String = "",
     val period: String = "",
-    val description: String = ""
+    val description: String = "",
+    val isPublished: Boolean = true
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -26,6 +27,7 @@ data class PortfolioEntryItem(
         put("subtitle", subtitle)
         put("period", period)
         put("description", description)
+        put("isPublished", isPublished)
     }
 
     companion object {
@@ -38,7 +40,8 @@ data class PortfolioEntryItem(
                 title = t,
                 subtitle = obj.optString("subtitle", "").trim(),
                 period = obj.optString("period", "").trim(),
-                description = obj.optString("description", "").trim()
+                description = obj.optString("description", "").trim(),
+                isPublished = obj.optBoolean("isPublished", true)
             )
         }
     }

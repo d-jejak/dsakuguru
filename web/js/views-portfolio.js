@@ -119,7 +119,8 @@ function normalizeEntryList(arr, legacyText = "") {
         title: String(item?.title || "").trim(),
         subtitle: String(item?.subtitle || "").trim(),
         period: String(item?.period || "").trim(),
-        description: String(item?.description || "").trim()
+        description: String(item?.description || "").trim(),
+        isPublished: item?.isPublished !== false
       }))
       .filter((item) => item.title.length > 0);
   }
@@ -132,7 +133,8 @@ function normalizeEntryList(arr, legacyText = "") {
     title: line,
     subtitle: "",
     period: "",
-    description: ""
+    description: "",
+    isPublished: true
   }));
 }
 
@@ -797,32 +799,61 @@ function resolvePortfolioUrlsWeb(draft) {
 
 function renderDynamicSectionEditor(sectionKey, items) {
   const m = DYNAMIC_SECTIONS_META[sectionKey];
+  const pubCount = items.filter((it) => it.isPublished !== false).length;
   return `
     <div class="card stack" style="gap:10px;">
       <div class="row-between" style="flex-wrap:wrap;gap:8px;">
         <div style="min-width:0;flex:1;">
           <h3 style="margin:0 0 2px;font-size:16px;font-weight:900;">${m.icon} ${esc(m.title)}</h3>
-          <div class="muted">${esc(m.hint)}</div>
+          <div class="muted" style="${items.length > 0 ? "color:var(--primary);font-weight:700;" : ""}">
+            ${items.length > 0 ? `${pubCount} dari ${items.length} item aktif dipublikasikan` : esc(m.hint)}
+          </div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-pf-add="${sectionKey}">${esc(m.addLabel)}</button>
       </div>
       ${items.length === 0
         ? `<div class="pf-empty-box">${esc(m.empty)}</div>`
-        : `<div class="stack" style="gap:8px;">
-            ${items.map((it) => `
-              <div class="pf-entry-card">
-                <div style="min-width:0;flex:1;">
-                  <div class="pf-entry-title">${esc(it.title)}</div>
-                  ${(it.subtitle || it.period) ? `<div class="pf-entry-meta">${esc([it.subtitle, it.period].filter(Boolean).join(" • "))}</div>` : ""}
-                  ${it.description ? `<div class="pf-entry-desc">${esc(it.description)}</div>` : ""}
+        : `
+          ${items.length >= 2 ? `
+            <div class="toolbar-group">
+              <button type="button" class="btn btn-outline btn-sm" data-pf-sec-all="${sectionKey}" data-pf-sec-val="1">✓ Aktifkan Semua</button>
+              <button type="button" class="btn btn-outline btn-sm" data-pf-sec-all="${sectionKey}" data-pf-sec-val="0">✕ Nonaktifkan Semua</button>
+            </div>
+          ` : ""}
+          <div class="stack" style="gap:8px;">
+            ${items.map((it) => {
+              const active = it.isPublished !== false;
+              return `
+                <div class="pf-entry-card" style="opacity:${active ? "1" : "0.7"};">
+                  <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1;">
+                    <input
+                      type="checkbox"
+                      style="margin-top:4px;width:17px;height:17px;accent-color:var(--primary);flex-shrink:0;cursor:pointer;"
+                      data-pf-toggle-pub="${sectionKey}"
+                      data-entry-id="${esc(it.id)}"
+                      ${active ? "checked" : ""}
+                      title="Aktifkan / nonaktifkan untuk publikasi"
+                    />
+                    <div style="min-width:0;flex:1;">
+                      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                        <div class="pf-entry-title">${esc(it.title)}</div>
+                        <span class="pill ${active ? "pill-teal" : ""}" style="${active ? "" : "background:var(--border);color:var(--text-muted);"}">
+                          ${active ? "Publik" : "Nonaktif"}
+                        </span>
+                      </div>
+                      ${(it.subtitle || it.period) ? `<div class="pf-entry-meta">${esc([it.subtitle, it.period].filter(Boolean).join(" • "))}</div>` : ""}
+                      ${it.description ? `<div class="pf-entry-desc">${esc(it.description)}</div>` : ""}
+                    </div>
+                  </div>
+                  <div class="toolbar-group" style="flex-shrink:0;">
+                    <button type="button" class="btn btn-outline btn-sm" data-pf-edit="${sectionKey}" data-entry-id="${esc(it.id)}">✏ Ubah</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="color:var(--rose);" data-pf-del="${sectionKey}" data-entry-id="${esc(it.id)}">🗑</button>
+                  </div>
                 </div>
-                <div class="toolbar-group" style="flex-shrink:0;">
-                  <button type="button" class="btn btn-outline btn-sm" data-pf-edit="${sectionKey}" data-entry-id="${esc(it.id)}">✏ Ubah</button>
-                  <button type="button" class="btn btn-outline btn-sm" style="color:var(--rose);" data-pf-del="${sectionKey}" data-entry-id="${esc(it.id)}">🗑</button>
-                </div>
-              </div>
-            `).join("")}
-          </div>`}
+              `;
+            }).join("")}
+          </div>
+        `}
     </div>
   `;
 }
@@ -911,7 +942,10 @@ export function renderPortofolioManagerView(state) {
             <div class="muted" style="font-size:12px;font-family:ui-monospace,monospace;overflow-wrap:anywhere;">
               ${esc(shareUrl || "")}
             </div>
-            <button type="button" class="btn btn-primary" id="pf-download-qr-btn">🖼 Unduh Kartu QR Poster (PNG)</button>
+            <div class="stack" style="gap:8px;width:100%;max-width:300px;">
+              <button type="button" class="btn btn-primary" style="width:100%;" id="pf-download-qr-btn">🖼 Cetak Kartu QR Poster (PNG)</button>
+              <button type="button" class="btn btn-outline" style="width:100%;" id="pf-print-cv-pdf-btn">🖨 Cetak PDF</button>
+            </div>
           </div>
         </div>
       ` : ""}
@@ -1123,7 +1157,8 @@ function openEntryEditorModal(sectionKey, existingItem, draft, actions) {
           title,
           subtitle: String(fd.get("subtitle") || "").trim(),
           period: String(fd.get("period") || "").trim(),
-          description: String(fd.get("description") || "").trim()
+          description: String(fd.get("description") || "").trim(),
+          isPublished: item.isPublished !== false
         };
         const list = Array.isArray(draft[sectionKey]) ? [...draft[sectionKey]] : [];
         if (isNew) list.push(updated);
@@ -1217,6 +1252,14 @@ export function bindPortofolioManagerEvents(state, actions) {
     downloadQrPosterPng(draft, urls.shareUrl);
   });
 
+  document.getElementById("pf-print-cv-pdf-btn")?.addEventListener("click", () => {
+    const urls = resolvePortfolioUrlsWeb(draft);
+    const activeDocs = draft.shareAllDocuments
+      ? (state.documents || [])
+      : (state.documents || []).filter((d) => (draft.selectedDocumentIds || []).includes(d.id));
+    printPortfolioCvA4(draft, activeDocs, urls.shareUrl);
+  });
+
   // 1. Foto Profil upload & remove
   document.getElementById("pf-photo-file")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -1272,7 +1315,7 @@ export function bindPortofolioManagerEvents(state, actions) {
     actions.render();
   });
 
-  // 6, 7, 8, 10 Dynamic List Actions
+  // 6, 7, 8, 10 Dynamic List Actions (Add, Edit, Delete, Per-item Publish Toggle)
   document.querySelectorAll("[data-pf-add]").forEach((btn) => {
     btn.addEventListener("click", () => openEntryEditorModal(btn.dataset.pfAdd, null, draft, actions));
   });
@@ -1287,6 +1330,22 @@ export function bindPortofolioManagerEvents(state, actions) {
     btn.addEventListener("click", () => {
       const key = btn.dataset.pfDel;
       draft[key] = (draft[key] || []).filter((x) => x.id !== btn.dataset.entryId);
+      actions.render();
+    });
+  });
+  document.querySelectorAll("[data-pf-toggle-pub]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const key = cb.dataset.pfTogglePub;
+      const id = cb.dataset.entryId;
+      draft[key] = (draft[key] || []).map((x) => (x.id === id ? { ...x, isPublished: cb.checked } : x));
+      actions.render();
+    });
+  });
+  document.querySelectorAll("[data-pf-sec-all]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.pfSecAll;
+      const val = btn.dataset.pfSecVal === "1";
+      draft[key] = (draft[key] || []).map((x) => ({ ...x, isPublished: val }));
       actions.render();
     });
   });
@@ -1644,10 +1703,14 @@ function renderPublicHtml() {
     `;
   }
 
-  const workHistory = normalizeEntryList(pf.workHistory, pf.experience);
-  const organizations = normalizeEntryList(pf.organizations);
-  const worksAndInnovations = normalizeEntryList(pf.worksAndInnovations);
-  const awardsAndAchievements = normalizeEntryList(pf.awardsAndAchievements, pf.achievements);
+  const allWork = normalizeEntryList(pf.workHistory, pf.experience);
+  const allOrg = normalizeEntryList(pf.organizations);
+  const allWorks = normalizeEntryList(pf.worksAndInnovations);
+  const allAwards = normalizeEntryList(pf.awardsAndAchievements, pf.achievements);
+  const workHistory = allWork.filter((it) => it.isPublished !== false);
+  const organizations = allOrg.filter((it) => it.isPublished !== false);
+  const worksAndInnovations = allWorks.filter((it) => it.isPublished !== false);
+  const awardsAndAchievements = allAwards.filter((it) => it.isPublished !== false);
   const docs = publicViewState.documents || [];
   const categories = ["ALL", ...Array.from(new Set(docs.map((d) => d.feature_code).filter(Boolean)))];
   const visibleDocs = docs.filter((d) => publicViewState.docFilter === "ALL" || d.feature_code === publicViewState.docFilter);
@@ -1657,20 +1720,6 @@ function renderPublicHtml() {
 
   return `
     <div class="pf-public-shell pf-public-clean">
-      <div class="pf-public-topbar no-print">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-          <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" style="width:34px;height:34px;flex-shrink:0;" />
-          <div style="min-width:0;">
-            <div style="font-weight:900;font-size:14px;color:var(--primary);">D'SAKU GURU</div>
-            <div class="muted" style="font-size:11px;">Portofolio Digital Guru</div>
-          </div>
-        </div>
-        <div class="toolbar-group">
-          <button type="button" class="btn btn-outline btn-sm" id="pf-pub-print-cv">🖨 Cetak CV (PDF)</button>
-          <button type="button" class="btn btn-primary btn-sm" id="pf-pub-go-app">Masuk Aplikasi</button>
-        </div>
-      </div>
-
       <!-- 1–5: Foto Profil (tanpa form) -> Nama Guru -> Nama Sekolah -> Mata Pelajaran -->
       <header class="pf-clean-header">
         <div class="pf-clean-photo">
@@ -1721,16 +1770,24 @@ function renderPublicHtml() {
       ` : ""}
 
       <!-- 6. Riwayat Kerja -->
-      ${renderPublicColoredSection("💼", "Riwayat Kerja", "pf-banner-indigo", workHistory, "Belum ada riwayat kerja yang ditambahkan.")}
+      ${(allWork.length === 0 || workHistory.length > 0)
+        ? renderPublicColoredSection("💼", "Riwayat Kerja", "pf-banner-indigo", workHistory, "Belum ada riwayat kerja yang ditambahkan.")
+        : ""}
 
       <!-- 7. Pengalaman Organisasi -->
-      ${renderPublicColoredSection("🤝", "Pengalaman Organisasi", "pf-banner-teal", organizations, "Belum ada pengalaman organisasi yang ditambahkan.")}
+      ${(allOrg.length === 0 || organizations.length > 0)
+        ? renderPublicColoredSection("🤝", "Pengalaman Organisasi", "pf-banner-teal", organizations, "Belum ada pengalaman organisasi yang ditambahkan.")
+        : ""}
 
       <!-- 8. Karya & Inovasi -->
-      ${renderPublicColoredSection("💡", "Karya & Inovasi", "pf-banner-blue", worksAndInnovations, "Belum ada karya & inovasi yang ditambahkan.")}
+      ${(allWorks.length === 0 || worksAndInnovations.length > 0)
+        ? renderPublicColoredSection("💡", "Karya & Inovasi", "pf-banner-blue", worksAndInnovations, "Belum ada karya & inovasi yang ditambahkan.")
+        : ""}
 
       <!-- 10. Penghargaan & Prestasi -->
-      ${renderPublicColoredSection("🏆", "Penghargaan & Prestasi", "pf-banner-amber", awardsAndAchievements, "Belum ada penghargaan & prestasi yang ditambahkan.")}
+      ${(allAwards.length === 0 || awardsAndAchievements.length > 0)
+        ? renderPublicColoredSection("🏆", "Penghargaan & Prestasi", "pf-banner-amber", awardsAndAchievements, "Belum ada penghargaan & prestasi yang ditambahkan.")
+        : ""}
 
       <!-- 9. Administrasi Pembelajaran (Judul di form warna, tanpa deskripsi & tanpa pencarian) -->
       <section class="pf-section-block">
@@ -1786,8 +1843,6 @@ function bindPublicEvents(paint, onExitToLogin) {
     window.history.replaceState(null, "", window.location.pathname);
     onExitToLogin();
   });
-
-  document.getElementById("pf-pub-print-cv")?.addEventListener("click", () => window.print());
 
   document.getElementById("pf-pub-pin-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1873,4 +1928,115 @@ function bindPublicEvents(paint, onExitToLogin) {
       });
     });
   });
+}
+
+function printPortfolioCvA4(draft, activeDocs, shareUrl) {
+  const work = (draft.workHistory || []).filter((it) => it.isPublished !== false);
+  const org = (draft.organizations || []).filter((it) => it.isPublished !== false);
+  const works = (draft.worksAndInnovations || []).filter((it) => it.isPublished !== false);
+  const awards = (draft.awardsAndAchievements || []).filter((it) => it.isPublished !== false);
+  const jenjang = String(draft.jenjangCode || "SD").toUpperCase() === "SMP" ? "SMP / MTs" : "SD / MI";
+  const subjects = Array.isArray(draft.subjectsTaught) ? draft.subjectsTaught.filter(Boolean) : [];
+
+  const renderSec = (title, bg, list) => {
+    if (!list.length) return "";
+    return `
+      <section class="sec">
+        <div class="banner" style="background:${bg};">${esc(title)}</div>
+        <ul class="list">
+          ${list.map((it) => `
+            <li>
+              <div class="t">${esc(it.title)}</div>
+              ${(it.subtitle || it.period) ? `<div class="m">${esc([it.subtitle, it.period].filter(Boolean).join(" • "))}</div>` : ""}
+              ${it.description ? `<div class="d">${esc(it.description)}</div>` : ""}
+            </li>
+          `).join("")}
+        </ul>
+      </section>
+    `;
+  };
+
+  const docsHtml = activeDocs.length === 0 ? "" : `
+    <section class="sec">
+      <div class="banner" style="background:#6d28d9;">Administrasi Pembelajaran</div>
+      <ul class="list">
+        ${activeDocs.map((d) => `
+          <li>
+            <div class="t">${esc(d.judul)}</div>
+            <div class="m">${esc([d.feature_code, d.mapel, d.kelas, d.semester].filter(Boolean).join(" • "))}</div>
+          </li>
+        `).join("")}
+      </ul>
+    </section>
+  `;
+
+  const w = window.open("", "_blank", "width=880,height=980");
+  if (!w) {
+    showToast("Izinkan pop-up browser untuk mencetak CV PDF.", "error");
+    return;
+  }
+  w.document.open();
+  w.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>CV Portofolio — ${esc(draft.fullName || "Guru")}</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; line-height: 1.5; }
+  .head { text-align: center; margin-bottom: 14px; }
+  .photo { width: 92px; height: 92px; border-radius: 50%; margin: 0 auto 10px; overflow: hidden; border: 3px solid #7c3aed; display: flex; align-items: center; justify-content: center; background: #6d28d9; color: #fff; font-size: 28px; font-weight: 900; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  h1 { margin: 0; font-size: 22px; font-weight: 900; color: #1e1b4b; }
+  .school { margin-top: 4px; font-size: 13.5px; font-weight: 700; color: #475569; }
+  .nip { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+  .mapel { margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .chip { padding: 3px 10px; border-radius: 999px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 11px; font-weight: 700; }
+  .moto { margin: 14px 0 12px; padding: 12px 16px; border-radius: 12px; background: #f5f3ff; border: 1px solid #ddd6fe; border-left: 4px solid #7c3aed; text-align: center; }
+  .moto-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #6d28d9; margin-bottom: 4px; }
+  .moto p { margin: 0; font-style: italic; font-size: 12.5px; font-weight: 600; }
+  .contact { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; text-align: center; font-size: 12px; }
+  .contact strong { display: block; font-size: 12px; margin-bottom: 4px; color: #0f172a; }
+  .sec { margin-top: 14px; page-break-inside: avoid; }
+  .banner { padding: 8px 13px; border-radius: 9px; color: #fff; font-size: 13px; font-weight: 900; }
+  .list { list-style: none; margin: 6px 0 0; padding: 0 4px; }
+  .list li { padding: 8px 4px 8px 18px; border-bottom: 1px solid #e2e8f0; position: relative; }
+  .list li:last-child { border-bottom: 0; }
+  .list li::before { content: ""; position: absolute; left: 4px; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; }
+  .t { font-size: 12.5px; font-weight: 800; color: #0f172a; }
+  .m { font-size: 11px; font-weight: 700; color: #6d28d9; margin-top: 1px; }
+  .d { font-size: 11.5px; color: #475569; margin-top: 3px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="photo">
+      ${draft.photoDataUrl ? `<img src="${esc(draft.photoDataUrl)}" alt="Foto" />` : `<span>${esc(getInitials(draft.fullName))}</span>`}
+    </div>
+    <h1>${esc(draft.fullName || "Guru D'SAKU GURU")}</h1>
+    <div class="school">${esc(draft.schoolName || "Satuan Pendidikan")} • ${esc(jenjang)}</div>
+    ${draft.nip && draft.nip !== "-" ? `<div class="nip">NIP. ${esc(draft.nip)}</div>` : ""}
+    ${subjects.length > 0 ? `<div class="mapel">${subjects.map((m) => `<span class="chip">${esc(m)}</span>`).join("")}</div>` : ""}
+  </div>
+  ${draft.bio ? `<div class="moto"><div class="moto-lbl">Moto Diri</div><p>“${esc(draft.bio)}”</p></div>` : ""}
+  ${(draft.contactEmail || draft.contactWhatsapp || shareUrl) ? `
+    <div class="contact">
+      <strong>Kontak Person</strong>
+      ${[
+        draft.contactEmail ? `Email: ${esc(draft.contactEmail)}` : "",
+        draft.contactWhatsapp ? `WhatsApp: ${esc(draft.contactWhatsapp)}` : "",
+        shareUrl ? `Link: ${esc(shareUrl.replace(/^https?:\/\//, ""))}` : ""
+      ].filter(Boolean).join(" &nbsp;•&nbsp; ")}
+    </div>
+  ` : ""}
+  ${renderSec("Riwayat Kerja", "#4f46e5", work)}
+  ${renderSec("Pengalaman Organisasi", "#0d9488", org)}
+  ${renderSec("Karya & Inovasi", "#2563eb", works)}
+  ${renderSec("Penghargaan & Prestasi", "#d97706", awards)}
+  ${docsHtml}
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+</body>
+</html>`);
+  w.document.close();
 }
