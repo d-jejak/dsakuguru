@@ -1,12 +1,17 @@
 import { generateUuid, hashPassword, verifyPassword } from "./crypto.js";
 import {
+  REGISTRATION_ROLE_OPTIONS,
+  SUBJECT_BK,
+  allowedSubjectsForRoleWeb,
   esc,
   formatShortDate,
   getInitials,
   getLocalProfileExtras,
   getSavedLoginAccounts,
+  normalizePhoneId,
   openModal,
   rememberLoginAccount,
+  sanitizeSubjectsForRoleWeb,
   saveLocalProfileExtras,
   showToast,
   todayIso
@@ -297,17 +302,41 @@ async function refreshAll() {
     }
 
     const profileMetaRow = state.appSettings.find((s) => s.key === `profile_meta_${uid}`);
+    const npsnMetaRow = state.appSettings.find((s) => s.key === `school_npsn_user_${uid}`);
     let cloudExtras = {};
+    if (npsnMetaRow?.value) {
+      try {
+        const np = JSON.parse(npsnMetaRow.value);
+        if (np && typeof np === "object") {
+          cloudExtras = {
+            ...cloudExtras,
+            ...(np.npsn ? { npsn: String(np.npsn).replace(/\D/g, "").slice(0, 8) } : {}),
+            ...(np.teacherRoleType ? { teacherRoleType: String(np.teacherRoleType).toUpperCase() } : {}),
+            ...(np.whatsappNumber ? { whatsappNumber: String(np.whatsappNumber).replace(/\D/g, "").slice(0, 15) } : {}),
+            ...(Array.isArray(np.selectedSubjects) ? { mataPelajaranDiampu: np.selectedSubjects } : {})
+          };
+          if ((np.jenjangCode === "SD" || np.jenjangCode === "SMP") && state.user) {
+            state.user.jenjang_code = np.jenjangCode;
+          }
+        }
+      } catch {
+        // ignore malformed setting
+      }
+    }
     if (profileMetaRow?.value) {
       try {
         const parsed = JSON.parse(profileMetaRow.value);
         if (parsed && typeof parsed === "object") {
           cloudExtras = {
+            ...cloudExtras,
             kepalaSekolah: parsed.kepalaSekolah ?? "",
             nipKepalaSekolah: parsed.nipKepalaSekolah ?? "",
             kota: parsed.kota ?? "",
             academicYear: parsed.academicYear || "2026/2027",
             semester: parsed.semester || "Semester 1 (Ganjil)",
+            ...(parsed.npsn ? { npsn: String(parsed.npsn).replace(/\D/g, "").slice(0, 8) } : {}),
+            ...(parsed.teacherRoleType ? { teacherRoleType: String(parsed.teacherRoleType).toUpperCase() } : {}),
+            ...(parsed.whatsappNumber ? { whatsappNumber: String(parsed.whatsappNumber).replace(/\D/g, "").slice(0, 15) } : {}),
             ...(typeof parsed.isGuruKelasSd === "boolean" ? { isGuruKelasSd: parsed.isGuruKelasSd } : {}),
             ...(Array.isArray(parsed.mataPelajaranDiampu) ? { mataPelajaranDiampu: parsed.mataPelajaranDiampu } : {})
           };
@@ -434,28 +463,43 @@ function renderAuthScreen() {
             </form>
           ` : `
             <form id="register-form">
-              <div class="field"><label>Nama Lengkap & Gelar</label><input class="input" name="full_name" required placeholder="cth: Budi Santoso, S.Pd." /></div>
-              <div class="field">
-                <label>Peran / Jenis Akun</label>
-                <select class="select" name="role_code" id="reg-role-select" required>
-                  <option value="GURU" selected>Guru (Guru Kelas / Mapel)</option>
-                  <option value="GURU_BK">Guru BK (Bimbingan &amp; Konseling)</option>
-                  <option value="KEPALA_SEKOLAH">Kepala Sekolah</option>
-                </select>
-                <div class="muted" style="font-size:11.5px;margin-top:3px;">Peran yang diajukan akan diverifikasi Admin sebelum akun aktif.</div>
-              </div>
-              <div class="field"><label>Nama Sekolah</label><input class="input" name="school_name" required placeholder="cth: SDN 01 Nusantara" /></div>
-              <div class="field">
-                <label>NPSN Sekolah (8 Digit Angka) *</label>
-                <input class="input" name="npsn" id="reg-npsn-input" inputmode="numeric" maxlength="8" pattern="\\d{8}" required placeholder="cth: 20219876" />
-                <div class="muted" style="font-size:11.5px;margin-top:3px;">Wajib 8 digit angka resmi sekolah untuk pengelompokan satu instansi.</div>
-              </div>
+              <div class="field"><label>Nama Lengkap &amp; Gelar</label><input class="input" name="full_name" required placeholder="cth: Budi Santoso, S.Pd." /></div>
               <div class="grid-2">
-                <div class="field"><label>Jenjang</label>
-                  <select class="select" name="jenjang_code"><option value="SD">SD / MI</option><option value="SMP">SMP / MTs</option></select>
+                <div class="field">
+                  <label>Peran / Jenis Akun</label>
+                  <select class="select" name="teacher_role_type" id="reg-role-select" required>
+                    <option value="GURU_KELAS" selected>Guru Kelas</option>
+                    <option value="GURU_MAPEL">Guru Mapel</option>
+                    <option value="GURU_BK">Guru BK</option>
+                    <option value="KEPALA_SEKOLAH">Kepala Sekolah</option>
+                  </select>
                 </div>
-                <div class="field"><label>NIP (Opsional)</label><input class="input" name="nip" placeholder="-" /></div>
+                <div class="field">
+                  <label>Jenjang</label>
+                  <select class="select" name="jenjang_code" id="reg-jenjang-select" required>
+                    <option value="SD" selected>SD / MI</option>
+                    <option value="SMP">SMP / MTs</option>
+                  </select>
+                </div>
               </div>
+              <div class="smart-autofill-box" id="reg-mapel-section" style="margin-bottom:12px;">
+                <strong style="font-size:12.5px;color:var(--primary);">📚 Mata Pelajaran yang Diampu</strong>
+                <div class="muted" id="reg-mapel-hint" style="font-size:11.5px;margin-top:4px;"></div>
+                <div class="smart-chip-row" id="reg-mapel-chips"></div>
+              </div>
+              <div class="muted" style="font-size:11.5px;margin:-4px 0 10px;">Peran yang diajukan akan diverifikasi Admin sebelum akun aktif.</div>
+              <div class="field"><label>Nama Sekolah</label><input class="input" name="school_name" required placeholder="cth: SDN 01 Nusantara" /></div>
+              <div class="grid-2">
+                <div class="field">
+                  <label>NPSN Sekolah (8 Digit) *</label>
+                  <input class="input" name="npsn" id="reg-npsn-input" inputmode="numeric" maxlength="8" pattern="\\d{8}" required placeholder="cth: 20219876" />
+                </div>
+                <div class="field">
+                  <label>Nomor WA *</label>
+                  <input class="input" name="whatsapp_number" id="reg-wa-input" inputmode="tel" required placeholder="cth: 081234567890" />
+                </div>
+              </div>
+              <div class="field"><label>NIP (Opsional)</label><input class="input" name="nip" placeholder="-" /></div>
               <div class="field"><label>Email</label><input class="input" type="email" name="email" required /></div>
               <div class="field"><label>Kata Sandi (min. 6 karakter)</label><input class="input" type="password" name="password" minlength="6" required /></div>
               <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Ajukan Pendaftaran</button>
@@ -545,6 +589,80 @@ function bindAuthEvents() {
   document.getElementById("reg-npsn-input")?.addEventListener("input", (e) => {
     e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 8);
   });
+  document.getElementById("reg-wa-input")?.addEventListener("input", (e) => {
+    e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 15);
+  });
+
+  const regRoleSelect = document.getElementById("reg-role-select");
+  const regJenjangSelect = document.getElementById("reg-jenjang-select");
+  const regMapelSection = document.getElementById("reg-mapel-section");
+  const regMapelHint = document.getElementById("reg-mapel-hint");
+  const regMapelChips = document.getElementById("reg-mapel-chips");
+  let regSelectedSubjects = [];
+
+  const renderRegMapelSection = () => {
+    if (!regRoleSelect || !regJenjangSelect || !regMapelSection || !regMapelHint || !regMapelChips) return;
+    const roleType = String(regRoleSelect.value || "GURU_KELAS").toUpperCase();
+    const jenjang = String(regJenjangSelect.value || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+
+    if (roleType === "KEPALA_SEKOLAH") {
+      regMapelSection.style.display = "none";
+      regSelectedSubjects = [];
+      return;
+    }
+    regMapelSection.style.display = "";
+    const pool = allowedSubjectsForRoleWeb(roleType, jenjang);
+
+    if (roleType === "GURU_KELAS") {
+      regMapelHint.textContent = jenjang === "SD"
+        ? `Semua mapel kelas SD otomatis aktif kecuali Pendidikan Agama & PJOK (${pool.length} mapel).`
+        : `Semua mata pelajaran ${jenjang} otomatis tampil & aktif di aplikasi (${pool.length} mapel).`;
+      regMapelChips.innerHTML = pool
+        .map((m) => `<span class="pill pill-primary" style="font-size:11.5px;">✓ ${esc(m)}</span>`)
+        .join("");
+      regSelectedSubjects = [...pool];
+      return;
+    }
+
+    if (roleType === "GURU_BK") {
+      regMapelHint.textContent = "Otomatis ditetapkan untuk peran Guru BK.";
+      regMapelChips.innerHTML = `<span class="pill pill-primary" style="font-size:12px;">✓ ${esc(SUBJECT_BK)}</span>`;
+      regSelectedSubjects = [SUBJECT_BK];
+      return;
+    }
+
+    // GURU_MAPEL
+    regSelectedSubjects = sanitizeSubjectsForRoleWeb(roleType, jenjang, regSelectedSubjects);
+    regMapelHint.textContent = jenjang === "SD"
+      ? "Pilih mata pelajaran Guru Mapel SD yang Anda ampu (Pendidikan Agama / PJOK):"
+      : "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu:";
+    regMapelChips.innerHTML = pool
+      .map((m) => {
+        const active = regSelectedSubjects.some((s) => s.toLowerCase() === m.toLowerCase());
+        return `<button type="button" class="smart-chip ${active ? "active" : ""}" data-reg-mapel="${esc(m)}">${active ? "✓ " : ""}${esc(m)}</button>`;
+      })
+      .join("");
+    regMapelChips.querySelectorAll("[data-reg-mapel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.regMapel;
+        const exists = regSelectedSubjects.some((s) => s.toLowerCase() === val.toLowerCase());
+        regSelectedSubjects = exists
+          ? regSelectedSubjects.filter((s) => s.toLowerCase() !== val.toLowerCase())
+          : [...regSelectedSubjects, val];
+        renderRegMapelSection();
+      });
+    });
+  };
+
+  renderRegMapelSection();
+  regRoleSelect?.addEventListener("change", () => {
+    regSelectedSubjects = [];
+    renderRegMapelSection();
+  });
+  regJenjangSelect?.addEventListener("change", () => {
+    regSelectedSubjects = [];
+    renderRegMapelSection();
+  });
 
   document.getElementById("register-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -552,14 +670,17 @@ function bindAuthEvents() {
     const fullName = String(fd.get("full_name") || "").trim();
     const schoolName = String(fd.get("school_name") || "").trim();
     const nip = String(fd.get("nip") || "-").trim() || "-";
-    const jenjangCode = String(fd.get("jenjang_code") || "SD");
+    const jenjangCode = String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
     const email = String(fd.get("email") || "").trim().toLowerCase();
     const password = String(fd.get("password") || "");
     const cleanNpsn = String(fd.get("npsn") || "").replace(/\D/g, "").slice(0, 8);
+    const normalizedWa = normalizePhoneId(fd.get("whatsapp_number") || "");
     // Security invariant: self-registration can NEVER grant ADMIN role
-    const requestedRoleRaw = String(fd.get("role_code") || "GURU").toUpperCase();
-    const safeRole = ["GURU", "GURU_BK", "KEPALA_SEKOLAH"].includes(requestedRoleRaw) ? requestedRoleRaw : "GURU";
-    const roleLabel = safeRole === "GURU_BK" ? "Guru BK" : safeRole === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : "Guru";
+    const requestedTypeRaw = String(fd.get("teacher_role_type") || "GURU_KELAS").toUpperCase();
+    const roleOption = REGISTRATION_ROLE_OPTIONS.find((r) => r.code === requestedTypeRaw) || REGISTRATION_ROLE_OPTIONS[0];
+    const safeRole = roleOption.roleCode;
+    const roleLabel = roleOption.label;
+    const sanitizedSubjects = sanitizeSubjectsForRoleWeb(roleOption.code, jenjangCode, regSelectedSubjects);
 
     if (fullName.length < 3) {
       showToast("Nama lengkap minimal 3 karakter.", "error");
@@ -571,6 +692,19 @@ function bindAuthEvents() {
     }
     if (!/^\d{8}$/.test(cleanNpsn)) {
       showToast("NPSN sekolah wajib diisi tepat 8 digit angka.", "error");
+      return;
+    }
+    if (!normalizedWa) {
+      showToast("Nomor WA aktif wajib diisi dengan benar (contoh: 081234567890).", "error");
+      return;
+    }
+    if (roleOption.code === "GURU_MAPEL" && sanitizedSubjects.length === 0) {
+      showToast(
+        jenjangCode === "SD"
+          ? "Pilih minimal 1 mata pelajaran Guru Mapel SD (Pendidikan Agama / PJOK)."
+          : "Pilih minimal 1 mata pelajaran SMP yang Anda ampu.",
+        "error"
+      );
       return;
     }
     if (password.length < 6) {
@@ -586,6 +720,14 @@ function bindAuthEvents() {
       const hashed = await hashPassword(password);
       const newUserId = generateUuid();
       const nowMs = Date.now();
+      const subjectsSummary = roleOption.code === "KEPALA_SEKOLAH"
+        ? "Kepala Sekolah"
+        : roleOption.code === "GURU_BK"
+        ? SUBJECT_BK
+        : roleOption.code === "GURU_KELAS"
+        ? `Guru Kelas ${jenjangCode} (${sanitizedSubjects.length} mapel)`
+        : (sanitizedSubjects.slice(0, 2).join(", ") + (sanitizedSubjects.length > 2 ? ` +${sanitizedSubjects.length - 2}` : ""));
+
       await sb.upsert("dsaku_users", {
         id: newUserId,
         full_name: fullName,
@@ -598,23 +740,44 @@ function bindAuthEvents() {
         status_code: "PENDING",
         created_at_ms: nowMs
       });
-      await sb.upsert("dsaku_app_settings", {
-        key: `school_npsn_user_${newUserId}`,
-        value: JSON.stringify({
-          userId: newUserId,
-          fullName,
-          email,
-          nip,
-          schoolName,
-          npsn: cleanNpsn,
-          roleCode: safeRole,
-          statusCode: "PENDING",
-          updatedAtMs: nowMs
-        }),
-        updated_by: fullName,
-        updated_at_ms: nowMs
-      }, "key").catch(() => {});
-      showToast(`Pendaftaran sebagai ${roleLabel} (NPSN ${cleanNpsn}) berhasil! Akun menunggu verifikasi Admin.`, "success");
+      await Promise.all([
+        sb.upsert("dsaku_app_settings", {
+          key: `school_npsn_user_${newUserId}`,
+          value: JSON.stringify({
+            userId: newUserId,
+            fullName,
+            email,
+            nip,
+            schoolName,
+            jenjangCode,
+            npsn: cleanNpsn,
+            roleCode: safeRole,
+            teacherRoleType: roleOption.code,
+            selectedSubjects: sanitizedSubjects,
+            subjectsSummary,
+            whatsappNumber: normalizedWa,
+            statusCode: "PENDING",
+            updatedAtMs: nowMs
+          }),
+          updated_by: fullName,
+          updated_at_ms: nowMs
+        }, "key").catch(() => {}),
+        sb.upsert("dsaku_app_settings", {
+          key: `profile_meta_${newUserId}`,
+          value: JSON.stringify({
+            npsn: cleanNpsn,
+            teacherRoleType: roleOption.code,
+            whatsappNumber: normalizedWa,
+            isGuruKelasSd: roleOption.code === "GURU_KELAS" && jenjangCode === "SD",
+            mataPelajaranDiampu: sanitizedSubjects,
+            academicYear: "2026/2027",
+            semester: "Semester 1 (Ganjil)"
+          }),
+          updated_by: fullName,
+          updated_at_ms: nowMs
+        }, "key").catch(() => {})
+      ]);
+      showToast(`Pendaftaran sebagai ${roleLabel} • ${jenjangCode} (NPSN ${cleanNpsn}) berhasil! Akun menunggu verifikasi Admin.`, "success");
       state.authTab = "login";
       render();
     } catch (err) {

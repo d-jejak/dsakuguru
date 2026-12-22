@@ -23,6 +23,7 @@ import com.example.model.FormativeAssessment
 import com.example.model.FormativeEntry
 import com.example.model.JenjangPendidikan
 import com.example.model.NpsnHelper
+import com.example.model.RegistrationRoleType
 import com.example.model.SchoolAnnouncement
 import com.example.model.Student
 import com.example.model.StudentDevelopmentNote
@@ -35,6 +36,7 @@ import com.example.model.UserAccount
 import com.example.model.UserActivityItem
 import com.example.model.UserActivityType
 import com.example.model.UserRole
+import com.example.model.WhatsAppHelper
 import android.content.Context
 import com.example.util.LoginSecurityGuard
 import com.example.util.PasswordHasher
@@ -147,7 +149,8 @@ class TeacherSuiteRepository(
     }
 
     /**
-     * Registers a new teacher via the single unified form (no SD/SMP separation).
+     * Registers a new account with explicit Peran (Guru Kelas / Guru Mapel / Guru BK / Kepala Sekolah),
+     * Jenjang (SD / SMP), role-matched Mata Pelajaran, NPSN (8 digits), and Nomor WA.
      * Account starts as PENDING awaiting Admin approval and syncs to Supabase when online.
      */
     suspend fun registerTeacher(
@@ -157,20 +160,34 @@ class TeacherSuiteRepository(
         nip: String,
         schoolName: String,
         npsn: String = "",
-        requestedRole: UserRole = UserRole.GURU
+        requestedRoleType: RegistrationRoleType = RegistrationRoleType.GURU_KELAS,
+        jenjang: JenjangPendidikan = JenjangPendidikan.SD,
+        selectedSubjects: List<String> = emptyList(),
+        whatsappNumber: String = ""
     ): AuthResult = withContext(Dispatchers.IO) {
         val cleanEmail = email.trim().lowercase()
         val cleanName = fullName.trim()
         val cleanSchool = schoolName.trim()
         val cleanNpsn = NpsnHelper.normalize(npsn)
+        val cleanWa = WhatsAppHelper.normalize(whatsappNumber)
         // Security invariant: self-registration can NEVER grant ADMIN role
-        val safeRole = if (requestedRole == UserRole.ADMIN) UserRole.GURU else requestedRole
+        val safeRole = if (requestedRoleType.userRole == UserRole.ADMIN) UserRole.GURU else requestedRoleType.userRole
+        val sanitizedSubjects = RegistrationRoleType.sanitizeSelectedSubjects(
+            roleType = requestedRoleType,
+            jenjang = jenjang,
+            selected = selectedSubjects
+        )
 
         if (cleanName.length < 3) return@withContext AuthResult.Error("Nama lengkap minimal 3 karakter.")
         if (!isValidEmail(cleanEmail)) return@withContext AuthResult.Error("Format email tidak valid.")
         if (password.length < 6) return@withContext AuthResult.Error("Kata sandi minimal 6 karakter.")
         if (cleanSchool.length < 3) return@withContext AuthResult.Error("Nama sekolah wajib diisi.")
         if (!NpsnHelper.isValid(cleanNpsn)) return@withContext AuthResult.Error("NPSN sekolah wajib diisi tepat 8 digit angka.")
+        if (!WhatsAppHelper.isValid(cleanWa)) return@withContext AuthResult.Error("Nomor WA aktif wajib diisi dengan benar (contoh: 081234567890).")
+        if (requestedRoleType == RegistrationRoleType.GURU_MAPEL && sanitizedSubjects.isEmpty()) {
+            val hint = if (jenjang == JenjangPendidikan.SD) "Pendidikan Agama atau PJOK" else "minimal 1 mata pelajaran SMP"
+            return@withContext AuthResult.Error("Pilih $hint yang Anda ampu.")
+        }
 
         // Scoped single-email lookup (never downloads other teachers' accounts)
         cloudSync.syncAccountByEmail(dao, cleanEmail)
@@ -186,7 +203,7 @@ class TeacherSuiteRepository(
             passwordHash = hash,
             nip = nip.trim().ifBlank { "-" },
             schoolName = cleanSchool,
-            jenjangCode = JenjangPendidikan.SD.code,
+            jenjangCode = jenjang.code,
             roleCode = safeRole.code,
             statusCode = AccountStatus.PENDING.code,
             createdAt = System.currentTimeMillis()
@@ -202,17 +219,25 @@ class TeacherSuiteRepository(
                     namaGuru = cleanName,
                     nipGuru = entity.nip,
                     namaSekolah = cleanSchool,
-                    npsn = cleanNpsn
+                    defaultJenjang = jenjang,
+                    isGuruKelasSd = requestedRoleType == RegistrationRoleType.GURU_KELAS && jenjang == JenjangPendidikan.SD,
+                    mataPelajaranDiampu = sanitizedSubjects,
+                    npsn = cleanNpsn,
+                    teacherRoleType = requestedRoleType.code,
+                    whatsappNumber = cleanWa
                 )
             )
         }
         AuthResult.PendingApproval(
-            "Pendaftaran sebagai ${safeRole.label} (NPSN $cleanNpsn) berhasil! Akun menunggu verifikasi & persetujuan Admin sebelum dapat masuk."
+            "Pendaftaran sebagai ${requestedRoleType.label} • ${jenjang.code} (NPSN $cleanNpsn) berhasil! Akun menunggu verifikasi & persetujuan Admin sebelum dapat masuk."
         )
     }
 
     suspend fun pullCloudNpsnForUser(userId: String): String =
         appContext?.let { SchoolNpsnRepository.pullUserNpsn(it, userId) }.orEmpty()
+
+    suspend fun pullCloudProfileMetaForUser(userId: String): SchoolNpsnRepository.CloudUserProfileMeta? =
+        appContext?.let { SchoolNpsnRepository.pullUserProfileMeta(it, userId) }
 
     suspend fun login(email: String, password: String): AuthResult = withContext(Dispatchers.IO) {
         val cleanEmail = email.trim().lowercase()

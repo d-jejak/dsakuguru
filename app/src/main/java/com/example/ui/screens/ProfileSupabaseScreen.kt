@@ -90,10 +90,12 @@ import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateState
 import com.example.data.remote.SupabaseClientFactory
 import com.example.model.JenjangPendidikan
+import com.example.model.RegistrationRoleType
 import com.example.model.SupabaseConnectionState
 import com.example.model.TeacherProfile
 import com.example.model.UserAccount
 import com.example.model.UserRole
+import com.example.model.WhatsAppHelper
 import com.example.notification.NotificationSettings
 import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.NotificationSettingsDialog
@@ -419,11 +421,12 @@ fun ProfileSupabaseScreen(
                 val npsnSubtitle = teacherProfile.npsn.filter { it in '0'..'9' }.let {
                     if (it.length == 8) "NPSN $it" else "NPSN belum diisi"
                 }
+                val effectiveRoleLabel = teacherProfile.effectiveRoleType(currentUser.role).label
                 ProfileMenuRow(
                     icon = Icons.Rounded.Badge,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Identitas Guru & Sekolah",
-                    subtitle = "${teacherProfile.defaultJenjang.code} • $npsnSubtitle • ${teacherProfile.tahunAjaran}",
+                    subtitle = "$effectiveRoleLabel • ${teacherProfile.defaultJenjang.code} • $npsnSubtitle • ${teacherProfile.tahunAjaran}",
                     onClick = { showIdentityDialog = true },
                     modifier = Modifier.testTag("profile_identity_menu_row")
                 )
@@ -601,6 +604,7 @@ fun ProfileSupabaseScreen(
     if (showIdentityDialog) {
         EditTeacherIdentityDialog(
             initialProfile = teacherProfile,
+            userRole = currentUser.role,
             onDismiss = { showIdentityDialog = false },
             onSave = { updated ->
                 showIdentityDialog = false
@@ -740,34 +744,36 @@ private fun ProfileMenuRow(
 @Composable
 private fun EditTeacherIdentityDialog(
     initialProfile: TeacherProfile,
+    userRole: UserRole,
     onDismiss: () -> Unit,
     onSave: (TeacherProfile) -> Unit
 ) {
+    val fixedJenjang = initialProfile.defaultJenjang
+    val roleType = initialProfile.effectiveRoleType(userRole)
+    val allowedSubjects = remember(roleType, fixedJenjang) {
+        RegistrationRoleType.allowedSubjectsFor(roleType, fixedJenjang)
+    }
+
     var namaGuru by remember { mutableStateOf(initialProfile.namaGuru) }
     var nipGuru by remember { mutableStateOf(initialProfile.nipGuru) }
+    var whatsappNumber by remember { mutableStateOf(initialProfile.whatsappNumber) }
     var namaSekolah by remember { mutableStateOf(initialProfile.namaSekolah) }
     var npsn by remember { mutableStateOf(initialProfile.npsn.filter { it in '0'..'9' }.take(8)) }
     var kepalaSekolah by remember { mutableStateOf(initialProfile.kepalaSekolah) }
     var nipKepalaSekolah by remember { mutableStateOf(initialProfile.nipKepalaSekolah) }
     var kota by remember { mutableStateOf(initialProfile.kota) }
     var tahunAjaran by remember { mutableStateOf(initialProfile.tahunAjaran) }
-    var defaultJenjang by remember { mutableStateOf(initialProfile.defaultJenjang) }
-    var isGuruKelasSd by remember { mutableStateOf(initialProfile.isGuruKelasSd) }
     var selectedSubjects by remember {
         mutableStateOf(
-            if (initialProfile.mataPelajaranDiampu.isNotEmpty()) {
-                initialProfile.mataPelajaranDiampu
-            } else if (initialProfile.defaultJenjang == JenjangPendidikan.SD && initialProfile.isGuruKelasSd) {
-                com.example.model.CurriculumData.mapelGuruKelasSd
-            } else {
-                emptyList()
-            }
+            RegistrationRoleType.sanitizeSelectedSubjects(
+                roleType = roleType,
+                jenjang = fixedJenjang,
+                selected = initialProfile.mataPelajaranDiampu
+            )
         )
     }
-
-    val availableSubjects = remember(defaultJenjang) {
-        com.example.model.CurriculumData.mataPelajaranFor(defaultJenjang)
-    }
+    val waInvalid = whatsappNumber.isNotEmpty() && !WhatsAppHelper.isValid(whatsappNumber)
+    val mapelMissing = roleType == RegistrationRoleType.GURU_MAPEL && selectedSubjects.isEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -779,101 +785,148 @@ private fun EditTeacherIdentityDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SoftSegmentedControl(
-                    items = JenjangPendidikan.entries,
-                    selectedItem = defaultJenjang,
-                    labelProvider = { it.label },
-                    onSelect = { nextJenjang ->
-                        defaultJenjang = nextJenjang
-                        val validList = com.example.model.CurriculumData.mataPelajaranFor(nextJenjang)
-                        if (nextJenjang == JenjangPendidikan.SD) {
-                            selectedSubjects = if (isGuruKelasSd) {
-                                com.example.model.CurriculumData.mapelGuruKelasSd
-                            } else {
-                                selectedSubjects.filter { it in validList }
-                            }
-                        } else {
-                            // SMP: keep any overlapping subjects or let teacher select their mapel
-                            selectedSubjects = selectedSubjects.filter { it in validList }.take(2)
-                        }
-                    }
-                )
-
-                // Mata Pelajaran yang Diampu (SD: Guru Kelas vs Guru Mapel; SMP: Pilih Mapel)
+                // Read-only Peran & Jenjang summary (SD/SMP choice removed from Identitas)
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MenuBook,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Peran & Jenjang Terdaftar",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Mata Pelajaran yang Diampu",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                text = "${roleType.label} • ${fixedJenjang.label}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = fixedJenjang.code,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
 
-                        if (defaultJenjang == JenjangPendidikan.SD) {
-                            SoftSegmentedControl(
-                                items = listOf(true, false),
-                                selectedItem = isGuruKelasSd,
-                                labelProvider = { if (it) "Guru Kelas SD" else "Guru Mapel SD" },
-                                onSelect = { guruKelas ->
-                                    isGuruKelasSd = guruKelas
-                                    selectedSubjects = if (guruKelas) {
-                                        com.example.model.CurriculumData.mapelGuruKelasSd
-                                    } else {
-                                        listOf("Pendidikan Agama")
+                // Mata Pelajaran sesuai peran & pilihan user saat daftar (disembunyikan untuk Kepala Sekolah)
+                if (roleType != RegistrationRoleType.KEPALA_SEKOLAH) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_mapel_section")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MenuBook,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Mata Pelajaran yang Diampu",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+
+                            when (roleType) {
+                                RegistrationRoleType.GURU_KELAS -> {
+                                    Text(
+                                        text = if (fixedJenjang == JenjangPendidikan.SD) {
+                                            "Semua mapel kelas SD otomatis aktif kecuali Pendidikan Agama & PJOK (${allowedSubjects.size} mapel)."
+                                        } else {
+                                            "Semua mata pelajaran ${fixedJenjang.code} otomatis aktif untuk peran Guru Kelas (${allowedSubjects.size} mapel)."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = allowedSubjects.joinToString(" • "),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                RegistrationRoleType.GURU_BK -> {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            text = "✓ ${RegistrationRoleType.SUBJECT_BK}",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Sesuai peran Guru BK.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                RegistrationRoleType.GURU_MAPEL -> {
+                                    Text(
+                                        text = if (fixedJenjang == JenjangPendidikan.SD) {
+                                            "Mata pelajaran khusus Guru Mapel SD (Pendidikan Agama / PJOK):"
+                                        } else {
+                                            "Mata pelajaran SMP yang Anda ampu:"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        allowedSubjects.forEach { mapel ->
+                                            val isChecked = selectedSubjects.any { it.equals(mapel, ignoreCase = true) }
+                                            FilterChip(
+                                                selected = isChecked,
+                                                onClick = {
+                                                    selectedSubjects = if (isChecked) {
+                                                        selectedSubjects.filterNot { it.equals(mapel, ignoreCase = true) }
+                                                    } else {
+                                                        selectedSubjects + mapel
+                                                    }
+                                                },
+                                                label = { Text(mapel) },
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("profile_mapel_chip_${mapel.lowercase().replace(" ", "_")}")
+                                            )
+                                        }
+                                    }
+                                    if (mapelMissing) {
+                                        Text(
+                                            text = "Pilih minimal 1 mata pelajaran.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = StatusErrorFg
+                                        )
                                     }
                                 }
-                            )
-                            Text(
-                                text = if (isGuruKelasSd) {
-                                    "Guru Kelas SD otomatis mengampu semua mapel kelas kecuali Pendidikan Agama & PJOK (bisa disesuaikan di bawah)."
-                                } else {
-                                    "Pilih mata pelajaran khusus yang Anda ampu di SD (mis. Pendidikan Agama, PJOK, Bahasa Inggris)."
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            Text(
-                                text = "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal akan menyesuaikan otomatis.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            availableSubjects.forEach { mapel ->
-                                val isChecked = selectedSubjects.any { it.equals(mapel, ignoreCase = true) }
-                                FilterChip(
-                                    selected = isChecked,
-                                    onClick = {
-                                        selectedSubjects = if (isChecked) {
-                                            selectedSubjects.filterNot { it.equals(mapel, ignoreCase = true) }
-                                        } else {
-                                            selectedSubjects + mapel
-                                        }
-                                    },
-                                    label = { Text(mapel) },
-                                    modifier = Modifier.testTag("profile_mapel_chip_${mapel.lowercase().replace(" ", "_")}")
-                                )
+                                RegistrationRoleType.KEPALA_SEKOLAH -> Unit
                             }
                         }
                     }
@@ -894,6 +947,22 @@ private fun EditTeacherIdentityDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = whatsappNumber,
+                    onValueChange = { whatsappNumber = WhatsAppHelper.formatInput(it) },
+                    label = { Text("Nomor WhatsApp (WA)") },
+                    placeholder = { Text("cth: 081234567890") },
+                    isError = waInvalid,
+                    supportingText = {
+                        if (waInvalid) Text("Nomor WA minimal 10 digit angka.")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_wa_input")
                 )
                 OutlinedTextField(
                     value = namaSekolah,
@@ -962,17 +1031,11 @@ private fun EditTeacherIdentityDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val finalSubjects = selectedSubjects
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-                        .distinct()
-                        .ifEmpty {
-                            if (defaultJenjang == JenjangPendidikan.SD && isGuruKelasSd) {
-                                com.example.model.CurriculumData.mapelGuruKelasSd
-                            } else {
-                                emptyList()
-                            }
-                        }
+                    val finalSubjects = RegistrationRoleType.sanitizeSelectedSubjects(
+                        roleType = roleType,
+                        jenjang = fixedJenjang,
+                        selected = selectedSubjects
+                    )
                     onSave(
                         TeacherProfile(
                             namaGuru = namaGuru.ifBlank { "Guru SD/SMP" },
@@ -982,14 +1045,16 @@ private fun EditTeacherIdentityDialog(
                             nipKepalaSekolah = nipKepalaSekolah.ifBlank { "-" },
                             kota = kota.ifBlank { "Indonesia" },
                             tahunAjaran = tahunAjaran.ifBlank { "2026/2027" },
-                            defaultJenjang = defaultJenjang,
-                            isGuruKelasSd = if (defaultJenjang == JenjangPendidikan.SD) isGuruKelasSd else false,
+                            defaultJenjang = fixedJenjang,
+                            isGuruKelasSd = roleType == RegistrationRoleType.GURU_KELAS && fixedJenjang == JenjangPendidikan.SD,
                             mataPelajaranDiampu = finalSubjects,
-                            npsn = npsn.filter { it in '0'..'9' }.take(8)
+                            npsn = npsn.filter { it in '0'..'9' }.take(8),
+                            teacherRoleType = roleType.code,
+                            whatsappNumber = whatsappNumber.filter { it in '0'..'9' }.take(15)
                         )
                     )
                 },
-                enabled = npsn.isEmpty() || npsn.length == 8,
+                enabled = (npsn.isEmpty() || npsn.length == 8) && !waInvalid && !mapelMissing,
                 modifier = Modifier.testTag("save_profile_button")
             ) {
                 Text("Simpan", fontWeight = FontWeight.Bold)

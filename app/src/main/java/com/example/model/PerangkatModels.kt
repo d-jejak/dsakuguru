@@ -1163,28 +1163,50 @@ data class TeacherProfile(
     val defaultJenjang: JenjangPendidikan = JenjangPendidikan.SD,
     val isGuruKelasSd: Boolean = true,
     val mataPelajaranDiampu: List<String> = emptyList(),
-    val npsn: String = ""
+    val npsn: String = "",
+    val teacherRoleType: String = "",
+    val whatsappNumber: String = ""
 ) {
-    fun resolvedSubjects(forJenjang: JenjangPendidikan = defaultJenjang): List<String> {
-        val cleaned = mataPelajaranDiampu.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (forJenjang == JenjangPendidikan.SD) {
-            if (isGuruKelasSd) {
-                return cleaned.ifEmpty { CurriculumData.mapelGuruKelasSd }
+    fun effectiveRoleType(userRole: UserRole? = null): RegistrationRoleType =
+        RegistrationRoleType.fromCode(
+            code = teacherRoleType.ifBlank { null },
+            fallbackUserRole = userRole ?: UserRole.GURU,
+            fallbackIsGuruKelas = isGuruKelasSd
+        )
+
+    fun resolvedSubjects(
+        forJenjang: JenjangPendidikan = defaultJenjang,
+        userRole: UserRole? = null
+    ): List<String> {
+        val roleType = effectiveRoleType(userRole)
+        return when (roleType) {
+            RegistrationRoleType.GURU_KELAS -> RegistrationRoleType.allowedSubjectsFor(roleType, forJenjang)
+            RegistrationRoleType.GURU_BK -> listOf(RegistrationRoleType.SUBJECT_BK)
+            RegistrationRoleType.KEPALA_SEKOLAH -> emptyList()
+            RegistrationRoleType.GURU_MAPEL -> {
+                val sanitized = RegistrationRoleType.sanitizeSelectedSubjects(
+                    roleType = roleType,
+                    jenjang = forJenjang,
+                    selected = mataPelajaranDiampu
+                )
+                sanitized.ifEmpty { RegistrationRoleType.allowedSubjectsFor(roleType, forJenjang) }
             }
-            return cleaned.ifEmpty { CurriculumData.mapelSd }
         }
-        return cleaned.ifEmpty { CurriculumData.mapelSmp }
     }
 
-    fun subjectSummaryLabel(): String {
-        val list = resolvedSubjects()
-        return when {
-            defaultJenjang == JenjangPendidikan.SD && isGuruKelasSd ->
-                "Guru Kelas SD (${list.size} mapel)"
-            mataPelajaranDiampu.isNotEmpty() ->
-                mataPelajaranDiampu.take(2).joinToString(", ") +
-                    if (mataPelajaranDiampu.size > 2) " +${mataPelajaranDiampu.size - 2}" else ""
-            else -> "Semua Mapel ${defaultJenjang.code}"
+    fun subjectSummaryLabel(userRole: UserRole? = null): String {
+        val roleType = effectiveRoleType(userRole)
+        val list = resolvedSubjects(defaultJenjang, userRole)
+        return when (roleType) {
+            RegistrationRoleType.KEPALA_SEKOLAH -> "Kepala Sekolah"
+            RegistrationRoleType.GURU_BK -> RegistrationRoleType.SUBJECT_BK
+            RegistrationRoleType.GURU_KELAS -> "Guru Kelas ${defaultJenjang.code} (${list.size} mapel)"
+            RegistrationRoleType.GURU_MAPEL -> {
+                val chosen = RegistrationRoleType.sanitizeSelectedSubjects(roleType, defaultJenjang, mataPelajaranDiampu)
+                val target = chosen.ifEmpty { list }
+                target.take(2).joinToString(", ") +
+                    if (target.size > 2) " +${target.size - 2}" else ""
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ import com.example.model.TeacherProfile
 import com.example.model.UserAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -72,8 +73,11 @@ object SchoolNpsnRepository {
                 put("nip", profile.nipGuru.ifBlank { user.nip }.take(40))
                 put("schoolName", profile.namaSekolah.ifBlank { user.schoolName }.take(140))
                 put("jenjangCode", profile.defaultJenjang.code)
-                put("subjectsSummary", profile.subjectSummaryLabel().take(120))
+                put("subjectsSummary", profile.subjectSummaryLabel(user.role).take(120))
                 put("roleCode", user.role.code)
+                put("teacherRoleType", profile.effectiveRoleType(user.role).code)
+                put("selectedSubjects", JSONArray(profile.resolvedSubjects(profile.defaultJenjang, user.role)))
+                put("whatsappNumber", profile.whatsappNumber.filter { it in '0'..'9' }.take(15))
                 put("updatedAtMs", System.currentTimeMillis())
             }
             val resp = api.upsertAppSettings(
@@ -93,28 +97,62 @@ object SchoolNpsnRepository {
         }
     }
 
+    data class CloudUserProfileMeta(
+        val npsn: String = "",
+        val jenjangCode: String = "",
+        val teacherRoleType: String = "",
+        val selectedSubjects: List<String> = emptyList(),
+        val whatsappNumber: String = ""
+    )
+
     /**
-     * Fetches the current user's NPSN from cloud (useful when logging in on a new phone).
+     * Fetches the current user's NPSN, role type, chosen subjects, jenjang, and WhatsApp number from cloud.
      */
-    suspend fun pullUserNpsn(context: Context, userId: String): String = withContext(Dispatchers.IO) {
-        val local = loadLocalNpsn(context, userId)
-        val api = SupabaseClientFactory.createSuiteApi() ?: return@withContext local
+    suspend fun pullUserProfileMeta(context: Context, userId: String): CloudUserProfileMeta? = withContext(Dispatchers.IO) {
+        val api = SupabaseClientFactory.createSuiteApi() ?: return@withContext null
         return@withContext try {
             val resp = api.getAppSettings(keyFilter = "eq.${npsnUserKey(userId)}", limit = 1)
             if (resp.isSuccessful) {
                 val raw = resp.body().orEmpty().firstOrNull()?.value.orEmpty()
                 if (raw.isNotBlank()) {
-                    val cloudNpsn = NpsnHelper.normalize(JSONObject(raw).optString("npsn", ""))
+                    val obj = JSONObject(raw)
+                    val cloudNpsn = NpsnHelper.normalize(obj.optString("npsn", ""))
                     if (NpsnHelper.isValid(cloudNpsn)) {
                         saveLocalNpsn(context, userId, cloudNpsn)
-                        return@withContext cloudNpsn
                     }
+                    val arr = obj.optJSONArray("selectedSubjects")
+                    val subjects = mutableListOf<String>()
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val s = arr.optString(i, "").trim()
+                            if (s.isNotBlank()) subjects += s
+                        }
+                    }
+                    return@withContext CloudUserProfileMeta(
+                        npsn = cloudNpsn,
+                        jenjangCode = obj.optString("jenjangCode", "").trim(),
+                        teacherRoleType = obj.optString("teacherRoleType", "").trim(),
+                        selectedSubjects = subjects.distinct(),
+                        whatsappNumber = obj.optString("whatsappNumber", "").filter { it in '0'..'9' }.take(15)
+                    )
                 }
             }
-            local
+            null
         } catch (_: Exception) {
-            local
+            null
         }
+    }
+
+    /**
+     * Fetches the current user's NPSN from cloud (useful when logging in on a new phone).
+     */
+    suspend fun pullUserNpsn(context: Context, userId: String): String = withContext(Dispatchers.IO) {
+        val local = loadLocalNpsn(context, userId)
+        val meta = pullUserProfileMeta(context, userId)
+        if (meta != null && NpsnHelper.isValid(meta.npsn)) {
+            return@withContext meta.npsn
+        }
+        local
     }
 
     data class PrincipalDashboardData(

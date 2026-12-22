@@ -2,17 +2,19 @@ import { hashPassword, verifyPassword } from "./crypto.js";
 import {
   APP_VERSION_LABEL,
   LATEST_CHANGELOG_HIGHLIGHTS,
-  MAPEL_GURU_KELAS_SD,
-  MAPEL_SD_ALL,
-  MAPEL_SMP_ALL,
+  SUBJECT_BK,
   SUPABASE_14_TABLES_SQL,
+  allowedSubjectsForRoleWeb,
   copyText,
   esc,
   formatShortDate,
   getInitials,
   getLocalProfileExtras,
+  normalizePhoneId,
   openModal,
-  resolveTeacherSubjectsWeb,
+  registrationRoleLabel,
+  resolveRegistrationRoleType,
+  sanitizeSubjectsForRoleWeb,
   saveLocalProfileExtras,
   showToast
 } from "./helpers.js";
@@ -29,6 +31,10 @@ export function renderProfilView(state) {
   const cfg = getSupabaseConfig();
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
 
+  const roleType = resolveRegistrationRoleType(u, extras);
+  const roleLabel = registrationRoleLabel(roleType);
+  const jenjangCode = String(u.jenjang_code || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+
   return `
     <div class="stack">
       <div class="hero-card">
@@ -37,7 +43,7 @@ export function renderProfilView(state) {
             <div class="hero-avatar-box">${esc(getInitials(u.full_name))}</div>
             <div>
               <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                ${esc(u.role_code === "ADMIN" ? "🛡 Admin" : u.role_code === "KEPALA_SEKOLAH" ? "🏫 Kepala Sekolah" : u.role_code === "GURU_BK" ? "🤝 Guru BK" : "👩‍🏫 Akun Guru")} • ${esc(u.status_code)}
+                ${esc(u.role_code === "ADMIN" ? "🛡 Admin" : u.role_code === "KEPALA_SEKOLAH" ? "🏫 Kepala Sekolah" : u.role_code === "GURU_BK" ? "🤝 Guru BK" : `👩‍🏫 ${roleLabel}`)} • ${esc(jenjangCode)} • ${esc(u.status_code)}
               </span>
               <h2 style="margin:6px 0 2px;font-size:22px;font-weight:900;">${esc(u.full_name)}</h2>
               <p>${esc(u.email)} • ${esc(u.school_name || "Sekolah belum diisi")}</p>
@@ -57,6 +63,13 @@ export function renderProfilView(state) {
           <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;">👤 Identitas Guru & Sekolah</h3>
           <div class="muted" style="margin-bottom:14px;">Perubahan identitas otomatis tersinkron ke akun D'SAKU GURU di HP Android Anda.</div>
           <form id="profil-identity-form">
+            <div class="card-soft row-between" style="margin-bottom:12px;padding:10px 14px;">
+              <div>
+                <div class="muted" style="font-size:11.5px;">Peran &amp; Jenjang Terdaftar</div>
+                <strong style="font-size:14px;color:var(--primary);">${esc(roleLabel)} • ${jenjangCode === "SMP" ? "SMP / MTs" : "SD / MI"}</strong>
+              </div>
+              <span class="pill pill-primary">${esc(jenjangCode)}</span>
+            </div>
             <div class="field">
               <label>Nama Guru (Lengkap &amp; Gelar)</label>
               <input class="input" name="full_name" required value="${esc(u.full_name)}" />
@@ -67,30 +80,17 @@ export function renderProfilView(state) {
                 <input class="input" name="nip" value="${esc(u.nip || "-")}" placeholder="19880512 201503 2 004" />
               </div>
               <div class="field">
-                <label>Jenjang</label>
-                <select class="select" name="jenjang_code" id="profil-jenjang-select">
-                  <option value="SD" ${(u.jenjang_code || "SD") === "SD" ? "selected" : ""}>SD / MI</option>
-                  <option value="SMP" ${u.jenjang_code === "SMP" ? "selected" : ""}>SMP / MTs</option>
-                </select>
+                <label>Nomor WhatsApp (WA)</label>
+                <input class="input" name="whatsappNumber" id="profil-wa-input" inputmode="tel" value="${esc(extras.whatsappNumber || "")}" placeholder="cth: 081234567890" />
               </div>
             </div>
-            <div class="smart-autofill-box" id="profil-mapel-section">
-              <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+            ${roleType === "KEPALA_SEKOLAH" ? "" : `
+              <div class="smart-autofill-box" id="profil-mapel-section">
                 <strong style="font-size:12.5px;color:var(--primary);">📚 Mata Pelajaran yang Diampu</strong>
-                <div id="profil-sd-mode-wrap" style="display:${(u.jenjang_code || "SD") === "SD" ? "flex" : "none"};gap:6px;">
-                  <button type="button" class="smart-chip ${extras.isGuruKelasSd !== false ? "active" : ""}" data-sd-role="kelas">Guru Kelas SD</button>
-                  <button type="button" class="smart-chip ${extras.isGuruKelasSd === false ? "active" : ""}" data-sd-role="mapel">Guru Mapel SD</button>
-                </div>
+                <div class="muted" id="profil-mapel-hint" style="font-size:11.5px;margin-top:4px;"></div>
+                <div class="smart-chip-row" id="profil-mapel-chips"></div>
               </div>
-              <div class="muted" id="profil-mapel-hint" style="font-size:11.5px;margin-top:4px;">
-                ${(u.jenjang_code || "SD") === "SD"
-                  ? (extras.isGuruKelasSd !== false
-                    ? "Guru Kelas SD otomatis mengampu semua mapel kelas kecuali Pendidikan Agama & PJOK (bisa disesuaikan)."
-                    : "Pilih mata pelajaran khusus yang Anda ampu di SD (mis. Pendidikan Agama, PJOK, Bahasa Inggris).")
-                  : "Pilih mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal akan menyesuaikan otomatis."}
-              </div>
-              <div class="smart-chip-row" id="profil-mapel-chips"></div>
-            </div>
+            `}
             <div class="field">
               <label>Nama Sekolah</label>
               <input class="input" name="school_name" required value="${esc(u.school_name || "")}" />
@@ -251,34 +251,48 @@ export function bindProfilEvents(state, actions) {
     });
   });
 
-  // Interactive Mata Pelajaran yang Diampu selector (SD Guru Kelas vs SD Mapel vs SMP Mapel)
+  // Role-locked Mata Pelajaran display (SD/SMP Jenjang selector removed from Identitas)
   const extrasInit = getLocalProfileExtras(state.user.id);
-  const jenjangSelect = document.getElementById("profil-jenjang-select");
-  const sdModeWrap = document.getElementById("profil-sd-mode-wrap");
+  const fixedJenjang = String(state.user.jenjang_code || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+  const roleType = resolveRegistrationRoleType(state.user, extrasInit);
   const mapelHintEl = document.getElementById("profil-mapel-hint");
   const mapelChipsEl = document.getElementById("profil-mapel-chips");
 
-  let formJenjang = String(jenjangSelect?.value || state.user.jenjang_code || "SD").toUpperCase();
-  let formIsGuruKelasSd = extrasInit.isGuruKelasSd !== false;
-  let formSelectedSubjects = Array.isArray(extrasInit.mataPelajaranDiampu) && extrasInit.mataPelajaranDiampu.length
-    ? [...extrasInit.mataPelajaranDiampu]
-    : (formJenjang === "SD" && formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : []);
+  let formSelectedSubjects = sanitizeSubjectsForRoleWeb(
+    roleType,
+    fixedJenjang,
+    extrasInit.mataPelajaranDiampu
+  );
+
+  document.getElementById("profil-wa-input")?.addEventListener("input", (e) => {
+    e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 15);
+  });
 
   const renderProfilMapelChips = () => {
-    if (!mapelChipsEl) return;
-    const pool = formJenjang === "SD" ? MAPEL_SD_ALL : MAPEL_SMP_ALL;
-    if (sdModeWrap) sdModeWrap.style.display = formJenjang === "SD" ? "flex" : "none";
-    document.querySelectorAll("[data-sd-role]").forEach((btn) => {
-      const isKelasBtn = btn.dataset.sdRole === "kelas";
-      btn.classList.toggle("active", isKelasBtn === formIsGuruKelasSd);
-    });
-    if (mapelHintEl) {
-      mapelHintEl.textContent = formJenjang === "SD"
-        ? (formIsGuruKelasSd
-          ? "Guru Kelas SD otomatis mengampu semua mapel kelas kecuali Pendidikan Agama & PJOK (bisa disesuaikan)."
-          : "Pilih mata pelajaran khusus yang Anda ampu di SD (mis. Pendidikan Agama, PJOK, Bahasa Inggris).")
-        : "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal akan menyesuaikan otomatis.";
+    if (!mapelChipsEl || !mapelHintEl) return;
+    if (roleType === "KEPALA_SEKOLAH") return;
+    const pool = allowedSubjectsForRoleWeb(roleType, fixedJenjang);
+
+    if (roleType === "GURU_KELAS") {
+      mapelHintEl.textContent = fixedJenjang === "SD"
+        ? `Semua mapel kelas SD otomatis aktif kecuali Pendidikan Agama & PJOK (${pool.length} mapel).`
+        : `Semua mata pelajaran ${fixedJenjang} otomatis aktif untuk peran Guru Kelas (${pool.length} mapel).`;
+      mapelChipsEl.innerHTML = pool
+        .map((m) => `<span class="pill pill-primary" style="font-size:11.5px;">✓ ${esc(m)}</span>`)
+        .join("");
+      return;
     }
+
+    if (roleType === "GURU_BK") {
+      mapelHintEl.textContent = "Sesuai peran Guru BK.";
+      mapelChipsEl.innerHTML = `<span class="pill pill-primary" style="font-size:12px;">✓ ${esc(SUBJECT_BK)}</span>`;
+      return;
+    }
+
+    // GURU_MAPEL
+    mapelHintEl.textContent = fixedJenjang === "SD"
+      ? "Mata pelajaran khusus Guru Mapel SD (Pendidikan Agama / PJOK):"
+      : "Mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal & Asisten AI menyesuaikan otomatis.";
     mapelChipsEl.innerHTML = pool
       .map((m) => {
         const active = formSelectedSubjects.some((s) => s.toLowerCase() === m.toLowerCase());
@@ -289,11 +303,9 @@ export function bindProfilEvents(state, actions) {
       btn.addEventListener("click", () => {
         const val = btn.dataset.profilMapel;
         const exists = formSelectedSubjects.some((s) => s.toLowerCase() === val.toLowerCase());
-        if (exists) {
-          formSelectedSubjects = formSelectedSubjects.filter((s) => s.toLowerCase() !== val.toLowerCase());
-        } else {
-          formSelectedSubjects = [...formSelectedSubjects, val];
-        }
+        formSelectedSubjects = exists
+          ? formSelectedSubjects.filter((s) => s.toLowerCase() !== val.toLowerCase())
+          : [...formSelectedSubjects, val];
         renderProfilMapelChips();
       });
     });
@@ -301,40 +313,26 @@ export function bindProfilEvents(state, actions) {
 
   renderProfilMapelChips();
 
-  jenjangSelect?.addEventListener("change", () => {
-    formJenjang = String(jenjangSelect.value || "SD").toUpperCase();
-    const valid = formJenjang === "SD" ? MAPEL_SD_ALL : MAPEL_SMP_ALL;
-    if (formJenjang === "SD") {
-      formSelectedSubjects = formIsGuruKelasSd
-        ? [...MAPEL_GURU_KELAS_SD]
-        : formSelectedSubjects.filter((s) => valid.includes(s));
-    } else {
-      formSelectedSubjects = formSelectedSubjects.filter((s) => valid.includes(s)).slice(0, 2);
-    }
-    renderProfilMapelChips();
-  });
-
-  document.querySelectorAll("[data-sd-role]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      formIsGuruKelasSd = btn.dataset.sdRole === "kelas";
-      formSelectedSubjects = formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : ["Pendidikan Agama"];
-      renderProfilMapelChips();
-    });
-  });
-
   document.getElementById("profil-identity-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const jenjangCode = String(fd.get("jenjang_code") || "SD");
     const patch = {
       full_name: String(fd.get("full_name") || "").trim(),
       nip: String(fd.get("nip") || "-").trim() || "-",
       school_name: String(fd.get("school_name") || "").trim(),
-      jenjang_code: jenjangCode
+      jenjang_code: fixedJenjang
     };
-    const finalSubjects = formSelectedSubjects.length
-      ? [...new Set(formSelectedSubjects)]
-      : (jenjangCode === "SD" && formIsGuruKelasSd ? [...MAPEL_GURU_KELAS_SD] : []);
+    const finalSubjects = sanitizeSubjectsForRoleWeb(roleType, fixedJenjang, formSelectedSubjects);
+    if (roleType === "GURU_MAPEL" && finalSubjects.length === 0) {
+      showToast("Pilih minimal 1 mata pelajaran yang Anda ampu.", "error");
+      return;
+    }
+    const rawWa = String(fd.get("whatsappNumber") || "").replace(/\D/g, "").slice(0, 15);
+    const normalizedWa = rawWa ? normalizePhoneId(rawWa) : "";
+    if (rawWa && !normalizedWa) {
+      showToast("Nomor WA minimal 10 digit angka (contoh: 081234567890).", "error");
+      return;
+    }
     const rawNpsn = String(fd.get("npsn") || "").replace(/\D/g, "").slice(0, 8);
     if (rawNpsn.length > 0 && rawNpsn.length !== 8) {
       showToast("NPSN sekolah harus tepat 8 digit angka (atau kosongkan sementara).", "error");
@@ -347,7 +345,9 @@ export function bindProfilEvents(state, actions) {
       kota: String(fd.get("kota") || "").trim(),
       academicYear: String(fd.get("academicYear") || "2026/2027").trim(),
       semester: String(fd.get("semester") || "Semester 1 (Ganjil)"),
-      isGuruKelasSd: jenjangCode === "SD" ? formIsGuruKelasSd : false,
+      isGuruKelasSd: roleType === "GURU_KELAS" && fixedJenjang === "SD",
+      teacherRoleType: roleType,
+      whatsappNumber: normalizedWa || "",
       mataPelajaranDiampu: finalSubjects
     };
     try {
@@ -361,8 +361,12 @@ export function bindProfilEvents(state, actions) {
         }, "key")
       ];
       if (rawNpsn.length === 8) {
-        const subjectSummary = jenjangCode === "SD" && extrasPayload.isGuruKelasSd
-          ? `Guru Kelas SD (${finalSubjects.length} mapel)`
+        const subjectSummary = roleType === "KEPALA_SEKOLAH"
+          ? "Kepala Sekolah"
+          : roleType === "GURU_BK"
+          ? SUBJECT_BK
+          : roleType === "GURU_KELAS"
+          ? `Guru Kelas ${fixedJenjang} (${finalSubjects.length} mapel)`
           : (finalSubjects.slice(0, 2).join(", ") + (finalSubjects.length > 2 ? ` +${finalSubjects.length - 2}` : ""));
         tasks.push(
           sb.upsert("dsaku_app_settings", {
@@ -373,9 +377,12 @@ export function bindProfilEvents(state, actions) {
               fullName: patch.full_name,
               nip: patch.nip,
               schoolName: patch.school_name,
-              jenjangCode,
+              jenjangCode: fixedJenjang,
               subjectsSummary: subjectSummary,
               roleCode: state.user.role_code || "GURU",
+              teacherRoleType: roleType,
+              selectedSubjects: finalSubjects,
+              whatsappNumber: normalizedWa || "",
               updatedAtMs: Date.now()
             }),
             updated_by: patch.full_name,

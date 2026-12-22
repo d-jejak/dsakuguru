@@ -131,7 +131,8 @@ fun GeneratorScreen(
     val mapelOptions = when {
         feature.isBkFeature -> CurriculumData.bidangBkList
         feature.isPrincipalFeature -> CurriculumData.sasaranKepsekList
-        else -> CurriculumData.mataPelajaranFor(formState.jenjang)
+        else -> teacherProfile.resolvedSubjects(formState.jenjang)
+            .ifEmpty { CurriculumData.mataPelajaranFor(formState.jenjang) }
     }
     val alokasiOptions = CurriculumData.alokasiWaktuFor(formState.jenjang)
     val availableTopics = CurriculumData.topikSuggestions(

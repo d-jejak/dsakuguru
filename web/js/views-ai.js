@@ -21,6 +21,7 @@ import {
   getLocalProfileExtras,
   openModal,
   printOfficialDocA4,
+  resolveTeacherSubjectsWeb,
   showToast
 } from "./helpers.js";
 import { sb, sbRequest } from "./supabase.js";
@@ -150,12 +151,13 @@ function ensureAiState(state) {
   if (!state.ai) {
     const jenjang = state.user?.jenjang_code === "SMP" ? "SMP" : "SD";
     const extras = getLocalProfileExtras(state.user?.id || "");
+    const teacherMapel = resolveTeacherSubjectsWeb(state.user, extras, jenjang);
     state.ai = {
       category: "SEMUA",
       selectedFeature: null,
       jenjang,
       kelasLabel: KELAS_BY_JENJANG[jenjang][0].label,
-      mapel: MAPEL_BY_JENJANG[jenjang][0],
+      mapel: teacherMapel[0] || MAPEL_BY_JENJANG[jenjang][0],
       semester: extras.semester || "Semester 1 (Ganjil)",
       topik: "",
       alokasiWaktu: ALOKASI_BY_JENJANG[jenjang][0],
@@ -628,7 +630,12 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
   const isKs = isKsCode(feat.code);
   const kelasList = KELAS_BY_JENJANG[ai.jenjang] || KELAS_BY_JENJANG.SD;
   const currentKelas = kelasList.find((k) => k.label === ai.kelasLabel) || kelasList[0];
-  const mapelList = isBk ? BIDANG_BK : isKs ? SASARAN_KEPSEK : (MAPEL_BY_JENJANG[ai.jenjang] || MAPEL_BY_JENJANG.SD);
+  const teacherSubjects = resolveTeacherSubjectsWeb(state.user, getLocalProfileExtras(state.user?.id || ""), ai.jenjang);
+  const mapelList = isBk
+    ? BIDANG_BK
+    : isKs
+    ? SASARAN_KEPSEK
+    : (teacherSubjects.length ? teacherSubjects : (MAPEL_BY_JENJANG[ai.jenjang] || MAPEL_BY_JENJANG.SD));
   if (!mapelList.includes(ai.mapel)) ai.mapel = mapelList[0];
   const alokasiList = ALOKASI_BY_JENJANG[ai.jenjang] || ALOKASI_BY_JENJANG.SD;
   const suggestions = isBk
@@ -865,7 +872,8 @@ export function bindAsistenAiEvents(state, actions) {
     ai.jenjang = e.target.value;
     ai.kelasLabel = KELAS_BY_JENJANG[ai.jenjang][0].label;
     if (!isBkCode(ai.selectedFeature) && !isKsCode(ai.selectedFeature)) {
-      ai.mapel = MAPEL_BY_JENJANG[ai.jenjang][0];
+      const filtered = resolveTeacherSubjectsWeb(state.user, getLocalProfileExtras(state.user?.id || ""), ai.jenjang);
+      ai.mapel = filtered[0] || MAPEL_BY_JENJANG[ai.jenjang][0];
     }
     ai.alokasiWaktu = ALOKASI_BY_JENJANG[ai.jenjang][0];
     actions.render();

@@ -483,10 +483,26 @@ class TeacherSuiteViewModel(
         nip: String,
         schoolName: String,
         npsn: String = "",
-        requestedRole: UserRole = UserRole.GURU
+        requestedRoleType: com.example.model.RegistrationRoleType = com.example.model.RegistrationRoleType.GURU_KELAS,
+        jenjang: com.example.model.JenjangPendidikan = com.example.model.JenjangPendidikan.SD,
+        selectedSubjects: List<String> = emptyList(),
+        whatsappNumber: String = ""
     ) {
         viewModelScope.launch {
-            when (val result = repository.registerTeacher(fullName, email, password, nip, schoolName, npsn, requestedRole)) {
+            when (
+                val result = repository.registerTeacher(
+                    fullName = fullName,
+                    email = email,
+                    password = password,
+                    nip = nip,
+                    schoolName = schoolName,
+                    npsn = npsn,
+                    requestedRoleType = requestedRoleType,
+                    jenjang = jenjang,
+                    selectedSubjects = selectedSubjects,
+                    whatsappNumber = whatsappNumber
+                )
+            ) {
                 is AuthResult.Success -> {
                     savedLoginVault.saveAccount(
                         email = result.user.email,
@@ -598,11 +614,27 @@ class TeacherSuiteViewModel(
 
     private suspend fun syncProfileWithUser(user: UserAccount) {
         val currentProfile = profileStore.profileFlow.first()
-        val resolvedNpsn = if (currentProfile.npsn.filter { it in '0'..'9' }.length == 8) {
-            currentProfile.npsn
+        val cloudMeta = repository.pullCloudProfileMetaForUser(user.id)
+        val resolvedNpsn = cloudMeta?.npsn?.takeIf { it.length == 8 }
+            ?: currentProfile.npsn.takeIf { it.filter { ch -> ch in '0'..'9' }.length == 8 }
+            ?: repository.pullCloudNpsnForUser(user.id).ifBlank { currentProfile.npsn }
+        val resolvedJenjang = if (!cloudMeta?.jenjangCode.isNullOrBlank()) {
+            com.example.model.JenjangPendidikan.fromCode(cloudMeta?.jenjangCode)
         } else {
-            repository.pullCloudNpsnForUser(user.id).ifBlank { currentProfile.npsn }
+            user.jenjang
         }
+        val resolvedRoleType = com.example.model.RegistrationRoleType.fromCode(
+            code = cloudMeta?.teacherRoleType?.ifBlank { null } ?: currentProfile.teacherRoleType.ifBlank { null },
+            fallbackUserRole = user.role,
+            fallbackIsGuruKelas = currentProfile.isGuruKelasSd
+        )
+        val resolvedSubjects = when {
+            cloudMeta != null && (cloudMeta.selectedSubjects.isNotEmpty() || resolvedRoleType == com.example.model.RegistrationRoleType.KEPALA_SEKOLAH) ->
+                com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(resolvedRoleType, resolvedJenjang, cloudMeta.selectedSubjects)
+            else ->
+                com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(resolvedRoleType, resolvedJenjang, currentProfile.mataPelajaranDiampu)
+        }
+        val resolvedWa = cloudMeta?.whatsappNumber?.ifBlank { null } ?: currentProfile.whatsappNumber
         profileStore.saveProfile(
             TeacherProfile(
                 namaGuru = user.fullName,
@@ -612,10 +644,12 @@ class TeacherSuiteViewModel(
                 nipKepalaSekolah = currentProfile.nipKepalaSekolah,
                 kota = currentProfile.kota,
                 tahunAjaran = currentProfile.tahunAjaran,
-                defaultJenjang = currentProfile.defaultJenjang,
-                isGuruKelasSd = currentProfile.isGuruKelasSd,
-                mataPelajaranDiampu = currentProfile.mataPelajaranDiampu,
-                npsn = resolvedNpsn
+                defaultJenjang = resolvedJenjang,
+                isGuruKelasSd = resolvedRoleType == com.example.model.RegistrationRoleType.GURU_KELAS && resolvedJenjang == com.example.model.JenjangPendidikan.SD,
+                mataPelajaranDiampu = resolvedSubjects,
+                npsn = resolvedNpsn,
+                teacherRoleType = resolvedRoleType.code,
+                whatsappNumber = resolvedWa
             )
         )
     }

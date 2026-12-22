@@ -237,21 +237,63 @@ export const MAPEL_SMP_ALL = [
   "Pendidikan Agama"
 ];
 
-export function resolveTeacherSubjectsWeb(user, extras, overrideJenjang = "") {
-  const jenjang = String(overrideJenjang || user?.jenjang_code || "SD").toUpperCase();
-  const saved = Array.isArray(extras?.mataPelajaranDiampu)
-    ? extras.mataPelajaranDiampu.map((s) => String(s || "").trim()).filter(Boolean)
-    : [];
-  const unique = [...new Set(saved)];
-  if (jenjang === "SD") {
-    const isGuruKelas = extras?.isGuruKelasSd !== false;
-    if (isGuruKelas) return unique.length ? unique : [...MAPEL_GURU_KELAS_SD];
-    return unique.length ? unique : [...MAPEL_SD_ALL];
+export const MAPEL_GURU_MAPEL_SD = ["Pendidikan Agama", "PJOK"];
+export const SUBJECT_BK = "Bimbingan & Konseling";
+
+export const REGISTRATION_ROLE_OPTIONS = [
+  { code: "GURU_KELAS", label: "Guru Kelas", roleCode: "GURU" },
+  { code: "GURU_MAPEL", label: "Guru Mapel", roleCode: "GURU" },
+  { code: "GURU_BK", label: "Guru BK", roleCode: "GURU_BK" },
+  { code: "KEPALA_SEKOLAH", label: "Kepala Sekolah", roleCode: "KEPALA_SEKOLAH" }
+];
+
+export function resolveRegistrationRoleType(user, extras) {
+  const explicit = String(extras?.teacherRoleType || "").toUpperCase();
+  if (["GURU_KELAS", "GURU_MAPEL", "GURU_BK", "KEPALA_SEKOLAH"].includes(explicit)) {
+    return explicit;
   }
-  return unique.length ? unique : [...MAPEL_SMP_ALL];
+  const rc = String(user?.role_code || "GURU").toUpperCase();
+  if (rc === "KEPALA_SEKOLAH") return "KEPALA_SEKOLAH";
+  if (rc === "GURU_BK") return "GURU_BK";
+  return extras?.isGuruKelasSd === false ? "GURU_MAPEL" : "GURU_KELAS";
 }
 
-/* Local Profile Extras per User (Kepala Sekolah, NIP Kepsek, Kota, Tahun Ajaran, Semester, Mapel Diampu, Auto-Sync) */
+export function registrationRoleLabel(roleType) {
+  return REGISTRATION_ROLE_OPTIONS.find((r) => r.code === roleType)?.label || "Guru Kelas";
+}
+
+export function allowedSubjectsForRoleWeb(roleType, jenjang = "SD") {
+  const j = String(jenjang || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+  if (roleType === "KEPALA_SEKOLAH") return [];
+  if (roleType === "GURU_BK") return [SUBJECT_BK];
+  if (roleType === "GURU_MAPEL") return j === "SD" ? [...MAPEL_GURU_MAPEL_SD] : [...MAPEL_SMP_ALL];
+  return j === "SD" ? [...MAPEL_GURU_KELAS_SD] : [...MAPEL_SMP_ALL];
+}
+
+export function sanitizeSubjectsForRoleWeb(roleType, jenjang, selected) {
+  const allowed = allowedSubjectsForRoleWeb(roleType, jenjang);
+  if (roleType === "KEPALA_SEKOLAH") return [];
+  if (roleType === "GURU_BK") return [SUBJECT_BK];
+  if (roleType === "GURU_KELAS") return [...allowed];
+  const arr = Array.isArray(selected) ? selected : [];
+  const mapped = arr
+    .map((s) => String(s || "").trim())
+    .map((s) => allowed.find((a) => a.toLowerCase() === s.toLowerCase()))
+    .filter(Boolean);
+  return [...new Set(mapped)];
+}
+
+export function resolveTeacherSubjectsWeb(user, extras, overrideJenjang = "") {
+  const jenjang = String(overrideJenjang || user?.jenjang_code || "SD").toUpperCase();
+  const roleType = resolveRegistrationRoleType(user, extras);
+  if (roleType === "KEPALA_SEKOLAH") return [];
+  if (roleType === "GURU_BK") return [SUBJECT_BK];
+  if (roleType === "GURU_KELAS") return allowedSubjectsForRoleWeb(roleType, jenjang);
+  const sanitized = sanitizeSubjectsForRoleWeb(roleType, jenjang, extras?.mataPelajaranDiampu);
+  return sanitized.length ? sanitized : allowedSubjectsForRoleWeb(roleType, jenjang);
+}
+
+/* Local Profile Extras per User (Kepala Sekolah, NIP Kepsek, Kota, Tahun Ajaran, Semester, Mapel Diampu, Auto-Sync, RoleType, WA) */
 export function getLocalProfileExtras(uid) {
   try {
     const parsed = JSON.parse(localStorage.getItem(`dsaku_web_profile_extras_${uid}`) || "{}");
@@ -263,6 +305,8 @@ export function getLocalProfileExtras(uid) {
       academicYear: parsed.academicYear || "2026/2027",
       semester: parsed.semester || "Semester 1 (Ganjil)",
       isGuruKelasSd: parsed.isGuruKelasSd !== false,
+      teacherRoleType: String(parsed.teacherRoleType || "").toUpperCase(),
+      whatsappNumber: String(parsed.whatsappNumber || "").replace(/\D/g, "").slice(0, 15),
       mataPelajaranDiampu: Array.isArray(parsed.mataPelajaranDiampu) ? parsed.mataPelajaranDiampu : [],
       autoSync: parsed.autoSync !== false,
       lastSyncMs: parsed.lastSyncMs || 0
@@ -276,6 +320,8 @@ export function getLocalProfileExtras(uid) {
       academicYear: "2026/2027",
       semester: "Semester 1 (Ganjil)",
       isGuruKelasSd: true,
+      teacherRoleType: "",
+      whatsappNumber: "",
       mataPelajaranDiampu: [],
       autoSync: true,
       lastSyncMs: 0

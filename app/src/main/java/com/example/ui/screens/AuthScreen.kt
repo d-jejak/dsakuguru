@@ -53,11 +53,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -90,8 +95,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.JenjangPendidikan
 import com.example.model.NpsnHelper
+import com.example.model.RegistrationRoleType
 import com.example.model.UserRole
+import com.example.model.WhatsAppHelper
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -111,7 +119,7 @@ private enum class AuthTab(val label: String) {
     REGISTER("Daftar Akun")
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(
     isDarkTheme: Boolean,
@@ -129,7 +137,18 @@ fun AuthScreen(
     onLogin: (String, String, Boolean) -> Unit,
     onQuickLoginSavedAccount: (String) -> Unit,
     onForgetSavedAccount: (String) -> Unit,
-    onRegisterTeacher: (String, String, String, String, String, String, UserRole) -> Unit,
+    onRegisterTeacher: (
+        fullName: String,
+        email: String,
+        password: String,
+        nip: String,
+        schoolName: String,
+        npsn: String,
+        requestedRoleType: RegistrationRoleType,
+        jenjang: JenjangPendidikan,
+        selectedSubjects: List<String>,
+        whatsappNumber: String
+    ) -> Unit,
     onSetupInitialAdmin: (fullName: String, email: String, password: String, schoolName: String) -> Unit,
     onResetTeacherAccount: (String, String, String) -> Unit,
     onClearBanner: () -> Unit,
@@ -140,7 +159,11 @@ fun AuthScreen(
     var nip by remember { mutableStateOf("") }
     var schoolName by remember { mutableStateOf("") }
     var npsn by remember { mutableStateOf("") }
-    var requestedRole by remember { mutableStateOf(UserRole.GURU) }
+    var whatsappNumber by remember { mutableStateOf("") }
+    var requestedRoleType by remember { mutableStateOf(RegistrationRoleType.GURU_KELAS) }
+    var roleDropdownExpanded by remember { mutableStateOf(false) }
+    var selectedJenjang by remember { mutableStateOf(JenjangPendidikan.SD) }
+    var selectedSubjects by remember { mutableStateOf<List<String>>(emptyList()) }
     var email by remember { mutableStateOf(initialSavedEmail) }
     var password by remember { mutableStateOf(initialSavedPassword) }
     var rememberCredentials by remember { mutableStateOf(true) }
@@ -374,7 +397,7 @@ fun AuthScreen(
                         text = if (activeTab == AuthTab.LOGIN) {
                             "Satu portal login untuk semua guru — kelola kelas, presensi, jurnal, nilai & Asisten AI."
                         } else {
-                            "Pilih peran (Guru, Guru BK, atau Kepala Sekolah) dan masukkan NPSN 8 digit. Akun aktif setelah diverifikasi Admin."
+                            "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP, nomor WA & NPSN 8 digit."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.9f),
@@ -556,39 +579,172 @@ fun AuthScreen(
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    Spacer(modifier = Modifier.height(6.dp))
+                    ExposedDropdownMenuBox(
+                        expanded = roleDropdownExpanded,
+                        onExpandedChange = { roleDropdownExpanded = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_role_selector")
                     ) {
-                        listOf(
-                            UserRole.GURU to "Guru",
-                            UserRole.GURU_BK to "Guru BK",
-                            UserRole.KEPALA_SEKOLAH to "Kepala Sekolah"
-                        ).forEach { (roleOpt, labelOpt) ->
-                            FilterChip(
-                                selected = requestedRole == roleOpt,
-                                onClick = { requestedRole = roleOpt },
-                                label = {
-                                    Text(
-                                        text = labelOpt,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("auth_role_chip_${roleOpt.code}")
-                            )
+                        OutlinedTextField(
+                            value = requestedRoleType.label,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Pilih Peran / Jenis Akun") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleDropdownExpanded) },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .testTag("auth_role_dropdown_field")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = roleDropdownExpanded,
+                            onDismissRequest = { roleDropdownExpanded = false }
+                        ) {
+                            RegistrationRoleType.entries.forEach { roleOpt ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = roleOpt.label,
+                                            fontWeight = if (roleOpt == requestedRoleType) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        requestedRoleType = roleOpt
+                                        roleDropdownExpanded = false
+                                        selectedSubjects = when (roleOpt) {
+                                            RegistrationRoleType.GURU_BK -> listOf(RegistrationRoleType.SUBJECT_BK)
+                                            RegistrationRoleType.GURU_MAPEL ->
+                                                RegistrationRoleType.sanitizeSelectedSubjects(roleOpt, selectedJenjang, selectedSubjects)
+                                            else -> emptyList()
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("auth_role_option_${roleOpt.code}")
+                                )
+                            }
                         }
                     }
                     Text(
-                        text = "Peran akan diverifikasi Admin sebelum akun aktif.",
+                        text = "Peran yang diajukan akan diverifikasi Admin sebelum akun aktif.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Jenjang Sekolah",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SoftSegmentedControl(
+                        items = JenjangPendidikan.entries,
+                        selectedItem = selectedJenjang,
+                        labelProvider = { it.label },
+                        onSelect = { nextJenjang ->
+                            selectedJenjang = nextJenjang
+                            selectedSubjects = when (requestedRoleType) {
+                                RegistrationRoleType.GURU_BK -> listOf(RegistrationRoleType.SUBJECT_BK)
+                                RegistrationRoleType.GURU_MAPEL ->
+                                    RegistrationRoleType.sanitizeSelectedSubjects(requestedRoleType, nextJenjang, selectedSubjects)
+                                else -> emptyList()
+                            }
+                        }
+                    )
+                    if (requestedRoleType != RegistrationRoleType.KEPALA_SEKOLAH) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val allowedPool = RegistrationRoleType.allowedSubjectsFor(requestedRoleType, selectedJenjang)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("auth_mapel_section")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Mata Pelajaran yang Diampu",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                when (requestedRoleType) {
+                                    RegistrationRoleType.GURU_KELAS -> {
+                                        Text(
+                                            text = if (selectedJenjang == JenjangPendidikan.SD) {
+                                                "Semua mapel kelas SD otomatis aktif kecuali Pendidikan Agama & PJOK (${allowedPool.size} mapel)."
+                                            } else {
+                                                "Semua mata pelajaran ${selectedJenjang.code} otomatis tampil & aktif di aplikasi (${allowedPool.size} mapel)."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = allowedPool.joinToString(" • "),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    RegistrationRoleType.GURU_BK -> {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(50)
+                                        ) {
+                                            Text(
+                                                text = "✓ ${RegistrationRoleType.SUBJECT_BK}",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "Otomatis ditetapkan untuk peran Guru BK.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    RegistrationRoleType.GURU_MAPEL -> {
+                                        Text(
+                                            text = if (selectedJenjang == JenjangPendidikan.SD) {
+                                                "Pilih mata pelajaran Guru Mapel SD yang Anda ampu (Pendidikan Agama / PJOK):"
+                                            } else {
+                                                "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu:"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            allowedPool.forEach { mapel ->
+                                                val isChecked = selectedSubjects.any { it.equals(mapel, ignoreCase = true) }
+                                                FilterChip(
+                                                    selected = isChecked,
+                                                    onClick = {
+                                                        selectedSubjects = if (isChecked) {
+                                                            selectedSubjects.filterNot { it.equals(mapel, ignoreCase = true) }
+                                                        } else {
+                                                            selectedSubjects + mapel
+                                                        }
+                                                    },
+                                                    label = { Text(mapel) },
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("auth_mapel_chip_${mapel.lowercase().replace(" ", "_")}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                    RegistrationRoleType.KEPALA_SEKOLAH -> Unit
+                                }
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = nip,
@@ -599,6 +755,32 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    val waHasError = whatsappNumber.isNotEmpty() && !WhatsAppHelper.isValid(whatsappNumber)
+                    OutlinedTextField(
+                        value = whatsappNumber,
+                        onValueChange = { input ->
+                            whatsappNumber = WhatsAppHelper.formatInput(input)
+                        },
+                        label = { Text("Nomor WhatsApp (WA) *") },
+                        placeholder = { Text("cth: 081234567890") },
+                        singleLine = true,
+                        isError = waHasError,
+                        supportingText = {
+                            Text(
+                                text = if (waHasError) {
+                                    "Nomor WA minimal 10 digit angka (contoh: 081234567890)."
+                                } else {
+                                    "Digunakan untuk kontak & koordinasi akun sekolah."
+                                }
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_wa_input")
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
                         value = schoolName,
                         onValueChange = { schoolName = it },
@@ -722,7 +904,23 @@ fun AuthScreen(
                         if (activeTab == AuthTab.LOGIN) {
                             onLogin(email, password, rememberCredentials)
                         } else {
-                            onRegisterTeacher(fullName, email, password, nip, schoolName, npsn, requestedRole)
+                            val resolvedSubjectsForSubmit = RegistrationRoleType.sanitizeSelectedSubjects(
+                                roleType = requestedRoleType,
+                                jenjang = selectedJenjang,
+                                selected = selectedSubjects
+                            )
+                            onRegisterTeacher(
+                                fullName,
+                                email,
+                                password,
+                                nip,
+                                schoolName,
+                                npsn,
+                                requestedRoleType,
+                                selectedJenjang,
+                                resolvedSubjectsForSubmit,
+                                whatsappNumber
+                            )
                         }
                     },
                     modifier = Modifier

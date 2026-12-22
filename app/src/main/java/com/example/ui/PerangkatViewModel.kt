@@ -566,7 +566,8 @@ class PerangkatViewModel(
     private fun applyJenjangSelection(jenjang: JenjangPendidikan, persist: Boolean) {
         _selectedJenjang.value = jenjang
         val defaultKelas = if (jenjang == JenjangPendidikan.SD) KelasJenjang.KELAS_4 else KelasJenjang.KELAS_7
-        val mapelList = CurriculumData.mataPelajaranFor(jenjang)
+        val mapelList = teacherProfile.value.resolvedSubjects(jenjang)
+            .ifEmpty { CurriculumData.mataPelajaranFor(jenjang) }
         val defaultMapel = mapelList.first()
         val defaultAlokasi = CurriculumData.alokasiWaktuFor(jenjang).first()
 
@@ -611,7 +612,8 @@ class PerangkatViewModel(
             val mapels = when {
                 featureType.isBkFeature -> CurriculumData.bidangBkList
                 featureType.isPrincipalFeature -> CurriculumData.sasaranKepsekList
-                else -> CurriculumData.mataPelajaranFor(activeJenjang)
+                else -> teacherProfile.value.resolvedSubjects(activeJenjang)
+                    .ifEmpty { CurriculumData.mataPelajaranFor(activeJenjang) }
             }
             val alignedMapel = if (current.mapel in mapels) current.mapel else mapels.first()
             val alokasiOptions = CurriculumData.alokasiWaktuFor(activeJenjang)

@@ -30,6 +30,8 @@ class TeacherProfileStore(private val context: Context) {
         val DEFAULT_JENJANG = stringPreferencesKey("default_jenjang")
         val IS_GURU_KELAS_SD = booleanPreferencesKey("is_guru_kelas_sd")
         val MATA_PELAJARAN_DIAMPU = stringPreferencesKey("mata_pelajaran_diampu")
+        val TEACHER_ROLE_TYPE = stringPreferencesKey("teacher_role_type")
+        val WHATSAPP_NUMBER = stringPreferencesKey("whatsapp_number")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val LOGGED_IN_USER_ID = stringPreferencesKey("logged_in_user_id")
@@ -55,7 +57,9 @@ class TeacherProfileStore(private val context: Context) {
             defaultJenjang = JenjangPendidikan.fromCode(prefs[Keys.DEFAULT_JENJANG]),
             isGuruKelasSd = prefs[Keys.IS_GURU_KELAS_SD] ?: default.isGuruKelasSd,
             mataPelajaranDiampu = parsedSubjects,
-            npsn = prefs[Keys.NPSN] ?: default.npsn
+            npsn = prefs[Keys.NPSN] ?: default.npsn,
+            teacherRoleType = prefs[Keys.TEACHER_ROLE_TYPE] ?: default.teacherRoleType,
+            whatsappNumber = prefs[Keys.WHATSAPP_NUMBER] ?: default.whatsappNumber
         )
     }
 
@@ -133,6 +137,8 @@ class TeacherProfileStore(private val context: Context) {
                 .distinct()
                 .joinToString("||")
             prefs[Keys.NPSN] = profile.npsn.filter { it in '0'..'9' }.take(8)
+            prefs[Keys.TEACHER_ROLE_TYPE] = profile.teacherRoleType.trim()
+            prefs[Keys.WHATSAPP_NUMBER] = profile.whatsappNumber.filter { it in '0'..'9' }.take(15)
         }
     }
 

@@ -19,6 +19,84 @@ object NpsnHelper {
     fun isValid(raw: String?): Boolean = NPSN_REGEX.matches(raw.orEmpty().trim())
 }
 
+/**
+ * Self-registration role choices shown on Form Daftar (NEVER exposes ADMIN).
+ * Maps both Guru Kelas and Guru Mapel to UserRole.GURU for full backend compatibility.
+ */
+enum class RegistrationRoleType(
+    val code: String,
+    val label: String,
+    val userRole: UserRole
+) {
+    GURU_KELAS("GURU_KELAS", "Guru Kelas", UserRole.GURU),
+    GURU_MAPEL("GURU_MAPEL", "Guru Mapel", UserRole.GURU),
+    GURU_BK("GURU_BK", "Guru BK", UserRole.GURU_BK),
+    KEPALA_SEKOLAH("KEPALA_SEKOLAH", "Kepala Sekolah", UserRole.KEPALA_SEKOLAH);
+
+    companion object {
+        const val SUBJECT_BK = "Bimbingan & Konseling"
+        val MAPEL_GURU_MAPEL_SD: List<String> = listOf("Pendidikan Agama", "PJOK")
+
+        fun fromCode(code: String?, fallbackUserRole: UserRole = UserRole.GURU, fallbackIsGuruKelas: Boolean = true): RegistrationRoleType {
+            val match = entries.firstOrNull { it.code.equals(code, ignoreCase = true) }
+            if (match != null) return match
+            return when (fallbackUserRole) {
+                UserRole.KEPALA_SEKOLAH -> KEPALA_SEKOLAH
+                UserRole.GURU_BK -> GURU_BK
+                else -> if (fallbackIsGuruKelas) GURU_KELAS else GURU_MAPEL
+            }
+        }
+
+        fun allowedSubjectsFor(roleType: RegistrationRoleType, jenjang: JenjangPendidikan): List<String> =
+            when (roleType) {
+                GURU_KELAS -> if (jenjang == JenjangPendidikan.SD) {
+                    CurriculumData.mapelGuruKelasSd
+                } else {
+                    CurriculumData.mapelSmp
+                }
+                GURU_MAPEL -> if (jenjang == JenjangPendidikan.SD) MAPEL_GURU_MAPEL_SD else CurriculumData.mapelSmp
+                GURU_BK -> listOf(SUBJECT_BK)
+                KEPALA_SEKOLAH -> emptyList()
+            }
+
+        fun sanitizeSelectedSubjects(
+            roleType: RegistrationRoleType,
+            jenjang: JenjangPendidikan,
+            selected: List<String>
+        ): List<String> = when (roleType) {
+            GURU_KELAS -> allowedSubjectsFor(roleType, jenjang)
+            GURU_BK -> listOf(SUBJECT_BK)
+            KEPALA_SEKOLAH -> emptyList()
+            GURU_MAPEL -> {
+                val allowed = allowedSubjectsFor(roleType, jenjang)
+                selected.map { it.trim() }
+                    .filter { candidate -> allowed.any { it.equals(candidate, ignoreCase = true) } }
+                    .map { candidate -> allowed.first { it.equals(candidate, ignoreCase = true) } }
+                    .distinct()
+            }
+        }
+    }
+}
+
+object WhatsAppHelper {
+    fun normalize(raw: String?): String {
+        val digits = raw.orEmpty().filter { it in '0'..'9' }.take(15)
+        if (digits.isEmpty()) return ""
+        return when {
+            digits.startsWith("0") -> "62" + digits.drop(1)
+            digits.startsWith("8") -> "62$digits"
+            else -> digits
+        }
+    }
+
+    fun isValid(raw: String?): Boolean {
+        val normalized = normalize(raw)
+        return normalized.length in 10..15
+    }
+
+    fun formatInput(raw: String?): String = raw.orEmpty().filter { it in '0'..'9' }.take(15)
+}
+
 enum class SupervisionStatus(val code: String, val label: String) {
     MENUNGGU("MENUNGGU", "Menunggu Supervisi"),
     DISETUJUI("DISETUJUI", "Disetujui"),
