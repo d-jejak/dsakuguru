@@ -155,9 +155,9 @@ jobs:
         run: |
           if [ -f gradle/wrapper/gradle-wrapper.jar ] && [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            ./gradlew assembleDebug -PminifyDebug=true --no-daemon --no-configuration-cache --stacktrace
           else
-            gradle assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            gradle assembleDebug -PminifyDebug=true --no-daemon --no-configuration-cache --stacktrace
           fi
 
       - name: Siapkan file APK & catatan rilis

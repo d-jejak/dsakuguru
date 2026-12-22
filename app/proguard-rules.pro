@@ -58,3 +58,10 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 
+# Safe rules when CI runs assembleDebug with -PminifyDebug=true
+-dontwarn androidx.compose.ui.tooling.**
+-dontwarn androidx.test.**
+-dontwarn com.google.errorprone.**
+-dontwarn javax.annotation.**
+
+
