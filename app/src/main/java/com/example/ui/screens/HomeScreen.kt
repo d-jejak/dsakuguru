@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ai.AiQuotaStatus
 import com.example.ai.TeacherDailyQuotaSummary
 import com.example.model.FeatureType
+import com.example.model.UserRole
 import com.example.ui.components.AiQuotaStatusBanner
 import com.example.ui.components.SoftFeatureBentoCard
 import com.example.ui.components.TeacherDailyQuotaCard
@@ -32,13 +33,24 @@ import com.example.ui.components.TeacherDailyQuotaCard
 @Composable
 fun HomeScreen(
     onFeatureClick: (FeatureType) -> Unit,
+    userRole: UserRole = UserRole.GURU,
     aiQuotaStatus: AiQuotaStatus? = null,
     teacherDailyQuota: TeacherDailyQuotaSummary? = null,
     onQuotaExpired: () -> Unit = {},
     quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val generators = FeatureType.gridFeatures
+    val generators = FeatureType.gridFeaturesFor(userRole)
+    val screenTitle = when (userRole) {
+        UserRole.GURU_BK -> "Asisten AI Guru BK"
+        UserRole.KEPALA_SEKOLAH -> "Asisten AI Kepala Sekolah"
+        else -> "Generator Perangkat Ajar"
+    }
+    val screenSubtitle = when (userRole) {
+        UserRole.GURU_BK -> "Pilih administrasi & instrumen layanan Bimbingan dan Konseling"
+        UserRole.KEPALA_SEKOLAH -> "Pilih dokumen manajerial, supervisi, SK, dan administrasi sekolah"
+        else -> "Pilih perangkat pembelajaran yang ingin dibuat dengan Asisten AI"
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val columns = when {
@@ -63,13 +75,13 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Generator Perangkat Ajar",
+                            text = screenTitle,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Pilih perangkat pembelajaran yang ingin dibuat dengan Asisten AI",
+                            text = screenSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

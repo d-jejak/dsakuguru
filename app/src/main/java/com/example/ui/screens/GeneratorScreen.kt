@@ -128,7 +128,11 @@ fun GeneratorScreen(
     val context = LocalContext.current
     val feature = formState.featureType
     val kelasOptions = KelasJenjang.forJenjang(formState.jenjang)
-    val mapelOptions = CurriculumData.mataPelajaranFor(formState.jenjang)
+    val mapelOptions = when {
+        feature.isBkFeature -> CurriculumData.bidangBkList
+        feature.isPrincipalFeature -> CurriculumData.sasaranKepsekList
+        else -> CurriculumData.mataPelajaranFor(formState.jenjang)
+    }
     val alokasiOptions = CurriculumData.alokasiWaktuFor(formState.jenjang)
     val availableTopics = CurriculumData.topikSuggestions(
         mapel = formState.mapel,
@@ -203,12 +207,19 @@ fun GeneratorScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${feature.shortLabel} ${formState.jenjang.code}",
+                            text = when {
+                                feature.isBkFeature || feature.isPrincipalFeature -> feature.shortLabel
+                                else -> "${feature.shortLabel} ${formState.jenjang.code}"
+                            },
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "${formState.kelas.label} (${formState.kelas.fase}) • ${formState.mapel} • $shortSemester",
+                            text = when {
+                                feature.isBkFeature -> "Bidang ${formState.mapel} • ${formState.kelas.label} • $shortSemester"
+                                feature.isPrincipalFeature -> "${formState.mapel} • ${formState.jenjang.code} • $shortSemester"
+                                else -> "${formState.kelas.label} (${formState.kelas.fase}) • ${formState.mapel} • $shortSemester"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -286,7 +297,7 @@ fun GeneratorScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         // 1. Jenjang
                         Text(
-                            text = "1. Jenjang Pendidikan (SD / SMP)",
+                            text = if (feature.isPrincipalFeature) "1. Jenjang Satuan Pendidikan (SD / SMP)" else "1. Jenjang Pendidikan (SD / SMP)",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -297,34 +308,41 @@ fun GeneratorScreen(
                             onSelect = onSelectJenjang
                         )
 
-                        // 2. Kelas & Fase
-                        Text(
-                            text = "2. Pilih Kelas & Fase (${formState.jenjang.code})",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(kelasOptions) { kelas ->
-                                val selected = kelas == formState.kelas
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onSelectKelas(kelas) },
-                                    label = { Text("${kelas.label} (${kelas.fase})") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = VioletPrimary,
-                                        selectedLabelColor = Color.White
-                                    ),
-                                    modifier = Modifier.testTag("kelas_chip_${kelas.name.lowercase()}")
-                                )
+                        // 2. Kelas & Fase (hidden for Principal documents)
+                        if (!feature.isPrincipalFeature) {
+                            Text(
+                                text = if (feature.isBkFeature) {
+                                    "2. Sasaran Kelas & Fase (${formState.jenjang.code})"
+                                } else {
+                                    "2. Pilih Kelas & Fase (${formState.jenjang.code})"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(kelasOptions) { kelas ->
+                                    val selected = kelas == formState.kelas
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onSelectKelas(kelas) },
+                                        label = { Text("${kelas.label} (${kelas.fase})") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = VioletPrimary,
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("kelas_chip_${kelas.name.lowercase()}")
+                                    )
+                                }
                             }
                         }
 
-                        // 3. Mata Pelajaran
+                        // 3. Mata Pelajaran / Bidang BK / Sasaran Unit Kepsek
                         Text(
-                            text = if (feature == FeatureType.MODUL_P5) {
-                                "3. Mata Pelajaran Pengampu / Kolaborasi (${formState.jenjang.code})"
-                            } else {
-                                "3. Mata Pelajaran ${formState.jenjang.code}"
+                            text = when {
+                                feature.isBkFeature -> "3. Bidang Layanan Bimbingan & Konseling"
+                                feature.isPrincipalFeature -> "2. Sasaran / Unit Sekolah"
+                                feature == FeatureType.MODUL_P5 -> "3. Mata Pelajaran Pengampu / Kolaborasi (${formState.jenjang.code})"
+                                else -> "3. Mata Pelajaran ${formState.jenjang.code}"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
@@ -347,7 +365,7 @@ fun GeneratorScreen(
 
                         // 4. Semester (right before Topik so selecting Semester immediately updates Bab Kurikulum Merdeka)
                         Text(
-                            text = "4. Semester",
+                            text = if (feature.isPrincipalFeature) "3. Periode / Semester" else "4. Semester",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -436,10 +454,11 @@ fun GeneratorScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = if (feature == FeatureType.MODUL_P5) {
-                                                "Projek P5 • ${formState.kelas.label} • ${formState.specificOptions.temaP5}"
-                                            } else {
-                                                "${formState.mapel} • ${formState.kelas.label} • $shortSemester"
+                                            text = when {
+                                                feature.isBkFeature -> "Layanan BK • Bidang ${formState.mapel} • ${formState.kelas.label}"
+                                                feature.isPrincipalFeature -> "Administrasi Kepsek • ${formState.mapel}"
+                                                feature == FeatureType.MODUL_P5 -> "Projek P5 • ${formState.kelas.label} • ${formState.specificOptions.temaP5}"
+                                                else -> "${formState.mapel} • ${formState.kelas.label} • $shortSemester"
                                             },
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = MaterialTheme.colorScheme.primary
@@ -447,7 +466,7 @@ fun GeneratorScreen(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${availableTopics.size} Materi",
+                                        text = if (feature.isSpecialRoleFeature) "${availableTopics.size} Topik" else "${availableTopics.size} Materi",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -575,6 +594,7 @@ fun GeneratorScreen(
                             text = when {
                                 isBusy -> "Menyusun ${feature.shortLabel}..."
                                 isDailyExhausted -> "Kuota Harian Habis (${teacherDailyQuota?.usedToday ?: 0}/${teacherDailyQuota?.dailyLimit ?: 10})"
+                                feature.isBkFeature || feature.isPrincipalFeature -> "Generate ${feature.shortLabel}"
                                 else -> "Generate ${feature.shortLabel} ${formState.jenjang.code}"
                             },
                             icon = if (isBusy || isDailyExhausted) null else Icons.Rounded.AutoAwesome,
@@ -601,11 +621,19 @@ fun GeneratorScreen(
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Column {
                                     Text(
-                                        text = "AI sedang merancang perangkat ajar...",
+                                        text = when {
+                                            feature.isBkFeature -> "AI sedang menyusun dokumen layanan BK..."
+                                            feature.isPrincipalFeature -> "AI sedang menyusun dokumen manajerial sekolah..."
+                                            else -> "AI sedang merancang perangkat ajar..."
+                                        },
                                         style = MaterialTheme.typography.titleSmall
                                     )
                                     Text(
-                                        text = "Menyesuaikan CP, TP, dan aktivitas Kurikulum Merdeka ${formState.kelas.label} (${formState.kelas.fase}).",
+                                        text = when {
+                                            feature.isBkFeature -> "Menyesuaikan standar POP BK bidang ${formState.mapel} (${formState.kelas.label}) dengan placeholder privasi siswa."
+                                            feature.isPrincipalFeature -> "Menyusun format resmi kelembagaan untuk sasaran ${formState.mapel}."
+                                            else -> "Menyesuaikan CP, TP, dan aktivitas Kurikulum Merdeka ${formState.kelas.label} (${formState.kelas.fase})."
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

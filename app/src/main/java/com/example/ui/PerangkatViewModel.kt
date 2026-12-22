@@ -608,10 +608,19 @@ class PerangkatViewModel(
             } else {
                 if (activeJenjang == JenjangPendidikan.SD) KelasJenjang.KELAS_4 else KelasJenjang.KELAS_7
             }
-            val mapels = CurriculumData.mataPelajaranFor(activeJenjang)
+            val mapels = when {
+                featureType.isBkFeature -> CurriculumData.bidangBkList
+                featureType.isPrincipalFeature -> CurriculumData.sasaranKepsekList
+                else -> CurriculumData.mataPelajaranFor(activeJenjang)
+            }
             val alignedMapel = if (current.mapel in mapels) current.mapel else mapels.first()
             val alokasiOptions = CurriculumData.alokasiWaktuFor(activeJenjang)
-            val alignedAlokasi = if (current.alokasiWaktu in alokasiOptions) current.alokasiWaktu else alokasiOptions.first()
+            val alignedAlokasi = when {
+                featureType.isBkFeature -> "1 JP / 40–45 Menit"
+                featureType.isPrincipalFeature -> "Tahun Ajaran Aktif"
+                current.alokasiWaktu in alokasiOptions -> current.alokasiWaktu
+                else -> alokasiOptions.first()
+            }
             val availableTopics = CurriculumData.topikSuggestions(
                 mapel = alignedMapel,
                 kelas = alignedKelas,
@@ -786,27 +795,31 @@ class PerangkatViewModel(
 
             val profile = teacherProfile.value
             val opts = form.specificOptions
-            val effectiveSemester = when (form.featureType) {
-                FeatureType.PROTA -> "Semester 1 & 2 (1 Tahun Ajaran)"
-                FeatureType.SILABUS -> opts.cakupanSilabus
-                FeatureType.ATP, FeatureType.CP_TP_ATP -> opts.cakupanAtp
+            val effectiveSemester = when {
+                form.featureType == FeatureType.PROTA -> "Semester 1 & 2 (1 Tahun Ajaran)"
+                form.featureType == FeatureType.SILABUS -> opts.cakupanSilabus
+                form.featureType == FeatureType.ATP || form.featureType == FeatureType.CP_TP_ATP -> opts.cakupanAtp
+                form.featureType == FeatureType.BK_PROTA_PROSEM -> "Semester 1 & 2 (Program Tahunan BK)"
+                form.featureType == FeatureType.KS_RKT_RKJM || form.featureType == FeatureType.KS_KOSP -> "Tahun Ajaran ${profile.tahunAjaran}"
                 else -> form.semester
             }
-            val effectiveAlokasi = when (form.featureType) {
-                FeatureType.SOAL -> "${opts.jumlahSoal} Soal • ${opts.jenisAsesmen}"
-                FeatureType.PROTA -> "${opts.jpPerMinggu} (${opts.mingguEfektifTahunan})"
-                FeatureType.PROSEM -> "${opts.jpPerMinggu} (${opts.mingguEfektifSemester})"
-                FeatureType.CP -> opts.cakupanCp
-                FeatureType.TP -> "${opts.jumlahTpTarget} • ${opts.orientasiTp}"
-                FeatureType.ATP -> "${opts.cakupanAtp} • ${opts.jpPerMinggu}"
-                FeatureType.CP_TP_ATP -> "${opts.cakupanAtp} • ${opts.jumlahTpTarget}"
-                FeatureType.KKTP -> "${opts.pendekatanKktp} • ${opts.batasTuntasKktp}"
-                FeatureType.LKPD -> "${form.alokasiWaktu} • ${opts.formatLkpd}"
-                FeatureType.MODUL_P5 -> "${opts.durasiP5} • ${opts.temaP5}"
-                FeatureType.BAHAN_AJAR -> "${opts.kedalamanBahanAjar} • ${opts.gayaBahanAjar}"
-                FeatureType.RUBRIK_ASESMEN -> "${opts.jenisRubrik} • ${opts.skalaRubrik}"
-                FeatureType.REMEDIAL_PENGAYAAN -> opts.fokusRemedial
-                FeatureType.DESKRIPSI_RAPOR -> "${opts.gayaBahasaRapor} • ${opts.variasiRapor}"
+            val effectiveAlokasi = when {
+                form.featureType == FeatureType.SOAL -> "${opts.jumlahSoal} Soal • ${opts.jenisAsesmen}"
+                form.featureType == FeatureType.PROTA -> "${opts.jpPerMinggu} (${opts.mingguEfektifTahunan})"
+                form.featureType == FeatureType.PROSEM -> "${opts.jpPerMinggu} (${opts.mingguEfektifSemester})"
+                form.featureType == FeatureType.CP -> opts.cakupanCp
+                form.featureType == FeatureType.TP -> "${opts.jumlahTpTarget} • ${opts.orientasiTp}"
+                form.featureType == FeatureType.ATP -> "${opts.cakupanAtp} • ${opts.jpPerMinggu}"
+                form.featureType == FeatureType.CP_TP_ATP -> "${opts.cakupanAtp} • ${opts.jumlahTpTarget}"
+                form.featureType == FeatureType.KKTP -> "${opts.pendekatanKktp} • ${opts.batasTuntasKktp}"
+                form.featureType == FeatureType.LKPD -> "${form.alokasiWaktu} • ${opts.formatLkpd}"
+                form.featureType == FeatureType.MODUL_P5 -> "${opts.durasiP5} • ${opts.temaP5}"
+                form.featureType == FeatureType.BAHAN_AJAR -> "${opts.kedalamanBahanAjar} • ${opts.gayaBahanAjar}"
+                form.featureType == FeatureType.RUBRIK_ASESMEN -> "${opts.jenisRubrik} • ${opts.skalaRubrik}"
+                form.featureType == FeatureType.REMEDIAL_PENGAYAAN -> opts.fokusRemedial
+                form.featureType == FeatureType.DESKRIPSI_RAPOR -> "${opts.gayaBahasaRapor} • ${opts.variasiRapor}"
+                form.featureType.isBkFeature -> "Layanan BK • ${form.mapel}"
+                form.featureType.isPrincipalFeature -> "Dokumen Kepsek • ${form.mapel}"
                 else -> form.alokasiWaktu
             }
             val request = GenerationRequest(

@@ -34,7 +34,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.AssignmentTurnedIn
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Campaign
@@ -51,10 +53,15 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -130,9 +137,13 @@ import com.example.ui.components.claymorphicGlow
 import com.example.ui.components.neumorphicShadow
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.GoldDeep
+import com.example.model.NpsnHelper
+import com.example.model.PrincipalTeacherSummary
+import com.example.model.SupervisionStatus
 import com.example.util.ApkDownloadState
 import com.example.util.ImportedStudentRow
 import com.example.util.ProfilePhotoHelper
+import com.example.util.SchoolNpsnRepository
 import com.example.util.TeacherMotivationAndScheduleHelper
 import com.example.util.TodaySchedulePhase
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +186,7 @@ import com.example.ui.theme.VioletPrimary
 import java.util.Calendar
 
 private data class TeacherMenuCardItem(
+    val id: String,
     val title: String,
     val subtitle: String,
     val metric: String,
@@ -183,7 +195,8 @@ private data class TeacherMenuCardItem(
     val gradientEnd: Color,
     val tintLight: Color,
     val tintDark: Color,
-    val destination: TeacherWorkspaceDestination
+    val destination: TeacherWorkspaceDestination? = null,
+    val onClickOverride: (() -> Unit)? = null
 )
 
 @Composable
@@ -207,6 +220,7 @@ fun WelcomeDashboardScreen(
     summativeEntries: List<SummativeEntry> = emptyList(),
     formativeCount: Int,
     summativeCount: Int,
+    studentNotesCount: Int = 0,
     aiDocumentsCount: Int,
     announcements: List<SchoolAnnouncement> = emptyList(),
     readAnnouncementIds: Set<String> = emptySet(),
@@ -257,6 +271,39 @@ fun WelcomeDashboardScreen(
     var showComposeAnnouncement by remember { mutableStateOf(false) }
     var showHeaderActionsMenu by remember { mutableStateOf(false) }
     var showMonthlyBundleDialog by remember { mutableStateOf(false) }
+    val dashContext = LocalContext.current
+    val dashScope = rememberCoroutineScope()
+    val isPrincipal = currentUser.role == UserRole.KEPALA_SEKOLAH
+    val isBkTeacher = currentUser.role == UserRole.GURU_BK
+    val cleanNpsn = remember(teacherProfile.npsn) { NpsnHelper.normalize(teacherProfile.npsn) }
+    val hasValidNpsn = NpsnHelper.isValid(cleanNpsn)
+    var principalTeachers by remember { mutableStateOf<List<PrincipalTeacherSummary>>(emptyList()) }
+    var isLoadingPrincipalStats by remember { mutableStateOf(false) }
+    var principalStatsError by remember { mutableStateOf<String?>(null) }
+
+    fun loadPrincipalOverview() {
+        if (!isPrincipal || !hasValidNpsn) {
+            principalTeachers = emptyList()
+            principalStatsError = null
+            return
+        }
+        dashScope.launch {
+            isLoadingPrincipalStats = true
+            principalStatsError = null
+            val res = SchoolNpsnRepository.loadTeachersForSchoolNpsn(dashContext, cleanNpsn)
+            res.onSuccess { data ->
+                principalTeachers = data.teachers
+            }.onFailure { err ->
+                principalStatsError = err.message ?: "Gagal memuat ringkasan guru sekolah."
+            }
+            isLoadingPrincipalStats = false
+        }
+    }
+
+    LaunchedEffect(isPrincipal, cleanNpsn) {
+        if (isPrincipal) loadPrincipalOverview()
+    }
+
     var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -306,83 +353,251 @@ fun WelcomeDashboardScreen(
     val todayAttendancePercent = if (todayAttendance.isEmpty()) 0
     else ((todayPresentCount * 100f) / todayAttendance.size).toInt()
 
+    val principalTotalTeachers = principalTeachers.size
+    val principalPublishedPortfolios = principalTeachers.count { it.portfolioPublished }
+    val principalTotalPerangkat = principalTeachers.sumOf { it.documentsCount }
+    val principalApprovedCount = principalTeachers.count { it.supervision?.status == SupervisionStatus.DISETUJUI }
+
     val menuItems = remember(
+        currentUser.role,
         classrooms.size,
         students.size,
+        studentNotesCount,
         schedules.size,
+        calendarEvents.size,
         todayAttendance.size,
         journals.size,
         formativeCount,
-        summativeCount
+        summativeCount,
+        principalTotalTeachers,
+        aiDocumentsCount
     ) {
-        listOf(
-            TeacherMenuCardItem(
-                title = "Kelola Kelas",
-                subtitle = "Rombel, tingkat & mapel ampu",
-                metric = "${classrooms.size} Kelas",
-                icon = Icons.Rounded.Class,
-                gradientStart = MenuKelasStart,
-                gradientEnd = MenuKelasEnd,
-                tintLight = MenuKelasTintLight,
-                tintDark = MenuKelasTintDark,
-                destination = TeacherWorkspaceDestination.KELAS
-            ),
-            TeacherMenuCardItem(
-                title = "Data Siswa",
-                subtitle = "Biodata siswa & kontak ortu",
-                metric = "${students.size} Siswa",
-                icon = Icons.Rounded.Groups,
-                gradientStart = MenuSiswaStart,
-                gradientEnd = MenuSiswaEnd,
-                tintLight = MenuSiswaTintLight,
-                tintDark = MenuSiswaTintDark,
-                destination = TeacherWorkspaceDestination.SISWA
-            ),
-            TeacherMenuCardItem(
-                title = "Jadwal Mengajar",
-                subtitle = "Agenda sesi Senin – Sabtu",
-                metric = "${schedules.size} Sesi",
-                icon = Icons.Rounded.CalendarMonth,
-                gradientStart = MenuJadwalStart,
-                gradientEnd = MenuJadwalEnd,
-                tintLight = MenuJadwalTintLight,
-                tintDark = MenuJadwalTintDark,
-                destination = TeacherWorkspaceDestination.JADWAL
-            ),
-            TeacherMenuCardItem(
-                title = "Presensi Harian",
-                subtitle = "Absensi harian & rekap otomatis",
-                metric = if (todayAttendance.isEmpty()) "Belum isi" else "$todayAttendancePercent% Hadir",
-                icon = Icons.Rounded.FactCheck,
-                gradientStart = MenuPresensiStart,
-                gradientEnd = MenuPresensiEnd,
-                tintLight = MenuPresensiTintLight,
-                tintDark = MenuPresensiTintDark,
-                destination = TeacherWorkspaceDestination.PRESENSI
-            ),
-            TeacherMenuCardItem(
-                title = "Jurnal Mengajar",
-                subtitle = "Materi, kegiatan & refleksi",
-                metric = "${journals.size} Jurnal",
-                icon = Icons.Rounded.MenuBook,
-                gradientStart = MenuJurnalStart,
-                gradientEnd = MenuJurnalEnd,
-                tintLight = MenuJurnalTintLight,
-                tintDark = MenuJurnalTintDark,
-                destination = TeacherWorkspaceDestination.JURNAL
-            ),
-            TeacherMenuCardItem(
-                title = "Penilaian KM",
-                subtitle = "Formatif & Sumatif terpisah",
-                metric = "${formativeCount}F • ${summativeCount}S",
-                icon = Icons.Rounded.Grading,
-                gradientStart = MenuNilaiStart,
-                gradientEnd = MenuNilaiEnd,
-                tintLight = MenuNilaiTintLight,
-                tintDark = MenuNilaiTintDark,
-                destination = TeacherWorkspaceDestination.PENILAIAN
+        when (currentUser.role) {
+            UserRole.KEPALA_SEKOLAH -> listOf(
+                TeacherMenuCardItem(
+                    id = "ks_supervisi",
+                    title = "Supervisi Guru",
+                    subtitle = "Pantau & verifikasi guru NPSN",
+                    metric = if (hasValidNpsn) "$principalTotalTeachers Guru" else "Atur NPSN",
+                    icon = Icons.Rounded.AssignmentTurnedIn,
+                    gradientStart = MenuKelasStart,
+                    gradientEnd = MenuKelasEnd,
+                    tintLight = MenuKelasTintLight,
+                    tintDark = MenuKelasTintDark,
+                    destination = TeacherWorkspaceDestination.KEPALA_SEKOLAH
+                ),
+                TeacherMenuCardItem(
+                    id = "ks_ai",
+                    title = "Asisten AI Kepsek",
+                    subtitle = "RKT, SK, Supervisi, Surat & KOSP",
+                    metric = "9 Fitur KS",
+                    icon = Icons.Rounded.AutoAwesome,
+                    gradientStart = VioletPrimary,
+                    gradientEnd = VioletBright,
+                    tintLight = MenuNilaiTintLight,
+                    tintDark = MenuNilaiTintDark,
+                    onClickOverride = onOpenAiAssistant
+                ),
+                TeacherMenuCardItem(
+                    id = "ks_rombel",
+                    title = "Data Rombel",
+                    subtitle = "Kelas & struktur satuan",
+                    metric = "${classrooms.size} Kelas",
+                    icon = Icons.Rounded.Class,
+                    gradientStart = MenuSiswaStart,
+                    gradientEnd = MenuSiswaEnd,
+                    tintLight = MenuSiswaTintLight,
+                    tintDark = MenuSiswaTintDark,
+                    destination = TeacherWorkspaceDestination.KELAS
+                ),
+                TeacherMenuCardItem(
+                    id = "ks_agenda",
+                    title = "Kalender & Agenda",
+                    subtitle = "Jadwal sekolah & hari libur",
+                    metric = "${calendarEvents.size} Agenda",
+                    icon = Icons.Rounded.CalendarMonth,
+                    gradientStart = MenuJadwalStart,
+                    gradientEnd = MenuJadwalEnd,
+                    tintLight = MenuJadwalTintLight,
+                    tintDark = MenuJadwalTintDark,
+                    destination = TeacherWorkspaceDestination.JADWAL
+                ),
+                TeacherMenuCardItem(
+                    id = "ks_portofolio",
+                    title = "Portofolio & CV",
+                    subtitle = "Profil pimpinan & tautan QR",
+                    metric = "Link & QR",
+                    icon = Icons.Rounded.Badge,
+                    gradientStart = MenuPresensiStart,
+                    gradientEnd = MenuPresensiEnd,
+                    tintLight = MenuPresensiTintLight,
+                    tintDark = MenuPresensiTintDark,
+                    destination = TeacherWorkspaceDestination.PORTOFOLIO
+                ),
+                TeacherMenuCardItem(
+                    id = "ks_panduan",
+                    title = "Panduan Kepsek",
+                    subtitle = "Panduan supervisi & NPSN",
+                    metric = "Bantuan",
+                    icon = Icons.Rounded.MenuBook,
+                    gradientStart = MenuJurnalStart,
+                    gradientEnd = MenuJurnalEnd,
+                    tintLight = MenuJurnalTintLight,
+                    tintDark = MenuJurnalTintDark,
+                    destination = TeacherWorkspaceDestination.PANDUAN
+                )
             )
-        )
+
+            UserRole.GURU_BK -> listOf(
+                TeacherMenuCardItem(
+                    id = "bk_kelas",
+                    title = "Kelas Binaan",
+                    subtitle = "Rombel & sasaran layanan BK",
+                    metric = "${classrooms.size} Kelas",
+                    icon = Icons.Rounded.Class,
+                    gradientStart = MenuKelasStart,
+                    gradientEnd = MenuKelasEnd,
+                    tintLight = MenuKelasTintLight,
+                    tintDark = MenuKelasTintDark,
+                    destination = TeacherWorkspaceDestination.KELAS
+                ),
+                TeacherMenuCardItem(
+                    id = "bk_siswa",
+                    title = "Siswa & Kasus BK",
+                    subtitle = "Catatan perkembangan & konseling",
+                    metric = "$studentNotesCount Catatan",
+                    icon = Icons.Rounded.Psychology,
+                    gradientStart = MenuSiswaStart,
+                    gradientEnd = MenuSiswaEnd,
+                    tintLight = MenuSiswaTintLight,
+                    tintDark = MenuSiswaTintDark,
+                    destination = TeacherWorkspaceDestination.SISWA
+                ),
+                TeacherMenuCardItem(
+                    id = "bk_jadwal",
+                    title = "Jadwal Layanan BK",
+                    subtitle = "Klasikal & sesi konseling",
+                    metric = "${schedules.size} Sesi",
+                    icon = Icons.Rounded.CalendarMonth,
+                    gradientStart = MenuJadwalStart,
+                    gradientEnd = MenuJadwalEnd,
+                    tintLight = MenuJadwalTintLight,
+                    tintDark = MenuJadwalTintDark,
+                    destination = TeacherWorkspaceDestination.JADWAL
+                ),
+                TeacherMenuCardItem(
+                    id = "bk_presensi",
+                    title = "Pantau Kehadiran",
+                    subtitle = "Deteksi dini absensi siswa",
+                    metric = if (todayAttendance.isEmpty()) "Belum isi" else "$todayAttendancePercent% Hadir",
+                    icon = Icons.Rounded.FactCheck,
+                    gradientStart = MenuPresensiStart,
+                    gradientEnd = MenuPresensiEnd,
+                    tintLight = MenuPresensiTintLight,
+                    tintDark = MenuPresensiTintDark,
+                    destination = TeacherWorkspaceDestination.PRESENSI
+                ),
+                TeacherMenuCardItem(
+                    id = "bk_jurnal",
+                    title = "Jurnal Layanan BK",
+                    subtitle = "Catatan layanan & tindak lanjut",
+                    metric = "${journals.size} Sesi",
+                    icon = Icons.Rounded.MenuBook,
+                    gradientStart = MenuJurnalStart,
+                    gradientEnd = MenuJurnalEnd,
+                    tintLight = MenuJurnalTintLight,
+                    tintDark = MenuJurnalTintDark,
+                    destination = TeacherWorkspaceDestination.JURNAL
+                ),
+                TeacherMenuCardItem(
+                    id = "bk_asesmen",
+                    title = "Asesmen & Sikap",
+                    subtitle = "Rekap observasi & asesmen BK",
+                    metric = "${formativeCount}F • ${summativeCount}S",
+                    icon = Icons.Rounded.Grading,
+                    gradientStart = MenuNilaiStart,
+                    gradientEnd = MenuNilaiEnd,
+                    tintLight = MenuNilaiTintLight,
+                    tintDark = MenuNilaiTintDark,
+                    destination = TeacherWorkspaceDestination.PENILAIAN
+                )
+            )
+
+            else -> listOf(
+                TeacherMenuCardItem(
+                    id = "kelas",
+                    title = "Kelola Kelas",
+                    subtitle = "Rombel, tingkat & mapel ampu",
+                    metric = "${classrooms.size} Kelas",
+                    icon = Icons.Rounded.Class,
+                    gradientStart = MenuKelasStart,
+                    gradientEnd = MenuKelasEnd,
+                    tintLight = MenuKelasTintLight,
+                    tintDark = MenuKelasTintDark,
+                    destination = TeacherWorkspaceDestination.KELAS
+                ),
+                TeacherMenuCardItem(
+                    id = "siswa",
+                    title = "Data Siswa",
+                    subtitle = "Biodata siswa & kontak ortu",
+                    metric = "${students.size} Siswa",
+                    icon = Icons.Rounded.Groups,
+                    gradientStart = MenuSiswaStart,
+                    gradientEnd = MenuSiswaEnd,
+                    tintLight = MenuSiswaTintLight,
+                    tintDark = MenuSiswaTintDark,
+                    destination = TeacherWorkspaceDestination.SISWA
+                ),
+                TeacherMenuCardItem(
+                    id = "jadwal",
+                    title = "Jadwal Mengajar",
+                    subtitle = "Agenda sesi Senin – Sabtu",
+                    metric = "${schedules.size} Sesi",
+                    icon = Icons.Rounded.CalendarMonth,
+                    gradientStart = MenuJadwalStart,
+                    gradientEnd = MenuJadwalEnd,
+                    tintLight = MenuJadwalTintLight,
+                    tintDark = MenuJadwalTintDark,
+                    destination = TeacherWorkspaceDestination.JADWAL
+                ),
+                TeacherMenuCardItem(
+                    id = "presensi",
+                    title = "Presensi Harian",
+                    subtitle = "Absensi harian & rekap otomatis",
+                    metric = if (todayAttendance.isEmpty()) "Belum isi" else "$todayAttendancePercent% Hadir",
+                    icon = Icons.Rounded.FactCheck,
+                    gradientStart = MenuPresensiStart,
+                    gradientEnd = MenuPresensiEnd,
+                    tintLight = MenuPresensiTintLight,
+                    tintDark = MenuPresensiTintDark,
+                    destination = TeacherWorkspaceDestination.PRESENSI
+                ),
+                TeacherMenuCardItem(
+                    id = "jurnal",
+                    title = "Jurnal Mengajar",
+                    subtitle = "Materi, kegiatan & refleksi",
+                    metric = "${journals.size} Jurnal",
+                    icon = Icons.Rounded.MenuBook,
+                    gradientStart = MenuJurnalStart,
+                    gradientEnd = MenuJurnalEnd,
+                    tintLight = MenuJurnalTintLight,
+                    tintDark = MenuJurnalTintDark,
+                    destination = TeacherWorkspaceDestination.JURNAL
+                ),
+                TeacherMenuCardItem(
+                    id = "penilaian",
+                    title = "Penilaian KM",
+                    subtitle = "Formatif & Sumatif terpisah",
+                    metric = "${formativeCount}F • ${summativeCount}S",
+                    icon = Icons.Rounded.Grading,
+                    gradientStart = MenuNilaiStart,
+                    gradientEnd = MenuNilaiEnd,
+                    tintLight = MenuNilaiTintLight,
+                    tintDark = MenuNilaiTintDark,
+                    destination = TeacherWorkspaceDestination.PENILAIAN
+                )
+            )
+        }
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -841,6 +1056,21 @@ fun WelcomeDashboardScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (hasValidNpsn) {
+                                Text(
+                                    text = "NPSN: $cleanNpsn",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = GoldAccent,
+                                    maxLines = 1
+                                )
+                            } else if (isPrincipal || isBkTeacher) {
+                                Text(
+                                    text = "Lengkapi NPSN 8 digit di Profil",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color(0xFFFDE68A),
+                                    maxLines = 1
+                                )
+                            }
                             Spacer(modifier = Modifier.height(8.dp))
                             Surface(
                                 color = Color.White.copy(alpha = 0.18f),
@@ -1018,6 +1248,220 @@ fun WelcomeDashboardScreen(
                 }
             }
 
+            // Principal Live School Supervision Dashboard Card (shown directly on Beranda!)
+            if (isPrincipal) {
+                item(span = { GridItemSpan(columns) }) {
+                    SoftCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_principal_supervision_summary"),
+                        contentPadding = 16.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.linearGradient(listOf(VioletPrimary, MenuPresensiStart))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.School,
+                                    contentDescription = "Supervisi Sekolah",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Dashboard Kepala Sekolah",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (hasValidNpsn) {
+                                        "Supervisi guru satu sekolah • NPSN $cleanNpsn"
+                                    } else {
+                                        "Isi NPSN 8 digit agar daftar guru sekolah tampil otomatis"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (hasValidNpsn) {
+                                SoftIconCircleButton(
+                                    icon = Icons.Rounded.Refresh,
+                                    contentDescription = "Muat ulang ringkasan sekolah",
+                                    onClick = { loadPrincipalOverview() },
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.testTag("dashboard_principal_refresh_btn")
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (!hasValidNpsn) {
+                            Surface(
+                                color = StatusWarningBg,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = StatusWarningFg,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Kode NPSN belum valid. Buka Profil untuk melengkapi kode NPSN sekolah Anda.",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = StatusWarningFg,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = onOpenProfile,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("dashboard_principal_fill_npsn_btn"),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("Lengkapi NPSN di Profil", fontWeight = FontWeight.Bold)
+                            }
+                        } else if (isLoadingPrincipalStats) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Memuat ringkasan guru sekolah...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            if (principalStatsError != null) {
+                                Text(
+                                    text = principalStatsError ?: "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = StatusErrorFg,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PrincipalMiniKpiBox(
+                                    label = "Guru",
+                                    value = "$principalTotalTeachers",
+                                    accent = MenuKelasStart,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PrincipalMiniKpiBox(
+                                    label = "Portofolio",
+                                    value = "$principalPublishedPortfolios",
+                                    accent = VioletPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PrincipalMiniKpiBox(
+                                    label = "Perangkat",
+                                    value = "$principalTotalPerangkat",
+                                    accent = MenuJadwalStart,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PrincipalMiniKpiBox(
+                                    label = "Disetujui",
+                                    value = "$principalApprovedCount",
+                                    accent = StatusSuccessFg,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onOpenWorkspace(TeacherWorkspaceDestination.KEPALA_SEKOLAH) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("dashboard_principal_open_full_btn"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AssignmentTurnedIn,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Supervisi Guru", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = onOpenAiAssistant,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("dashboard_principal_open_ai_btn")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = "Asisten AI Kepsek",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "AI Kepsek",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shield,
+                                    contentDescription = null,
+                                    tint = StatusSuccessFg,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Mode Privasi: hanya menampilkan ringkasan kinerja & perangkat guru, tanpa data pribadi siswa.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
             // Today's Live Auto-Advancing Schedule / Daily Motivation Card (Full-width so text is never truncated)
             item(span = { GridItemSpan(columns) }) {
                 val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.HolidayOrWeekend ||
@@ -1068,11 +1512,11 @@ fun WelcomeDashboardScreen(
                         Text(
                             text = when (val phase = todaySchedulePhase) {
                                 is TodaySchedulePhase.HolidayOrWeekend -> phase.badgeTitle
-                                is TodaySchedulePhase.BeforeFirstClass -> "Semangat Pagi • $todayDayLabel"
-                                is TodaySchedulePhase.InProgress -> "Sedang Mengajar • $todayDayLabel"
-                                is TodaySchedulePhase.BetweenClasses -> "Jadwal Berikutnya • $todayDayLabel"
-                                is TodaySchedulePhase.AllDone -> "Selesai Mengajar • $todayDayLabel"
-                                is TodaySchedulePhase.NoClassesToday -> "Motivasi Hari Ini • $todayDayLabel"
+                                is TodaySchedulePhase.BeforeFirstClass -> if (isBkTeacher) "Semangat Layanan BK • $todayDayLabel" else "Semangat Pagi • $todayDayLabel"
+                                is TodaySchedulePhase.InProgress -> if (isBkTeacher) "Sesi Layanan BK • $todayDayLabel" else "Sedang Mengajar • $todayDayLabel"
+                                is TodaySchedulePhase.BetweenClasses -> if (isBkTeacher) "Sesi BK Berikutnya • $todayDayLabel" else "Jadwal Berikutnya • $todayDayLabel"
+                                is TodaySchedulePhase.AllDone -> if (isBkTeacher) "Selesai Layanan BK • $todayDayLabel" else "Selesai Mengajar • $todayDayLabel"
+                                is TodaySchedulePhase.NoClassesToday -> if (isBkTeacher) "Inspirasi Guru BK • $todayDayLabel" else "Motivasi Hari Ini • $todayDayLabel"
                             },
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -1217,6 +1661,7 @@ fun WelcomeDashboardScreen(
                     }
                 }
             }
+            } // end else !isPrincipal
 
             // Section Title
             item(span = { GridItemSpan(columns) }) {
@@ -1228,7 +1673,11 @@ fun WelcomeDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Menu Kinerja Guru",
+                        text = when (currentUser.role) {
+                            UserRole.KEPALA_SEKOLAH -> "Menu Kinerja Kepala Sekolah"
+                            UserRole.GURU_BK -> "Menu Kinerja Guru BK"
+                            else -> "Menu Kinerja Guru"
+                        },
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -1237,7 +1686,11 @@ fun WelcomeDashboardScreen(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "6 Modul Utama",
+                            text = when (currentUser.role) {
+                                UserRole.KEPALA_SEKOLAH -> "6 Modul Manajerial"
+                                UserRole.GURU_BK -> "6 Modul Layanan BK"
+                                else -> "6 Modul Utama"
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1246,16 +1699,19 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // 6-Item Bento Square Grid (Menu Kinerja Guru — matches Asisten AI grid style, full 2-line titles without truncation!)
-            items(menuItems, key = { it.destination.name }) { item ->
+            // 6-Item Bento Square Grid (Role-Tailored Menu Kinerja)
+            items(menuItems, key = { it.id }) { item ->
                 val accentTextColor = if (isDarkTheme) item.gradientEnd else item.gradientStart
                 SoftCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 116.dp)
-                        .testTag("dashboard_menu_${item.destination.name.lowercase()}"),
+                        .testTag("dashboard_menu_${item.id}"),
                     cornerRadius = 18.dp,
-                    onClick = { onOpenWorkspace(item.destination) },
+                    onClick = {
+                        item.onClickOverride?.invoke()
+                            ?: item.destination?.let { onOpenWorkspace(it) }
+                    },
                     contentPadding = 8.dp
                 ) {
                     Column(
@@ -1334,7 +1790,101 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // 1-Click Monthly Teacher Administration PDF Bundle Banner
+            // Quick Asisten AI Shortcut Banner for Guru BK & Kepala Sekolah
+            if (isBkTeacher || isPrincipal) {
+                item(span = { GridItemSpan(columns) }) {
+                    val aiShape = RoundedCornerShape(24.dp)
+                    val aiInteraction = remember { MutableInteractionSource() }
+                    val aiBg = if (isDarkTheme) {
+                        Brush.linearGradient(listOf(MenuNilaiTintDark, MaterialTheme.colorScheme.surface))
+                    } else {
+                        Brush.linearGradient(listOf(Color.White, MenuNilaiTintLight))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 66.dp)
+                            .clayPressBounce(aiInteraction, pressedScale = 0.975f)
+                            .neumorphicShadow(
+                                cornerRadius = 24.dp,
+                                darkTheme = isDarkTheme,
+                                blurRadius = 11.dp,
+                                offset = 4.dp
+                            )
+                            .clip(aiShape)
+                            .background(aiBg)
+                            .clayInnerBevel(
+                                cornerRadius = 24.dp,
+                                darkTheme = isDarkTheme,
+                                strokeWidth = 1.8.dp
+                            )
+                            .clickable(
+                                interactionSource = aiInteraction,
+                                indication = androidx.compose.material3.ripple(),
+                                onClick = onOpenAiAssistant
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("dashboard_role_ai_banner"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .claymorphicGlow(
+                                    cornerRadius = 14.dp,
+                                    glowColor = VioletPrimary,
+                                    darkTheme = isDarkTheme,
+                                    blurRadius = 8.dp,
+                                    offsetY = 3.dp
+                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(VioletBright, VioletPrimary)))
+                                .clayInnerBevel(cornerRadius = 14.dp, darkTheme = false, strokeWidth = 1.5.dp, brightAlpha = 0.52f, shadeAlpha = 0.25f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Asisten AI Khusus Peran",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isBkTeacher) "Asisten AI Guru BK (9 Dokumen)" else "Asisten AI Kepala Sekolah (9 Dokumen)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isBkTeacher) {
+                                    "Buat RPL Klasikal, Konseling, PROTA BK, AKPD, Home Visit & Laporan Layanan"
+                                } else {
+                                    "Buat RKT/RKJM, Supervisi Akademik, SK Tugas, Surat Dinas, Notulen & KOSP"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            color = VioletPrimary.copy(alpha = if (isDarkTheme) 0.26f else 0.12f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "Buka AI",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = if (isDarkTheme) MenuNilaiEnd else VioletPrimary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 1-Click Monthly Teacher Administration PDF Bundle Banner (Guru & Guru BK)
+            if (!isPrincipal) {
             item(span = { GridItemSpan(columns) }) {
                 val bundleShape = RoundedCornerShape(24.dp)
                 val bundleInteraction = remember { MutableInteractionSource() }
@@ -1394,12 +1944,16 @@ fun WelcomeDashboardScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Bundel Laporan Bulanan (1-Klik)",
+                            text = if (isBkTeacher) "Bundel Laporan Layanan BK (1-Klik)" else "Bundel Laporan Bulanan (1-Klik)",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Gabung Presensi, Jurnal, Nilai KM & Jadwal jadi 1 PDF A4 resmi + TTD",
+                            text = if (isBkTeacher) {
+                                "Gabung Kehadiran, Jurnal Layanan BK, Asesmen & Jadwal jadi 1 PDF A4 resmi"
+                            } else {
+                                "Gabung Presensi, Jurnal, Nilai KM & Jadwal jadi 1 PDF A4 resmi + TTD"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2
@@ -1419,6 +1973,7 @@ fun WelcomeDashboardScreen(
                     }
                 }
             }
+            } // end if (!isPrincipal)
 
             // Portofolio & Arsip Digital Guru Quick Banner
             item(span = { GridItemSpan(columns) }) {
@@ -1480,12 +2035,20 @@ fun WelcomeDashboardScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Portofolio & Arsip Digital Guru",
+                            text = when {
+                                isPrincipal -> "Portofolio & Profil Pimpinan"
+                                isBkTeacher -> "Portofolio & Profil Guru BK"
+                                else -> "Portofolio & Arsip Digital Guru"
+                            },
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Link kustom CV, etalase perangkat ajar, link pendek & kartu QR supervisi",
+                            text = when {
+                                isPrincipal -> "Link kustom CV pimpinan, profil sekolah, link pendek & kartu QR"
+                                isBkTeacher -> "Link kustom CV Guru BK, etalase layanan, link pendek & kartu QR"
+                                else -> "Link kustom CV, etalase perangkat ajar, link pendek & kartu QR supervisi"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2
@@ -1652,3 +2215,40 @@ fun WelcomeDashboardScreen(
         )
     }
 }
+
+@Composable
+private fun PrincipalMiniKpiBox(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = accent.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                color = accent,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+

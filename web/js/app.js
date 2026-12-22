@@ -3,6 +3,7 @@ import {
   esc,
   formatShortDate,
   getInitials,
+  getLocalProfileExtras,
   getSavedLoginAccounts,
   openModal,
   rememberLoginAccount,
@@ -54,6 +55,7 @@ import {
 } from "./views-portfolio.js";
 import {
   bindPrincipalDashboardEvents,
+  ensurePrincipalStatsLoaded,
   renderPrincipalDashboardView
 } from "./views-principal.js";
 
@@ -639,11 +641,44 @@ const PAGES_META = {
   kepala_sekolah: { title: "Dashboard Kepala Sekolah", sub: "Supervisi portofolio & kesiapan perangkat guru satu sekolah (NPSN)" }
 };
 
+function getPageMeta(page, roleCode) {
+  if (roleCode === "KEPALA_SEKOLAH") {
+    const ksMap = {
+      dashboard: { title: "Beranda Kepala Sekolah", sub: "Dashboard supervisi NPSN & ringkasan manajerial sekolah" },
+      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "Susun RKT/RKJM, Supervisi Akademik, SK, Surat Dinas, Notulen, PKG & KOSP" },
+      kelas: { title: "Data Kelas & Rombel", sub: "Daftar rombongan belajar satuan pendidikan" },
+      jadwal: { title: "Kalender & Agenda Sekolah", sub: "Kalender pendidikan, hari libur & agenda kegiatan" },
+      arsip: { title: "Arsip Dokumen Kepsek", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen manajerial sekolah" },
+      portofolio: { title: "Portofolio & Profil Pimpinan", sub: "Link khusus CV pimpinan & kartu QR profil sekolah" }
+    };
+    if (ksMap[page]) return ksMap[page];
+  }
+  if (roleCode === "GURU_BK") {
+    const bkMap = {
+      dashboard: { title: "Beranda Guru BK", sub: "Ringkasan layanan Bimbingan & Konseling" },
+      asisten_ai: { title: "Asisten AI Guru BK", sub: "Susun RPL Klasikal, Konseling, PROTA/PROSEM BK, AKPD, Home Visit & Laporan" },
+      kelas: { title: "Kelas Binaan BK", sub: "Daftar rombel sasaran layanan BK & tautan Grup WA" },
+      siswa: { title: "Siswa & Catatan Kasus BK", sub: "Catatan perkembangan, konseling & kontak WA orang tua" },
+      presensi: { title: "Pantau Kehadiran Siswa", sub: "Deteksi dini ketidakhadiran & rekap bulanan" },
+      jadwal: { title: "Jadwal Layanan BK", sub: "Agenda bimbingan klasikal, konseling & kalender sekolah" },
+      jurnal: { title: "Jurnal Layanan BK", sub: "Catatan pelaksanaan layanan, refleksi & cetak A4" },
+      penilaian: { title: "Asesmen & Sikap BK", sub: "Rekap observasi, asesmen layanan & catatan sikap" },
+      arsip: { title: "Arsip Dokumen BK", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen layanan BK" },
+      portofolio: { title: "Portofolio & Profil Guru BK", sub: "Link khusus CV Guru BK & kartu QR tanpa data pribadi siswa" }
+    };
+    if (bkMap[page]) return bkMap[page];
+  }
+  return PAGES_META[page] || PAGES_META.dashboard;
+}
+
 function renderAppShell() {
-  const isAdmin = state.user.role_code === "ADMIN";
-  const isPrincipal = state.user.role_code === "KEPALA_SEKOLAH" || isAdmin;
+  const roleCode = state.user.role_code;
+  const isAdmin = roleCode === "ADMIN";
+  const isPrincipalOnly = roleCode === "KEPALA_SEKOLAH";
+  const isBk = roleCode === "GURU_BK";
+  const isPrincipal = isPrincipalOnly || isAdmin;
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-  const meta = PAGES_META[state.activePage] || PAGES_META.dashboard;
+  const meta = getPageMeta(state.activePage, roleCode);
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
 
   let pageHtml = "";
@@ -665,6 +700,45 @@ function renderAppShell() {
     default: pageHtml = renderDashboardView(state); break;
   }
 
+  const primaryMenuHtml = isPrincipalOnly
+    ? `
+        <div class="nav-group-label">Menu Kinerja Kepala Sekolah</div>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda &amp; Supervisi</button>
+        <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">📋</span> Supervisi Guru (NPSN)</button>
+        <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI Kepsek</button>
+        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Data Kelas &amp; Rombel</button>
+        <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Kalender &amp; Agenda</button>
+        <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Dokumen KS</button>
+        <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Pimpinan</button>
+      `
+    : isBk
+    ? `
+        <div class="nav-group-label">Menu Kinerja Guru BK</div>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda BK</button>
+        <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI BK</button>
+        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelas Binaan</button>
+        <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">🧠</span> Siswa &amp; Catatan BK</button>
+        <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Pantau Kehadiran</button>
+        <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Jadwal Layanan BK</button>
+        <button class="nav-item ${state.activePage === "jurnal" ? "active" : ""}" data-nav="jurnal"><span class="nav-icon-dot">📘</span> Jurnal Layanan BK</button>
+        <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian"><span class="nav-icon-dot">📊</span> Asesmen &amp; Sikap</button>
+        <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Dokumen BK</button>
+        <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Guru BK</button>
+      `
+    : `
+        <div class="nav-group-label">Menu Kinerja Guru</div>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda</button>
+        <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI</button>
+        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelola Kelas</button>
+        <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">👥</span> Data Siswa</button>
+        <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Presensi & Grup WA</button>
+        <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Jadwal & Kalender</button>
+        <button class="nav-item ${state.activePage === "jurnal" ? "active" : ""}" data-nav="jurnal"><span class="nav-icon-dot">📘</span> Jurnal Mengajar</button>
+        <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian"><span class="nav-icon-dot">📊</span> Penilaian & Rapor</button>
+        <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Perangkat</button>
+        <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Digital</button>
+      `;
+
   return `
     <div class="shell">
       ${state.sidebarOpen ? `<div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>` : ""}
@@ -678,19 +752,9 @@ function renderAppShell() {
           <button type="button" class="icon-btn sidebar-close-btn" id="btn-close-sidebar" aria-label="Tutup Menu">✕</button>
         </div>
 
-        <div class="nav-group-label">Menu Kinerja Guru</div>
-        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda</button>
-        <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI</button>
-        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelola Kelas</button>
-        <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">👥</span> Data Siswa</button>
-        <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Presensi & Grup WA</button>
-        <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Jadwal & Kalender</button>
-        <button class="nav-item ${state.activePage === "jurnal" ? "active" : ""}" data-nav="jurnal"><span class="nav-icon-dot">📘</span> Jurnal Mengajar</button>
-        <button class="nav-item ${state.activePage === "penilaian" ? "active" : ""}" data-nav="penilaian"><span class="nav-icon-dot">📊</span> Penilaian & Rapor</button>
-        <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Perangkat</button>
-        <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Digital</button>
+        ${primaryMenuHtml}
 
-        ${isPrincipal ? `
+        ${isAdmin ? `
           <div class="nav-group-label">Supervisi Sekolah</div>
           <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">🏫</span> Dashboard Kepsek</button>
         ` : ""}
@@ -858,6 +922,12 @@ function bindShellEvents() {
   });
 
   switch (state.activePage) {
+    case "dashboard":
+      if (state.user?.role_code === "KEPALA_SEKOLAH") {
+        const extras = getLocalProfileExtras(state.user.id);
+        ensurePrincipalStatsLoaded(extras.npsn, () => render());
+      }
+      break;
     case "asisten_ai": bindAsistenAiEvents(state, actions); break;
     case "kelas": bindKelasEvents(state, actions); break;
     case "siswa": bindSiswaEvents(state, actions); break;

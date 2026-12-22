@@ -252,7 +252,182 @@ enum class FeatureType(
         category = FeatureCategory.ASESMEN,
         gradientStart = GradRaporStart,
         gradientEnd = GradRaporEnd
+    ),
+
+    // --- Administrasi Khusus Guru BK (Bimbingan & Konseling) ---
+    BK_RPL_KLASIKAL(
+        code = "BK_RPL_KLASIKAL",
+        cardTitle = "RPL BIMBINGAN KLASIKAL",
+        shortLabel = "RPL Klasikal",
+        subtitle = "Rencana pelaksanaan layanan bimbingan klasikal.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF0D9488),
+        gradientEnd = Color(0xFF2DD4BF)
+    ),
+    BK_KONSELING_INDIVIDU(
+        code = "BK_KONSELING_INDIVIDU",
+        cardTitle = "RPL KONSELING INDIVIDU",
+        shortLabel = "Konseling Indiv.",
+        subtitle = "Panduan & rencana sesi konseling perorangan.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF7C3AED),
+        gradientEnd = Color(0xFFA78BFA)
+    ),
+    BK_KONSELING_KELOMPOK(
+        code = "BK_KONSELING_KELOMPOK",
+        cardTitle = "RPL KONSELING KELOMPOK",
+        shortLabel = "Konseling Kel.",
+        subtitle = "Rancangan layanan bimbingan & konseling kelompok.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF2563EB),
+        gradientEnd = Color(0xFF60A5FA)
+    ),
+    BK_PROTA_PROSEM(
+        code = "BK_PROTA_PROSEM",
+        cardTitle = "PROTA & PROSEM BK",
+        shortLabel = "PROTA BK",
+        subtitle = "Program tahunan & semester 4 bidang layanan BK.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF059669),
+        gradientEnd = Color(0xFF34D399)
+    ),
+    BK_AKPD_ASESMEN(
+        code = "BK_AKPD_ASESMEN",
+        cardTitle = "ASESMEN AKPD & KEBUTUHAN",
+        shortLabel = "AKPD / Asesmen",
+        subtitle = "Angket kebutuhan peserta didik & sosiometri.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFFD97706),
+        gradientEnd = Color(0xFFFBBF24)
+    ),
+    BK_LAPORAN_LAYANAN(
+        code = "BK_LAPORAN_LAYANAN",
+        cardTitle = "LAPORAN HASIL LAYANAN BK",
+        shortLabel = "Laporan BK",
+        subtitle = "Evaluasi proses, hasil & tindak lanjut layanan.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFF0284C7),
+        gradientEnd = Color(0xFF38BDF8)
+    ),
+    BK_HOME_VISIT(
+        code = "BK_HOME_VISIT",
+        cardTitle = "HOME VISIT & PANGGILAN ORTU",
+        shortLabel = "Home Visit",
+        subtitle = "Surat kunjungan rumah, panggilan & berita acara.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFFE11D48),
+        gradientEnd = Color(0xFFFB7185)
+    ),
+    BK_MATERI_LAYANAN(
+        code = "BK_MATERI_LAYANAN",
+        cardTitle = "MATERI / MODUL LAYANAN BK",
+        shortLabel = "Materi BK",
+        subtitle = "Bahan tayang pribadi, sosial, belajar & karir.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF9333EA),
+        gradientEnd = Color(0xFFC084FC)
+    ),
+    BK_CATATAN_ANEKDOT(
+        code = "BK_CATATAN_ANEKDOT",
+        cardTitle = "CATATAN KASUS & RUJUKAN",
+        shortLabel = "Catatan Kasus",
+        subtitle = "Format anekdot, konferensi kasus & alih tangan.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFF4F46E5),
+        gradientEnd = Color(0xFF818CF8)
+    ),
+
+    // --- Administrasi Khusus Kepala Sekolah ---
+    KS_RKT_RKJM(
+        code = "KS_RKT_RKJM",
+        cardTitle = "PROGRAM KERJA (RKT / RKJM)",
+        shortLabel = "RKT / RKJM",
+        subtitle = "Rencana kerja tahunan berbasis Rapor Pendidikan.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF4F46E5),
+        gradientEnd = Color(0xFF818CF8)
+    ),
+    KS_SUPERVISI_AKADEMIK(
+        code = "KS_SUPERVISI_AKADEMIK",
+        cardTitle = "INSTRUMEN SUPERVISI GURU",
+        shortLabel = "Supervisi Guru",
+        subtitle = "Pra-observasi, observasi kelas & pasca-observasi.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFF0D9488),
+        gradientEnd = Color(0xFF2DD4BF)
+    ),
+    KS_SK_PEMBAGIAN_TUGAS(
+        code = "KS_SK_PEMBAGIAN_TUGAS",
+        cardTitle = "SK PEMBAGIAN TUGAS & PANITIA",
+        shortLabel = "SK Tugas",
+        subtitle = "Draf SK resmi Kepala Sekolah & lampiran tugas.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF7C3AED),
+        gradientEnd = Color(0xFFA78BFA)
+    ),
+    KS_SURAT_DINAS(
+        code = "KS_SURAT_DINAS",
+        cardTitle = "SURAT DINAS & EDARAN SEKOLAH",
+        shortLabel = "Surat Dinas",
+        subtitle = "Undangan rapat, edaran wali murid & surat tugas.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF2563EB),
+        gradientEnd = Color(0xFF60A5FA)
+    ),
+    KS_NOTULEN_RAPAT(
+        code = "KS_NOTULEN_RAPAT",
+        cardTitle = "NOTULEN RAPAT DEWAN GURU",
+        shortLabel = "Notulen Rapat",
+        subtitle = "Risalah rapat, keputusan & rencana tindak lanjut.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF059669),
+        gradientEnd = Color(0xFF34D399)
+    ),
+    KS_EVALUASI_PKG(
+        code = "KS_EVALUASI_PKG",
+        cardTitle = "EVALUASI KINERJA GURU (PKG)",
+        shortLabel = "Evaluasi PKG",
+        subtitle = "Rekap pembinaan, umpan balik & rekomendasi.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFFD97706),
+        gradientEnd = Color(0xFFFBBF24)
+    ),
+    KS_KOSP(
+        code = "KS_KOSP",
+        cardTitle = "DRAF KOSP / KURIKULUM SEKOLAH",
+        shortLabel = "Draf KOSP",
+        subtitle = "Visi-misi, karakteristik & pengorganisasian.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF9333EA),
+        gradientEnd = Color(0xFFC084FC)
+    ),
+    KS_PROPOSAL_LPJ(
+        code = "KS_PROPOSAL_LPJ",
+        cardTitle = "PROPOSAL & LPJ KEGIATAN",
+        shortLabel = "Proposal / LPJ",
+        subtitle = "Draf proposal program & pertanggungjawaban.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF0284C7),
+        gradientEnd = Color(0xFF38BDF8)
+    ),
+    KS_PIDATO_SAMBUTAN(
+        code = "KS_PIDATO_SAMBUTAN",
+        cardTitle = "PIDATO & SAMBUTAN RESMI",
+        shortLabel = "Pidato Resmi",
+        subtitle = "Naskah sambutan upacara, rapat komite & acara.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFFE11D48),
+        gradientEnd = Color(0xFFFB7185)
     );
+
+    val isBkFeature: Boolean
+        get() = code.startsWith("BK_")
+
+    val isPrincipalFeature: Boolean
+        get() = code.startsWith("KS_")
+
+    val isSpecialRoleFeature: Boolean
+        get() = isBkFeature || isPrincipalFeature
 
     companion object {
         val gridFeatures: List<FeatureType> = listOf(
@@ -262,6 +437,24 @@ enum class FeatureType(
             LKPD, KKTP, SOAL,
             RUBRIK_ASESMEN, REMEDIAL_PENGAYAAN, DESKRIPSI_RAPOR
         )
+
+        val bkGridFeatures: List<FeatureType> = listOf(
+            BK_RPL_KLASIKAL, BK_KONSELING_INDIVIDU, BK_KONSELING_KELOMPOK,
+            BK_PROTA_PROSEM, BK_AKPD_ASESMEN, BK_LAPORAN_LAYANAN,
+            BK_HOME_VISIT, BK_MATERI_LAYANAN, BK_CATATAN_ANEKDOT
+        )
+
+        val principalGridFeatures: List<FeatureType> = listOf(
+            KS_RKT_RKJM, KS_SUPERVISI_AKADEMIK, KS_SK_PEMBAGIAN_TUGAS,
+            KS_SURAT_DINAS, KS_NOTULEN_RAPAT, KS_EVALUASI_PKG,
+            KS_KOSP, KS_PROPOSAL_LPJ, KS_PIDATO_SAMBUTAN
+        )
+
+        fun gridFeaturesFor(role: UserRole): List<FeatureType> = when (role) {
+            UserRole.GURU_BK -> bkGridFeatures
+            UserRole.KEPALA_SEKOLAH -> principalGridFeatures
+            UserRole.GURU, UserRole.ADMIN -> gridFeatures
+        }
 
         fun fromCode(code: String): FeatureType =
             entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: RPP
@@ -693,19 +886,143 @@ object CurriculumData {
         "5 Variasi per Kategori"
     )
 
+    val bidangBkList: List<String> = listOf(
+        "Pribadi",
+        "Sosial",
+        "Belajar",
+        "Karir"
+    )
+
+    val sasaranKepsekList: List<String> = listOf(
+        "Seluruh Sekolah",
+        "Dewan Guru & Tendik",
+        "Wali Murid & Komite",
+        "Tim Kurikulum / P5",
+        "Peserta Didik"
+    )
+
+    fun bkTopikSuggestions(featureType: FeatureType, bidang: String): List<String> {
+        val byBidang = when (bidang) {
+            "Sosial" -> listOf(
+                "Pencegahan Perundungan (Anti-Bullying) & Empati",
+                "Komunikasi Asertif & Etika Pergaulan Remaja",
+                "Resolusi Konflik Teman Sebaya Secara Positif",
+                "Etika Digital & Bahaya Cyberbullying di Media Sosial",
+                "Kerja Sama Tim & Menghargai Perbedaan"
+            )
+            "Belajar" -> listOf(
+                "Strategi Belajar Efektif & Manajemen Waktu",
+                "Mengatasi Prokrastinasi & Rasa Malas Belajar",
+                "Mengenali Gaya Belajar (Visual, Auditori, Kinestetik)",
+                "Kesiapan Mental Menghadapi Ujian / Asesmen",
+                "Menumbuhkan Motivasi & Fokus Belajar"
+            )
+            "Karir" -> listOf(
+                "Mengenali Minat, Bakat & Cita-Cita Masa Depan",
+                "Perencanaan Studi Lanjut Pasca SD / SMP",
+                "Eksplorasi Profesi Abad 21 & Literasi Karir",
+                "Menyusun Target & Peta Jalan Diri (Life Plan)",
+                "Pengambilan Keputusan Pilihan Sekolah / Jurusan"
+            )
+            else -> listOf(
+                "Mengenali Emosi & Mengelola Stres Secara Sehat",
+                "Membangun Kepercayaan Diri & Konsep Diri Positif",
+                "Disiplin Diri, Tanggung Jawab & Kejujuran",
+                "Kebersihan Diri, Kesehatan Mental & 7 Kebiasaan Hebat",
+                "Mengatasi Kecemasan Sosial & Menjaga Batasan Diri"
+            )
+        }
+        return when (featureType) {
+            FeatureType.BK_PROTA_PROSEM -> listOf(
+                "Program Tahunan & Semester BK Lengkap 4 Bidang",
+                "Rencana Layanan Semester Ganjil Berbasis AKPD",
+                "Rencana Layanan Semester Genap & Evaluasi"
+            ) + byBidang
+            FeatureType.BK_HOME_VISIT -> listOf(
+                "Kunjungan Rumah Siswa dengan Kehadiran Rendah",
+                "Undangan Pertemuan Orang Tua / Wali Siswa",
+                "Berita Acara Kolaborasi Guru BK & Orang Tua"
+            ) + byBidang
+            FeatureType.BK_AKPD_ASESMEN -> listOf(
+                "Angket Kebutuhan Peserta Didik (AKPD) Awal Tahun",
+                "Instrumen Sosiometri Hubungan Teman Sebaya",
+                "Daftar Cek Masalah (DCM) Bidang $bidang"
+            ) + byBidang
+            else -> byBidang
+        }
+    }
+
+    fun principalTopikSuggestions(featureType: FeatureType, sasaran: String): List<String> = when (featureType) {
+        FeatureType.KS_RKT_RKJM -> listOf(
+            "Rencana Kerja Tahunan (RKT) Berbasis Rapor Pendidikan",
+            "Program Peningkatan Literasi & Numerasi Sekolah",
+            "Pengembangan Sekolah Ramah Anak & Anti-Bullying",
+            "Rencana Kerja Jangka Menengah (RKJM) 4 Tahunan"
+        )
+        FeatureType.KS_SUPERVISI_AKADEMIK -> listOf(
+            "Supervisi Akademik Pembelajaran Mendalam (Deep Learning)",
+            "Observasi Kelas & Pembelajaran Berdiferensiasi",
+            "Supervisi Perangkat Ajar Kurikulum Merdeka (ATP, RPP, KKTP)",
+            "Supervisi Klinis & Coaching Pasca-Observasi Guru"
+        )
+        FeatureType.KS_SK_PEMBAGIAN_TUGAS -> listOf(
+            "SK Pembagian Tugas Mengajar & Tugas Tambahan Guru",
+            "SK Tim Pengembang Kurikulum Satuan Pendidikan (KOSP)",
+            "SK Panitia Sumatif / Asesmen Akhir Semester",
+            "SK Tim Pencegahan & Penanganan Kekerasan (TPPK)"
+        )
+        FeatureType.KS_SURAT_DINAS -> listOf(
+            "Undangan Rapat Dinas Dewan Guru & Evaluasi Semester",
+            "Surat Edaran Orang Tua: Libur & Agenda Akhir Semester",
+            "Surat Tugas Guru Mengikuti Pelatihan / KKG / MGMP",
+            "Undangan Rapat Komite & Sosialisasi Program Sekolah"
+        )
+        FeatureType.KS_NOTULEN_RAPAT -> listOf(
+            "Notulen Rapat Kenaikan Kelas / Kelulusan Peserta Didik",
+            "Notulen Rapat Persiapan Tahun Ajaran Baru & KOSP",
+            "Notulen Rapat Evaluasi Bulanan Kinerja Guru ($sasaran)",
+            "Notulen Rapat Koordinasi Komite & Orang Tua"
+        )
+        FeatureType.KS_EVALUASI_PKG -> listOf(
+            "Laporan Evaluasi Kinerja Guru (PKG) Semester Berjalan",
+            "Rekap Hasil Supervisi Akademik & Rencana Pembinaan",
+            "Refleksi Capaian Kinerja Satuan Pendidikan & RKAS"
+        )
+        FeatureType.KS_KOSP -> listOf(
+            "Bab I Karakteristik Satuan Pendidikan, Visi, Misi & Tujuan",
+            "Pengorganisasian Pembelajaran Intrakurikuler & P5",
+            "Kalender Pendidikan & Rencana Pendampingan Guru"
+        )
+        FeatureType.KS_PROPOSAL_LPJ -> listOf(
+            "Proposal Kegiatan MPLS & Masa Orientasi Peserta Didik",
+            "Proposal & RAB Gelar Karya Projek P5 Sekolah",
+            "Laporan Pertanggungjawaban (LPJ) Kegiatan Sekolah"
+        )
+        FeatureType.KS_PIDATO_SAMBUTAN -> listOf(
+            "Sambutan Upacara Hari Pendidikan Nasional / Pembukaan TA Baru",
+            "Sambutan Rapat Wali Murid & Penguatan Kolaborasi Sekolah",
+            "Sambutan Pelepasan & Wisuda Kelas Akhir"
+        )
+        else -> listOf("Program Kerja Prioritas Sekolah ($sasaran)")
+    }
+
     fun topikSuggestions(
         mapel: String,
         kelas: KelasJenjang,
         semester: String = semesterList.first(),
         featureType: FeatureType = FeatureType.RPP,
         temaP5: String = temaP5List.first()
-    ): List<String> = KurikulumMerdekaCatalog.topicsForFeature(
-        featureType = featureType,
-        kelas = kelas,
-        mapel = mapel,
-        semester = semester,
-        temaP5 = temaP5
-    )
+    ): List<String> = when {
+        featureType.isBkFeature -> bkTopikSuggestions(featureType, mapel)
+        featureType.isPrincipalFeature -> principalTopikSuggestions(featureType, mapel)
+        else -> KurikulumMerdekaCatalog.topicsForFeature(
+            featureType = featureType,
+            kelas = kelas,
+            mapel = mapel,
+            semester = semester,
+            temaP5 = temaP5
+        )
+    }
 }
 
 data class PerangkatSpecificOptions(

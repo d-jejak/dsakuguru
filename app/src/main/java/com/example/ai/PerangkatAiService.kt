@@ -257,7 +257,12 @@ class PerangkatAiService {
         val p = req.teacherProfile
         val opts = req.specificOptions
         val jenjangCode = req.jenjang.code
-        val peranGuru = if (req.jenjang == JenjangPendidikan.SD) "Guru Kelas" else "Guru Mata Pelajaran"
+        val peranGuru = when {
+            req.featureType.isBkFeature -> "Guru BK / Konselor"
+            req.featureType.isPrincipalFeature -> "Kepala Sekolah"
+            req.jenjang == JenjangPendidikan.SD -> "Guru Kelas"
+            else -> "Guru Mata Pelajaran"
+        }
         val karakterSiswa = if (req.jenjang == JenjangPendidikan.SD) {
             "ramah anak SD, konkret, visual, dan menyenangkan"
         } else {
@@ -374,21 +379,76 @@ class PerangkatAiService {
                 appendLine("- Gaya Bahasa Rapor: ${opts.gayaBahasaRapor}")
                 append("- Jumlah Variasi: ${opts.variasiRapor}")
             }
+            // Guru BK
+            FeatureType.BK_RPL_KLASIKAL,
+            FeatureType.BK_KONSELING_INDIVIDU,
+            FeatureType.BK_KONSELING_KELOMPOK,
+            FeatureType.BK_PROTA_PROSEM,
+            FeatureType.BK_AKPD_ASESMEN,
+            FeatureType.BK_LAPORAN_LAYANAN,
+            FeatureType.BK_HOME_VISIT,
+            FeatureType.BK_MATERI_LAYANAN,
+            FeatureType.BK_CATATAN_ANEKDOT -> buildString {
+                appendLine("- Bidang Layanan BK: ${req.mapel}")
+                appendLine("- Semester / Periode: ${req.semester}")
+                appendLine("- Alokasi Waktu: ${req.alokasiWaktu}")
+                append("- Kerahasiaan & Privasi: WAJIB gunakan placeholder [Nama Siswa] / [Inisial Konseli], JANGAN mengarang identitas pribadi siswa nyata.")
+            }
+            // Kepala Sekolah
+            FeatureType.KS_RKT_RKJM,
+            FeatureType.KS_SUPERVISI_AKADEMIK,
+            FeatureType.KS_SK_PEMBAGIAN_TUGAS,
+            FeatureType.KS_SURAT_DINAS,
+            FeatureType.KS_NOTULEN_RAPAT,
+            FeatureType.KS_EVALUASI_PKG,
+            FeatureType.KS_KOSP,
+            FeatureType.KS_PROPOSAL_LPJ,
+            FeatureType.KS_PIDATO_SAMBUTAN -> buildString {
+                appendLine("- Sasaran / Unit Kerja: ${req.mapel}")
+                appendLine("- Periode / Semester: ${req.semester}")
+                append("- Privasi & Kelembagaan: Gunakan placeholder [Nama Guru] / [NIP Guru] / [Nama Siswa] bila memuat nama orang, format resmi dinas pendidikan.")
+            }
         }
 
-        val headerIdentitas = """
-            IDENTITAS PERANGKAT:
-            - Satuan Pendidikan: ${p.namaSekolah}
-            - Jenjang Pendidikan: ${req.jenjang.fullLabel} (${req.jenjang.jpMinutes} menit/JP)
-            - Nama $peranGuru: ${p.namaGuru} (NIP: ${p.nipGuru})
-            - Kepala Sekolah: ${p.kepalaSekolah} (NIP: ${p.nipKepalaSekolah})
-            - Kota & Tahun Ajaran: ${p.kota}, ${p.tahunAjaran}
-            - Kelas / Fase: ${req.kelas.label} / ${req.kelas.fase}
-            - Mata Pelajaran: ${req.mapel}
-            - Topik / Materi Pokok: ${req.topik}
-            $detailKhususIdentitas
-            ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Guru: ${req.catatanKhusus}" else ""}
-        """.trimIndent()
+        val headerIdentitas = when {
+            req.featureType.isBkFeature -> """
+                IDENTITAS DOKUMEN LAYANAN BIMBINGAN & KONSELING (BK):
+                - Satuan Pendidikan: ${p.namaSekolah}
+                - Jenjang Pendidikan: ${req.jenjang.fullLabel}
+                - Nama $peranGuru: ${p.namaGuru} (NIP: ${p.nipGuru})
+                - Kepala Sekolah: ${p.kepalaSekolah} (NIP: ${p.nipKepalaSekolah})
+                - Kota & Tahun Ajaran: ${p.kota}, ${p.tahunAjaran}
+                - Sasaran Kelas / Fase: ${req.kelas.label} / ${req.kelas.fase}
+                - Bidang Layanan BK: ${req.mapel}
+                - Topik / Permasalahan Layanan: ${req.topik}
+                $detailKhususIdentitas
+                ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Guru BK: ${req.catatanKhusus}" else ""}
+            """.trimIndent()
+            req.featureType.isPrincipalFeature -> """
+                IDENTITAS DOKUMEN MANAJERIAL KEPALA SEKOLAH:
+                - Satuan Pendidikan: ${p.namaSekolah}
+                - Jenjang Pendidikan: ${req.jenjang.fullLabel}
+                - Nama Kepala Sekolah: ${p.namaGuru} (NIP: ${p.nipGuru})
+                - Kota & Tahun Ajaran: ${p.kota}, ${p.tahunAjaran}
+                - Sasaran / Unit Sekolah: ${req.mapel}
+                - Judul / Agenda / Topik Utama: ${req.topik}
+                $detailKhususIdentitas
+                ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Kepala Sekolah: ${req.catatanKhusus}" else ""}
+            """.trimIndent()
+            else -> """
+                IDENTITAS PERANGKAT:
+                - Satuan Pendidikan: ${p.namaSekolah}
+                - Jenjang Pendidikan: ${req.jenjang.fullLabel} (${req.jenjang.jpMinutes} menit/JP)
+                - Nama $peranGuru: ${p.namaGuru} (NIP: ${p.nipGuru})
+                - Kepala Sekolah: ${p.kepalaSekolah} (NIP: ${p.nipKepalaSekolah})
+                - Kota & Tahun Ajaran: ${p.kota}, ${p.tahunAjaran}
+                - Kelas / Fase: ${req.kelas.label} / ${req.kelas.fase}
+                - Mata Pelajaran: ${req.mapel}
+                - Topik / Materi Pokok: ${req.topik}
+                $detailKhususIdentitas
+                ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Guru: ${req.catatanKhusus}" else ""}
+            """.trimIndent()
+        }
 
         val tugasSpesifik = when (req.featureType) {
             FeatureType.PAKET_LENGKAP -> {
@@ -622,6 +682,182 @@ class PerangkatAiService {
                 - Sajikan rapi dalam tabel Markdown (Kategori Capaian | Variasi | Kalimat Deskripsi Siap Copy e-Rapor) serta sertakan 3 contoh Catatan Wali Kelas / Motivasi Akhir Semester yang relevan.
                 """.trimIndent()
             }
+
+            // ===================== GURU BK =====================
+            FeatureType.BK_RPL_KLASIKAL -> """
+                Buat **RENCANA PELAKSANAAN LAYANAN (RPL) BIMBINGAN KLASIKAL** sesuai standar layanan BK Kurikulum Merdeka (POP BK) untuk Bidang **${req.mapel}** pada **${req.kelas.label}** (${req.kelas.fase}) topik "${req.topik}":
+                1. Identitas Layanan (Komponen Layanan Dasar, Bidang ${req.mapel}, Fungsi Layanan, Sasaran, Waktu ${req.alokasiWaktu})
+                2. Tujuan Layanan (Tujuan Umum & Tujuan Khusus terukur ranah pengenalan, akomodasi, tindakan)
+                3. Materi Layanan Inti (ringkas, relevan, dan $karakterSiswa)
+                4. Metode, Media & Alat Layanan Kreatif
+                5. Langkah-Langkah Kegiatan (Tabel: Tahap Awal/Pendahuluan, Tahap Inti, Tahap Penutup beserta estimasi menit)
+                6. Evaluasi Proses (observasi keaktifan) & Evaluasi Hasil (U-C-K / pemahaman, perasaan positif, rencana tindakan)
+                7. Lembar Kerja Refleksi Singkat Siswa & Tindak Lanjut.
+            """.trimIndent()
+
+            FeatureType.BK_KONSELING_INDIVIDU -> """
+                Buat **RPL & LEMBAR CATATAN KONSELING INDIVIDUAL** berstandar kode etik kerahasiaan BK untuk Bidang **${req.mapel}** topik "${req.topik}":
+                - WAJIB gunakan placeholder `[Nama/Inisial Konseli]` dan `[Kelas]` tanpa identitas pribadi nyata.
+                1. Header Identitas Layanan (Komponen Layanan Responsif, Bidang ${req.mapel}, Teknik/Pendekatan Konseling yang relevan)
+                2. Deskripsi Awal Permasalahan / Keluhan Utama & Analisis Penyebab Sementara
+                3. Tujuan Konseling Spesifik & Target Perubahan Perilaku
+                4. Tahapan Proses Konseling (Pembinaan Hubungan/Rapport, Eksplorasi Masalah, Alternatif Solusi, Pengambilan Keputusan, Komitmen & Terminasi)
+                5. Contoh Pertanyaan Terbuka/Pemantik Konselor yang empatik & tidak menghakimi
+                6. Rencana Kontrak Perilaku / Tugas Mandiri Konseli & Jadwal Tindak Lanjut.
+            """.trimIndent()
+
+            FeatureType.BK_KONSELING_KELOMPOK -> """
+                Buat **RPL BIMBINGAN & KONSELING KELOMPOK** untuk Bidang **${req.mapel}** pada **${req.kelas.label}** topik "${req.topik}":
+                - Gunakan placeholder `[Anggota 1]`, `[Anggota 2]`, dst. untuk menjaga kerahasiaan.
+                1. Identitas Layanan & Kriteria Pembentukan Kelompok (6–10 peserta didik)
+                2. Tujuan Umum & Tujuan Khusus Dinamika Kelompok
+                3. Skenario Tahapan Lengkap (Tahap Pembentukan, Tahap Peralihan, Tahap Kegiatan/Inti dengan teknik diskusi/roleplay/sosiodrama, Tahap Pengakhiran) beserta alokasi waktu (${req.alokasiWaktu})
+                4. Pertanyaan Pemandu Diskusi & Ice Breaking yang $karakterSiswa
+                5. Instrumen Evaluasi Proses & Evaluasi Hasil Kelompok + Rencana Tindak Lanjut.
+            """.trimIndent()
+
+            FeatureType.BK_PROTA_PROSEM -> """
+                Buat **PROGRAM TAHUNAN & SEMESTER (PROTA/PROSEM) LAYANAN BK** sesuai SKKPD & Kurikulum Merdeka untuk **${req.kelas.label}** (${req.kelas.fase}) fokus **${req.mapel}** — "${req.topik}":
+                1. Identitas Program BK & Rasional Kebutuhan Peserta Didik
+                2. Struktur 4 Komponen Layanan BK (Layanan Dasar, Layanan Responsif, Layanan Peminatan & Perencanaan Individual, Dukungan Sistem)
+                3. Tabel Distribusi Program Layanan per Bulan Semester 1 & Semester 2 (No, Bidang Layanan, Topik/Tema, Komponen, Strategi, Sasaran, Bulan/Minggu, Alokasi Waktu)
+                4. Rencana Sarana Pendukung, Anggaran Ringkas & Kolaborasi Wali Kelas/Orang Tua
+                5. Jadwal Evaluasi & Pelaporan Semester.
+            """.trimIndent()
+
+            FeatureType.BK_AKPD_ASESMEN -> """
+                Buat **INSTRUMEN ASESMEN KEBUTUHAN PESERTA DIDIK (AKPD / DCM)** Bidang **${req.mapel}** untuk **${req.kelas.label}** (${req.kelas.fase}) fokus "${req.topik}":
+                1. Petunjuk Pengisian Ramah Siswa (gunakan kolom `[Nama/Kode Siswa]` & penegasan kerahasiaan hasil)
+                2. Daftar 20–25 butir pernyataan/pertanyaan kebutuhan siswa yang seimbang dan mudah dipahami dalam tabel (No, Sub-Bidang, Pernyataan Kebutuhan, Ya/Tidak atau Skala 1–4)
+                3. Panduan Rekapitulasi & Analisis Persentase Kebutuhan Kelas (Prioritas Tinggi, Sedang, Rendah)
+                4. Template Interpretasi Hasil ke dalam Rencana Topik RPL Klasikal & Layanan Responsif.
+            """.trimIndent()
+
+            FeatureType.BK_LAPORAN_LAYANAN -> """
+                Buat **LAPORAN PELAKSANAAN & EVALUASI LAYANAN BK** periode **${req.semester}** Bidang **${req.mapel}** fokus "${req.topik}":
+                - Gunakan placeholder `[Inisial Siswa]` jika menyebut contoh kasus agar privasi terjaga.
+                1. Identitas Laporan & Pendahuluan (Dasar Pelaksanaan & Sasaran ${req.kelas.label})
+                2. Tabel Rekapitulasi Keterlaksanaan Layanan (Layanan Dasar, Responsif, Perencanaan Individual, Dukungan Sistem, Jumlah Sesi, Capaian, Kendala)
+                3. Analisis Evaluasi Proses & Evaluasi Hasil Layanan
+                4. Rekomendasi Tindak Lanjut untuk Semester Berikutnya (termasuk koordinasi wali kelas, guru mapel, dan orang tua)
+                5. Penutup & Format Blok Tanda Tangan (Guru BK & Kepala Sekolah).
+            """.trimIndent()
+
+            FeatureType.BK_HOME_VISIT -> """
+                Buat **SURAT PEMBERITAHUAN & LAPORAN KUNJUNGAN RUMAH (HOME VISIT)** Guru BK Bidang **${req.mapel}** fokus "${req.topik}":
+                - Gunakan placeholder `[Nama Siswa]`, `[Nama Orang Tua/Wali]`, `[Alamat Rumah]`.
+                1. **Draft Surat Pemberitahuan / Tugas Kunjungan Rumah** yang sopan, empatik, dan profesional (tidak menimbulkan stigma)
+                2. **Panduan Wawancara & Observasi Lingkungan Rumah** (daftar pertanyaan kolaboratif untuk orang tua/wali)
+                3. **Format Laporan Hasil Home Visit** (Identitas, Latar Belakang, Ringkasan Temuan Objektif, Faktor Pendukung & Penghambat)
+                4. **Rencana Kesepakatan Bersama & Tindak Lanjut** (Peran Orang Tua, Wali Kelas, dan Guru BK)
+                5. Blok Tanda Tangan Guru BK, Orang Tua/Wali, dan Mengetahui Kepala Sekolah.
+            """.trimIndent()
+
+            FeatureType.BK_MATERI_LAYANAN -> """
+                Buat **MATERI / HANDOUT & LEMBAR REFLEKSI LAYANAN BK** Bidang **${req.mapel}** untuk **${req.kelas.label}** (${req.kelas.fase}) topik "${req.topik}":
+                1. Judul Menarik & Tujuan Pengenalan Diri bagi Siswa
+                2. Pengantar Cerita / Fenomena Sehari-hari yang dekat dengan dunia siswa ($karakterSiswa)
+                3. Poin-Poin Materi Inti & Tips Praktis Langkah Demi Langkah (mudah diingat dan diterapkan)
+                4. Aktivitas Refleksi Diri / Studi Kasus Diskusi Kelompok (3–4 skenario ringan)
+                5. Kotak Komitmen Positif Siswa & Pesan Motivasi Guru BK.
+            """.trimIndent()
+
+            FeatureType.BK_CATATAN_ANEKDOT -> """
+                Buat **FORMAT CATATAN ANEKDOT & PEMANTAUAN PERKEMBANGAN SISWA** Bidang **${req.mapel}** fokus "${req.topik}":
+                - WAJIB gunakan placeholder `[Inisial Siswa]` / `[Kode Peserta]` (jaga kerahasiaan data pribadi).
+                1. Panduan Pengisian Objektif (membedakan fakta teramati vs interpretasi pribadi)
+                2. Tabel Catatan Anekdot Lengkap (Tanggal/Waktu, Tempat/Konteks, Perilaku Teramati Objektif, Faktor Pemicu, Tindak Lanjut Guru BK, Status Perkembangan) disertai 3 contoh pengisian realistis bertema "${req.topik}"
+                3. Ringkasan Pola Perkembangan & Rekomendasi Kolaborasi (Wali Kelas / Orang Tua)
+                4. Lembar Evaluasi Berkala Mingguan / Bulanan.
+            """.trimIndent()
+
+            // ===================== KEPALA SEKOLAH =====================
+            FeatureType.KS_RKT_RKJM -> """
+                Buat **RENCANA KERJA TAHUNAN / JANGKA MENENGAH (RKT / RKJM) SEKOLAH** untuk satuan pendidikan jenjang $jenjangCode sasaran **${req.mapel}** fokus "${req.topik}":
+                1. Pendahuluan, Visi–Misi Sekolah & Analisis SWOT / Rapor Pendidikan Ringkas
+                2. Sasaran Strategis & Indikator Kinerja Utama (IKU) Berbasis Data
+                3. Tabel Matriks Program Kerja Tahunan (Standar SNP/Pilar, Nama Program, Tujuan, Kegiatan Utama, Penanggung Jawab, Jadwal Pelaksanaan, Sumber Anggaran/BOS, Indikator Keberhasilan)
+                4. Strategi Pemantauan, Evaluasi & Tindak Lanjut Triwulanan
+                5. Penutup & Blok Pengesahan Kepala Sekolah serta Komite Sekolah.
+            """.trimIndent()
+
+            FeatureType.KS_SUPERVISI_AKADEMIK -> """
+                Buat **PROGRAM & INSTRUMEN SUPERVISI AKADEMIK KEPALA SEKOLAH** untuk jenjang $jenjangCode sasaran **${req.mapel}** fokus "${req.topik}":
+                - Gunakan placeholder `[Nama Guru]`, `[NIP]`, `[Mata Pelajaran/Kelas]`.
+                1. Rasional, Tujuan & Prinsip Supervisi Akademik yang Konstruktif/Coaching
+                2. Jadwal Pelaksanaan Supervisi (Pra-Observasi, Observasi Kelas, Pasca-Observasi/Umpan Balik)
+                3. Tabel Rubrik Instrumen Observasi Pembelajaran (Aspek Perencanaan, Pelaksanaan/Diferensiasi, Asesmen, Interaksi Kelas; Skala 1–4 + Catatan Bukti)
+                4. Template Catatan Umpan Balik Coaching (Hal yang Sudah Baik, Area Penguatan, Rencana Tindak Lanjut)
+                5. Format Rekapitulasi Hasil Supervisi & Tanda Tangan.
+            """.trimIndent()
+
+            FeatureType.KS_SK_PEMBAGIAN_TUGAS -> """
+                Buat **DRAFT SURAT KEPUTUSAN (SK) KEPALA SEKOLAH** tentang "${req.topik}" untuk sasaran **${req.mapel}** (${req.semester}):
+                - Gunakan placeholder `[Nomor SK]`, `[Nama Guru]`, `[NIP]`, `[Jabatan]` agar tinggal dilengkapi tata usaha.
+                1. Kop Surat Resmi Sekolah & Judul Keputusan
+                2. Bagian Konsideran Lengkap (**Menimbang**, **Mengingat** regulasi pendidikan terkini secara akurat/umum, **Memperhatikan**)
+                3. Bagian **MEMUTUSKAN / MENETAPKAN** (Diktum KESATU, KEDUA, KETIGA, dst. secara jelas dan tegas)
+                4. Blok Penetapan Tanggal & Tanda Tangan Kepala Sekolah
+                5. Lampiran Tabel Pembagian Tugas / Susunan Tim (No, Nama/Placeholder, NIP, Pangkat/Gol, Tugas Utama, Tugas Tambahan, Beban Jam/JP).
+            """.trimIndent()
+
+            FeatureType.KS_SURAT_DINAS -> """
+                Buat **DRAFT SURAT DINAS / SURAT EDARAN / UNDANGAN RESMI** Kepala Sekolah untuk sasaran **${req.mapel}** perihal "${req.topik}":
+                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]` yang siap diedit.
+                1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Lampiran, Perihal, Kepada Yth.)
+                2. Paragraf Pembuka yang formal, santun, dan jelas
+                3. Isi Pokok / Rincian Jadwal / Himbauan Poin-Poin Terstruktur
+                4. Paragraf Penutup & Kontak Konfirmasi Tata Usaha
+                5. Blok Tanda Tangan Kepala Sekolah & Tembusan.
+            """.trimIndent()
+
+            FeatureType.KS_NOTULEN_RAPAT -> """
+                Buat **NOTULEN & DAFTAR TINDAK LANJUT RAPAT SEKOLAH** sasaran **${req.mapel}** agenda "${req.topik}":
+                1. Identitas Rapat (Hari/Tanggal `[...]`, Waktu, Tempat, Pimpinan Rapat, Notulis, Jumlah Peserta Hadir)
+                2. Agenda Pembahasan Terstruktur
+                3. Ringkasan Poin Diskusi, Masukan Peserta & Pertimbangan Utama
+                4. Keputusan Rapat yang Disepakati Secara Resmi
+                5. Tabel Rencana Tindak Lanjut / Action Plan (No, Tugas/Keputusan, Penanggung Jawab `[Nama]`, Target Waktu, Status)
+                6. Blok Pengesahan Notulis & Kepala Sekolah.
+            """.trimIndent()
+
+            FeatureType.KS_EVALUASI_PKG -> """
+                Buat **LAPORAN EVALUASI & REKAPITULASI KINERJA GURU / TENDIK (PKG)** sasaran **${req.mapel}** fokus "${req.topik}" (${req.semester}):
+                - Gunakan placeholder `[Nama Guru]`, `[NIP]` (jaga privasi kepegawaian).
+                1. Pendahuluan & Kriteria Penilaian Kinerja (Pedagogik, Kepribadian, Sosial, Profesional)
+                2. Tabel Rekapitulasi Capaian Kinerja & Kelengkapan Perangkat Ajar
+                3. Analisis Kekuatan Sekolah & Area Prioritas Pembinaan
+                4. Rencana Pengembangan Keprofesian Berkelanjutan (PKB / Workshop / Komunitas Belajar)
+                5. Kesimpulan, Rekomendasi & Blok Tanda Tangan Kepala Sekolah.
+            """.trimIndent()
+
+            FeatureType.KS_KOSP -> """
+                Buat **DRAFT BAGIAN KURIKULUM OPERASIONAL SATUAN PENDIDIKAN (KOSP)** jenjang $jenjangCode fokus "${req.topik}" untuk **${req.mapel}**:
+                1. Analisis Karakteristik Satuan Pendidikan (peserta didik, guru/tendik, lingkungan & kemitraan)
+                2. Visi, Misi & Tujuan Satuan Pendidikan yang terukur (jangka pendek, menengah, panjang)
+                3. Pengorganisasian Pembelajaran (Intrakurikuler, Kokurikuler/P5, Ekstrakurikuler, serta Layanan BK)
+                4. Perencanaan Pembelajaran & Prinsip Asesmen Sekolah
+                5. Pendampingan, Evaluasi & Pengembangan Profesional Guru (Supervisi & Kombel).
+            """.trimIndent()
+
+            FeatureType.KS_PROPOSAL_LPJ -> """
+                Buat **TEMPLATE PROPOSAL & KERANGKA LPJ KEGIATAN SEKOLAH** untuk sasaran **${req.mapel}** kegiatan "${req.topik}":
+                1. Halaman Judul / Ringkasan Kegiatan
+                2. Latar Belakang, Dasar Hukum & Tujuan Kegiatan
+                3. Sasaran Peserta, Waktu, Tempat & Susunan Panitia (`[Nama Guru/Tendik]`)
+                4. Tabel Jadwal / Rundown Kegiatan
+                5. Tabel Rencana Anggaran Biaya (RAB) Proporsional (gunakan estimasi realistis bertanda contoh)
+                6. Indikator Keberhasilan, Format Dokumentasi/Evaluasi LPJ & Blok Pengesahan.
+            """.trimIndent()
+
+            FeatureType.KS_PIDATO_SAMBUTAN -> """
+                Buat **NASKAH PIDATO / SAMBUTAN RESMI KEPALA SEKOLAH** untuk audiens **${req.mapel}** tema "${req.topik}":
+                1. Salam Pembuka Formal & Penghormatan Audiens yang tepat
+                2. Paragraf Pembuka yang hangat, menggugah, dan kontekstual
+                3. Poin Pesan Utama (3 gagasan inti yang inspiratif, jelas, dan mudah diikuti)
+                4. Ajakan Kolaborasi / Pesan Motivasi bagi ${req.mapel}
+                5. Penutup Formal, Doa Singkat & Salam Penutup (estimasi durasi baca 3–5 menit, cantumkan tips intonasi singkat).
+            """.trimIndent()
         }
 
         return "$headerIdentitas\n\nINSTRUKSI PENYUSUNAN:\n$tugasSpesifik"

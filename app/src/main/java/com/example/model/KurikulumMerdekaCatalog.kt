@@ -127,15 +127,17 @@ object KurikulumMerdekaCatalog {
         semester: String,
         temaP5: String = CurriculumData.temaP5List.first()
     ): List<String> {
-        return when (featureType) {
-            FeatureType.MODUL_P5 -> p5TopicsFor(temaP5, kelas.jenjang)
-            FeatureType.PROTA -> fullYearTopicsFor(kelas, mapel)
-            FeatureType.PROSEM,
-            FeatureType.CP,
-            FeatureType.TP,
-            FeatureType.ATP,
-            FeatureType.CP_TP_ATP,
-            FeatureType.DESKRIPSI_RAPOR -> {
+        return when {
+            featureType.isBkFeature -> CurriculumData.bkTopikSuggestions(featureType, mapel)
+            featureType.isPrincipalFeature -> CurriculumData.principalTopikSuggestions(featureType, mapel)
+            featureType == FeatureType.MODUL_P5 -> p5TopicsFor(temaP5, kelas.jenjang)
+            featureType == FeatureType.PROTA -> fullYearTopicsFor(kelas, mapel)
+            featureType == FeatureType.PROSEM ||
+                featureType == FeatureType.CP ||
+                featureType == FeatureType.TP ||
+                featureType == FeatureType.ATP ||
+                featureType == FeatureType.CP_TP_ATP ||
+                featureType == FeatureType.DESKRIPSI_RAPOR -> {
                 val base = topicsFor(kelas, mapel, semester)
                 val semLabel = if (isSemester1(semester)) "Semester 1" else "Semester 2"
                 val combined = "Seluruh Bab $semLabel (${base.size} Bab Lengkap): ${

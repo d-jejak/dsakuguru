@@ -80,6 +80,18 @@ import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletGlow
 import com.example.ui.theme.VioletPrimary
 
+import androidx.compose.material.icons.rounded.AssignmentTurnedIn
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HomeWork
+import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.RateReview
+import androidx.compose.material.icons.rounded.SupportAgent
+
 fun featureIcon(type: FeatureType): ImageVector = when (type) {
     FeatureType.PAKET_LENGKAP -> Icons.Rounded.AutoAwesome
     FeatureType.CP -> Icons.Rounded.Flag
@@ -99,6 +111,26 @@ fun featureIcon(type: FeatureType): ImageVector = when (type) {
     FeatureType.RUBRIK_ASESMEN -> Icons.AutoMirrored.Rounded.FactCheck
     FeatureType.REMEDIAL_PENGAYAAN -> Icons.AutoMirrored.Rounded.TrendingUp
     FeatureType.DESKRIPSI_RAPOR -> Icons.Rounded.WorkspacePremium
+    // Guru BK
+    FeatureType.BK_RPL_KLASIKAL -> Icons.Rounded.Groups
+    FeatureType.BK_KONSELING_INDIVIDU -> Icons.Rounded.Psychology
+    FeatureType.BK_KONSELING_KELOMPOK -> Icons.Rounded.Diversity3
+    FeatureType.BK_PROTA_PROSEM -> Icons.Rounded.CalendarMonth
+    FeatureType.BK_AKPD_ASESMEN -> Icons.Rounded.Quiz
+    FeatureType.BK_LAPORAN_LAYANAN -> Icons.AutoMirrored.Rounded.FactCheck
+    FeatureType.BK_HOME_VISIT -> Icons.Rounded.HomeWork
+    FeatureType.BK_MATERI_LAYANAN -> Icons.Rounded.AutoStories
+    FeatureType.BK_CATATAN_ANEKDOT -> Icons.Rounded.SupportAgent
+    // Kepala Sekolah
+    FeatureType.KS_RKT_RKJM -> Icons.Rounded.Flag
+    FeatureType.KS_SUPERVISI_AKADEMIK -> Icons.Rounded.RateReview
+    FeatureType.KS_SK_PEMBAGIAN_TUGAS -> Icons.Rounded.Gavel
+    FeatureType.KS_SURAT_DINAS -> Icons.Rounded.MailOutline
+    FeatureType.KS_NOTULEN_RAPAT -> Icons.Rounded.Description
+    FeatureType.KS_EVALUASI_PKG -> Icons.Rounded.AssignmentTurnedIn
+    FeatureType.KS_KOSP -> Icons.Rounded.MenuBook
+    FeatureType.KS_PROPOSAL_LPJ -> Icons.Rounded.Badge
+    FeatureType.KS_PIDATO_SAMBUTAN -> Icons.Rounded.Campaign
 }
 
 /**
@@ -323,6 +355,7 @@ fun SoftFeatureBentoCard(
         FeatureType.REMEDIAL_PENGAYAAN -> GradRemedialStart to GradRemedialEnd
         FeatureType.DESKRIPSI_RAPOR -> GradRaporStart to GradRaporEnd
         FeatureType.PAKET_LENGKAP -> VioletPrimary to VioletBright
+        else -> feature.gradientStart to feature.gradientEnd
     }
     val darkTheme = MaterialTheme.colorScheme.background.red < 0.25f
 

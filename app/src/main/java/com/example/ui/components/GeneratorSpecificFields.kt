@@ -29,41 +29,45 @@ import com.example.ui.theme.VioletPrimary
 /**
  * Tailored label for Section 5 (Topik / Materi Kurikulum Merdeka Otomatis) according to each FeatureType.
  */
-fun topikFieldLabelFor(featureType: FeatureType): String = when (featureType) {
-    FeatureType.SOAL -> "5. Pilih Materi / Bab Soal (Kurikulum Merdeka)"
-    FeatureType.LKPD -> "5. Pilih Materi / Topik LKPD (Kurikulum Merdeka)"
-    FeatureType.PROTA -> "5. Pilih Cakupan Materi Tahunan (Kurikulum Merdeka)"
-    FeatureType.PROSEM -> "5. Pilih Materi Semester (Kurikulum Merdeka)"
-    FeatureType.CP -> "5. Pilih Elemen / Lingkup Materi CP (Kurikulum Merdeka)"
-    FeatureType.TP -> "5. Pilih Materi Perumusan TP (Kurikulum Merdeka)"
-    FeatureType.ATP -> "5. Pilih Lingkup Materi Alur ATP (Kurikulum Merdeka)"
-    FeatureType.CP_TP_ATP -> "5. Pilih Lingkup Materi CP–TP–ATP (Kurikulum Merdeka)"
-    FeatureType.KKTP -> "5. Pilih Materi / TP yang Dinilai (Kurikulum Merdeka)"
-    FeatureType.SILABUS -> "5. Pilih Unit / Bab Silabus (Kurikulum Merdeka)"
-    FeatureType.MODUL_P5 -> "5. Pilih Tema & Judul Projek P5 / Kokurikuler"
-    FeatureType.BAHAN_AJAR -> "5. Pilih Bab Bahan Ajar Siswa (Kurikulum Merdeka)"
-    FeatureType.RUBRIK_ASESMEN -> "5. Pilih Materi yang Dinilai (Kurikulum Merdeka)"
-    FeatureType.REMEDIAL_PENGAYAAN -> "5. Pilih Materi Remedial & Pengayaan (Kurikulum Merdeka)"
-    FeatureType.DESKRIPSI_RAPOR -> "5. Pilih Lingkup Materi Rapor (Kurikulum Merdeka)"
+fun topikFieldLabelFor(featureType: FeatureType): String = when {
+    featureType.isBkFeature -> "5. Pilih Topik / Fokus Layanan BK"
+    featureType.isPrincipalFeature -> "5. Pilih Agenda / Topik Dokumen Sekolah"
+    featureType == FeatureType.SOAL -> "5. Pilih Materi / Bab Soal (Kurikulum Merdeka)"
+    featureType == FeatureType.LKPD -> "5. Pilih Materi / Topik LKPD (Kurikulum Merdeka)"
+    featureType == FeatureType.PROTA -> "5. Pilih Cakupan Materi Tahunan (Kurikulum Merdeka)"
+    featureType == FeatureType.PROSEM -> "5. Pilih Materi Semester (Kurikulum Merdeka)"
+    featureType == FeatureType.CP -> "5. Pilih Elemen / Lingkup Materi CP (Kurikulum Merdeka)"
+    featureType == FeatureType.TP -> "5. Pilih Materi Perumusan TP (Kurikulum Merdeka)"
+    featureType == FeatureType.ATP -> "5. Pilih Lingkup Materi Alur ATP (Kurikulum Merdeka)"
+    featureType == FeatureType.CP_TP_ATP -> "5. Pilih Lingkup Materi CP–TP–ATP (Kurikulum Merdeka)"
+    featureType == FeatureType.KKTP -> "5. Pilih Materi / TP yang Dinilai (Kurikulum Merdeka)"
+    featureType == FeatureType.SILABUS -> "5. Pilih Unit / Bab Silabus (Kurikulum Merdeka)"
+    featureType == FeatureType.MODUL_P5 -> "5. Pilih Tema & Judul Projek P5 / Kokurikuler"
+    featureType == FeatureType.BAHAN_AJAR -> "5. Pilih Bab Bahan Ajar Siswa (Kurikulum Merdeka)"
+    featureType == FeatureType.RUBRIK_ASESMEN -> "5. Pilih Materi yang Dinilai (Kurikulum Merdeka)"
+    featureType == FeatureType.REMEDIAL_PENGAYAAN -> "5. Pilih Materi Remedial & Pengayaan (Kurikulum Merdeka)"
+    featureType == FeatureType.DESKRIPSI_RAPOR -> "5. Pilih Lingkup Materi Rapor (Kurikulum Merdeka)"
     else -> "5. Pilih Topik / Bab Materi (Kurikulum Merdeka)"
 }
 
-fun catatanPlaceholderFor(featureType: FeatureType): String = when (featureType) {
-    FeatureType.SOAL -> "Misal: sertakan soal cerita kontekstual, tabel data, atau fokus sub-bab tertentu..."
-    FeatureType.LKPD -> "Misal: gunakan bahan ramah lingkungan di sekitar sekolah atau proyek poster..."
-    FeatureType.PROTA -> "Misal: sesuaikan libur hari besar, jeda tengah semester, atau tema P5 sekolah..."
-    FeatureType.PROSEM -> "Misal: cantumkan jadwal pekan projek P5 atau libur efektif daerah..."
-    FeatureType.KKTP -> "Misal: tekankan indikator keterampilan praktik dan presentasi lisan..."
-    FeatureType.CP -> "Misal: soroti elemen literasi/numerasi atau kompetensi esensial kelas..."
-    FeatureType.TP -> "Misal: rumuskan TP bertahap dari level pemahaman hingga praktik proyek..."
-    FeatureType.ATP -> "Misal: urutkan pertemuan dari konsep konkret ke abstrak dengan estimasi JP..."
-    FeatureType.CP_TP_ATP -> "Misal: susun berurutan dari konsep konkret ke abstrak sesuai kesiapan kelas..."
-    FeatureType.SILABUS -> "Misal: prioritaskan media luring/offline atau alat peraga sederhana..."
-    FeatureType.MODUL_P5 -> "Misal: libatkan orang tua/komunitas lokal atau fokus daur ulang sampah sekolah..."
-    FeatureType.BAHAN_AJAR -> "Misal: gunakan ilustrasi kehidupan sehari-hari siswa dan bahasa yang ringan..."
-    FeatureType.RUBRIK_ASESMEN -> "Misal: fokus menilai kreativitas, ketepatan konsep, dan kerja sama tim..."
-    FeatureType.REMEDIAL_PENGAYAAN -> "Misal: banyak siswa kesulitan pada soal cerita atau operasi hitung bertingkat..."
-    FeatureType.DESKRIPSI_RAPOR -> "Misal: sebutkan kekuatan menonjol pada diskusi/praktik dan saran peningkatan..."
+fun catatanPlaceholderFor(featureType: FeatureType): String = when {
+    featureType.isBkFeature -> "Misal: kondisi umum kelas tanpa menyebut nama asli siswa, pendekatan konseling yang diinginkan..."
+    featureType.isPrincipalFeature -> "Misal: poin keputusan rapat, tanggal pelaksanaan, nomor surat/SK, atau prioritas mutu sekolah..."
+    featureType == FeatureType.SOAL -> "Misal: sertakan soal cerita kontekstual, tabel data, atau fokus sub-bab tertentu..."
+    featureType == FeatureType.LKPD -> "Misal: gunakan bahan ramah lingkungan di sekitar sekolah atau proyek poster..."
+    featureType == FeatureType.PROTA -> "Misal: sesuaikan libur hari besar, jeda tengah semester, atau tema P5 sekolah..."
+    featureType == FeatureType.PROSEM -> "Misal: cantumkan jadwal pekan projek P5 atau libur efektif daerah..."
+    featureType == FeatureType.KKTP -> "Misal: tekankan indikator keterampilan praktik dan presentasi lisan..."
+    featureType == FeatureType.CP -> "Misal: soroti elemen literasi/numerasi atau kompetensi esensial kelas..."
+    featureType == FeatureType.TP -> "Misal: rumuskan TP bertahap dari level pemahaman hingga praktik proyek..."
+    featureType == FeatureType.ATP -> "Misal: urutkan pertemuan dari konsep konkret ke abstrak dengan estimasi JP..."
+    featureType == FeatureType.CP_TP_ATP -> "Misal: susun berurutan dari konsep konkret ke abstrak sesuai kesiapan kelas..."
+    featureType == FeatureType.SILABUS -> "Misal: prioritaskan media luring/offline atau alat peraga sederhana..."
+    featureType == FeatureType.MODUL_P5 -> "Misal: libatkan orang tua/komunitas lokal atau fokus daur ulang sampah sekolah..."
+    featureType == FeatureType.BAHAN_AJAR -> "Misal: gunakan ilustrasi kehidupan sehari-hari siswa dan bahasa yang ringan..."
+    featureType == FeatureType.RUBRIK_ASESMEN -> "Misal: fokus menilai kreativitas, ketepatan konsep, dan kerja sama tim..."
+    featureType == FeatureType.REMEDIAL_PENGAYAAN -> "Misal: banyak siswa kesulitan pada soal cerita atau operasi hitung bertingkat..."
+    featureType == FeatureType.DESKRIPSI_RAPOR -> "Misal: sebutkan kekuatan menonjol pada diskusi/praktik dan saran peningkatan..."
     else -> "Misal: sertakan studi kasus, praktikum, atau diferensiasi siswa..."
 }
 
@@ -899,6 +903,9 @@ fun GeneratorSpecificFields(
                 }
             }
         }
+
+        // BK_* and KS_* features use the streamlined role-aware header/topic form above without teacher-only fields
+        else -> Unit
     }
 }
 

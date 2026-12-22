@@ -125,6 +125,31 @@ async function fetchSchoolTeachers(npsn) {
   }
 }
 
+export function getPrincipalOverviewSnapshot(npsn) {
+  const cleanNpsn = normalizeNpsn(npsn);
+  const hasValidNpsn = cleanNpsn.length === 8;
+  const teachers = hasValidNpsn && principalState.loadedForNpsn === cleanNpsn ? principalState.teachers : [];
+  return {
+    npsn: cleanNpsn,
+    hasValidNpsn,
+    loading: principalState.loading,
+    error: principalState.error,
+    totalTeachers: teachers.length,
+    publishedPortfolios: teachers.filter((t) => t.portfolioPublished).length,
+    totalDocs: teachers.reduce((sum, t) => sum + t.documentsCount, 0),
+    approvedCount: teachers.filter((t) => t.supervision?.status === "DISETUJUI").length
+  };
+}
+
+export function ensurePrincipalStatsLoaded(npsn, onDone) {
+  const cleanNpsn = normalizeNpsn(npsn);
+  if (cleanNpsn.length !== 8) return;
+  if (principalState.loadedForNpsn === cleanNpsn || principalState.loading) return;
+  fetchSchoolTeachers(cleanNpsn).then(() => {
+    if (typeof onDone === "function") onDone();
+  });
+}
+
 export function renderPrincipalDashboardView(state) {
   const extras = getLocalProfileExtras(state.user.id);
   const cleanNpsn = normalizeNpsn(extras.npsn);

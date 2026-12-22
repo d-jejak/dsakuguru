@@ -905,6 +905,7 @@ private fun SignedInAppShell(
                                     summativeEntries = summativeEntries,
                                     formativeCount = formativeAssessments.size,
                                     summativeCount = summativeAssessments.size,
+                                    studentNotesCount = studentNotes.size,
                                     aiDocumentsCount = allDocuments.size,
                                     announcements = announcements,
                                     readAnnouncementIds = readAnnouncementIds,
@@ -944,6 +945,7 @@ private fun SignedInAppShell(
 
                                 MainTab.HOME -> HomeScreen(
                                     onFeatureClick = viewModel::openFeatureGenerator,
+                                    userRole = currentUser.role,
                                     aiQuotaStatus = aiQuotaStatus,
                                     teacherDailyQuota = teacherDailyQuota,
                                     onQuotaExpired = viewModel::clearExpiredAiQuota,
@@ -966,6 +968,7 @@ private fun SignedInAppShell(
                                 } else {
                                     HomeScreen(
                                         onFeatureClick = viewModel::openFeatureGenerator,
+                                        userRole = currentUser.role,
                                         aiQuotaStatus = aiQuotaStatus,
                                         teacherDailyQuota = teacherDailyQuota,
                                         onQuotaExpired = viewModel::clearExpiredAiQuota,
