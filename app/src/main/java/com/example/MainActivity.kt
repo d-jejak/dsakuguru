@@ -9,7 +9,8 @@ import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.os.SystemClock
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -79,6 +80,7 @@ import com.example.ui.SessionState
 import com.example.ui.TeacherSuiteViewModel
 import com.example.ui.TeacherWorkspaceDestination
 import com.example.ui.components.AnimatedNotificationOverlay
+import com.example.ui.components.AppLockOverlay
 import com.example.ui.components.AppNotificationEvent
 import com.example.ui.components.AppQuickActionsMenuButton
 import com.example.ui.components.ComposeAnnouncementDialog
@@ -98,6 +100,8 @@ import com.example.ui.screens.PanduanScreen
 import com.example.ui.screens.PenilaianScreen
 import com.example.ui.screens.PortfolioScreen
 import com.example.ui.screens.PrincipalDashboardScreen
+import com.example.util.AppLockAvailability
+import com.example.util.AppLockHelper
 import com.example.util.SchoolNpsnRepository
 import com.example.ui.screens.PresensiScreen
 import com.example.ui.screens.ProfileSupabaseScreen
@@ -110,10 +114,11 @@ import com.example.notification.NotificationSettings
 import com.example.ui.theme.PerangkatSdTheme
 import com.example.util.SavedLoginVault
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val pendingNotificationTarget = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -179,6 +184,7 @@ class MainActivity : ComponentActivity() {
                 PerangkatAppRoot(
                     viewModel = vm,
                     suiteViewModel = suiteVm,
+                    profileStore = profileStore,
                     isDarkTheme = useDarkTheme,
                     themeMode = themeMode,
                     pendingNotificationTarget = notifTarget,
@@ -206,6 +212,7 @@ class MainActivity : ComponentActivity() {
 private fun PerangkatAppRoot(
     viewModel: PerangkatViewModel,
     suiteViewModel: TeacherSuiteViewModel,
+    profileStore: TeacherProfileStore,
     isDarkTheme: Boolean,
     themeMode: AppThemeMode,
     pendingNotificationTarget: String?,
@@ -220,9 +227,147 @@ private fun PerangkatAppRoot(
     val authBannerIsError by suiteViewModel.authBannerIsError.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val suiteStatusMessage by suiteViewModel.statusMessage.collectAsStateWithLifecycle()
+    val appLockEnabledLoaded by profileStore.appLockEnabledFlow.collectAsStateWithLifecycle(initialValue = null)
+    val appLockTimeoutSeconds by profileStore.appLockTimeoutSecondsFlow.collectAsStateWithLifecycle(initialValue = 0)
+    val appLockEnabled = appLockEnabledLoaded == true
 
     var activeNotification by remember { mutableStateOf<AppNotificationEvent?>(null) }
     var showAuthGuide by remember { mutableStateOf(false) }
+
+    val rootContext = LocalContext.current
+    val lockScope = rememberCoroutineScope()
+    val rootLifecycleOwner = LocalLifecycleOwner.current
+
+    var hasEvaluatedColdStartLock by remember { mutableStateOf(false) }
+    var isAppLocked by remember { mutableStateOf(false) }
+    var hasAutoPromptedForLock by remember { mutableStateOf(false) }
+    var isAuthenticatingBiometric by remember { mutableStateOf(false) }
+    var backgroundedAtElapsedMs by remember { mutableStateOf<Long?>(null) }
+    var lockErrorMessage by remember { mutableStateOf<String?>(null) }
+    var isDeviceLockMissing by remember { mutableStateOf(false) }
+
+    val runBiometricPrompt: (String, String, () -> Unit, Boolean) -> Unit = { title, subtitle, onSuccess, forUnlockScreen ->
+        val activity = AppLockHelper.findFragmentActivity(rootContext)
+        val availability = AppLockHelper.checkAvailability(rootContext)
+        when {
+            activity == null -> {
+                if (forUnlockScreen) {
+                    lockErrorMessage = "Layar kunci HP tidak dapat dibuka dari konteks ini."
+                } else {
+                    viewModel.showMessage("Gagal membuka dialog keamanan perangkat.")
+                }
+            }
+            availability != AppLockAvailability.AVAILABLE -> {
+                if (forUnlockScreen) {
+                    isDeviceLockMissing = true
+                    lockErrorMessage = null
+                } else {
+                    viewModel.showMessage("Aktifkan sidik jari, pola, atau PIN di Pengaturan Keamanan HP terlebih dahulu.")
+                }
+            }
+            else -> {
+                isAuthenticatingBiometric = true
+                if (forUnlockScreen) {
+                    isDeviceLockMissing = false
+                    lockErrorMessage = null
+                }
+                AppLockHelper.authenticate(
+                    activity = activity,
+                    title = title,
+                    subtitle = subtitle,
+                    onSuccess = {
+                        isAuthenticatingBiometric = false
+                        backgroundedAtElapsedMs = null
+                        if (forUnlockScreen) {
+                            lockErrorMessage = null
+                            isDeviceLockMissing = false
+                        }
+                        onSuccess()
+                    },
+                    onCancel = {
+                        isAuthenticatingBiometric = false
+                        if (forUnlockScreen) {
+                            lockErrorMessage = "Verifikasi dibatalkan. Ketuk tombol di atas untuk membuka aplikasi."
+                        }
+                    },
+                    onError = { err ->
+                        isAuthenticatingBiometric = false
+                        if (forUnlockScreen) {
+                            lockErrorMessage = err
+                        } else {
+                            viewModel.showMessage(err)
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(sessionState, appLockEnabledLoaded) {
+        when (sessionState) {
+            SessionState.SignedOut -> {
+                isAppLocked = false
+                hasEvaluatedColdStartLock = true
+                hasAutoPromptedForLock = false
+                backgroundedAtElapsedMs = null
+                lockErrorMessage = null
+                isDeviceLockMissing = false
+            }
+            is SessionState.SignedIn -> {
+                if (appLockEnabledLoaded != null && !hasEvaluatedColdStartLock) {
+                    hasEvaluatedColdStartLock = true
+                    if (appLockEnabledLoaded == true) {
+                        isAppLocked = true
+                        hasAutoPromptedForLock = false
+                    }
+                }
+            }
+            SessionState.Loading -> Unit
+        }
+    }
+
+    DisposableEffect(rootLifecycleOwner, sessionState, appLockEnabled, appLockTimeoutSeconds) {
+        val observer = LifecycleEventObserver { _, event ->
+            val signedIn = sessionState is SessionState.SignedIn
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    if (signedIn && appLockEnabled && !isAuthenticatingBiometric && !isAppLocked) {
+                        backgroundedAtElapsedMs = SystemClock.elapsedRealtime()
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (signedIn && appLockEnabled && !isAuthenticatingBiometric) {
+                        val bg = backgroundedAtElapsedMs
+                        if (bg != null) {
+                            backgroundedAtElapsedMs = null
+                            val elapsedSeconds = (SystemClock.elapsedRealtime() - bg) / 1000L
+                            if (elapsedSeconds >= appLockTimeoutSeconds.toLong()) {
+                                isAppLocked = true
+                                hasAutoPromptedForLock = false
+                                lockErrorMessage = null
+                            }
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        rootLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { rootLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(sessionState, isAppLocked, hasAutoPromptedForLock) {
+        if (sessionState is SessionState.SignedIn && isAppLocked && !hasAutoPromptedForLock && !isAuthenticatingBiometric) {
+            hasAutoPromptedForLock = true
+            delay(200L)
+            runBiometricPrompt(
+                "Buka D'Saku Guru",
+                "Gunakan sidik jari, pola, PIN, atau kata sandi HP Anda",
+                { isAppLocked = false },
+                true
+            )
+        }
+    }
 
     // Keep PerangkatViewModel strictly scoped to the currently logged-in account
     // and ensure Dashboard is always the first screen shown on launch or sign-in
@@ -304,15 +449,96 @@ private fun PerangkatAppRoot(
             }
 
             is SessionState.SignedIn -> {
-                SignedInAppShell(
-                    currentUser = session.user,
-                    viewModel = viewModel,
-                    suiteViewModel = suiteViewModel,
-                    isDarkTheme = isDarkTheme,
-                    themeMode = themeMode,
-                    pendingNotificationTarget = pendingNotificationTarget,
-                    onConsumeNotificationTarget = onConsumeNotificationTarget
-                )
+                val awaitingColdStartLockCheck = !hasEvaluatedColdStartLock && appLockEnabledLoaded == true
+                if (appLockEnabledLoaded == null) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (isAppLocked || awaitingColdStartLockCheck) {
+                    AppLockOverlay(
+                        userDisplayName = session.user.fullName,
+                        schoolName = session.user.schoolName,
+                        errorMessage = lockErrorMessage,
+                        isDeviceLockMissing = isDeviceLockMissing,
+                        onUnlockClick = {
+                            runBiometricPrompt(
+                                "Buka D'Saku Guru",
+                                "Gunakan sidik jari, pola, PIN, atau kata sandi HP Anda",
+                                { isAppLocked = false },
+                                true
+                            )
+                        },
+                        onOpenSecuritySettings = {
+                            val opened = AppLockHelper.openDeviceSecuritySettings(rootContext)
+                            if (!opened) {
+                                viewModel.showMessage("Buka Pengaturan HP → Keamanan untuk mengaktifkan kunci layar.")
+                            }
+                        },
+                        onLogoutClick = {
+                            isAppLocked = false
+                            suiteViewModel.logout()
+                        }
+                    )
+                } else {
+                    SignedInAppShell(
+                        currentUser = session.user,
+                        viewModel = viewModel,
+                        suiteViewModel = suiteViewModel,
+                        isDarkTheme = isDarkTheme,
+                        themeMode = themeMode,
+                        appLockEnabled = appLockEnabled,
+                        appLockTimeoutSeconds = appLockTimeoutSeconds,
+                        onToggleAppLock = { enableTarget ->
+                            if (enableTarget) {
+                                runBiometricPrompt(
+                                    "Aktifkan Kunci Aplikasi",
+                                    "Verifikasi dengan sidik jari, pola, atau PIN HP Anda",
+                                    {
+                                        lockScope.launch {
+                                            profileStore.saveAppLockEnabled(true)
+                                            viewModel.showMessage("Kunci aplikasi diaktifkan! Aplikasi akan terkunci saat dibuka kembali.")
+                                        }
+                                    },
+                                    false
+                                )
+                            } else {
+                                runBiometricPrompt(
+                                    "Nonaktifkan Kunci Aplikasi",
+                                    "Verifikasi terlebih dahulu untuk mematikan kunci aplikasi",
+                                    {
+                                        lockScope.launch {
+                                            profileStore.saveAppLockEnabled(false)
+                                            isAppLocked = false
+                                            viewModel.showMessage("Kunci aplikasi dinonaktifkan.")
+                                        }
+                                    },
+                                    false
+                                )
+                            }
+                        },
+                        onSelectAppLockTimeout = { seconds ->
+                            lockScope.launch {
+                                profileStore.saveAppLockTimeoutSeconds(seconds)
+                                viewModel.showMessage("Jeda kunci diatur: ${AppLockHelper.formatTimeoutLabel(seconds)}.")
+                            }
+                        },
+                        onLockAppNow = {
+                            lockErrorMessage = null
+                            isAppLocked = true
+                            hasAutoPromptedForLock = false
+                        },
+                        onOpenDeviceSecuritySettings = {
+                            val opened = AppLockHelper.openDeviceSecuritySettings(rootContext)
+                            if (!opened) {
+                                viewModel.showMessage("Buka Pengaturan HP → Keamanan untuk mengatur kunci layar.")
+                            }
+                        },
+                        pendingNotificationTarget = pendingNotificationTarget,
+                        onConsumeNotificationTarget = onConsumeNotificationTarget
+                    )
+                }
             }
         }
 
@@ -331,6 +557,12 @@ private fun SignedInAppShell(
     suiteViewModel: TeacherSuiteViewModel,
     isDarkTheme: Boolean,
     themeMode: AppThemeMode,
+    appLockEnabled: Boolean,
+    appLockTimeoutSeconds: Int,
+    onToggleAppLock: (Boolean) -> Unit,
+    onSelectAppLockTimeout: (Int) -> Unit,
+    onLockAppNow: () -> Unit,
+    onOpenDeviceSecuritySettings: () -> Unit,
     pendingNotificationTarget: String?,
     onConsumeNotificationTarget: () -> Unit
 ) {
@@ -1053,6 +1285,8 @@ private fun SignedInAppShell(
                                     githubUpdateRepo = githubUpdateRepo,
                                     notificationSettings = notificationSettings,
                                     schedulesCount = schedules.size,
+                                    appLockEnabled = appLockEnabled,
+                                    appLockTimeoutSeconds = appLockTimeoutSeconds,
                                     onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                                     onPickUserPhotoUri = { uri ->
                                         viewModel.updateUserPhotoFromUri(appContext, currentUser.id, uri, currentUser.email)
@@ -1071,6 +1305,10 @@ private fun SignedInAppShell(
                                             else "Aktifkan izin notifikasi di pengaturan HP terlebih dahulu."
                                         )
                                     },
+                                    onToggleAppLock = onToggleAppLock,
+                                    onSelectAppLockTimeout = onSelectAppLockTimeout,
+                                    onLockAppNow = onLockAppNow,
+                                    onOpenDeviceSecuritySettings = onOpenDeviceSecuritySettings,
                                     onSaveProfile = { updatedProfile ->
                                         viewModel.saveTeacherProfile(updatedProfile)
                                         suiteViewModel.updateCurrentUserIdentity(updatedProfile) { updatedUser ->

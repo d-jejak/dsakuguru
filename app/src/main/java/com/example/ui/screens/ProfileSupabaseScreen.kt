@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
@@ -98,6 +99,7 @@ import com.example.model.UserAccount
 import com.example.model.UserRole
 import com.example.model.WhatsAppHelper
 import com.example.notification.NotificationSettings
+import com.example.ui.components.AppLockSettingsDialog
 import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.NotificationSettingsDialog
 import com.example.ui.components.SoftCard
@@ -113,6 +115,7 @@ import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
 import com.example.util.ApkDownloadState
+import com.example.util.AppLockHelper
 import com.example.util.ProfilePhotoHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -139,11 +142,17 @@ fun ProfileSupabaseScreen(
     githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
     notificationSettings: NotificationSettings = NotificationSettings(),
     schedulesCount: Int = 0,
+    appLockEnabled: Boolean = false,
+    appLockTimeoutSeconds: Int = 0,
     onToggleTheme: () -> Unit,
     onPickUserPhotoUri: (Uri) -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onUpdateNotificationSettings: (NotificationSettings) -> Unit = {},
     onSendTestNotification: () -> Unit = {},
+    onToggleAppLock: (Boolean) -> Unit = {},
+    onSelectAppLockTimeout: (Int) -> Unit = {},
+    onLockAppNow: () -> Unit = {},
+    onOpenDeviceSecuritySettings: () -> Unit = {},
     onSaveProfile: (TeacherProfile) -> Unit,
     onSyncNow: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
@@ -170,6 +179,7 @@ fun ProfileSupabaseScreen(
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
+    var showAppLockDialog by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -542,6 +552,26 @@ fun ProfileSupabaseScreen(
                 )
 
                 ProfileMenuRow(
+                    icon = Icons.Rounded.Fingerprint,
+                    iconTint = if (appLockEnabled) MenuPresensiStart else MaterialTheme.colorScheme.primary,
+                    title = "Kunci Aplikasi",
+                    subtitle = if (appLockEnabled) {
+                        "Aktif • ${AppLockHelper.formatTimeoutLabel(appLockTimeoutSeconds)}"
+                    } else {
+                        "Sidik jari, pola, atau PIN HP"
+                    },
+                    highlightSubtitle = appLockEnabled,
+                    badgeText = if (appLockEnabled) "Aktif" else null,
+                    onClick = { showAppLockDialog = true },
+                    modifier = Modifier.testTag("profile_app_lock_button")
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+
+                ProfileMenuRow(
                     icon = Icons.Rounded.LockReset,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Ubah Kata Sandi",
@@ -567,6 +597,21 @@ fun ProfileSupabaseScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    if (showAppLockDialog) {
+        AppLockSettingsDialog(
+            enabled = appLockEnabled,
+            timeoutSeconds = appLockTimeoutSeconds,
+            onToggleEnabled = onToggleAppLock,
+            onSelectTimeout = onSelectAppLockTimeout,
+            onLockNow = {
+                showAppLockDialog = false
+                onLockAppNow()
+            },
+            onOpenSecuritySettings = onOpenDeviceSecuritySettings,
+            onDismiss = { showAppLockDialog = false }
+        )
     }
 
     if (showNotificationDialog) {

@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -36,6 +37,8 @@ class TeacherProfileStore(private val context: Context) {
         val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val LOGGED_IN_USER_ID = stringPreferencesKey("logged_in_user_id")
         val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val APP_LOCK_TIMEOUT_SECONDS = intPreferencesKey("app_lock_timeout_seconds")
     }
 
     val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
@@ -78,6 +81,14 @@ class TeacherProfileStore(private val context: Context) {
     val githubUpdateRepoFlow: Flow<String> = context.teacherDataStore.data.map { prefs ->
         prefs[Keys.GITHUB_UPDATE_REPO]?.takeIf { it.isNotBlank() }
             ?: BuildConfig.GITHUB_UPDATE_REPO
+    }
+
+    val appLockEnabledFlow: Flow<Boolean> = context.teacherDataStore.data.map { prefs ->
+        prefs[Keys.APP_LOCK_ENABLED] ?: false
+    }
+
+    val appLockTimeoutSecondsFlow: Flow<Int> = context.teacherDataStore.data.map { prefs ->
+        (prefs[Keys.APP_LOCK_TIMEOUT_SECONDS] ?: 0).coerceIn(0, 300)
     }
 
     fun userPhotoPathFlow(userId: String, userEmail: String = ""): Flow<String?> {
@@ -178,6 +189,19 @@ class TeacherProfileStore(private val context: Context) {
             } else {
                 prefs[Keys.GITHUB_UPDATE_REPO] = trimmed
             }
+        }
+    }
+
+    suspend fun saveAppLockEnabled(enabled: Boolean) {
+        context.teacherDataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveAppLockTimeoutSeconds(seconds: Int) {
+        val allowed = if (seconds in listOf(0, 60, 300)) seconds else 0
+        context.teacherDataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_TIMEOUT_SECONDS] = allowed
         }
     }
 
