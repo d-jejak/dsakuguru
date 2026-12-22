@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Assessment
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Class
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Grading
 import androidx.compose.material.icons.rounded.Groups
@@ -127,9 +129,11 @@ import com.example.ui.components.ComposeAnnouncementDialog
 import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.MonthlyBundleReportDialog
 import com.example.ui.components.SchoolAnnouncementsListDialog
+import com.example.ui.components.SchoolInternalNoticesDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftRingProgress
+import com.example.ui.components.TeacherLeaveReportDialog
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.components.clayInnerBevel
 import com.example.ui.components.clayPressBounce
@@ -139,9 +143,13 @@ import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.GoldDeep
 import com.example.model.NpsnHelper
 import com.example.model.PrincipalTeacherSummary
+import com.example.model.SchoolInternalNotice
+import com.example.model.SchoolTeacherLeave
 import com.example.model.SupervisionStatus
+import com.example.model.TeacherLeaveStatus
 import com.example.util.ApkDownloadState
 import com.example.util.ImportedStudentRow
+import com.example.util.ParentWhatsAppHelper
 import com.example.util.ProfilePhotoHelper
 import com.example.util.SchoolNpsnRepository
 import com.example.util.TeacherMotivationAndScheduleHelper
@@ -176,6 +184,7 @@ import com.example.ui.theme.MenuSiswaTintDark
 import com.example.ui.theme.MenuSiswaTintLight
 import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
+import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
@@ -304,6 +313,36 @@ fun WelcomeDashboardScreen(
         if (isPrincipal) loadPrincipalOverview()
     }
 
+    var hasSchoolPrincipal by remember(cleanNpsn) { mutableStateOf(false) }
+    var schoolNotices by remember(cleanNpsn) { mutableStateOf<List<SchoolInternalNotice>>(emptyList()) }
+    var schoolLeaves by remember(cleanNpsn) { mutableStateOf<List<SchoolTeacherLeave>>(emptyList()) }
+    var showLeaveDialog by remember { mutableStateOf(false) }
+    var isSubmittingLeave by remember { mutableStateOf(false) }
+    var showSchoolNoticesDialog by remember { mutableStateOf(false) }
+
+    fun loadTeacherSchoolCoordination() {
+        if (isPrincipal || !hasValidNpsn) {
+            hasSchoolPrincipal = false
+            schoolNotices = emptyList()
+            schoolLeaves = emptyList()
+            return
+        }
+        dashScope.launch {
+            val principalExists = SchoolNpsnRepository.checkSchoolHasPrincipal(cleanNpsn)
+            hasSchoolPrincipal = principalExists
+            if (principalExists) {
+                SchoolNpsnRepository.loadSchoolLeaves(cleanNpsn).onSuccess { schoolLeaves = it }
+            } else {
+                schoolLeaves = emptyList()
+            }
+            SchoolNpsnRepository.loadSchoolNotices(cleanNpsn).onSuccess { schoolNotices = it }
+        }
+    }
+
+    LaunchedEffect(isPrincipal, currentUser.id, cleanNpsn) {
+        if (!isPrincipal) loadTeacherSchoolCoordination()
+    }
+
     var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -353,10 +392,17 @@ fun WelcomeDashboardScreen(
     val todayAttendancePercent = if (todayAttendance.isEmpty()) 0
     else ((todayPresentCount * 100f) / todayAttendance.size).toInt()
 
-    val principalTotalTeachers = principalTeachers.size
-    val principalPublishedPortfolios = principalTeachers.count { it.portfolioPublished }
-    val principalTotalPerangkat = principalTeachers.sumOf { it.documentsCount }
-    val principalApprovedCount = principalTeachers.count { it.supervision?.status == SupervisionStatus.DISETUJUI }
+    val principalSnapshot = remember(principalTeachers, todayDay, todayIso) {
+        com.example.util.SchoolMonitoringCalculator.compute(
+            members = principalTeachers,
+            selectedDayOrder = todayDay.order,
+            todayIso = todayIso
+        )
+    }
+    val principalTotalTeachers = principalSnapshot.totalTeachers
+    val principalTotalStudents = principalSnapshot.totalStudents
+    val principalTodaySchedules = principalSnapshot.schedulesOnDay.size
+    val principalEmptyClasses = principalSnapshot.emptyClassroomsOnDay.size
 
     val menuItems = remember(
         currentUser.role,
@@ -375,11 +421,11 @@ fun WelcomeDashboardScreen(
         when (currentUser.role) {
             UserRole.KEPALA_SEKOLAH -> listOf(
                 TeacherMenuCardItem(
-                    id = "ks_supervisi",
-                    title = "Supervisi Guru",
-                    subtitle = "Pantau & verifikasi guru NPSN",
+                    id = "ks_monitoring",
+                    title = "Monitoring Sekolah",
+                    subtitle = "Guru, siswa, jadwal & kelas kosong",
                     metric = if (hasValidNpsn) "$principalTotalTeachers Guru" else "Atur NPSN",
-                    icon = Icons.Rounded.AssignmentTurnedIn,
+                    icon = Icons.Rounded.School,
                     gradientStart = MenuKelasStart,
                     gradientEnd = MenuKelasEnd,
                     tintLight = MenuKelasTintLight,
@@ -389,7 +435,7 @@ fun WelcomeDashboardScreen(
                 TeacherMenuCardItem(
                     id = "ks_ai",
                     title = "Asisten AI Kepsek",
-                    subtitle = "RKT, SK, Supervisi, Surat & KOSP",
+                    subtitle = "RKT, SK, Surat Dinas & KOSP",
                     metric = "9 Fitur KS",
                     icon = Icons.Rounded.AutoAwesome,
                     gradientStart = VioletPrimary,
@@ -437,7 +483,7 @@ fun WelcomeDashboardScreen(
                 TeacherMenuCardItem(
                     id = "ks_panduan",
                     title = "Panduan Kepsek",
-                    subtitle = "Panduan supervisi & NPSN",
+                    subtitle = "Panduan monitoring & NPSN",
                     metric = "Bantuan",
                     icon = Icons.Rounded.MenuBook,
                     gradientStart = MenuJurnalStart,
@@ -1248,13 +1294,13 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Principal Live School Supervision Dashboard Card (shown directly on Beranda!)
+            // Principal Live School Operational Monitoring Card (shown ONLY on Beranda!)
             if (isPrincipal) {
                 item(span = { GridItemSpan(columns) }) {
                     SoftCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("dashboard_principal_supervision_summary"),
+                            .testTag("dashboard_principal_monitoring_summary"),
                         contentPadding = 16.dp
                     ) {
                         Row(
@@ -1270,7 +1316,7 @@ fun WelcomeDashboardScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.School,
-                                    contentDescription = "Supervisi Sekolah",
+                                    contentDescription = "Monitoring Sekolah",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -1284,9 +1330,9 @@ fun WelcomeDashboardScreen(
                                 )
                                 Text(
                                     text = if (hasValidNpsn) {
-                                        "Supervisi guru satu sekolah • NPSN $cleanNpsn"
+                                        "Total guru, siswa, jadwal & kelas kosong • NPSN $cleanNpsn"
                                     } else {
-                                        "Isi NPSN 8 digit agar daftar guru sekolah tampil otomatis"
+                                        "Isi NPSN 8 digit agar data operasional sekolah tampil otomatis"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1377,23 +1423,51 @@ fun WelcomeDashboardScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 PrincipalMiniKpiBox(
-                                    label = "Portofolio",
-                                    value = "$principalPublishedPortfolios",
-                                    accent = VioletPrimary,
+                                    label = "Siswa",
+                                    value = "$principalTotalStudents",
+                                    accent = MenuSiswaStart,
                                     modifier = Modifier.weight(1f)
                                 )
                                 PrincipalMiniKpiBox(
-                                    label = "Perangkat",
-                                    value = "$principalTotalPerangkat",
+                                    label = "Jadwal",
+                                    value = "$principalTodaySchedules",
                                     accent = MenuJadwalStart,
                                     modifier = Modifier.weight(1f)
                                 )
                                 PrincipalMiniKpiBox(
-                                    label = "Disetujui",
-                                    value = "$principalApprovedCount",
-                                    accent = StatusSuccessFg,
+                                    label = "Kosong",
+                                    value = "$principalEmptyClasses",
+                                    accent = if (principalEmptyClasses > 0) StatusErrorFg else StatusSuccessFg,
                                     modifier = Modifier.weight(1f)
                                 )
+                            }
+                            if (principalSnapshot.schedulesOnDay.isNotEmpty() || principalSnapshot.emptyClassroomsOnDay.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                if (principalSnapshot.emptyClassroomsOnDay.isNotEmpty()) {
+                                    Surface(
+                                        color = StatusWarningBg,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "Kelas kosong ${todayDay.label}: ${principalSnapshot.emptyClassroomsOnDay.take(4).joinToString(", ") { it.name }}${if (principalSnapshot.emptyClassroomsOnDay.size > 4) " +${principalSnapshot.emptyClassroomsOnDay.size - 4}" else ""}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = StatusWarningFg,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                }
+                                principalSnapshot.schedulesOnDay.take(3).forEach { row ->
+                                    Text(
+                                        text = "• ${row.startTime} Kelas ${row.classroomName} — ${row.subject} (${row.teacherName})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(vertical = 1.dp)
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(
@@ -1409,12 +1483,12 @@ fun WelcomeDashboardScreen(
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.AssignmentTurnedIn,
+                                        imageVector = Icons.Rounded.School,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Supervisi Guru", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text("Monitoring Sekolah", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -1661,6 +1735,289 @@ fun WelcomeDashboardScreen(
                     }
                 }
             }
+
+            // Conditional Teacher Leave Reporting (ONLY shown when school NPSN has a registered Kepala Sekolah)
+            if (hasValidNpsn && hasSchoolPrincipal) {
+                item(span = { GridItemSpan(columns) }) {
+                    val myLeaveToday = schoolLeaves.firstOrNull {
+                        it.userId == currentUser.id && it.dateIso == todayIso
+                    }
+                    val isReplaced = myLeaveToday?.status == TeacherLeaveStatus.DIGANTIKAN &&
+                        !myLeaveToday.substituteName.isNullOrBlank()
+                    SoftCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_teacher_leave_card"),
+                        onClick = { showLeaveDialog = true },
+                        contentPadding = 14.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isReplaced) StatusSuccessBg else StatusWarningBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EventBusy,
+                                    contentDescription = "Lapor Izin atau Sakit",
+                                    tint = if (isReplaced) StatusSuccessFg else StatusWarningFg,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (myLeaveToday != null) {
+                                        "Status Izin Hari Ini: ${myLeaveToday.type.label}"
+                                    } else {
+                                        "Lapor Izin / Sakit"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = when {
+                                        isReplaced -> "Inval ditunjuk: ${myLeaveToday?.substituteName}"
+                                        myLeaveToday != null -> "${myLeaveToday.status.label} • Ketuk untuk perbarui"
+                                        else -> "Kirim info ke Kepala Sekolah agar kelas dicarikan pengganti"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isReplaced) StatusSuccessFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                color = if (myLeaveToday != null) {
+                                    if (isReplaced) StatusSuccessBg else StatusWarningBg
+                                } else MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = if (myLeaveToday != null) myLeaveToday.status.label else "Lapor",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (myLeaveToday != null) {
+                                        if (isReplaced) StatusSuccessFg else StatusWarningFg
+                                    } else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Internal School Notices from Kepala Sekolah (same NPSN)
+            if (hasValidNpsn && schoolNotices.isNotEmpty()) {
+                item(span = { GridItemSpan(columns) }) {
+                    val unreadCount = schoolNotices.count { currentUser.id !in it.readBy }
+                    val latestNotice = schoolNotices.first()
+                    SoftCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_school_notices_card"),
+                        onClick = { showSchoolNoticesDialog = true },
+                        contentPadding = 14.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Campaign,
+                                    contentDescription = "Instruksi Kepala Sekolah",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Instruksi Kepala Sekolah",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = latestNotice.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                color = if (unreadCount > 0) StatusErrorBg else StatusSuccessBg,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = if (unreadCount > 0) "$unreadCount Baru" else "Terbaca",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (unreadCount > 0) StatusErrorFg else StatusSuccessFg,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Guru BK Early Warning System (Students with ALPA + SAKIT >= 3 this month)
+            if (isBkTeacher) {
+                item(span = { GridItemSpan(columns) }) {
+                    val monthPrefix = todayIso.take(7)
+                    val classMap = classrooms.associate { it.id to it.name }
+                    val studentMap = students.associateBy { it.id }
+                    data class RiskStudent(
+                        val student: Student,
+                        val className: String,
+                        val alpa: Int,
+                        val sakit: Int
+                    )
+                    val atRisk = remember(attendanceRecords, students, classrooms, monthPrefix) {
+                        attendanceRecords
+                            .filter { it.dateIso.startsWith(monthPrefix) && (it.status == AttendanceStatus.ALPA || it.status == AttendanceStatus.SAKIT) }
+                            .groupBy { it.studentId }
+                            .mapNotNull { (sid, recs) ->
+                                val st = studentMap[sid] ?: return@mapNotNull null
+                                val alpa = recs.count { it.status == AttendanceStatus.ALPA }
+                                val sakit = recs.count { it.status == AttendanceStatus.SAKIT }
+                                if (alpa + sakit >= 3) {
+                                    RiskStudent(st, classMap[st.classroomId] ?: "-", alpa, sakit)
+                                } else null
+                            }
+                            .sortedWith(compareByDescending<RiskStudent> { it.alpa }.thenByDescending { it.sakit })
+                    }
+                    SoftCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dashboard_bk_early_warning_card"),
+                        contentPadding = 14.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = "Peringatan Dini Kehadiran",
+                                tint = if (atRisk.isNotEmpty()) StatusErrorFg else StatusSuccessFg,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Peringatan Dini Kehadiran ($monthPrefix)",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                color = if (atRisk.isNotEmpty()) StatusErrorBg else StatusSuccessBg,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = if (atRisk.isEmpty()) "Aman" else "${atRisk.size} Siswa",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (atRisk.isEmpty()) StatusSuccessFg else StatusErrorFg,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        if (atRisk.isEmpty()) {
+                            Text(
+                                text = "Belum ada siswa dengan ketidakhadiran (Alpa + Sakit ≥ 3 hari) pada bulan ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            atRisk.take(4).forEach { r ->
+                                val isSevere = r.alpa >= 3
+                                Surface(
+                                    color = if (isSevere) StatusErrorBg.copy(alpha = 0.7f) else StatusWarningBg.copy(alpha = 0.7f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${r.student.fullName} (Kls ${r.className})",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = if (isSevere) StatusErrorFg else StatusWarningFg,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "Alpa: ${r.alpa} • Sakit: ${r.sakit} hari bulan ini",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSevere) StatusErrorFg else StatusWarningFg
+                                            )
+                                        }
+                                        if (r.student.parentPhone.isNotBlank()) {
+                                            Surface(
+                                                color = StatusSuccessBg,
+                                                shape = RoundedCornerShape(50),
+                                                onClick = {
+                                                    val msg = "Assalamu'alaikum / Selamat pagi Bapak/Ibu wali dari *${r.student.fullName}* (Kelas ${r.className}). " +
+                                                        "Saya Guru BK ${teacherProfile.namaSekolah.ifBlank { "" }} ingin menindaklanjuti kehadiran ananda bulan ini (Alpa: ${r.alpa}, Sakit: ${r.sakit} hari). " +
+                                                        "Mohon konfirmasi dan kerja sama Bapak/Ibu. Terima kasih."
+                                                    ParentWhatsAppHelper.openWhatsApp(dashContext, r.student.parentPhone, msg)
+                                                        .onFailure { onNotify(it.message ?: "Gagal membuka WhatsApp.") }
+                                                },
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("bk_ew_wa_${r.student.id}")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.Chat,
+                                                        contentDescription = "Hubungi Ortu via WA",
+                                                        tint = StatusSuccessFg,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Text(
+                                                        text = "WA Ortu",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = StatusSuccessFg
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            TextButton(
+                                onClick = { onOpenWorkspace(TeacherWorkspaceDestination.SISWA) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Buka Siswa & Catat Kasus BK", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
             } // end else !isPrincipal
 
             // Section Title
@@ -1860,7 +2217,7 @@ fun WelcomeDashboardScreen(
                                 text = if (isBkTeacher) {
                                     "Buat RPL Klasikal, Konseling, PROTA BK, AKPD, Home Visit & Laporan Layanan"
                                 } else {
-                                    "Buat RKT/RKJM, Supervisi Akademik, SK Tugas, Surat Dinas, Notulen & KOSP"
+                                    "Buat RKT/RKJM, SK Tugas, Surat Dinas, Notulen, Evaluasi & KOSP"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2212,6 +2569,60 @@ fun WelcomeDashboardScreen(
             teacherProfile = teacherProfile,
             onNotify = onNotify,
             onDismiss = { showMonthlyBundleDialog = false }
+        )
+    }
+
+    if (showLeaveDialog) {
+        val myLeaveToday = schoolLeaves.firstOrNull {
+            it.userId == currentUser.id && it.dateIso == todayIso
+        }
+        TeacherLeaveReportDialog(
+            defaultDateIso = todayIso,
+            existingLeave = myLeaveToday,
+            todaySchedules = todaySchedules,
+            isSubmitting = isSubmittingLeave,
+            onDismiss = { showLeaveDialog = false },
+            onSubmit = { dateIso, type, note ->
+                dashScope.launch {
+                    isSubmittingLeave = true
+                    val res = SchoolNpsnRepository.submitTeacherLeave(
+                        user = currentUser,
+                        profile = teacherProfile,
+                        dateIso = dateIso,
+                        type = type,
+                        note = note,
+                        affectedSchedules = todaySchedules
+                    )
+                    isSubmittingLeave = false
+                    res.onSuccess { saved ->
+                        schoolLeaves = (schoolLeaves.filterNot { it.id == saved.id } + saved)
+                            .sortedWith(compareByDescending<SchoolTeacherLeave> { it.dateIso }.thenByDescending { it.updatedAtMs })
+                        showLeaveDialog = false
+                        onNotify("Laporan ${saved.type.label} terkirim ke Kepala Sekolah.")
+                    }.onFailure { err ->
+                        onNotify(err.message ?: "Gagal mengirim laporan izin.")
+                    }
+                }
+            }
+        )
+    }
+
+    if (showSchoolNoticesDialog) {
+        SchoolInternalNoticesDialog(
+            notices = schoolNotices,
+            currentUserId = currentUser.id,
+            onMarkRead = { notice ->
+                dashScope.launch {
+                    SchoolNpsnRepository.markSchoolNoticeRead(notice, currentUser.id)
+                        .onSuccess { updated ->
+                            schoolNotices = schoolNotices.map { if (it.id == updated.id) updated else it }
+                        }
+                        .onFailure { err ->
+                            onNotify(err.message ?: "Gagal menandai pengumuman.")
+                        }
+                }
+            },
+            onDismiss = { showSchoolNoticesDialog = false }
         )
     }
 }

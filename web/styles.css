@@ -3060,5 +3060,620 @@ tr:last-child td {
   }
 }
 
+/* ==========================================================================
+   AI LIQUID-FILL WAVE PROGRESS ORB & COMPLETION CELEBRATION
+   Matches Android AiLiquidProgressCard.kt (Violet/Cyan -> Emerald/Teal/Gold)
+   ========================================================================== */
+
+.ai-orb-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  padding: 28px 22px 22px;
+  background: radial-gradient(circle at 50% 24%, rgba(124, 58, 237, 0.10), transparent 58%), var(--surface);
+  border: 1px solid rgba(124, 58, 237, 0.22);
+  box-shadow: var(--shadow-neu);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  transition: background 0.55s ease, border-color 0.55s ease, box-shadow 0.55s ease;
+}
+
+.ai-orb-card.is-complete {
+  background: radial-gradient(circle at 50% 24%, rgba(16, 185, 129, 0.18), transparent 62%), var(--surface);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 18px 42px rgba(16, 185, 129, 0.18), var(--shadow-neu);
+}
+
+.ai-orb-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: var(--primary-soft);
+  color: var(--primary);
+  transition: background 0.4s ease, color 0.4s ease;
+}
+
+.ai-orb-card.is-complete .ai-orb-stage-pill {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+
+[data-theme="dark"] .ai-orb-card.is-complete .ai-orb-stage-pill {
+  color: #34D399;
+}
+
+.ai-orb-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.55);
+  animation: aiDotPulse 1.4s ease-out infinite;
+}
+
+.ai-orb-card.is-complete .ai-orb-live-dot {
+  background: #10B981;
+  animation: none;
+}
+
+@keyframes aiDotPulse {
+  0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(124, 58, 237, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0); }
+}
+
+.ai-orb-wrap {
+  position: relative;
+  width: 212px;
+  height: 212px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ai-orb-aura {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(124, 58, 237, 0.30) 0%, rgba(56, 189, 248, 0.16) 44%, transparent 72%);
+  filter: blur(10px);
+  animation: aiAuraBreathe 2.8s ease-in-out infinite;
+  pointer-events: none;
+  transition: background 0.55s ease;
+}
+
+.ai-orb-card.is-complete .ai-orb-aura {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.44) 0%, rgba(245, 183, 39, 0.24) 48%, transparent 74%);
+  animation: aiAuraCelebrate 0.9s ease-out forwards;
+}
+
+@keyframes aiAuraBreathe {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes aiAuraCelebrate {
+  0% { transform: scale(0.96); opacity: 0.85; }
+  45% { transform: scale(1.20); opacity: 1; }
+  100% { transform: scale(1.06); opacity: 0.9; }
+}
+
+/* Expanding Ripple Rings on Completion */
+.ai-ripple {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2.5px solid #10B981;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ai-orb-card.is-complete .ai-ripple-1 {
+  animation: aiRippleExpand 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ai-orb-card.is-complete .ai-ripple-2 {
+  border-color: #F5B727;
+  animation: aiRippleExpand 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+
+@keyframes aiRippleExpand {
+  0% { transform: scale(0.94); opacity: 0.92; }
+  100% { transform: scale(1.48); opacity: 0; }
+}
+
+/* Radial Sparkle / Confetti Burst */
+.ai-sparkle-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ai-sparkle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--sz, 9px);
+  height: var(--sz, 9px);
+  margin-left: calc(var(--sz, 9px) / -2);
+  margin-top: calc(var(--sz, 9px) / -2);
+  border-radius: 999px;
+  background: var(--sc, #F5B727);
+  opacity: 0;
+  transform: translate(0, 0) scale(0.2);
+}
+
+.ai-sparkle.is-diamond {
+  border-radius: 2px;
+}
+
+.ai-orb-card.is-complete .ai-sparkle {
+  animation: aiSparkleBurst 1.05s cubic-bezier(0.16, 1, 0.3, 1) var(--sd, 0s) forwards;
+}
+
+@keyframes aiSparkleBurst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(var(--tx) * 0.42), calc(var(--ty) * 0.42)) scale(1.15) rotate(60deg);
+  }
+  80% {
+    opacity: 0.95;
+    transform: translate(var(--tx), var(--ty)) scale(0.85) rotate(140deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--tx) * 1.12), calc(var(--ty) * 1.12)) scale(0.2) rotate(180deg);
+  }
+}
+
+/* Outer SVG Progress Ring */
+.ai-orb-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 212px;
+  height: 212px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ai-orb-ring-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 7;
+  opacity: 0.65;
+}
+
+.ai-orb-ring-arc {
+  fill: none;
+  stroke-width: 7.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Circular Glass Vessel */
+.ai-orb-vessel {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface-pure);
+  border: 2px solid rgba(124, 58, 237, 0.22);
+  box-shadow: inset 0 8px 20px rgba(30, 17, 69, 0.12), 0 12px 30px rgba(124, 58, 237, 0.18);
+  z-index: 2;
+  transition: border-color 0.5s ease, box-shadow 0.5s ease;
+}
+
+[data-theme="dark"] .ai-orb-vessel {
+  background: #1A1F38;
+  box-shadow: inset 0 10px 24px rgba(0, 0, 0, 0.45), 0 14px 32px rgba(0, 0, 0, 0.38);
+}
+
+.ai-orb-card.is-complete .ai-orb-vessel {
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: inset 0 8px 18px rgba(5, 150, 105, 0.25), 0 14px 34px rgba(16, 185, 129, 0.30);
+}
+
+/* Curved Specular Glass Highlight */
+.ai-orb-vessel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 60% 26% at 34% 18%, rgba(255, 255, 255, 0.52), transparent 72%),
+    radial-gradient(circle at 72% 84%, rgba(255, 255, 255, 0.14), transparent 50%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Rising Liquid Body */
+.ai-orb-liquid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12%;
+  background: linear-gradient(180deg, #9F5BFF 0%, #7C3AED 45%, #5B21B6 100%);
+  transition: height 0.5s cubic-bezier(0.22, 1, 0.36, 1), background 0.55s ease;
+  z-index: 1;
+}
+
+.ai-orb-card.is-complete .ai-orb-liquid {
+  background: linear-gradient(180deg, #34D399 0%, #10B981 48%, #047857 100%);
+}
+
+/* Dual Repeating SVG Waves Above Liquid Surface */
+.ai-wave {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 2px);
+  width: 200%;
+  height: 28px;
+  pointer-events: none;
+}
+
+.ai-wave svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ai-wave-back {
+  opacity: 0.68;
+  bottom: calc(100% - 4px);
+  animation: aiWaveShiftBack 4.2s linear infinite;
+}
+
+.ai-wave-back path {
+  fill: #38BDF8;
+  transition: fill 0.55s ease;
+}
+
+.ai-orb-card.is-complete .ai-wave-back path {
+  fill: #F5B727;
+}
+
+.ai-wave-front {
+  animation: aiWaveShiftFront 2.65s linear infinite;
+}
+
+.ai-wave-front path {
+  fill: #9F5BFF;
+  transition: fill 0.55s ease;
+}
+
+.ai-orb-card.is-complete .ai-wave-front path {
+  fill: #34D399;
+}
+
+@keyframes aiWaveShiftFront {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes aiWaveShiftBack {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+/* Rising Bubbles Inside Liquid */
+.ai-bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ai-bubble {
+  position: absolute;
+  bottom: -14px;
+  left: var(--bx, 50%);
+  width: var(--bs, 8px);
+  height: var(--bs, 8px);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+  box-shadow: inset -1px -1px 2px rgba(255, 255, 255, 0.55);
+  animation: aiBubbleRise var(--bd, 3.2s) ease-in infinite var(--bdelay, 0s);
+}
+
+@keyframes aiBubbleRise {
+  0% {
+    transform: translate(0, 0) scale(0.7);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate(6px, -74px) scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(-5px, -168px) scale(0.45);
+    opacity: 0;
+  }
+}
+
+/* Centered Adaptive Percentage & Celebration Checkmark */
+.ai-orb-center {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text);
+  transition: color 0.35s ease, text-shadow 0.35s ease;
+  user-select: none;
+}
+
+.ai-orb-center.is-deep {
+  color: #FFFFFF;
+  text-shadow: 0 2px 10px rgba(29, 36, 64, 0.36);
+}
+
+.ai-orb-pct {
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-orb-subval {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.88;
+  letter-spacing: 0.02em;
+}
+
+.ai-check-pop {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.ai-orb-card.is-complete .ai-orb-progress-readout {
+  display: none;
+}
+
+.ai-orb-card.is-complete .ai-check-pop {
+  display: flex;
+  animation: aiCheckSpring 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.ai-check-circle {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  border: 2.5px solid #FFFFFF;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 900;
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(4, 120, 87, 0.28);
+}
+
+.ai-check-pct {
+  font-size: 18px;
+  font-weight: 900;
+  color: #FFFFFF;
+  text-shadow: 0 2px 8px rgba(4, 120, 87, 0.35);
+}
+
+@keyframes aiCheckSpring {
+  0% { transform: scale(0.3); opacity: 0; }
+  62% { transform: scale(1.14); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Text & Live Metric Chips */
+.ai-orb-copy {
+  text-align: center;
+  max-width: 520px;
+}
+
+.ai-orb-headline {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.ai-orb-subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.ai-orb-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ai-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3-Step Living Checklist */
+.ai-stage-list {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.ai-stage-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: color 0.3s ease;
+}
+
+.ai-stage-item.is-active {
+  color: var(--primary);
+}
+
+.ai-stage-item.is-done {
+  color: #059669;
+}
+
+[data-theme="dark"] .ai-stage-item.is-done {
+  color: #34D399;
+}
+
+.ai-stage-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 900;
+  flex-shrink: 0;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  color: var(--text-muted);
+}
+
+.ai-stage-item.is-active .ai-stage-ico {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.ai-stage-item.is-done .ai-stage-ico {
+  border-color: #10B981;
+  background: #10B981;
+  color: #FFFFFF;
+}
+
+/* Collapsible Live Text Peek */
+.ai-live-peek {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-pure);
+  overflow: hidden;
+}
+
+.ai-live-peek summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 15px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.ai-live-peek summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-live-peek[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-live-peek .md-doc-preview {
+  border: 0;
+  border-radius: 0;
+  max-height: 280px;
+}
+
+/* Smooth Document Reveal After Celebration */
+.ai-doc-reveal {
+  animation: aiDocRevealIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes aiDocRevealIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 520px) {
+  .ai-orb-card {
+    padding: 22px 14px 18px;
+  }
+  .ai-orb-wrap {
+    width: 192px;
+    height: 192px;
+  }
+  .ai-orb-ring-svg {
+    width: 192px;
+    height: 192px;
+  }
+  .ai-orb-vessel {
+    width: 158px;
+    height: 158px;
+  }
+  .ai-orb-pct {
+    font-size: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-aura,
+  .ai-orb-live-dot,
+  .ai-wave-back,
+  .ai-wave-front,
+  .ai-bubble,
+  .ai-ripple,
+  .ai-sparkle,
+  .ai-doc-reveal {
+    animation: none !important;
+  }
+}
+
+
 
 

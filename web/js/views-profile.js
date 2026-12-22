@@ -389,6 +389,11 @@ export function bindProfilEvents(state, actions) {
           : roleType === "GURU_KELAS"
           ? `Guru Kelas ${fixedJenjang} (${finalSubjects.length} mapel)`
           : (finalSubjects.slice(0, 2).join(", ") + (finalSubjects.length > 2 ? ` +${finalSubjects.length - 2}` : ""));
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const stuCountByClass = new Map();
+        for (const s of state.students || []) {
+          stuCountByClass.set(s.classroom_id, (stuCountByClass.get(s.classroom_id) || 0) + 1);
+        }
         tasks.push(
           sb.upsert("dsaku_app_settings", {
             key: `school_npsn_user_${state.user.id}`,
@@ -404,6 +409,32 @@ export function bindProfilEvents(state, actions) {
               teacherRoleType: roleType,
               selectedSubjects: finalSubjects,
               whatsappNumber: normalizedWa || "",
+              classroomsCount: (state.classrooms || []).length,
+              studentsCount: (state.students || []).length,
+              journalsCount: (state.journals || []).length,
+              todayJournalsCount: (state.journals || []).filter((j) => j.date_iso === todayStr).length,
+              todayAttendanceCount: (state.attendance || []).filter((a) => a.date_iso === todayStr).length,
+              todayAttendanceSummary: {
+                hadir: (state.attendance || []).filter((a) => a.date_iso === todayStr && a.status_code === "HADIR").length,
+                sakit: (state.attendance || []).filter((a) => a.date_iso === todayStr && a.status_code === "SAKIT").length,
+                izin: (state.attendance || []).filter((a) => a.date_iso === todayStr && a.status_code === "IZIN").length,
+                alpa: (state.attendance || []).filter((a) => a.date_iso === todayStr && a.status_code === "ALPA").length
+              },
+              documentsCount: (state.documents || []).length,
+              lastUpdatedDateIso: todayStr,
+              classrooms: (state.classrooms || []).slice(0, 60).map((c) => ({
+                name: String(c.name || "").trim().slice(0, 60),
+                gradeLevel: String(c.grade_level || "").trim().slice(0, 40),
+                studentsCount: stuCountByClass.get(c.id) || 0
+              })),
+              schedules: (state.schedules || []).slice(0, 150).map((s) => ({
+                dayOrder: Number(s.day_order) || 1,
+                startTime: String(s.start_time || "").trim().slice(0, 12),
+                endTime: String(s.end_time || "").trim().slice(0, 12),
+                classroomName: String(s.classroom_name || "").trim().slice(0, 60),
+                subject: String(s.subject || "").trim().slice(0, 80),
+                room: String(s.room || "").trim().slice(0, 40)
+              })),
               updatedAtMs: Date.now()
             }),
             updated_by: patch.full_name,

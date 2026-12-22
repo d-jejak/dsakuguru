@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,6 +87,7 @@ import com.example.model.PerangkatSpecificOptions
 import com.example.model.TeacherProfile
 import com.example.ui.GenerationUiState
 import com.example.ui.GeneratorFormState
+import com.example.ui.components.AiLiquidGenerationCard
 import com.example.ui.components.AiQuotaStatusBanner
 import com.example.ui.components.FormattedDocumentContent
 import com.example.ui.components.GeneratorSpecificFields
@@ -94,6 +98,7 @@ import com.example.ui.components.SoftSegmentedControl
 import com.example.ui.components.TeacherDailyQuotaCard
 import com.example.ui.components.catatanPlaceholderFor
 import com.example.ui.components.featureIcon
+import com.example.ui.components.rememberEstimatedAiProgress
 import com.example.ui.components.topikFieldLabelFor
 import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
@@ -145,6 +150,48 @@ fun GeneratorScreen(
 
     var showAllTopics by remember { mutableStateOf(false) }
     var useCustomTopic by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+
+    val isLoadingState = generationState is GenerationUiState.Loading
+    val isStreamingState = generationState is GenerationUiState.Streaming
+    val isActivelyGenerating = isLoadingState || isStreamingState
+    val streamedText = (generationState as? GenerationUiState.Streaming)?.text.orEmpty()
+    val streamedWords = remember(streamedText) {
+        if (streamedText.isBlank()) 0 else streamedText.trim().split(Regex("\\s+")).size
+    }
+    val expectedCharsForFeature = remember(feature) {
+        when (feature) {
+            FeatureType.MODUL_AJAR, FeatureType.SOAL, FeatureType.KS_KOSP, FeatureType.KS_RKT_RKJM -> 5200
+            FeatureType.PROTA, FeatureType.PROSEM, FeatureType.SILABUS, FeatureType.ATP -> 4200
+            else -> 3200
+        }
+    }
+    val (estimatedProgress, activeStageIndex, elapsedSeconds) = rememberEstimatedAiProgress(
+        isLoading = isLoadingState,
+        isStreaming = isStreamingState,
+        streamedChars = streamedText.length,
+        expectedChars = expectedCharsForFeature
+    )
+
+    var sawActiveGeneration by remember { mutableStateOf(false) }
+    var celebratedDocId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(isActivelyGenerating) {
+        if (isActivelyGenerating) {
+            sawActiveGeneration = true
+            scrollState.animateScrollTo(scrollState.maxValue + 600)
+        }
+    }
+
+    val successDocId = (generationState as? GenerationUiState.Success)?.document?.id
+    val isCelebrating = successDocId != null && sawActiveGeneration && celebratedDocId != successDocId
+    LaunchedEffect(isCelebrating, successDocId) {
+        if (isCelebrating && successDocId != null) {
+            kotlinx.coroutines.delay(1350L)
+            celebratedDocId = successDocId
+            sawActiveGeneration = false
+        }
+    }
 
     // Reset expand & manual mode automatically whenever the curriculum context changes
     LaunchedEffect(
@@ -189,7 +236,7 @@ fun GeneratorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -613,54 +660,44 @@ fun GeneratorScreen(
                     is GenerationUiState.Idle -> Unit
 
                     is GenerationUiState.Loading -> {
-                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(26.dp),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Column {
-                                    Text(
-                                        text = when {
-                                            feature.isBkFeature -> "AI sedang menyusun dokumen layanan BK..."
-                                            feature.isPrincipalFeature -> "AI sedang menyusun dokumen manajerial sekolah..."
-                                            else -> "AI sedang merancang perangkat ajar..."
-                                        },
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = when {
-                                            feature.isBkFeature -> "Menyesuaikan standar POP BK bidang ${formState.mapel} (${formState.kelas.label}) dengan placeholder privasi siswa."
-                                            feature.isPrincipalFeature -> "Menyusun format resmi kelembagaan untuk sasaran ${formState.mapel}."
-                                            else -> "Menyesuaikan CP, TP, dan aktivitas Kurikulum Merdeka ${formState.kelas.label} (${formState.kelas.fase})."
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                        val headline = when {
+                            feature.isBkFeature -> "Menyiapkan Layanan BK..."
+                            feature.isPrincipalFeature -> "Menyiapkan Dokumen Sekolah..."
+                            else -> "Merancang ${feature.shortLabel}..."
                         }
+                        val subtitle = when {
+                            feature.isBkFeature -> "Menyesuaikan standar POP BK bidang ${formState.mapel} (${formState.kelas.label}) dengan placeholder privasi siswa."
+                            feature.isPrincipalFeature -> "Menyusun format resmi kelembagaan untuk sasaran ${formState.mapel}."
+                            else -> "Menghubungi mesin AI & menyesuaikan CP, TP Kurikulum Merdeka ${formState.kelas.label} (${formState.kelas.fase})."
+                        }
+                        AiLiquidGenerationCard(
+                            progress = estimatedProgress,
+                            isCompleted = false,
+                            headline = headline,
+                            subtitle = subtitle,
+                            stageIndex = activeStageIndex,
+                            wordCount = 0,
+                            elapsedSeconds = elapsedSeconds
+                        )
                     }
 
                     is GenerationUiState.Streaming -> {
-                        SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Menulis dokumen secara langsung...",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            FormattedDocumentContent(content = generationState.text)
+                        val headline = if (estimatedProgress >= 0.80f) {
+                            "Sentuhan Akhir Dokumen..."
+                        } else {
+                            "Menulis ${feature.shortLabel} Secara Langsung..."
                         }
+                        val subtitle = "Sudah tertulis $streamedWords kata — format kop sekolah & pengesahan akan dirapikan otomatis."
+                        AiLiquidGenerationCard(
+                            progress = estimatedProgress,
+                            isCompleted = false,
+                            headline = headline,
+                            subtitle = subtitle,
+                            stageIndex = activeStageIndex,
+                            wordCount = streamedWords,
+                            elapsedSeconds = elapsedSeconds,
+                            streamingPreviewText = generationState.text
+                        )
                     }
 
                     is GenerationUiState.Error -> {
@@ -702,49 +739,67 @@ fun GeneratorScreen(
                     }
 
                     is GenerationUiState.Success -> {
-                        GeneratedResultSoftCard(
-                            document = generationState.document,
-                            statusMessage = generationState.statusMessage,
-                            onCopy = {
-                                DocumentExporter.copyToClipboard(
-                                    context,
-                                    generationState.document.judul,
-                                    generationState.document.konten
+                        if (isCelebrating) {
+                            AiLiquidGenerationCard(
+                                progress = 1f,
+                                isCompleted = true,
+                                headline = "Dokumen Selesai Dibuat!",
+                                subtitle = "Membuka tampilan dokumen siap cetak A4...",
+                                stageIndex = 3,
+                                wordCount = streamedWords,
+                                elapsedSeconds = elapsedSeconds
+                            )
+                        } else {
+                            AnimatedVisibility(
+                                visible = true,
+                                enter = fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 12 }
+                            ) {
+                                GeneratedResultSoftCard(
+                                    document = generationState.document,
+                                    statusMessage = generationState.statusMessage,
+                                    onCopy = {
+                                        DocumentExporter.copyToClipboard(
+                                            context,
+                                            generationState.document.judul,
+                                            generationState.document.konten
+                                        )
+                                        onNotify("Dokumen disalin ke clipboard.")
+                                    },
+                                    onShare = {
+                                        DocumentExporter.sharePlainText(
+                                            context,
+                                            generationState.document.judul,
+                                            generationState.document.konten
+                                        )
+                                    },
+                                    onExportPdf = {
+                                        val res = DocumentExporter.exportAndSharePdf(
+                                            context,
+                                            generationState.document,
+                                            teacherProfile
+                                        )
+                                        if (res.isFailure) {
+                                            onNotify("Gagal mengekspor PDF: ${res.exceptionOrNull()?.localizedMessage}")
+                                        }
+                                    },
+                                    onExportWord = {
+                                        val res = DocumentExporter.exportAndShareWord(
+                                            context,
+                                            generationState.document,
+                                            teacherProfile
+                                        )
+                                        if (res.isFailure) {
+                                            onNotify("Gagal mengekspor Word: ${res.exceptionOrNull()?.localizedMessage}")
+                                        }
+                                    },
+                                    onRegenerate = {
+                                        celebratedDocId = null
+                                        onResetGeneration()
+                                        onGenerateClick()
+                                    }
                                 )
-                                onNotify("Dokumen disalin ke clipboard.")
-                            },
-                            onShare = {
-                                DocumentExporter.sharePlainText(
-                                    context,
-                                    generationState.document.judul,
-                                    generationState.document.konten
-                                )
-                            },
-                            onExportPdf = {
-                                val res = DocumentExporter.exportAndSharePdf(
-                                    context,
-                                    generationState.document,
-                                    teacherProfile
-                                )
-                                if (res.isFailure) {
-                                    onNotify("Gagal mengekspor PDF: ${res.exceptionOrNull()?.localizedMessage}")
-                                }
-                            },
-                            onExportWord = {
-                                val res = DocumentExporter.exportAndShareWord(
-                                    context,
-                                    generationState.document,
-                                    teacherProfile
-                                )
-                                if (res.isFailure) {
-                                    onNotify("Gagal mengekspor Word: ${res.exceptionOrNull()?.localizedMessage}")
-                                }
-                            },
-                            onRegenerate = {
-                                onResetGeneration()
-                                onGenerateClick()
                             }
-                        )
+                        }
                     }
                 }
 

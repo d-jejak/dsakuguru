@@ -12,6 +12,7 @@ import {
   openModal,
   rememberLoginAccount,
   resolveEffectiveJenjangWeb,
+  resolveRegistrationRoleType,
   sanitizeSubjectsForRoleWeb,
   saveLocalProfileExtras,
   showToast,
@@ -26,6 +27,8 @@ import {
   bindPenilaianEvents,
   bindPresensiEvents,
   bindSiswaEvents,
+  bindTeacherCoordinationEvents,
+  ensureTeacherCoordinationLoaded,
   renderArsipView,
   renderDashboardView,
   renderJadwalView,
@@ -226,7 +229,8 @@ async function refreshAll() {
       announcements,
       allUsers,
       settings,
-      activityLogs
+      activityLogs,
+      ownUserRows
     ] = await Promise.all([
       sb.select("dsaku_classrooms", { ...ownerFilter, order: "created_at_ms.desc" }),
       sb.select("dsaku_schedules", { ...ownerFilter, order: "day_order.asc" }),
@@ -241,8 +245,21 @@ async function refreshAll() {
       sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 100 }),
       isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
       sb.select("dsaku_app_settings"),
-      isAdmin ? safeSelect("dsaku_activity_logs", { order: "created_at_ms.desc", limit: 200 }) : Promise.resolve([])
+      isAdmin ? safeSelect("dsaku_activity_logs", { order: "created_at_ms.desc", limit: 200 }) : Promise.resolve([]),
+      safeSelect("dsaku_users", { id: `eq.${uid}`, limit: 1 })
     ]);
+
+    const freshUser = Array.isArray(ownUserRows) ? ownUserRows[0] : null;
+    if (freshUser && freshUser.id === uid && state.user) {
+      state.user = {
+        ...state.user,
+        full_name: freshUser.full_name || state.user.full_name,
+        nip: freshUser.nip ?? state.user.nip,
+        school_name: freshUser.school_name || state.user.school_name,
+        jenjang_code: freshUser.jenjang_code || state.user.jenjang_code
+      };
+      localStorage.setItem(LS_SESSION_KEY, JSON.stringify(state.user));
+    }
 
     const normalizedName = String(state.user.full_name || "").trim().toLowerCase();
 
@@ -350,6 +367,72 @@ async function refreshAll() {
       }
     }
     saveLocalProfileExtras(uid, { ...cloudExtras, lastSyncMs: Date.now() });
+
+    // Publish non-PII operational school snapshot for same-NPSN Principal monitoring
+    const cleanOwnNpsn = String(cloudExtras.npsn || "").replace(/\D/g, "").slice(0, 8);
+    if (cleanOwnNpsn.length === 8 && state.user) {
+      const todayStr = todayIso();
+      const stuCountByClass = new Map();
+      for (const s of state.students) {
+        stuCountByClass.set(s.classroom_id, (stuCountByClass.get(s.classroom_id) || 0) + 1);
+      }
+      const roleType = resolveRegistrationRoleType(state.user, cloudExtras);
+      const jenjangCode = resolveEffectiveJenjangWeb(state.user);
+      const subjectsArr = Array.isArray(cloudExtras.mataPelajaranDiampu) ? cloudExtras.mataPelajaranDiampu : [];
+      const subjectsSummary = roleType === "KEPALA_SEKOLAH"
+        ? "Kepala Sekolah"
+        : roleType === "GURU_BK"
+        ? "Bimbingan & Konseling"
+        : roleType === "GURU_KELAS"
+        ? `Guru Kelas ${jenjangCode} (${subjectsArr.length} mapel)`
+        : subjectsArr.slice(0, 2).join(", ");
+      const operationalPayload = {
+        userId: uid,
+        npsn: cleanOwnNpsn,
+        fullName: state.user.full_name,
+        nip: state.user.nip || "-",
+        schoolName: state.user.school_name || "",
+        jenjangCode,
+        subjectsSummary,
+        roleCode: state.user.role_code || "GURU",
+        teacherRoleType: roleType,
+        selectedSubjects: subjectsArr,
+        whatsappNumber: cloudExtras.whatsappNumber || "",
+        classroomsCount: state.classrooms.length,
+        studentsCount: state.students.length,
+        journalsCount: state.journals.length,
+        todayJournalsCount: state.journals.filter((j) => j.date_iso === todayStr).length,
+        todayAttendanceCount: state.attendance.filter((a) => a.date_iso === todayStr).length,
+        todayAttendanceSummary: {
+          hadir: state.attendance.filter((a) => a.date_iso === todayStr && a.status_code === "HADIR").length,
+          sakit: state.attendance.filter((a) => a.date_iso === todayStr && a.status_code === "SAKIT").length,
+          izin: state.attendance.filter((a) => a.date_iso === todayStr && a.status_code === "IZIN").length,
+          alpa: state.attendance.filter((a) => a.date_iso === todayStr && a.status_code === "ALPA").length
+        },
+        documentsCount: state.documents.length,
+        lastUpdatedDateIso: todayStr,
+        classrooms: state.classrooms.slice(0, 60).map((c) => ({
+          name: String(c.name || "").trim().slice(0, 60),
+          gradeLevel: String(c.grade_level || "").trim().slice(0, 40),
+          studentsCount: stuCountByClass.get(c.id) || 0
+        })),
+        schedules: state.schedules.slice(0, 150).map((s) => ({
+          dayOrder: Number(s.day_order) || 1,
+          startTime: String(s.start_time || "").trim().slice(0, 12),
+          endTime: String(s.end_time || "").trim().slice(0, 12),
+          classroomName: String(s.classroom_name || "").trim().slice(0, 60),
+          subject: String(s.subject || "").trim().slice(0, 80),
+          room: String(s.room || "").trim().slice(0, 40)
+        })),
+        updatedAtMs: Date.now()
+      };
+      sb.upsert("dsaku_app_settings", {
+        key: `school_npsn_user_${uid}`,
+        value: JSON.stringify(operationalPayload),
+        updated_by: state.user.full_name,
+        updated_at_ms: Date.now()
+      }, "key").catch(() => {});
+    }
   } catch (err) {
     showToast(err.message || "Gagal menyinkronkan data dari Supabase.", "error");
   } finally {
@@ -805,14 +888,14 @@ const PAGES_META = {
   panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
   admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman ke semua guru, sekolah, atau guru tertentu" },
-  kepala_sekolah: { title: "Dashboard Kepala Sekolah", sub: "Supervisi portofolio & kesiapan perangkat guru satu sekolah (NPSN)" }
+  kepala_sekolah: { title: "Monitoring Sekolah", sub: "Total guru, total siswa, jadwal mengajar & kelas kosong (NPSN)" }
 };
 
 function getPageMeta(page, roleCode) {
   if (roleCode === "KEPALA_SEKOLAH") {
     const ksMap = {
-      dashboard: { title: "Beranda Kepala Sekolah", sub: "Dashboard supervisi NPSN & ringkasan manajerial sekolah" },
-      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "Susun RKT/RKJM, Supervisi Akademik, SK, Surat Dinas, Notulen, PKG & KOSP" },
+      dashboard: { title: "Beranda Kepala Sekolah", sub: "Monitoring operasional sekolah NPSN" },
+      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "Susun RKT/RKJM, SK, Surat Dinas, Notulen, Evaluasi & KOSP" },
       kelas: { title: "Data Kelas & Rombel", sub: "Daftar rombongan belajar satuan pendidikan" },
       jadwal: { title: "Kalender & Agenda Sekolah", sub: "Kalender pendidikan, hari libur & agenda kegiatan" },
       arsip: { title: "Arsip Dokumen Kepsek", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen manajerial sekolah" },
@@ -870,8 +953,8 @@ function renderAppShell() {
   const primaryMenuHtml = isPrincipalOnly
     ? `
         <div class="nav-group-label">Menu Kinerja Kepala Sekolah</div>
-        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda &amp; Supervisi</button>
-        <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">📋</span> Supervisi Guru (NPSN)</button>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda Sekolah</button>
+        <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">🏫</span> Monitoring Sekolah</button>
         <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI Kepsek</button>
         <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Data Kelas &amp; Rombel</button>
         <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Kalender &amp; Agenda</button>
@@ -922,8 +1005,8 @@ function renderAppShell() {
         ${primaryMenuHtml}
 
         ${isAdmin ? `
-          <div class="nav-group-label">Supervisi Sekolah</div>
-          <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">🏫</span> Dashboard Kepsek</button>
+          <div class="nav-group-label">Monitoring Sekolah</div>
+          <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">🏫</span> Monitoring NPSN</button>
         ` : ""}
 
         ${isAdmin ? `
@@ -1093,6 +1176,9 @@ function bindShellEvents() {
       if (state.user?.role_code === "KEPALA_SEKOLAH") {
         const extras = getLocalProfileExtras(state.user.id);
         ensurePrincipalStatsLoaded(extras.npsn, () => render());
+      } else if (state.user) {
+        ensureTeacherCoordinationLoaded(state, () => render());
+        bindTeacherCoordinationEvents(state, actions);
       }
       break;
     case "asisten_ai": bindAsistenAiEvents(state, actions); break;

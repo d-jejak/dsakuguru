@@ -602,6 +602,25 @@ class TeacherSuiteViewModel(
         }
     }
 
+    fun updateCurrentUserIdentity(
+        profile: TeacherProfile,
+        onUpdated: (UserAccount) -> Unit = {}
+    ) {
+        val current = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val updated = repository.updateCurrentUserIdentity(
+                userId = current.id,
+                fullName = profile.namaGuru,
+                nip = profile.nipGuru,
+                schoolName = profile.namaSekolah,
+                jenjang = profile.defaultJenjang
+            ) ?: return@launch
+            _sessionState.value = SessionState.SignedIn(updated)
+            savedLoginVault.updateDisplayNameIfSaved(updated.email, updated.fullName, updated.role)
+            onUpdated(updated)
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             profileStore.saveLoggedInUserId(null)

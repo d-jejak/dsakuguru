@@ -96,6 +96,31 @@ class SavedLoginVault(context: Context) {
         }
     }
 
+    fun updateDisplayNameIfSaved(email: String, fullName: String, role: UserRole) {
+        val cleanEmail = email.trim().lowercase()
+        val cleanName = fullName.trim()
+        if (cleanEmail.isBlank() || cleanName.isBlank()) return
+        try {
+            val existing = readRawArray()
+            var changed = false
+            for (i in 0 until existing.length()) {
+                val obj = existing.optJSONObject(i) ?: continue
+                if (obj.optString("email").trim().lowercase() == cleanEmail) {
+                    obj.put("fullName", cleanName)
+                    obj.put("role", role.code)
+                    changed = true
+                    break
+                }
+            }
+            if (changed) {
+                prefs.edit().putString(KEY_ACCOUNTS, existing.toString()).apply()
+                _savedAccounts.value = loadAccountSummaries()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to update saved login display name: ${e.message}")
+        }
+    }
+
     fun getDecryptedPassword(email: String): String? {
         val cleanEmail = email.trim().lowercase()
         if (cleanEmail.isBlank()) return null

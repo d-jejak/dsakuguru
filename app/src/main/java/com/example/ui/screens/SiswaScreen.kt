@@ -70,6 +70,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
+import com.example.model.BkBidangLayanan
+import com.example.model.BkFollowUpStatus
+import com.example.model.BkNoteTagHelper
 import com.example.model.Classroom
 import com.example.model.Student
 import com.example.model.StudentDevelopmentNote
@@ -102,6 +105,7 @@ fun SiswaScreen(
     attendanceRecords: List<AttendanceRecord> = emptyList(),
     studentNotes: List<StudentDevelopmentNote> = emptyList(),
     teacherProfile: TeacherProfile = TeacherProfile(),
+    isBkTeacher: Boolean = false,
     selectedClassroomId: String?,
     onSelectClassroom: (String?) -> Unit,
     onBack: () -> Unit,
@@ -260,6 +264,46 @@ fun SiswaScreen(
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                if (isBkTeacher && studentNotes.isNotEmpty()) {
+                    item {
+                        val domainCounts = remember(studentNotes) {
+                            studentNotes
+                                .mapNotNull { BkNoteTagHelper.parse(it.followUp).bidang }
+                                .groupingBy { it }
+                                .eachCount()
+                        }
+                        if (domainCounts.isNotEmpty()) {
+                            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                                Text(
+                                    text = "Rekap 4 Bidang Layanan BK",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    BkBidangLayanan.entries.forEach { b ->
+                                        val count = domainCounts[b] ?: 0
+                                        Surface(
+                                            color = if (count > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = RoundedCornerShape(50)
+                                        ) {
+                                            Text(
+                                                text = "${b.label}: $count",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (filtered.isEmpty()) {
@@ -486,6 +530,8 @@ fun SiswaScreen(
             student = target,
             classroomName = classroomNameMap[target.classroomId] ?: "-",
             notes = myNotes,
+            isBkTeacher = isBkTeacher,
+            teacherProfile = teacherProfile,
             onDismiss = { notesTargetStudent = null },
             onAddNote = { dateIso, category, title, content, followUp ->
                 onSaveStudentNote(
@@ -501,17 +547,19 @@ fun SiswaScreen(
             },
             onDeleteNote = onDeleteStudentNote,
             onShareNoteWhatsApp = { note ->
+                val cleanNote = note.copy(followUp = BkNoteTagHelper.strip(note.followUp))
                 val msg = ParentWhatsAppHelper.buildNoteShareMessage(
                     student = target,
                     classroomName = classroomNameMap[target.classroomId] ?: "-",
                     teacherProfile = teacherProfile,
-                    note = note
+                    note = cleanNote
                 )
                 val res = ParentWhatsAppHelper.openWhatsApp(context, target.parentPhone, msg)
                 res.onFailure { err ->
                     onNotify(err.message ?: "Isi nomor WhatsApp orang tua terlebih dahulu.")
                 }
-            }
+            },
+            onNotify = onNotify
         )
     }
 }
@@ -621,24 +669,52 @@ private fun StudentDevelopmentNotesDialog(
     student: Student,
     classroomName: String,
     notes: List<StudentDevelopmentNote>,
+    isBkTeacher: Boolean = false,
+    teacherProfile: TeacherProfile = TeacherProfile(),
     onDismiss: () -> Unit,
     onAddNote: (String, StudentNoteCategory, String, String, String) -> Unit,
     onDeleteNote: (String) -> Unit,
-    onShareNoteWhatsApp: (StudentDevelopmentNote) -> Unit
+    onShareNoteWhatsApp: (StudentDevelopmentNote) -> Unit,
+    onNotify: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val today = remember { TeacherSuiteViewModel.todayIso() }
     var showAddForm by remember { mutableStateOf(notes.isEmpty()) }
-    var category by remember { mutableStateOf(StudentNoteCategory.AKADEMIK) }
+    var category by remember { mutableStateOf(if (isBkTeacher) StudentNoteCategory.KONSELING else StudentNoteCategory.AKADEMIK) }
+    var bkBidang by remember { mutableStateOf(BkBidangLayanan.PRIBADI) }
+    var bkStatus by remember { mutableStateOf(BkFollowUpStatus.BARU) }
     var dateIso by remember { mutableStateOf(today) }
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
     var followUp by remember { mutableStateOf("") }
 
+    val buildParentCallLetter = {
+        val school = teacherProfile.namaSekolah.ifBlank { "Sekolah" }
+        val teacher = teacherProfile.namaGuru.ifBlank { "Guru Bimbingan & Konseling" }
+        buildString {
+            appendLine("*SURAT PANGGILAN ORANG TUA / WALI*")
+            appendLine("Satuan Pendidikan : $school")
+            appendLine("Tanggal : $today")
+            appendLine()
+            appendLine("Yth. Bapak/Ibu Orang Tua / Wali dari:")
+            appendLine("• Nama Siswa : *${student.fullName}*")
+            appendLine("• Kelas      : $classroomName")
+            if (student.nisn.isNotBlank()) appendLine("• NISN       : ${student.nisn}")
+            appendLine()
+            appendLine("Dengan hormat, melalui pesan ini kami mengundang Bapak/Ibu untuk hadir di Ruang Bimbingan & Konseling (BK) $school guna berdiskusi dan menyinergikan pendampingan perkembangan belajar serta perilaku ananda.")
+            appendLine()
+            appendLine("Mohon konfirmasi waktu kehadiran Bapak/Ibu yang sesuai. Atas perhatian dan kerja samanya, kami ucapkan terima kasih.")
+            appendLine()
+            appendLine("Hormat kami,")
+            append("$teacher (Guru BK)")
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("Catatan Perkembangan")
+                Text(if (isBkTeacher) "Catatan & Kasus Layanan BK" else "Catatan Perkembangan")
                 Text(
                     text = "${student.fullName} • Kelas $classroomName",
                     style = MaterialTheme.typography.bodySmall,
@@ -650,7 +726,7 @@ private fun StudentDevelopmentNotesDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp)
+                    .heightIn(max = 480.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -664,6 +740,32 @@ private fun StudentDevelopmentNotesDialog(
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(if (showAddForm) "Sembunyikan Form Tambah" else "Tambah Catatan Baru")
+                }
+
+                if (isBkTeacher) {
+                    OutlinedButton(
+                        onClick = {
+                            val letter = buildParentCallLetter()
+                            ParentWhatsAppHelper.copyToClipboard(context, "Surat Panggilan Ortu", letter)
+                            if (student.parentPhone.isNotBlank()) {
+                                ParentWhatsAppHelper.openWhatsApp(context, student.parentPhone, letter)
+                                    .onFailure { onNotify("Draf surat disalin ke clipboard.") }
+                            } else {
+                                onNotify("Draf Surat Panggilan Orang Tua disalin ke clipboard.")
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("bk_parent_call_letter_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, tint = StatusSuccessFg, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (student.parentPhone.isNotBlank()) "Surat Panggilan Ortu (WA / Salin)" else "Salin Draf Surat Panggilan Ortu",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 if (showAddForm) {
@@ -686,6 +788,44 @@ private fun StudentDevelopmentNotesDialog(
                                         onClick = { category = cat },
                                         label = { Text(cat.label) }
                                     )
+                                }
+                            }
+                            if (isBkTeacher || category == StudentNoteCategory.KONSELING) {
+                                Text(
+                                    text = "Bidang Layanan BK",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    BkBidangLayanan.entries.forEach { b ->
+                                        FilterChip(
+                                            selected = bkBidang == b,
+                                            onClick = { bkBidang = b },
+                                            label = { Text(b.label) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Status Tindak Lanjut",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    BkFollowUpStatus.entries.forEach { st ->
+                                        FilterChip(
+                                            selected = bkStatus == st,
+                                            onClick = { bkStatus = st },
+                                            label = { Text(st.label) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        )
+                                    }
                                 }
                             }
                             OutlinedTextField(
@@ -717,7 +857,12 @@ private fun StudentDevelopmentNotesDialog(
                             )
                             Button(
                                 onClick = {
-                                    onAddNote(dateIso, category, title, content, followUp)
+                                    val encodedFollowUp = if (isBkTeacher || category == StudentNoteCategory.KONSELING) {
+                                        BkNoteTagHelper.encode(bkBidang, bkStatus, followUp)
+                                    } else {
+                                        followUp
+                                    }
+                                    onAddNote(dateIso, category, title, content, encodedFollowUp)
                                     title = ""
                                     content = ""
                                     followUp = ""
@@ -743,6 +888,7 @@ private fun StudentDevelopmentNotesDialog(
                 } else {
                     HorizontalDivider()
                     notes.forEach { note ->
+                        val parsedMeta = BkNoteTagHelper.parse(note.followUp)
                         val (bg, fg) = when (note.category) {
                             StudentNoteCategory.PRESTASI -> StatusSuccessBg to StatusSuccessFg
                             StudentNoteCategory.SIKAP -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
@@ -786,6 +932,39 @@ private fun StudentDevelopmentNotesDialog(
                                         )
                                     }
                                 }
+                                if (parsedMeta.bidang != null || parsedMeta.status != null) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        parsedMeta.bidang?.let { b ->
+                                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(50)) {
+                                                Text(
+                                                    text = "Bidang: ${b.label}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        parsedMeta.status?.let { st ->
+                                            val (sBg, sFg) = when (st) {
+                                                BkFollowUpStatus.SELESAI -> StatusSuccessBg to StatusSuccessFg
+                                                BkFollowUpStatus.HOME_VISIT -> StatusErrorBg to StatusErrorFg
+                                                BkFollowUpStatus.PROSES -> StatusWarningBg to StatusWarningFg
+                                                BkFollowUpStatus.BARU -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                            Surface(color = sBg, shape = RoundedCornerShape(50)) {
+                                                Text(
+                                                    text = st.label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = sFg,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = note.title,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
@@ -797,9 +976,9 @@ private fun StudentDevelopmentNotesDialog(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
-                                if (note.followUp.isNotBlank()) {
+                                if (parsedMeta.cleanFollowUp.isNotBlank()) {
                                     Text(
-                                        text = "Tindak lanjut: ${note.followUp}",
+                                        text = "Tindak lanjut: ${parsedMeta.cleanFollowUp}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )

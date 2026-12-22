@@ -403,6 +403,42 @@ class TeacherSuiteRepository(
         Result.success("Kata sandi akun berhasil diperbarui.")
     }
 
+    /**
+     * Updates the signed-in user's own identity (name, NIP, school, jenjang) in Room & Supabase
+     * without modifying password hash, role, or account status.
+     */
+    suspend fun updateCurrentUserIdentity(
+        userId: String,
+        fullName: String,
+        nip: String,
+        schoolName: String,
+        jenjang: JenjangPendidikan
+    ): UserAccount? = withContext(Dispatchers.IO) {
+        val entity = dao.findUserById(userId) ?: return@withContext null
+        val cleanName = fullName.trim().ifBlank { entity.fullName }
+        val cleanNip = nip.trim().ifBlank { "-" }
+        val cleanSchool = schoolName.trim().ifBlank { entity.schoolName }
+        val resolvedJenjang = com.example.model.JenjangHelper.resolveEffectiveJenjang(
+            schoolName = cleanSchool,
+            storedJenjang = jenjang
+        )
+        dao.updateUserIdentity(
+            userId = entity.id,
+            fullName = cleanName,
+            nip = cleanNip,
+            schoolName = cleanSchool,
+            jenjangCode = resolvedJenjang.code
+        )
+        val updated = entity.copy(
+            fullName = cleanName,
+            nip = cleanNip,
+            schoolName = cleanSchool,
+            jenjangCode = resolvedJenjang.code
+        )
+        runCatching { cloudSync.pushUser(updated) }
+        updated.toDomain()
+    }
+
     suspend fun adminResetUserAccount(
         actor: UserAccount,
         targetUserId: String,

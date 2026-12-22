@@ -33,6 +33,229 @@ import { sb } from "./supabase.js";
 import { getPrincipalOverviewSnapshot } from "./views-principal.js";
 
 /* ==========================================================================
+   NPSN COORDINATION (CONDITIONAL LEAVE + PRINCIPAL NOTICES) & BK HELPERS
+   ========================================================================== */
+const BK_BIDANG_MAP = {
+  PRIBADI: "Pribadi",
+  SOSIAL: "Sosial",
+  BELAJAR: "Belajar",
+  KARIR: "Karir"
+};
+const BK_STATUS_MAP = {
+  BARU: "Baru",
+  PROSES: "Proses Konseling",
+  HOME_VISIT: "Home Visit",
+  SELESAI: "Selesai"
+};
+const BK_META_RE = /^\[BK:([A-Z_]+)\|([A-Z_]+)\]\s*/;
+
+function encodeBkFollowUp(bidang, status, raw) {
+  const clean = String(raw || "").trim().replace(BK_META_RE, "").trim();
+  if (!bidang && !status) return clean;
+  const b = bidang || "PRIBADI";
+  const s = status || "BARU";
+  return clean ? `[BK:${b}|${s}] ${clean}` : `[BK:${b}|${s}]`;
+}
+
+function parseBkFollowUp(raw) {
+  const text = String(raw || "").trim();
+  const m = text.match(BK_META_RE);
+  if (!m) return { bidang: null, status: null, clean: text };
+  return {
+    bidang: BK_BIDANG_MAP[m[1]] ? m[1] : null,
+    status: BK_STATUS_MAP[m[2]] ? m[2] : null,
+    clean: text.slice(m[0].length).trim()
+  };
+}
+
+const teacherCoordState = {
+  loadedNpsn: "",
+  loading: false,
+  hasPrincipal: false,
+  leaves: [],
+  notices: []
+};
+
+export function ensureTeacherCoordinationLoaded(state, onDone) {
+  if (!state?.user || state.user.role_code === "KEPALA_SEKOLAH") return;
+  const extras = getLocalProfileExtras(state.user.id);
+  const cleanNpsn = String(extras.npsn || "").replace(/\D/g, "").slice(0, 8);
+  if (cleanNpsn.length !== 8) {
+    teacherCoordState.hasPrincipal = false;
+    teacherCoordState.leaves = [];
+    teacherCoordState.notices = [];
+    teacherCoordState.loadedNpsn = "";
+    return;
+  }
+  if (teacherCoordState.loadedNpsn === cleanNpsn || teacherCoordState.loading) return;
+  teacherCoordState.loading = true;
+  Promise.all([
+    sb.select("dsaku_app_settings", { key: "like.school_npsn_user_*", limit: 500 }).catch(() => []),
+    sb.select("dsaku_app_settings", { key: `like.school_leave_${cleanNpsn}_*`, limit: 200 }).catch(() => []),
+    sb.select("dsaku_app_settings", { key: `like.school_notice_${cleanNpsn}_*`, limit: 100 }).catch(() => [])
+  ])
+    .then(([npsnRows, leaveRows, noticeRows]) => {
+      const hasPrincipal = (Array.isArray(npsnRows) ? npsnRows : []).some((r) => {
+        try {
+          const o = JSON.parse(r.value || "{}");
+          return (
+            String(o.npsn || "").replace(/\D/g, "").slice(0, 8) === cleanNpsn &&
+            (String(o.roleCode || "").toUpperCase() === "KEPALA_SEKOLAH" ||
+              String(o.teacherRoleType || "").toUpperCase() === "KEPALA_SEKOLAH")
+          );
+        } catch {
+          return false;
+        }
+      });
+      teacherCoordState.hasPrincipal = hasPrincipal;
+      teacherCoordState.leaves = hasPrincipal
+        ? (Array.isArray(leaveRows) ? leaveRows : [])
+            .map((r) => {
+              try { return JSON.parse(r.value || "{}"); } catch { return null; }
+            })
+            .filter((o) => o && o.userId)
+        : [];
+      teacherCoordState.notices = (Array.isArray(noticeRows) ? noticeRows : [])
+        .map((r) => {
+          try { return JSON.parse(r.value || "{}"); } catch { return null; }
+        })
+        .filter((o) => o && o.id)
+        .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+      teacherCoordState.loadedNpsn = cleanNpsn;
+    })
+    .finally(() => {
+      teacherCoordState.loading = false;
+      if (typeof onDone === "function") onDone();
+    });
+}
+
+export function bindTeacherCoordinationEvents(state, actions) {
+  const extras = getLocalProfileExtras(state.user.id);
+  const cleanNpsn = String(extras.npsn || "").replace(/\D/g, "").slice(0, 8);
+  const todayStr = todayIso();
+
+  document.getElementById("btn-open-teacher-leave")?.addEventListener("click", () => {
+    const existing = teacherCoordState.leaves.find((l) => l.userId === state.user.id && l.dateIso === todayStr);
+    const dow = new Date().getDay();
+    const todayOrder = dow >= 1 && dow <= 6 ? dow : 1;
+    const todaySch = (state.schedules || []).filter((s) => Number(s.day_order) === todayOrder);
+    openModal({
+      title: existing ? "Perbarui Laporan Izin / Sakit" : "Lapor Izin / Sakit",
+      bodyHtml: `
+        <form id="teacher-leave-form" class="stack" style="gap:10px;">
+          <div class="muted" style="font-size:12.5px;">Dikirim ke Kepala Sekolah pada NPSN <strong>${esc(cleanNpsn)}</strong> beserta jadwal terdampak agar mudah ditunjuk guru pengganti (inval).</div>
+          ${existing?.status === "DIGANTIKAN" && existing?.substituteName ? `<div class="pill pill-green" style="width:fit-content;">✓ Inval ditunjuk: ${esc(existing.substituteName)}</div>` : ""}
+          <div class="field"><label>Jenis</label>
+            <select class="select" name="type">
+              <option value="IZIN" ${existing?.type === "IZIN" ? "selected" : ""}>Izin</option>
+              <option value="SAKIT" ${existing?.type === "SAKIT" ? "selected" : ""}>Sakit</option>
+              <option value="DINAS_LUAR" ${existing?.type === "DINAS_LUAR" ? "selected" : ""}>Dinas Luar</option>
+            </select>
+          </div>
+          <div class="field"><label>Tanggal</label><input class="input" type="date" name="date_iso" value="${esc(existing?.dateIso || todayStr)}" required /></div>
+          <div class="field"><label>Keterangan / Titipan Tugas</label><textarea class="textarea" name="note" style="min-height:70px;" placeholder="cth: Demam, mohon siswa mengerjakan LKS hal. 24">${esc(existing?.note || "")}</textarea></div>
+          ${todaySch.length > 0 ? `<div class="card-soft" style="font-size:12px;"><strong>Jadwal hari ini dilampirkan (${todaySch.length}):</strong>${todaySch.slice(0, 6).map((s) => `<div>• ${esc(s.start_time)}–${esc(s.end_time)} Kls ${esc(s.classroom_name)} (${esc(s.subject)})</div>`).join("")}</div>` : ""}
+          <button type="submit" class="btn btn-primary">${existing ? "Simpan Perubahan" : "Kirim Laporan"}</button>
+        </form>
+      `,
+      onMount: ({ close }) => {
+        document.getElementById("teacher-leave-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const dateIso = String(fd.get("date_iso") || todayStr).trim();
+          const type = String(fd.get("type") || "IZIN");
+          const note = String(fd.get("note") || "").trim().slice(0, 500);
+          const items = todaySch.map((s) => ({
+            startTime: String(s.start_time || ""),
+            endTime: String(s.end_time || ""),
+            classroomName: String(s.classroom_name || ""),
+            subject: String(s.subject || "")
+          }));
+          const leaveObj = {
+            id: `${state.user.id}_${dateIso}`,
+            npsn: cleanNpsn,
+            userId: state.user.id,
+            fullName: state.user.full_name,
+            roleCode: state.user.role_code || "GURU",
+            subjectsSummary: "",
+            dateIso,
+            type,
+            note,
+            affectedClasses: [...new Set(items.map((x) => x.classroomName).filter(Boolean))],
+            affectedSchedules: items,
+            substituteUserId: existing?.substituteUserId || "",
+            substituteName: existing?.substituteName || "",
+            status: existing?.status || "MENUNGGU",
+            updatedAtMs: Date.now()
+          };
+          try {
+            await sb.upsert("dsaku_app_settings", {
+              key: `school_leave_${cleanNpsn}_${state.user.id}_${dateIso}`,
+              value: JSON.stringify(leaveObj),
+              updated_by: state.user.full_name,
+              updated_at_ms: leaveObj.updatedAtMs
+            }, "key");
+            teacherCoordState.leaves = [leaveObj, ...teacherCoordState.leaves.filter((l) => l.id !== leaveObj.id)];
+            close();
+            showToast("Laporan izin / sakit terkirim ke Kepala Sekolah.", "success");
+            actions.render();
+          } catch (err) {
+            showToast(err.message || "Gagal mengirim laporan izin.", "error");
+          }
+        });
+      }
+    });
+  });
+
+  document.getElementById("btn-open-school-notices")?.addEventListener("click", () => {
+    openModal({
+      title: "Instruksi Kepala Sekolah",
+      bodyHtml: `
+        <div class="stack" style="gap:10px;">
+          ${teacherCoordState.notices.length === 0
+            ? `<div class="muted">Belum ada pengumuman internal.</div>`
+            : teacherCoordState.notices.map((n) => {
+                const isRead = Array.isArray(n.readBy) && n.readBy.includes(state.user.id);
+                return `
+                  <div class="card-soft stack" style="gap:6px;">
+                    <div class="row-between"><strong>${esc(n.title)}</strong><span class="pill ${isRead ? "pill-green" : "pill-rose"}">${isRead ? "Sudah dibaca" : "Baru"}</span></div>
+                    <div style="white-space:pre-line;font-size:13px;">${esc(n.message)}</div>
+                    ${isRead ? "" : `<div><button type="button" class="btn btn-outline btn-sm" data-mark-notice-read="${esc(n.id)}">✓ Tandai Sudah Dibaca</button></div>`}
+                  </div>
+                `;
+              }).join("")
+          }
+        </div>
+      `,
+      onMount: ({ close }) => {
+        document.querySelectorAll("[data-mark-notice-read]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const n = teacherCoordState.notices.find((x) => x.id === btn.dataset.markNoticeRead);
+            if (!n) return;
+            const nextRead = [...new Set([...(Array.isArray(n.readBy) ? n.readBy : []), state.user.id])];
+            const updated = { ...n, readBy: nextRead };
+            try {
+              await sb.upsert("dsaku_app_settings", {
+                key: `school_notice_${cleanNpsn}_${n.id}`,
+                value: JSON.stringify(updated),
+                updated_by: state.user.full_name,
+                updated_at_ms: Date.now()
+              }, "key");
+              teacherCoordState.notices = teacherCoordState.notices.map((x) => (x.id === n.id ? updated : x));
+              close();
+              showToast("Ditandai sudah dibaca.", "success");
+              actions.render();
+            } catch (err) {
+              showToast(err.message || "Gagal memperbarui status baca.", "error");
+            }
+          });
+        });
+      }
+    });
+  });
+}
+
+/* ==========================================================================
    DAILY MOTIVATION, LIVE SCHEDULE PHASE & SMART JOURNAL AUTO-FILL HELPERS
    ========================================================================== */
 const MORNING_QUOTES_ID = [
@@ -581,7 +804,7 @@ export function renderDashboardView(state) {
     ? "🧠 Guru BK"
     : "👩‍🏫 Guru";
 
-  // Dedicated Beranda for KEPALA SEKOLAH (shows NPSN Supervision KPIs directly on Beranda!)
+  // Dedicated Beranda for KEPALA SEKOLAH (operational school monitoring directly on Beranda!)
   if (isPrincipalRole) {
     const snap = getPrincipalOverviewSnapshot(cleanNpsn);
     return `
@@ -600,7 +823,7 @@ export function renderDashboardView(state) {
                   </span>
                 </div>
                 <h2 style="margin:8px 0 2px;font-size:23px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name)}</h2>
-                <p>${esc(u.school_name || "Sekolah Anda")} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Panel Supervisi &amp; Manajerial Sekolah</p>
+                <p>${esc(u.school_name || "Sekolah Anda")} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Monitoring Operasional Sekolah</p>
               </div>
             </div>
             <div class="toolbar-group no-print">
@@ -613,17 +836,17 @@ export function renderDashboardView(state) {
         <div class="card stack" style="gap:12px;">
           <div class="row-between" style="flex-wrap:wrap;gap:10px;">
             <div>
-              <h3 style="margin:0;font-size:16.5px;font-weight:900;">📊 Ringkasan Supervisi Sekolah (NPSN)</h3>
-              <div class="muted">${snap.hasValidNpsn ? `Hanya menampilkan rekap guru satu sekolah (NPSN ${esc(snap.npsn)}) tanpa data pribadi siswa.` : "Isi NPSN 8 digit di Profil agar daftar guru satu sekolah otomatis tampil di sini."}</div>
+              <h3 style="margin:0;font-size:16.5px;font-weight:900;">📊 Monitoring Operasional Sekolah (NPSN)</h3>
+              <div class="muted">${snap.hasValidNpsn ? `Total guru, siswa, jadwal mengajar &amp; kelas kosong (NPSN ${esc(snap.npsn)}) tanpa data pribadi siswa.` : "Isi NPSN 8 digit di Profil agar data operasional sekolah otomatis tampil di sini."}</div>
             </div>
             ${snap.hasValidNpsn
-              ? `<button class="btn btn-primary btn-sm no-print" data-nav="kepala_sekolah">Buka Supervisi Lengkap →</button>`
+              ? `<button class="btn btn-primary btn-sm no-print" data-nav="kepala_sekolah">Buka Monitoring Lengkap →</button>`
               : `<button class="btn btn-primary btn-sm no-print" data-nav="profil">Lengkapi NPSN di Profil</button>`}
           </div>
           ${!snap.hasValidNpsn ? `
             <div class="card-soft" style="font-size:13px;">⚠ Kode NPSN sekolah Anda belum diisi 8 digit. Buka <strong>Profil &amp; Pengaturan</strong> untuk menyimpan NPSN.</div>
           ` : snap.loading ? `
-            <div class="muted" style="font-size:13px;">Memuat ringkasan guru sekolah...</div>
+            <div class="muted" style="font-size:13px;">Memuat data operasional sekolah...</div>
           ` : `
             ${snap.error ? `<div style="color:var(--danger);font-size:12.5px;">${esc(snap.error)}</div>` : ""}
             <div class="grid-4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
@@ -632,18 +855,28 @@ export function renderDashboardView(state) {
                 <div class="muted" style="font-size:12px;font-weight:700;">Total Guru</div>
               </div>
               <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:#7C3AED;">${snap.publishedPortfolios}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Portofolio Terbit</div>
+                <div style="font-size:24px;font-weight:900;color:#0284C7;">${snap.totalStudents}</div>
+                <div class="muted" style="font-size:12px;font-weight:700;">Total Siswa</div>
               </div>
               <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:#D97706;">${snap.totalDocs}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Perangkat Ajar</div>
+                <div style="font-size:24px;font-weight:900;color:#D97706;">${snap.todaySchedulesCount}</div>
+                <div class="muted" style="font-size:12px;font-weight:700;">Jadwal ${esc(snap.dayLabel)}</div>
               </div>
               <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:#059669;">${snap.approvedCount}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Disetujui</div>
+                <div style="font-size:24px;font-weight:900;color:${snap.emptyClassesCount > 0 ? "var(--rose,#dc2626)" : "#059669"};">${snap.emptyClassesCount}</div>
+                <div class="muted" style="font-size:12px;font-weight:700;">Kelas Kosong</div>
               </div>
             </div>
+            ${snap.emptyClassesCount > 0 ? `
+              <div class="card-soft" style="font-size:12.5px;border-left:4px solid #F59E0B;">
+                <strong>Kelas Kosong ${esc(snap.dayLabel)}:</strong> ${esc(snap.emptyClassNames.join(", "))}${snap.emptyClassesCount > snap.emptyClassNames.length ? ` +${snap.emptyClassesCount - snap.emptyClassNames.length} lainnya` : ""}
+              </div>
+            ` : ""}
+            ${snap.previewSchedules.length > 0 ? `
+              <div class="stack" style="gap:4px;font-size:12.5px;">
+                ${snap.previewSchedules.map((r) => `<div class="muted">• <strong>${esc(r.startTime)}</strong> Kelas ${esc(r.classroomName)} — ${esc(r.subject)} (${esc(r.teacherName)})</div>`).join("")}
+              </div>
+            ` : ""}
           `}
         </div>
 
@@ -651,14 +884,14 @@ export function renderDashboardView(state) {
           <div class="row-between" style="margin-bottom:10px;">
             <div>
               <h3 style="margin:0;font-size:16.5px;font-weight:900;">Menu Kinerja Kepala Sekolah</h3>
-              <div class="muted">6 modul utama supervisi, administrasi, dan manajerial sekolah</div>
+              <div class="muted">6 modul utama monitoring, administrasi, dan manajerial sekolah</div>
             </div>
             <button class="btn btn-outline btn-sm no-print" data-nav="panduan">📖 Panduan</button>
           </div>
           <div class="menu-bento-grid">
             <button type="button" class="menu-bento-card tile-kelas" data-nav="kepala_sekolah">
-              <div class="menu-bento-icon">📋</div>
-              <div class="menu-bento-title">Supervisi Guru</div>
+              <div class="menu-bento-icon">🏫</div>
+              <div class="menu-bento-title">Monitoring Sekolah</div>
               <span class="menu-bento-badge">${snap.hasValidNpsn ? `${snap.totalTeachers} Guru` : "Atur NPSN"}</span>
             </button>
             <button type="button" class="menu-bento-card tile-nilai" data-nav="asisten_ai">
@@ -667,7 +900,7 @@ export function renderDashboardView(state) {
               <span class="menu-bento-badge">9 Fitur KS</span>
             </button>
             <button type="button" class="menu-bento-card tile-siswa" data-nav="kelas">
-              <div class="menu-bento-icon">🏫</div>
+              <div class="menu-bento-icon">🏛</div>
               <div class="menu-bento-title">Data Rombel</div>
               <span class="menu-bento-badge">${state.classrooms.length} Kelas</span>
             </button>
@@ -693,7 +926,7 @@ export function renderDashboardView(state) {
           <div class="card row-between" style="background:linear-gradient(135deg,rgba(79,70,229,0.12),rgba(124,58,237,0.06));border-color:rgba(99,102,241,0.3);">
             <div>
               <strong>✨ Asisten AI Kepala Sekolah (9 Dokumen)</strong>
-              <div class="muted">Buat RKT/RKJM, Supervisi Akademik, SK Pembagian Tugas, Surat Dinas, Notulen Rapat, Evaluasi PKG, KOSP &amp; Sambutan Resmi.</div>
+              <div class="muted">Buat RKT/RKJM, SK Pembagian Tugas, Surat Dinas, Notulen Rapat, Evaluasi, KOSP &amp; Sambutan Resmi.</div>
             </div>
             <button type="button" class="btn btn-primary btn-sm no-print" data-nav="asisten_ai">Buka AI</button>
           </div>
@@ -794,6 +1027,80 @@ export function renderDashboardView(state) {
           </button>
         </div>
       </div>
+
+      ${(() => {
+        const showLeaveCard = cleanNpsn.length === 8 && teacherCoordState.hasPrincipal;
+        const myLeaveToday = teacherCoordState.leaves.find((l) => l.userId === u.id && l.dateIso === todayIso());
+        const isReplaced = myLeaveToday?.status === "DIGANTIKAN" && myLeaveToday?.substituteName;
+        const unreadNoticeCount = teacherCoordState.notices.filter((n) => !(Array.isArray(n.readBy) && n.readBy.includes(u.id))).length;
+        const showNoticeCard = cleanNpsn.length === 8 && teacherCoordState.notices.length > 0;
+        if (!showLeaveCard && !showNoticeCard) return "";
+        return `
+          <div class="grid-2">
+            ${showLeaveCard ? `
+              <div class="card row-between" style="gap:10px;flex-wrap:wrap;">
+                <div>
+                  <strong>${myLeaveToday ? `Status Izin Hari Ini: ${esc(myLeaveToday.type)}` : "Lapor Izin / Sakit"}</strong>
+                  <div class="muted" style="font-size:12.5px;">${isReplaced ? `Inval ditunjuk: ${esc(myLeaveToday.substituteName)}` : myLeaveToday ? `${esc(myLeaveToday.status)} • Klik untuk perbarui` : "Kirim ke Kepala Sekolah agar kelas dicarikan pengganti"}</div>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-open-teacher-leave">${myLeaveToday ? "Perbarui" : "Lapor"}</button>
+              </div>
+            ` : ""}
+            ${showNoticeCard ? `
+              <div class="card row-between" style="gap:10px;flex-wrap:wrap;">
+                <div>
+                  <strong>📢 Instruksi Kepala Sekolah</strong>
+                  <div class="muted" style="font-size:12.5px;">${esc(teacherCoordState.notices[0].title)}</div>
+                </div>
+                <button type="button" class="btn ${unreadNoticeCount > 0 ? "btn-primary" : "btn-outline"} btn-sm" id="btn-open-school-notices">${unreadNoticeCount > 0 ? `${unreadNoticeCount} Baru` : "Lihat"}</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      })()}
+
+      ${isBkRole ? (() => {
+        const monthPrefix = currentMonthPrefix();
+        const classMap = new Map(state.classrooms.map((c) => [c.id, c.name]));
+        const stuMap = new Map(state.students.map((s) => [s.id, s]));
+        const agg = new Map();
+        for (const a of state.attendance || []) {
+          if (!String(a.date_iso || "").startsWith(monthPrefix)) continue;
+          if (a.status_code !== "ALPA" && a.status_code !== "SAKIT") continue;
+          const cur = agg.get(a.student_id) || { alpa: 0, sakit: 0 };
+          if (a.status_code === "ALPA") cur.alpa += 1;
+          else cur.sakit += 1;
+          agg.set(a.student_id, cur);
+        }
+        const atRisk = Array.from(agg.entries())
+          .filter(([, v]) => v.alpa + v.sakit >= 3)
+          .map(([sid, v]) => ({ student: stuMap.get(sid), cls: classMap.get(stuMap.get(sid)?.classroom_id) || "-", ...v }))
+          .filter((r) => r.student)
+          .sort((a, b) => b.alpa - a.alpa || b.sakit - a.sakit);
+        return `
+          <div class="card stack" style="gap:8px;">
+            <div class="row-between">
+              <strong style="font-size:15px;">⚠ Peringatan Dini Kehadiran (${esc(monthPrefix)})</strong>
+              <span class="pill ${atRisk.length > 0 ? "pill-rose" : "pill-green"}">${atRisk.length > 0 ? `${atRisk.length} Siswa` : "Aman"}</span>
+            </div>
+            ${atRisk.length === 0
+              ? `<div class="muted" style="font-size:12.5px;">Belum ada siswa dengan ketidakhadiran (Alpa + Sakit ≥ 3 hari) bulan ini.</div>`
+              : `<div class="stack" style="gap:6px;">
+                  ${atRisk.slice(0, 4).map((r) => {
+                    const p = normalizePhoneId(r.student.parent_phone);
+                    const msg = `Assalamu'alaikum Bapak/Ibu wali dari *${r.student.full_name}* (Kelas ${r.cls}). Saya Guru BK ingin menindaklanjuti kehadiran ananda bulan ini (Alpa: ${r.alpa}, Sakit: ${r.sakit} hari). Terima kasih.`;
+                    return `
+                      <div class="card-soft row-between" style="gap:8px;flex-wrap:wrap;">
+                        <div><strong>${esc(r.student.full_name)} (Kls ${esc(r.cls)})</strong><div class="muted" style="font-size:12px;">Alpa: ${r.alpa} • Sakit: ${r.sakit} hari</div></div>
+                        ${p ? `<a class="btn btn-success btn-sm" href="https://wa.me/${p}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WA Ortu</a>` : ""}
+                      </div>
+                    `;
+                  }).join("")}
+                </div>`
+            }
+          </div>
+        `;
+      })() : ""}
 
       <div class="grid-2">
         <div class="card">
@@ -1210,23 +1517,33 @@ export function bindSiswaEvents(state, actions) {
 
   // Catatan Perkembangan Siswa (Tersinkron Cloud via dsaku_student_notes)
   const openStudentNotesModal = (student) => {
+    const isBkRole = state.user?.role_code === "GURU_BK";
     const notes = state.studentNotes
       .filter((n) => n.student_id === student.id)
       .sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)) || (Number(b.created_at_ms) - Number(a.created_at_ms)));
     const phone = normalizePhoneId(student.parent_phone);
+    const clsName = state.classrooms.find((c) => c.id === student.classroom_id)?.name || "-";
+    const callLetter = `*SURAT PANGGILAN ORANG TUA / WALI*\nSatuan Pendidikan: ${state.user.school_name || "Sekolah"}\nTanggal: ${todayIso()}\n\nYth. Bapak/Ibu Orang Tua / Wali dari *${student.full_name}* (Kelas ${clsName}),\nDengan hormat kami mengundang Bapak/Ibu untuk hadir di Ruang BK guna berdiskusi mengenai pendampingan perkembangan ananda.\n\nHormat kami, ${state.user.full_name} (Guru BK).`;
+    const callHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(callLetter)}` : "";
     openModal({
-      title: `Catatan Perkembangan: ${student.full_name}`,
+      title: isBkRole ? `Catatan & Kasus BK: ${student.full_name}` : `Catatan Perkembangan: ${student.full_name}`,
       bodyHtml: `
         <div class="stack">
+          ${isBkRole ? `
+            <div class="toolbar-group" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-copy-bk-call">📋 Salin Draf Surat Panggilan Ortu</button>
+              ${callHref ? `<a class="btn btn-success btn-sm" href="${esc(callHref)}" target="_blank" rel="noopener">💬 Kirim Surat Panggilan WA</a>` : ""}
+            </div>
+          ` : ""}
           <form id="student-note-form" class="card-soft">
             <div class="grid-2">
               <div class="field" style="margin-bottom:8px;">
                 <label>Kategori</label>
                 <select class="select" name="category_code">
-                  <option value="PRESTASI">🏆 Prestasi</option>
+                  <option value="PRESTASI" ${!isBkRole ? "" : ""}>🏆 Prestasi</option>
                   <option value="SIKAP">💚 Sikap & Karakter</option>
                   <option value="AKADEMIK">📘 Akademik</option>
-                  <option value="KONSELING">🤝 Konseling / Perhatian</option>
+                  <option value="KONSELING" ${isBkRole ? "selected" : ""}>🤝 Konseling / Perhatian</option>
                 </select>
               </div>
               <div class="field" style="margin-bottom:8px;">
@@ -1234,6 +1551,28 @@ export function bindSiswaEvents(state, actions) {
                 <input class="input" type="date" name="date_iso" value="${esc(todayIso())}" />
               </div>
             </div>
+            ${isBkRole ? `
+              <div class="grid-2">
+                <div class="field" style="margin-bottom:8px;">
+                  <label>Bidang Layanan BK</label>
+                  <select class="select" name="bk_bidang">
+                    <option value="PRIBADI">Pribadi</option>
+                    <option value="SOSIAL">Sosial</option>
+                    <option value="BELAJAR">Belajar</option>
+                    <option value="KARIR">Karir</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:8px;">
+                  <label>Status Tindak Lanjut</label>
+                  <select class="select" name="bk_status">
+                    <option value="BARU">Baru</option>
+                    <option value="PROSES">Proses Konseling</option>
+                    <option value="HOME_VISIT">Home Visit</option>
+                    <option value="SELESAI">Selesai</option>
+                  </select>
+                </div>
+              </div>
+            ` : ""}
             <div class="field" style="margin-bottom:8px;">
               <label>Judul Singkat</label>
               <input class="input" name="title" required placeholder="cth: Juara 1 Lomba Membaca / Aktif berdiskusi" />
@@ -1255,17 +1594,22 @@ export function bindSiswaEvents(state, actions) {
               ? `<div class="muted" style="margin-top:6px;">Belum ada catatan perkembangan untuk siswa ini.</div>`
               : `<div class="stack" style="gap:8px;margin-top:8px;">
                   ${notes.map((n) => {
-                    const waText = `Assalamu'alaikum Bapak/Ibu orang tua dari *${student.full_name}*.\n\n*Catatan Perkembangan (${n.category_code}) — ${n.date_iso}:*\n*${n.title}*\n${n.content}${n.follow_up ? `\nTindak Lanjut: ${n.follow_up}` : ""}\n\nHormat kami, ${state.user.full_name} (${state.user.school_name || "Sekolah"}).`;
+                    const meta = parseBkFollowUp(n.follow_up);
+                    const waText = `Assalamu'alaikum Bapak/Ibu orang tua dari *${student.full_name}*.\n\n*Catatan Perkembangan (${n.category_code}) — ${n.date_iso}:*\n*${n.title}*\n${n.content}${meta.clean ? `\nTindak Lanjut: ${meta.clean}` : ""}\n\nHormat kami, ${state.user.full_name} (${state.user.school_name || "Sekolah"}).`;
                     const waHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waText)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`;
                     return `
                       <div class="card-soft">
-                        <div class="row-between">
-                          <span class="pill pill-primary">${esc(n.category_code)}</span>
+                        <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+                          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                            <span class="pill pill-primary">${esc(n.category_code)}</span>
+                            ${meta.bidang ? `<span class="pill">Bidang: ${esc(BK_BIDANG_MAP[meta.bidang])}</span>` : ""}
+                            ${meta.status ? `<span class="pill ${meta.status === "SELESAI" ? "pill-green" : meta.status === "HOME_VISIT" ? "pill-rose" : "pill-amber"}">${esc(BK_STATUS_MAP[meta.status])}</span>` : ""}
+                          </div>
                           <span class="muted" style="font-size:11px;">${esc(n.date_iso)}</span>
                         </div>
                         <div style="font-weight:800;margin-top:5px;">${esc(n.title)}</div>
                         <div class="muted" style="margin-top:3px;white-space:pre-line;">${esc(n.content)}</div>
-                        ${n.follow_up ? `<div class="muted" style="margin-top:3px;"><em>Tindak lanjut: ${esc(n.follow_up)}</em></div>` : ""}
+                        ${meta.clean ? `<div class="muted" style="margin-top:3px;"><em>Tindak lanjut: ${esc(meta.clean)}</em></div>` : ""}
                         <div class="toolbar-group" style="margin-top:8px;">
                           <a class="btn btn-success btn-sm" href="${esc(waHref)}" target="_blank" rel="noopener">💬 Kabari WA Ortu</a>
                           <button type="button" class="btn btn-danger btn-sm" data-del-stu-note="${esc(n.id)}">Hapus</button>
@@ -1279,19 +1623,28 @@ export function bindSiswaEvents(state, actions) {
         </div>
       `,
       onMount: () => {
+        document.getElementById("btn-copy-bk-call")?.addEventListener("click", () => {
+          copyText(callLetter);
+          showToast("Draf Surat Panggilan Orang Tua disalin.", "success");
+        });
         document.getElementById("student-note-form")?.addEventListener("submit", async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
+          const rawFollow = String(fd.get("follow_up") || "").trim();
+          const cat = String(fd.get("category_code") || "AKADEMIK");
+          const encodedFollow = isBkRole || cat === "KONSELING"
+            ? encodeBkFollowUp(String(fd.get("bk_bidang") || "PRIBADI"), String(fd.get("bk_status") || "BARU"), rawFollow)
+            : rawFollow;
           const payload = {
             id: generateUuid(),
             owner_user_id: state.user.id,
             student_id: student.id,
             classroom_id: student.classroom_id,
             date_iso: String(fd.get("date_iso") || todayIso()),
-            category_code: String(fd.get("category_code") || "AKADEMIK"),
+            category_code: cat,
             title: String(fd.get("title") || "").trim(),
             content: String(fd.get("content") || "").trim(),
-            follow_up: String(fd.get("follow_up") || "").trim(),
+            follow_up: encodedFollow,
             created_at_ms: Date.now()
           };
           try {
@@ -1301,7 +1654,7 @@ export function bindSiswaEvents(state, actions) {
             actions.render();
             openStudentNotesModal(student);
           } catch (err) {
-            showToast(`Gagal simpan ke cloud (pastikan sudah jalankan Skrip SQL 16 Tabel di Profil): ${err.message}`, "error");
+            showToast(`Gagal simpan ke cloud: ${err.message}`, "error");
           }
         });
         document.querySelectorAll("[data-del-stu-note]").forEach((b) => {

@@ -362,8 +362,8 @@ fun ProfileSupabaseScreen(
                 }
             }
 
-            // Principal School Supervision Dashboard Card (for Kepala Sekolah & Admin)
-            if (currentUser.role == UserRole.KEPALA_SEKOLAH || currentUser.role == UserRole.ADMIN) {
+            // School Monitoring Dashboard Card (Admin only — Kepala Sekolah accesses Dashboard on Beranda)
+            if (currentUser.role == UserRole.ADMIN) {
                 val npsnLabel = teacherProfile.npsn.filter { it in '0'..'9' }.take(8)
                 SoftCard(
                     modifier = Modifier
@@ -393,15 +393,15 @@ fun ProfileSupabaseScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Dashboard Kepala Sekolah",
+                                text = "Monitoring Sekolah (NPSN)",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = if (npsnLabel.length == 8) {
-                                    "Supervisi guru & portofolio sekolah (NPSN: $npsnLabel)"
+                                    "Total guru, siswa, jadwal & kelas kosong (NPSN: $npsnLabel)"
                                 } else {
-                                    "Lengkapi 8 digit NPSN di Identitas untuk menampilkan guru sekolah Anda"
+                                    "Lengkapi 8 digit NPSN di Identitas untuk menampilkan sekolah Anda"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (npsnLabel.length == 8) MaterialTheme.colorScheme.onSurfaceVariant else StatusWarningFg

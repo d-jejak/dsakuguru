@@ -146,6 +146,89 @@ data class SchoolSupervisionReview(
     val updatedAtMs: Long = 0L
 )
 
+data class SchoolClassBrief(
+    val name: String,
+    val gradeLevel: String = "",
+    val studentsCount: Int = 0
+)
+
+data class SchoolScheduleBrief(
+    val dayOrder: Int,
+    val startTime: String,
+    val endTime: String,
+    val classroomName: String,
+    val subject: String,
+    val room: String = ""
+)
+
+data class SchoolAttendanceCounts(
+    val hadir: Int = 0,
+    val sakit: Int = 0,
+    val izin: Int = 0,
+    val alpa: Int = 0
+) {
+    val total: Int get() = hadir + sakit + izin + alpa
+    val presentPercent: Int get() = if (total == 0) 0 else ((hadir * 100f) / total).toInt()
+}
+
+enum class TeacherLeaveType(val code: String, val label: String) {
+    IZIN("IZIN", "Izin"),
+    SAKIT("SAKIT", "Sakit"),
+    DINAS_LUAR("DINAS_LUAR", "Dinas Luar");
+
+    companion object {
+        fun fromCode(code: String?): TeacherLeaveType =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: IZIN
+    }
+}
+
+enum class TeacherLeaveStatus(val code: String, val label: String) {
+    MENUNGGU("MENUNGGU", "Menunggu"),
+    DIKETAHUI("DIKETAHUI", "Diketahui"),
+    DIGANTIKAN("DIGANTIKAN", "Sudah Inval");
+
+    companion object {
+        fun fromCode(code: String?): TeacherLeaveStatus =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: MENUNGGU
+    }
+}
+
+data class SchoolLeaveScheduleItem(
+    val startTime: String,
+    val endTime: String,
+    val classroomName: String,
+    val subject: String
+)
+
+data class SchoolTeacherLeave(
+    val id: String,
+    val npsn: String,
+    val userId: String,
+    val fullName: String,
+    val roleCode: String = "GURU",
+    val subjectsSummary: String = "",
+    val dateIso: String,
+    val type: TeacherLeaveType = TeacherLeaveType.IZIN,
+    val note: String = "",
+    val affectedClasses: List<String> = emptyList(),
+    val affectedSchedules: List<SchoolLeaveScheduleItem> = emptyList(),
+    val substituteUserId: String = "",
+    val substituteName: String = "",
+    val status: TeacherLeaveStatus = TeacherLeaveStatus.MENUNGGU,
+    val updatedAtMs: Long = 0L
+)
+
+data class SchoolInternalNotice(
+    val id: String,
+    val npsn: String,
+    val title: String,
+    val message: String,
+    val authorId: String,
+    val authorName: String,
+    val createdAtMs: Long = 0L,
+    val readBy: List<String> = emptyList()
+)
+
 data class PrincipalTeacherSummary(
     val userId: String,
     val fullName: String,
@@ -153,12 +236,22 @@ data class PrincipalTeacherSummary(
     val schoolName: String,
     val jenjangCode: String,
     val npsn: String,
+    val roleCode: String = "GURU",
+    val teacherRoleType: String = "",
+    val whatsappNumber: String = "",
     val portfolioPublished: Boolean = false,
     val portfolioUrl: String = "",
     val documentsCount: Int = 0,
     val classroomsCount: Int = 0,
+    val studentsCount: Int = 0,
     val journalsCount: Int = 0,
+    val todayJournalsCount: Int = 0,
+    val todayAttendanceCount: Int = 0,
+    val todayAttendanceCounts: SchoolAttendanceCounts = SchoolAttendanceCounts(),
+    val lastUpdatedDateIso: String = "",
     val subjectsSummary: String = "",
+    val classrooms: List<SchoolClassBrief> = emptyList(),
+    val schedules: List<SchoolScheduleBrief> = emptyList(),
     val supervision: SchoolSupervisionReview? = null
 )
 
@@ -471,6 +564,64 @@ data class StudentDevelopmentNote(
     val followUp: String,
     val createdAt: Long
 )
+
+enum class BkBidangLayanan(val code: String, val label: String) {
+    PRIBADI("PRIBADI", "Pribadi"),
+    SOSIAL("SOSIAL", "Sosial"),
+    BELAJAR("BELAJAR", "Belajar"),
+    KARIR("KARIR", "Karir");
+
+    companion object {
+        fun fromCode(raw: String?): BkBidangLayanan? =
+            entries.firstOrNull { it.code.equals(raw?.trim(), ignoreCase = true) || it.label.equals(raw?.trim(), ignoreCase = true) }
+    }
+}
+
+enum class BkFollowUpStatus(val code: String, val label: String) {
+    BARU("BARU", "Baru"),
+    PROSES("PROSES", "Proses Konseling"),
+    HOME_VISIT("HOME_VISIT", "Home Visit"),
+    SELESAI("SELESAI", "Selesai");
+
+    companion object {
+        fun fromCode(raw: String?): BkFollowUpStatus? =
+            entries.firstOrNull { it.code.equals(raw?.trim(), ignoreCase = true) || it.label.equals(raw?.trim(), ignoreCase = true) }
+    }
+}
+
+/**
+ * Encodes/decodes BK 4-domain & follow-up status metadata inside the existing `followUp` text
+ * so Android & Web sync cleanly without requiring any database schema migration.
+ */
+object BkNoteTagHelper {
+    private val META_REGEX = Regex("^\\[BK:([A-Z_]+)\\|([A-Z_]+)\\]\\s*")
+
+    data class ParsedMeta(
+        val bidang: BkBidangLayanan?,
+        val status: BkFollowUpStatus?,
+        val cleanFollowUp: String
+    )
+
+    fun encode(bidang: BkBidangLayanan?, status: BkFollowUpStatus?, rawFollowUp: String): String {
+        val clean = strip(rawFollowUp)
+        if (bidang == null && status == null) return clean
+        val b = bidang?.code ?: "PRIBADI"
+        val s = status?.code ?: "BARU"
+        return if (clean.isBlank()) "[BK:$b|$s]" else "[BK:$b|$s] $clean"
+    }
+
+    fun parse(rawFollowUp: String): ParsedMeta {
+        val m = META_REGEX.find(rawFollowUp.trim()) ?: return ParsedMeta(null, null, rawFollowUp.trim())
+        return ParsedMeta(
+            bidang = BkBidangLayanan.fromCode(m.groupValues[1]),
+            status = BkFollowUpStatus.fromCode(m.groupValues[2]),
+            cleanFollowUp = rawFollowUp.trim().removePrefix(m.value).trim()
+        )
+    }
+
+    fun strip(rawFollowUp: String): String =
+        rawFollowUp.trim().replace(META_REGEX, "").trim()
+}
 
 enum class CalendarEventCategory(val code: String, val label: String, val defaultHoliday: Boolean) {
     LIBUR_NASIONAL("LIBUR_NASIONAL", "Libur Nasional", true),

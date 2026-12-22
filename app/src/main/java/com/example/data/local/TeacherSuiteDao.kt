@@ -37,6 +37,15 @@ interface TeacherSuiteDao {
     @Query("UPDATE user_accounts SET passwordHash = :passwordHash WHERE id = :userId")
     suspend fun updateUserPasswordHash(userId: String, passwordHash: String)
 
+    @Query("UPDATE user_accounts SET fullName = :fullName, nip = :nip, schoolName = :schoolName, jenjangCode = :jenjangCode WHERE id = :userId")
+    suspend fun updateUserIdentity(
+        userId: String,
+        fullName: String,
+        nip: String,
+        schoolName: String,
+        jenjangCode: String
+    )
+
     @Query("DELETE FROM user_accounts WHERE id = :userId")
     suspend fun deleteUserById(userId: String)
 

@@ -147,6 +147,286 @@ const QUICK_TOPICS = {
 };
 
 let activeAbortController = null;
+let activeProgressTimer = null;
+let activeCelebrationTimer = null;
+
+const ORB_RING_RADIUS = 94;
+const ORB_RING_CIRCUMFERENCE = 2 * Math.PI * ORB_RING_RADIUS;
+
+const ORB_BUBBLES = [
+  { x: "18%", s: "7px", d: "3.4s", delay: "0s" },
+  { x: "32%", s: "10px", d: "2.9s", delay: "0.7s" },
+  { x: "46%", s: "6px", d: "3.8s", delay: "1.4s" },
+  { x: "60%", s: "11px", d: "3.1s", delay: "0.3s" },
+  { x: "72%", s: "7px", d: "3.6s", delay: "1.9s" },
+  { x: "83%", s: "9px", d: "2.7s", delay: "1.1s" },
+  { x: "26%", s: "5px", d: "4.0s", delay: "2.2s" }
+];
+
+const ORB_SPARKLES = [
+  { tx: "0px", ty: "-116px", sz: "10px", sc: "#F5B727", sd: "0.00s", diamond: true },
+  { tx: "52px", ty: "-102px", sz: "8px", sc: "#34D399", sd: "0.04s", diamond: false },
+  { tx: "94px", ty: "-66px", sz: "11px", sc: "#38BDF8", sd: "0.02s", diamond: true },
+  { tx: "118px", ty: "-18px", sz: "8px", sc: "#A78BFA", sd: "0.06s", diamond: false },
+  { tx: "112px", ty: "38px", sz: "10px", sc: "#F5B727", sd: "0.03s", diamond: true },
+  { tx: "82px", ty: "82px", sz: "9px", sc: "#10B981", sd: "0.07s", diamond: false },
+  { tx: "30px", ty: "112px", sz: "8px", sc: "#FB7185", sd: "0.05s", diamond: true },
+  { tx: "-28px", ty: "112px", sz: "10px", sc: "#34D399", sd: "0.02s", diamond: false },
+  { tx: "-82px", ty: "84px", sz: "8px", sc: "#F5B727", sd: "0.08s", diamond: true },
+  { tx: "-114px", ty: "36px", sz: "10px", sc: "#38BDF8", sd: "0.04s", diamond: false },
+  { tx: "-118px", ty: "-20px", sz: "9px", sc: "#10B981", sd: "0.01s", diamond: true },
+  { tx: "-94px", ty: "-68px", sz: "10px", sc: "#A78BFA", sd: "0.06s", diamond: false },
+  { tx: "-50px", ty: "-104px", sz: "8px", sc: "#FB7185", sd: "0.03s", diamond: true },
+  { tx: "18px", ty: "-124px", sz: "7px", sc: "#10B981", sd: "0.09s", diamond: false }
+];
+
+function stopAiTimers() {
+  if (activeProgressTimer) {
+    clearInterval(activeProgressTimer);
+    activeProgressTimer = null;
+  }
+  if (activeCelebrationTimer) {
+    clearTimeout(activeCelebrationTimer);
+    activeCelebrationTimer = null;
+  }
+}
+
+function expectedCharsForFeature(code) {
+  const c = String(code || "");
+  if (["PAKET_LENGKAP", "MODUL_AJAR", "SOAL", "KS_KOSP", "KS_RKT_RKJM"].includes(c)) return 5200;
+  if (["PROTA", "PROSEM", "SILABUS", "ATP", "BK_PROTA_PROSEM"].includes(c)) return 4200;
+  return 3200;
+}
+
+function countWords(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+function computeAiStageMeta(pct, isComplete, featLabel) {
+  if (isComplete) {
+    return {
+      pill: "Selesai 100%",
+      headline: "Dokumen Selesai Dibuat!",
+      subtitle: `${featLabel} siap dibaca, disalin, dicetak A4, atau diunduh ke Word.`,
+      steps: [
+        { label: "Memahami konteks & kurikulum", status: "done" },
+        { label: "Menyusun isi & struktur dokumen", status: "done" },
+        { label: "Merapikan format & menyimpan hasil", status: "done" }
+      ]
+    };
+  }
+  if (pct < 30) {
+    return {
+      pill: "Tahap 1 dari 3",
+      headline: `Menyiapkan ${featLabel}...`,
+      subtitle: "Menganalisis topik, jenjang, kelas, dan format dokumen terbaik.",
+      steps: [
+        { label: "Memahami konteks & kurikulum", status: "active" },
+        { label: "Menyusun isi & struktur dokumen", status: "pending" },
+        { label: "Merapikan format & menyimpan hasil", status: "pending" }
+      ]
+    };
+  }
+  if (pct < 78) {
+    return {
+      pill: "Tahap 2 dari 3",
+      headline: `Menulis ${featLabel} secara langsung...`,
+      subtitle: "Konten sedang dirangkai rapi — sebentar lagi dokumen Anda siap!",
+      steps: [
+        { label: "Memahami konteks & kurikulum", status: "done" },
+        { label: "Menyusun isi & struktur dokumen", status: "active" },
+        { label: "Merapikan format & menyimpan hasil", status: "pending" }
+      ]
+    };
+  }
+  return {
+    pill: "Tahap 3 dari 3",
+    headline: "Sedikit lagi selesai!",
+    subtitle: "Merapikan tabel, poin penting, dan bagian penutup dokumen.",
+    steps: [
+      { label: "Memahami konteks & kurikulum", status: "done" },
+      { label: "Menyusun isi & struktur dokumen", status: "done" },
+      { label: "Merapikan format & menyimpan hasil", status: "active" }
+    ]
+  };
+}
+
+function renderStagesHtml(steps) {
+  return steps
+    .map((s) => {
+      const cls = s.status === "done" ? "is-done" : s.status === "active" ? "is-active" : "";
+      const ico = s.status === "done" ? "✓" : s.status === "active" ? "●" : "○";
+      return `<div class="ai-stage-item ${cls}"><span class="ai-stage-ico">${ico}</span><span>${esc(s.label)}</span></div>`;
+    })
+    .join("");
+}
+
+function renderAiLiquidOrbHtml(ai, feat) {
+  const pct = Math.max(0, Math.min(100, Math.round(ai.celebrating ? 100 : (ai.progressPct || 6))));
+  const isComplete = Boolean(ai.celebrating);
+  const isDeep = isComplete || pct >= 44;
+  const dashOffset = (ORB_RING_CIRCUMFERENCE * (1 - pct / 100)).toFixed(2);
+  const meta = computeAiStageMeta(pct, isComplete, feat.label);
+  const words = ai.wordCount || countWords(ai.outputMarkdown);
+  const elapsed = ai.elapsedSec || 0;
+
+  const bubblesHtml = ORB_BUBBLES.map(
+    (b) => `<span class="ai-bubble" style="--bx:${b.x};--bs:${b.s};--bd:${b.d};--bdelay:${b.delay};"></span>`
+  ).join("");
+
+  const sparklesHtml = ORB_SPARKLES.map(
+    (sp) =>
+      `<span class="ai-sparkle${sp.diamond ? " is-diamond" : ""}" style="--tx:${sp.tx};--ty:${sp.ty};--sz:${sp.sz};--sc:${sp.sc};--sd:${sp.sd};"></span>`
+  ).join("");
+
+  return `
+    <div class="ai-orb-card${isComplete ? " is-complete" : ""}" id="ai-orb-card" aria-live="polite">
+      <div class="ai-orb-stage-pill" id="ai-orb-stage-pill">
+        <span class="ai-orb-live-dot"></span>
+        <span id="ai-orb-pill-text">${esc(meta.pill)}</span>
+      </div>
+
+      <div class="ai-orb-wrap">
+        <div class="ai-orb-aura"></div>
+        <div class="ai-ripple ai-ripple-1"></div>
+        <div class="ai-ripple ai-ripple-2"></div>
+        <div class="ai-sparkle-layer">${sparklesHtml}</div>
+
+        <svg class="ai-orb-ring-svg" viewBox="0 0 212 212" aria-hidden="true">
+          <defs>
+            <linearGradient id="aiOrbGradActive" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38BDF8" />
+              <stop offset="50%" stop-color="#9F5BFF" />
+              <stop offset="100%" stop-color="#7C3AED" />
+            </linearGradient>
+            <linearGradient id="aiOrbGradDone" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F5B727" />
+              <stop offset="50%" stop-color="#34D399" />
+              <stop offset="100%" stop-color="#059669" />
+            </linearGradient>
+          </defs>
+          <circle class="ai-orb-ring-track" cx="106" cy="106" r="${ORB_RING_RADIUS}" />
+          <circle
+            class="ai-orb-ring-arc"
+            id="ai-orb-ring-arc"
+            cx="106"
+            cy="106"
+            r="${ORB_RING_RADIUS}"
+            stroke="url(#${isComplete ? "aiOrbGradDone" : "aiOrbGradActive"})"
+            stroke-dasharray="${ORB_RING_CIRCUMFERENCE.toFixed(2)}"
+            stroke-dashoffset="${dashOffset}"
+          />
+        </svg>
+
+        <div class="ai-orb-vessel">
+          <div class="ai-orb-liquid" id="ai-orb-liquid" style="height:${pct}%;">
+            <div class="ai-wave ai-wave-back">
+              <svg viewBox="0 0 800 40" preserveAspectRatio="none">
+                <path d="M0,20 Q50,2 100,20 T200,20 T300,20 T400,20 T500,20 T600,20 T700,20 T800,20 L800,40 L0,40 Z" />
+              </svg>
+            </div>
+            <div class="ai-wave ai-wave-front">
+              <svg viewBox="0 0 800 40" preserveAspectRatio="none">
+                <path d="M0,22 Q50,38 100,22 T200,22 T300,22 T400,22 T500,22 T600,22 T700,22 T800,22 L800,40 L0,40 Z" />
+              </svg>
+            </div>
+            <div class="ai-bubbles">${bubblesHtml}</div>
+          </div>
+          <div class="ai-orb-center${isDeep ? " is-deep" : ""}" id="ai-orb-center">
+            <div class="ai-orb-progress-readout">
+              <div class="ai-orb-pct" id="ai-orb-pct">${pct}%</div>
+              <div class="ai-orb-subval" id="ai-orb-subval">${words > 0 ? `${words} kata` : "Memproses"}</div>
+            </div>
+            <div class="ai-check-pop">
+              <div class="ai-check-circle">✓</div>
+              <div class="ai-check-pct">100%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ai-orb-copy">
+        <div class="ai-orb-headline" id="ai-orb-headline">${esc(meta.headline)}</div>
+        <div class="ai-orb-subtitle" id="ai-orb-subtitle">${esc(meta.subtitle)}</div>
+      </div>
+
+      <div class="ai-orb-metrics">
+        <span class="ai-metric-chip">⏱ <span id="ai-orb-elapsed">${elapsed} dtk</span></span>
+        <span class="ai-metric-chip">📝 <span id="ai-orb-words">${words} kata</span></span>
+        <span class="ai-metric-chip">✨ <span id="ai-orb-model">${esc(ai.activeModelLabel || "Gemini AI")}</span></span>
+      </div>
+
+      <div class="ai-stage-list" id="ai-orb-stages">
+        ${renderStagesHtml(meta.steps)}
+      </div>
+
+      ${!isComplete ? `
+        <details class="ai-live-peek" id="ai-live-preview-details"${ai.showLivePreview ? " open" : ""}>
+          <summary>
+            <span>👁 Intip Penulisan Langsung</span>
+            <span class="muted" style="font-size:11.5px;">Ketuk untuk buka / tutup</span>
+          </summary>
+          <div class="md-doc-preview" id="ai-stream-output">
+            ${markdownToHtml(ai.outputMarkdown) || `<div class="muted">Menghubungi Asisten AI...</div>`}
+          </div>
+        </details>
+      ` : ""}
+    </div>
+  `;
+}
+
+function syncAiOrbDom(ai, feat) {
+  const card = document.getElementById("ai-orb-card");
+  if (!card) return;
+  const isComplete = Boolean(ai.celebrating);
+  const pct = Math.max(0, Math.min(100, Math.round(isComplete ? 100 : (ai.progressPct || 6))));
+  const isDeep = isComplete || pct >= 44;
+  const meta = computeAiStageMeta(pct, isComplete, feat.label);
+  const dashOffset = (ORB_RING_CIRCUMFERENCE * (1 - pct / 100)).toFixed(2);
+  const words = ai.wordCount || 0;
+
+  card.classList.toggle("is-complete", isComplete);
+  const liquid = document.getElementById("ai-orb-liquid");
+  if (liquid) liquid.style.height = `${pct}%`;
+
+  const arc = document.getElementById("ai-orb-ring-arc");
+  if (arc) {
+    arc.setAttribute("stroke-dashoffset", dashOffset);
+    arc.setAttribute("stroke", `url(#${isComplete ? "aiOrbGradDone" : "aiOrbGradActive"})`);
+  }
+
+  const center = document.getElementById("ai-orb-center");
+  if (center) center.classList.toggle("is-deep", isDeep);
+
+  const pctEl = document.getElementById("ai-orb-pct");
+  if (pctEl) pctEl.textContent = `${pct}%`;
+
+  const subvalEl = document.getElementById("ai-orb-subval");
+  if (subvalEl) subvalEl.textContent = words > 0 ? `${words} kata` : "Memproses";
+
+  const pillEl = document.getElementById("ai-orb-pill-text");
+  if (pillEl) pillEl.textContent = meta.pill;
+
+  const headEl = document.getElementById("ai-orb-headline");
+  if (headEl) headEl.textContent = meta.headline;
+
+  const subEl = document.getElementById("ai-orb-subtitle");
+  if (subEl) subEl.textContent = meta.subtitle;
+
+  const elapsedEl = document.getElementById("ai-orb-elapsed");
+  if (elapsedEl) elapsedEl.textContent = `${ai.elapsedSec || 0} dtk`;
+
+  const wordsEl = document.getElementById("ai-orb-words");
+  if (wordsEl) wordsEl.textContent = `${words} kata`;
+
+  const modelEl = document.getElementById("ai-orb-model");
+  if (modelEl) modelEl.textContent = ai.activeModelLabel || "Gemini AI";
+
+  const stagesEl = document.getElementById("ai-orb-stages");
+  if (stagesEl) stagesEl.innerHTML = renderStagesHtml(meta.steps);
+}
 
 function ensureAiState(state) {
   if (!state.ai) {
@@ -196,6 +476,11 @@ function ensureAiState(state) {
         variasiRapor: "3 Variasi per Kategori"
       },
       generating: false,
+      celebrating: false,
+      progressPct: 0,
+      elapsedSec: 0,
+      wordCount: 0,
+      showLivePreview: false,
       activeModelLabel: "",
       outputMarkdown: "",
       savedDoc: null,
@@ -784,34 +1069,32 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
         </div>
       ` : ""}
 
-      ${(ai.generating || ai.outputMarkdown) ? `
-        <div class="card stack" style="gap:12px;" id="ai-result-card">
-          <div class="row-between" style="flex-wrap:wrap;gap:10px;">
-            <div>
-              <strong style="font-size:16px;">
-                ${ai.generating ? `⏳ Menyusun ${esc(feat.label)}...` : `✅ ${esc((ai.savedDoc || ai.pendingDoc)?.judul || feat.label)}`}
-              </strong>
-              <div class="muted" style="font-size:12px;">
-                ${ai.generating
-                  ? `Model aktif: ${esc(ai.activeModelLabel || "Gemini AI")} • Menulis langsung secara real-time...`
-                  : ai.savedDoc
+      ${(ai.generating || ai.celebrating)
+        ? renderAiLiquidOrbHtml(ai, feat)
+        : ai.outputMarkdown ? `
+          <div class="card stack ai-doc-reveal" style="gap:12px;" id="ai-result-card">
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+              <div>
+                <strong style="font-size:16px;">
+                  ✅ ${esc((ai.savedDoc || ai.pendingDoc)?.judul || feat.label)}
+                </strong>
+                <div class="muted" style="font-size:12px;">
+                  ${ai.savedDoc
                     ? `Otomatis tersimpan ke Arsip Cloud Supabase & langsung tampil di aplikasi Android Anda.`
                     : `Perangkat ajar siap dibaca, disalin, dicetak A4, atau diunduh Word (.doc).`}
+                </div>
               </div>
-            </div>
-            ${!ai.generating && ai.outputMarkdown ? `
               <div class="toolbar-group">
                 <button type="button" class="btn btn-outline btn-sm" id="ai-copy-btn">📋 Salin Teks</button>
                 <button type="button" class="btn btn-outline btn-sm" id="ai-print-btn">🖨 Cetak A4</button>
                 <button type="button" class="btn btn-primary btn-sm" id="ai-word-btn">📄 Unduh Word (.doc)</button>
               </div>
-            ` : ""}
+            </div>
+            <div class="md-doc-preview" id="ai-stream-output">
+              ${markdownToHtml(ai.outputMarkdown)}
+            </div>
           </div>
-          <div class="md-doc-preview" id="ai-stream-output">
-            ${markdownToHtml(ai.outputMarkdown) || `<div class="muted">Menghubungi Asisten AI...</div>`}
-          </div>
-        </div>
-      ` : ""}
+        ` : ""}
     </div>
   `;
 }
@@ -830,8 +1113,13 @@ export function bindAsistenAiEvents(state, actions) {
   }
 
   document.getElementById("ai-open-paket-btn")?.addEventListener("click", (e) => {
+    stopAiTimers();
     const firstCode = e.currentTarget?.dataset?.firstCode || getAiCatalogForRole(state.user?.role_code)[0].code;
     ai.selectedFeature = firstCode;
+    ai.celebrating = false;
+    ai.progressPct = 0;
+    ai.elapsedSec = 0;
+    ai.wordCount = 0;
     ai.outputMarkdown = "";
     ai.savedDoc = null;
     ai.pendingDoc = null;
@@ -849,7 +1137,12 @@ export function bindAsistenAiEvents(state, actions) {
 
   document.querySelectorAll("[data-ai-pick]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      stopAiTimers();
       ai.selectedFeature = btn.dataset.aiPick;
+      ai.celebrating = false;
+      ai.progressPct = 0;
+      ai.elapsedSec = 0;
+      ai.wordCount = 0;
       ai.outputMarkdown = "";
       ai.savedDoc = null;
       ai.pendingDoc = null;
@@ -983,12 +1276,23 @@ export function bindAsistenAiEvents(state, actions) {
     });
   });
 
+  document.getElementById("ai-live-preview-details")?.addEventListener("toggle", (e) => {
+    ai.showLivePreview = Boolean(e.currentTarget?.open);
+    if (ai.showLivePreview) {
+      const box = document.getElementById("ai-stream-output");
+      if (box && ai.outputMarkdown) box.innerHTML = markdownToHtml(ai.outputMarkdown);
+    }
+  });
+
   document.getElementById("ai-stop-btn")?.addEventListener("click", () => {
+    stopAiTimers();
     if (activeAbortController) {
       activeAbortController.abort();
       activeAbortController = null;
     }
     ai.generating = false;
+    ai.celebrating = false;
+    ai.progressPct = 0;
     showToast("Proses pembuatan dihentikan.", "info");
     actions.render();
   });
@@ -1106,7 +1410,13 @@ export function bindAsistenAiEvents(state, actions) {
     const kelasObj = kelasList.find((k) => k.label === ai.kelasLabel) || kelasList[0];
     const extras = getLocalProfileExtras(state.user.id);
 
+    stopAiTimers();
     ai.generating = true;
+    ai.celebrating = false;
+    ai.progressPct = 6;
+    ai.elapsedSec = 0;
+    ai.wordCount = 0;
+    ai.showLivePreview = false;
     ai.errorMsg = "";
     ai.cloudSaveError = "";
     ai.outputMarkdown = "";
@@ -1116,8 +1426,29 @@ export function bindAsistenAiEvents(state, actions) {
     actions.render();
 
     setTimeout(() => {
-      document.getElementById("ai-result-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 60);
+      document.getElementById("ai-orb-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 70);
+
+    const startedAtMs = Date.now();
+    const expectedChars = expectedCharsForFeature(feat.code);
+    let lastPreviewRenderMs = 0;
+
+    activeProgressTimer = setInterval(() => {
+      if (!ai.generating || ai.celebrating) return;
+      const elapsedMs = Date.now() - startedAtMs;
+      ai.elapsedSec = Math.floor(elapsedMs / 1000);
+      if (!ai.outputMarkdown) {
+        // Glide smoothly from 6% -> 28% over ~9 seconds while waiting for first token
+        const ratio = Math.min(1, elapsedMs / 9000);
+        const eased = 1 - (1 - ratio) * (1 - ratio);
+        const target = 6 + eased * 22;
+        if (target > ai.progressPct) ai.progressPct = target;
+      } else if (ai.progressPct < 96) {
+        // Subtle living creep when stream pauses between chunks
+        ai.progressPct = Math.min(96, ai.progressPct + 0.15);
+      }
+      syncAiOrbDom(ai, feat);
+    }, 250);
 
     let generatedResult = null;
     try {
@@ -1148,11 +1479,24 @@ export function bindAsistenAiEvents(state, actions) {
           signal: activeAbortController.signal,
           onModelSwitch: (modelLabel) => {
             ai.activeModelLabel = modelLabel;
+            syncAiOrbDom(ai, feat);
           },
           onChunk: (md) => {
             ai.outputMarkdown = md;
-            const box = document.getElementById("ai-stream-output");
-            if (box) box.innerHTML = markdownToHtml(md);
+            ai.wordCount = countWords(md);
+            ai.elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
+            const ratio = Math.min(1, md.length / expectedChars);
+            const eased = 1 - (1 - ratio) * (1 - ratio);
+            const target = 30 + eased * 65;
+            if (target > ai.progressPct) ai.progressPct = target;
+            syncAiOrbDom(ai, feat);
+
+            const now = Date.now();
+            if (ai.showLivePreview && now - lastPreviewRenderMs >= 140) {
+              lastPreviewRenderMs = now;
+              const box = document.getElementById("ai-stream-output");
+              if (box) box.innerHTML = markdownToHtml(md);
+            }
           }
         }
       );
@@ -1166,10 +1510,21 @@ export function bindAsistenAiEvents(state, actions) {
           showToast(ai.errorMsg, "error");
         }
       }
+    } finally {
+      if (activeProgressTimer) {
+        clearInterval(activeProgressTimer);
+        activeProgressTimer = null;
+      }
     }
 
     if (generatedResult?.text) {
       ai.outputMarkdown = generatedResult.text;
+      ai.wordCount = countWords(generatedResult.text);
+      ai.elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
+      ai.progressPct = 100;
+      ai.celebrating = true;
+      syncAiOrbDom(ai, feat);
+
       recordLocalDailyUsage(state.user.id);
       const docPayload = {
         id: generateUuid(),
@@ -1188,34 +1543,54 @@ export function bindAsistenAiEvents(state, actions) {
       };
       ai.pendingDoc = docPayload;
 
-      try {
-        await savePerangkatToCloudWithRetry(docPayload);
-        state.documents.unshift(docPayload);
-        ai.savedDoc = docPayload;
-        ai.cloudSaveError = "";
+      // Play the 1.35s celebration animation in parallel with saving to cloud
+      const celebrationPromise = new Promise((resolve) => {
+        activeCelebrationTimer = setTimeout(() => {
+          activeCelebrationTimer = null;
+          resolve();
+        }, 1350);
+      });
 
-        // Best-effort activity log matching Android dsaku_activity_logs schema
-        sb.upsert("dsaku_activity_logs", {
-          id: generateUuid(),
-          user_id: state.user.id,
-          user_name: state.user.full_name,
-          user_email: state.user.email,
-          school_name: state.user.school_name || "",
-          action_type: "GENERATE_AI",
-          action_title: `Generate ${feat.label} (Web)`,
-          detail: `${docPayload.judul} (${generatedResult.modelLabel})`,
-          created_at_ms: Date.now()
-        }).catch(() => {});
+      const cloudSavePromise = (async () => {
+        try {
+          await savePerangkatToCloudWithRetry(docPayload);
+          state.documents.unshift(docPayload);
+          ai.savedDoc = docPayload;
+          ai.cloudSaveError = "";
 
-        showToast("Perangkat ajar selesai dibuat & otomatis tersimpan ke Cloud!", "success");
-      } catch (saveErr) {
-        ai.cloudSaveError = saveErr.message || "Gagal menyimpan ke Supabase (cek koneksi internet).";
-        showToast("Perangkat berhasil dibuat! Klik 'Simpan Ulang ke Cloud' untuk menyimpan ke Arsip.", "info");
-      }
+          // Best-effort activity log matching Android dsaku_activity_logs schema
+          sb.upsert("dsaku_activity_logs", {
+            id: generateUuid(),
+            user_id: state.user.id,
+            user_name: state.user.full_name,
+            user_email: state.user.email,
+            school_name: state.user.school_name || "",
+            action_type: "GENERATE_AI",
+            action_title: `Generate ${feat.label} (Web)`,
+            detail: `${docPayload.judul} (${generatedResult.modelLabel})`,
+            created_at_ms: Date.now()
+          }).catch(() => {});
+
+          showToast("Perangkat ajar selesai dibuat & otomatis tersimpan ke Cloud!", "success");
+        } catch (saveErr) {
+          ai.cloudSaveError = saveErr.message || "Gagal menyimpan ke Supabase (cek koneksi internet).";
+          showToast("Perangkat berhasil dibuat! Klik 'Simpan Ulang ke Cloud' untuk menyimpan ke Arsip.", "info");
+        }
+      })();
+
+      await Promise.all([celebrationPromise, cloudSavePromise]);
     }
 
+    stopAiTimers();
+    ai.celebrating = false;
     ai.generating = false;
     activeAbortController = null;
     actions.render();
+
+    if (generatedResult?.text) {
+      setTimeout(() => {
+        document.getElementById("ai-result-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
   });
 }

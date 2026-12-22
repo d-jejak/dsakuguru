@@ -493,11 +493,52 @@ private fun SignedInAppShell(
         viewModel.syncSupabase(silent = silent)
         viewModel.refreshDailyQuotaPolicyAndUsage()
         suiteViewModel.syncAllDataWithCloud(silent = silent)
+        npsnScope.launch {
+            if (com.example.model.NpsnHelper.isValid(teacherProfile.npsn)) {
+                SchoolNpsnRepository.pushUserNpsnRecord(
+                    context = appContext,
+                    user = currentUser,
+                    profile = teacherProfile,
+                    classrooms = classrooms,
+                    students = students,
+                    schedules = schedules,
+                    journals = journals,
+                    attendanceRecords = attendanceRecords,
+                    documentsCount = allDocuments.size
+                )
+            }
+        }
     }
 
     // Restore Perangkat Ajar cloud documents immediately when a user signs in
     LaunchedEffect(currentUser.id) {
         viewModel.syncSupabase(silent = true)
+    }
+
+    // Keep non-PII operational counts synced for same-NPSN Principal monitoring (debounced)
+    LaunchedEffect(
+        currentUser.id,
+        teacherProfile.npsn,
+        classrooms.size,
+        students.size,
+        schedules.size,
+        journals.size,
+        attendanceRecords.size,
+        allDocuments.size
+    ) {
+        if (!com.example.model.NpsnHelper.isValid(teacherProfile.npsn)) return@LaunchedEffect
+        kotlinx.coroutines.delay(1800L)
+        SchoolNpsnRepository.pushUserNpsnRecord(
+            context = appContext,
+            user = currentUser,
+            profile = teacherProfile,
+            classrooms = classrooms,
+            students = students,
+            schedules = schedules,
+            journals = journals,
+            attendanceRecords = attendanceRecords,
+            documentsCount = allDocuments.size
+        )
     }
 
     // Auto-sync whenever the teacher returns to the app, and resume in-app APK install if permission was just granted
@@ -605,6 +646,7 @@ private fun SignedInAppShell(
                         attendanceRecords = attendanceRecords,
                         studentNotes = studentNotes,
                         teacherProfile = teacherProfile,
+                        isBkTeacher = currentUser.role == UserRole.GURU_BK,
                         selectedClassroomId = selectedClassroomId,
                         onSelectClassroom = suiteViewModel::selectClassroomFilter,
                         onBack = suiteViewModel::closeWorkspaceToHub,
@@ -1031,8 +1073,20 @@ private fun SignedInAppShell(
                                     },
                                     onSaveProfile = { updatedProfile ->
                                         viewModel.saveTeacherProfile(updatedProfile)
-                                        npsnScope.launch {
-                                            SchoolNpsnRepository.pushUserNpsnRecord(appContext, currentUser, updatedProfile)
+                                        suiteViewModel.updateCurrentUserIdentity(updatedProfile) { updatedUser ->
+                                            npsnScope.launch {
+                                                SchoolNpsnRepository.pushUserNpsnRecord(
+                                                    context = appContext,
+                                                    user = updatedUser,
+                                                    profile = updatedProfile,
+                                                    classrooms = classrooms,
+                                                    students = students,
+                                                    schedules = schedules,
+                                                    journals = journals,
+                                                    attendanceRecords = attendanceRecords,
+                                                    documentsCount = allDocuments.size
+                                                )
+                                            }
                                         }
                                     },
                                     onSyncNow = { syncEverything(false) },
