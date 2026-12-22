@@ -19,6 +19,34 @@ object NpsnHelper {
     fun isValid(raw: String?): Boolean = NPSN_REGEX.matches(raw.orEmpty().trim())
 }
 
+object JenjangHelper {
+    private val SMP_REGEX = Regex(
+        "\\b(smp|smpn|smps|smpit|smpi|smpk|smpm|mts|mtsn|mtss|mtsm)\\d*\\b|\\bsekolah\\s+menengah\\s+pertama\\b|\\bmadrasah\\s+tsanawiyah\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val SD_REGEX = Regex(
+        "\\b(sd|sdn|sds|sdit|sdi|sdk|sdm|mi|min|mis|mit)\\d*\\b|\\bsekolah\\s+dasar\\b|\\bmadrasah\\s+ibtidaiyah\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun inferFromSchoolName(schoolName: String?): JenjangPendidikan? {
+        val text = schoolName.orEmpty().trim()
+        if (text.isBlank()) return null
+        val isSmp = SMP_REGEX.containsMatchIn(text)
+        val isSd = SD_REGEX.containsMatchIn(text)
+        return when {
+            isSmp && !isSd -> JenjangPendidikan.SMP
+            isSd && !isSmp -> JenjangPendidikan.SD
+            else -> null
+        }
+    }
+
+    fun resolveEffectiveJenjang(
+        schoolName: String?,
+        storedJenjang: JenjangPendidikan
+    ): JenjangPendidikan = inferFromSchoolName(schoolName) ?: storedJenjang
+}
+
 /**
  * Self-registration role choices shown on Form Daftar (NEVER exposes ADMIN).
  * Maps both Guru Kelas and Guru Mapel to UserRole.GURU for full backend compatibility.

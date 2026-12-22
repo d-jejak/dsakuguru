@@ -89,6 +89,7 @@ import com.example.BuildConfig
 import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateState
 import com.example.data.remote.SupabaseClientFactory
+import com.example.model.JenjangHelper
 import com.example.model.JenjangPendidikan
 import com.example.model.RegistrationRoleType
 import com.example.model.SupabaseConnectionState
@@ -422,11 +423,15 @@ fun ProfileSupabaseScreen(
                     if (it.length == 8) "NPSN $it" else "NPSN belum diisi"
                 }
                 val effectiveRoleLabel = teacherProfile.effectiveRoleType(currentUser.role).label
+                val effectiveJenjangRow = JenjangHelper.resolveEffectiveJenjang(
+                    schoolName = teacherProfile.namaSekolah.ifBlank { currentUser.schoolName },
+                    storedJenjang = teacherProfile.defaultJenjang
+                )
                 ProfileMenuRow(
                     icon = Icons.Rounded.Badge,
                     iconTint = MaterialTheme.colorScheme.primary,
                     title = "Identitas Guru & Sekolah",
-                    subtitle = "$effectiveRoleLabel • ${teacherProfile.defaultJenjang.code} • $npsnSubtitle • ${teacherProfile.tahunAjaran}",
+                    subtitle = "$effectiveRoleLabel • ${effectiveJenjangRow.code} • $npsnSubtitle • ${teacherProfile.tahunAjaran}",
                     onClick = { showIdentityDialog = true },
                     modifier = Modifier.testTag("profile_identity_menu_row")
                 )
@@ -748,12 +753,6 @@ private fun EditTeacherIdentityDialog(
     onDismiss: () -> Unit,
     onSave: (TeacherProfile) -> Unit
 ) {
-    val fixedJenjang = initialProfile.defaultJenjang
-    val roleType = initialProfile.effectiveRoleType(userRole)
-    val allowedSubjects = remember(roleType, fixedJenjang) {
-        RegistrationRoleType.allowedSubjectsFor(roleType, fixedJenjang)
-    }
-
     var namaGuru by remember { mutableStateOf(initialProfile.namaGuru) }
     var nipGuru by remember { mutableStateOf(initialProfile.nipGuru) }
     var whatsappNumber by remember { mutableStateOf(initialProfile.whatsappNumber) }
@@ -763,7 +762,15 @@ private fun EditTeacherIdentityDialog(
     var nipKepalaSekolah by remember { mutableStateOf(initialProfile.nipKepalaSekolah) }
     var kota by remember { mutableStateOf(initialProfile.kota) }
     var tahunAjaran by remember { mutableStateOf(initialProfile.tahunAjaran) }
-    var selectedSubjects by remember {
+
+    val roleType = initialProfile.effectiveRoleType(userRole)
+    val fixedJenjang = remember(namaSekolah, initialProfile.defaultJenjang) {
+        JenjangHelper.resolveEffectiveJenjang(namaSekolah, initialProfile.defaultJenjang)
+    }
+    val allowedSubjects = remember(roleType, fixedJenjang) {
+        RegistrationRoleType.allowedSubjectsFor(roleType, fixedJenjang)
+    }
+    var selectedSubjects by remember(roleType, fixedJenjang) {
         mutableStateOf(
             RegistrationRoleType.sanitizeSelectedSubjects(
                 roleType = roleType,

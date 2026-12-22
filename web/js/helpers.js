@@ -283,8 +283,30 @@ export function sanitizeSubjectsForRoleWeb(roleType, jenjang, selected) {
   return [...new Set(mapped)];
 }
 
+const SMP_NAME_REGEX = /\b(smp|smpn|smps|smpit|smpi|smpk|smpm|mts|mtsn|mtss|mtsm)\d*\b|\bsekolah\s+menengah\s+pertama\b|\bmadrasah\s+tsanawiyah\b/i;
+const SD_NAME_REGEX = /\b(sd|sdn|sds|sdit|sdi|sdk|sdm|mi|min|mis|mit)\d*\b|\bsekolah\s+dasar\b|\bmadrasah\s+ibtidaiyah\b/i;
+
+export function inferJenjangFromSchoolName(schoolName) {
+  const text = String(schoolName || "").trim();
+  if (!text) return null;
+  const isSmp = SMP_NAME_REGEX.test(text);
+  const isSd = SD_NAME_REGEX.test(text);
+  if (isSmp && !isSd) return "SMP";
+  if (isSd && !isSmp) return "SD";
+  return null;
+}
+
+export function resolveEffectiveJenjangWeb(user, overrideSchoolName = "") {
+  const schoolName = overrideSchoolName || user?.school_name || "";
+  const inferred = inferJenjangFromSchoolName(schoolName);
+  if (inferred) return inferred;
+  return String(user?.jenjang_code || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+}
+
 export function resolveTeacherSubjectsWeb(user, extras, overrideJenjang = "") {
-  const jenjang = String(overrideJenjang || user?.jenjang_code || "SD").toUpperCase();
+  const jenjang = overrideJenjang
+    ? (String(overrideJenjang).toUpperCase() === "SMP" ? "SMP" : "SD")
+    : resolveEffectiveJenjangWeb(user);
   const roleType = resolveRegistrationRoleType(user, extras);
   if (roleType === "KEPALA_SEKOLAH") return [];
   if (roleType === "GURU_BK") return [SUBJECT_BK];

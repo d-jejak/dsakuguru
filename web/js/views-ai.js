@@ -21,6 +21,7 @@ import {
   getLocalProfileExtras,
   openModal,
   printOfficialDocA4,
+  resolveEffectiveJenjangWeb,
   resolveTeacherSubjectsWeb,
   showToast
 } from "./helpers.js";
@@ -149,7 +150,7 @@ let activeAbortController = null;
 
 function ensureAiState(state) {
   if (!state.ai) {
-    const jenjang = state.user?.jenjang_code === "SMP" ? "SMP" : "SD";
+    const jenjang = resolveEffectiveJenjangWeb(state.user);
     const extras = getLocalProfileExtras(state.user?.id || "");
     const teacherMapel = resolveTeacherSubjectsWeb(state.user, extras, jenjang);
     state.ai = {

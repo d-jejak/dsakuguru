@@ -11,6 +11,7 @@ import {
   normalizePhoneId,
   openModal,
   rememberLoginAccount,
+  resolveEffectiveJenjangWeb,
   sanitizeSubjectsForRoleWeb,
   saveLocalProfileExtras,
   showToast,
@@ -322,6 +323,9 @@ async function refreshAll() {
       } catch {
         // ignore malformed setting
       }
+    }
+    if (state.user) {
+      state.user.jenjang_code = resolveEffectiveJenjangWeb(state.user);
     }
     if (profileMetaRow?.value) {
       try {

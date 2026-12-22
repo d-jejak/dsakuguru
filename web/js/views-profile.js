@@ -13,6 +13,7 @@ import {
   normalizePhoneId,
   openModal,
   registrationRoleLabel,
+  resolveEffectiveJenjangWeb,
   resolveRegistrationRoleType,
   sanitizeSubjectsForRoleWeb,
   saveLocalProfileExtras,
@@ -33,7 +34,7 @@ export function renderProfilView(state) {
 
   const roleType = resolveRegistrationRoleType(u, extras);
   const roleLabel = registrationRoleLabel(roleType);
-  const jenjangCode = String(u.jenjang_code || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+  const jenjangCode = resolveEffectiveJenjangWeb(u);
 
   return `
     <div class="stack">
@@ -66,9 +67,9 @@ export function renderProfilView(state) {
             <div class="card-soft row-between" style="margin-bottom:12px;padding:10px 14px;">
               <div>
                 <div class="muted" style="font-size:11.5px;">Peran &amp; Jenjang Terdaftar</div>
-                <strong style="font-size:14px;color:var(--primary);">${esc(roleLabel)} • ${jenjangCode === "SMP" ? "SMP / MTs" : "SD / MI"}</strong>
+                <strong id="profil-jenjang-summary-text" style="font-size:14px;color:var(--primary);">${esc(roleLabel)} • ${jenjangCode === "SMP" ? "SMP / MTs" : "SD / MI"}</strong>
               </div>
-              <span class="pill pill-primary">${esc(jenjangCode)}</span>
+              <span class="pill pill-primary" id="profil-jenjang-badge">${esc(jenjangCode)}</span>
             </div>
             <div class="field">
               <label>Nama Guru (Lengkap &amp; Gelar)</label>
@@ -93,7 +94,7 @@ export function renderProfilView(state) {
             `}
             <div class="field">
               <label>Nama Sekolah</label>
-              <input class="input" name="school_name" required value="${esc(u.school_name || "")}" />
+              <input class="input" name="school_name" id="profil-school-input" required value="${esc(u.school_name || "")}" />
             </div>
             <div class="field">
               <label>NPSN Sekolah (8 Digit Angka)</label>
@@ -251,18 +252,36 @@ export function bindProfilEvents(state, actions) {
     });
   });
 
-  // Role-locked Mata Pelajaran display (SD/SMP Jenjang selector removed from Identitas)
+  // Role-locked Mata Pelajaran display (SD/SMP inferred from school name for legacy accounts)
   const extrasInit = getLocalProfileExtras(state.user.id);
-  const fixedJenjang = String(state.user.jenjang_code || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
   const roleType = resolveRegistrationRoleType(state.user, extrasInit);
+  const roleLabel = registrationRoleLabel(roleType);
+  let fixedJenjang = resolveEffectiveJenjangWeb(state.user);
   const mapelHintEl = document.getElementById("profil-mapel-hint");
   const mapelChipsEl = document.getElementById("profil-mapel-chips");
+  const jenjangSummaryEl = document.getElementById("profil-jenjang-summary-text");
+  const jenjangBadgeEl = document.getElementById("profil-jenjang-badge");
 
   let formSelectedSubjects = sanitizeSubjectsForRoleWeb(
     roleType,
     fixedJenjang,
     extrasInit.mataPelajaranDiampu
   );
+
+  document.getElementById("profil-school-input")?.addEventListener("input", (e) => {
+    const nextJenjang = resolveEffectiveJenjangWeb(state.user, e.target.value);
+    if (nextJenjang !== fixedJenjang) {
+      fixedJenjang = nextJenjang;
+      if (jenjangSummaryEl) {
+        jenjangSummaryEl.textContent = `${roleLabel} • ${fixedJenjang === "SMP" ? "SMP / MTs" : "SD / MI"}`;
+      }
+      if (jenjangBadgeEl) {
+        jenjangBadgeEl.textContent = fixedJenjang;
+      }
+      formSelectedSubjects = sanitizeSubjectsForRoleWeb(roleType, fixedJenjang, formSelectedSubjects);
+      renderProfilMapelChips();
+    }
+  });
 
   document.getElementById("profil-wa-input")?.addEventListener("input", (e) => {
     e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 15);
@@ -316,10 +335,12 @@ export function bindProfilEvents(state, actions) {
   document.getElementById("profil-identity-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const schoolNameVal = String(fd.get("school_name") || "").trim();
+    fixedJenjang = resolveEffectiveJenjangWeb(state.user, schoolNameVal);
     const patch = {
       full_name: String(fd.get("full_name") || "").trim(),
       nip: String(fd.get("nip") || "-").trim() || "-",
-      school_name: String(fd.get("school_name") || "").trim(),
+      school_name: schoolNameVal,
       jenjang_code: fixedJenjang
     };
     const finalSubjects = sanitizeSubjectsForRoleWeb(roleType, fixedJenjang, formSelectedSubjects);

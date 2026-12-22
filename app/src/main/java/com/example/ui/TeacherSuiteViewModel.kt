@@ -618,11 +618,15 @@ class TeacherSuiteViewModel(
         val resolvedNpsn = cloudMeta?.npsn?.takeIf { it.length == 8 }
             ?: currentProfile.npsn.takeIf { it.filter { ch -> ch in '0'..'9' }.length == 8 }
             ?: repository.pullCloudNpsnForUser(user.id).ifBlank { currentProfile.npsn }
-        val resolvedJenjang = if (!cloudMeta?.jenjangCode.isNullOrBlank()) {
+        val rawStoredJenjang = if (!cloudMeta?.jenjangCode.isNullOrBlank()) {
             com.example.model.JenjangPendidikan.fromCode(cloudMeta?.jenjangCode)
         } else {
             user.jenjang
         }
+        val resolvedJenjang = com.example.model.JenjangHelper.resolveEffectiveJenjang(
+            schoolName = user.schoolName.ifBlank { currentProfile.namaSekolah },
+            storedJenjang = rawStoredJenjang
+        )
         val resolvedRoleType = com.example.model.RegistrationRoleType.fromCode(
             code = cloudMeta?.teacherRoleType?.ifBlank { null } ?: currentProfile.teacherRoleType.ifBlank { null },
             fallbackUserRole = user.role,
