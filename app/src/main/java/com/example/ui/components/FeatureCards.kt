@@ -362,11 +362,11 @@ fun SoftFeatureBentoCard(
     SoftCard(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 84.dp)
+            .heightIn(min = 88.dp)
             .testTag("feature_card_${feature.code.lowercase()}"),
-        cornerRadius = 14.dp,
+        cornerRadius = 16.dp,
         onClick = onClick,
-        contentPadding = 6.dp
+        contentPadding = 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -377,18 +377,18 @@ fun SoftFeatureBentoCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(38.dp)
                     .claymorphicGlow(
-                        cornerRadius = 11.dp,
+                        cornerRadius = 12.dp,
                         glowColor = orbStart,
                         darkTheme = darkTheme,
-                        blurRadius = 5.dp,
+                        blurRadius = 6.dp,
                         offsetY = 2.dp
                     )
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Brush.linearGradient(listOf(orbEnd, orbStart)))
                     .clayInnerBevel(
-                        cornerRadius = 11.dp,
+                        cornerRadius = 12.dp,
                         darkTheme = false,
                         strokeWidth = 1.dp,
                         brightAlpha = 0.55f,
@@ -400,18 +400,18 @@ fun SoftFeatureBentoCard(
                     imageVector = featureIcon(feature),
                     contentDescription = feature.shortLabel,
                     tint = Color.White,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(7.dp))
 
             Text(
                 text = feature.shortLabel,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    lineHeight = 12.5.sp
+                    fontSize = 11.sp,
+                    lineHeight = 13.5.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
