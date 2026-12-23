@@ -111,19 +111,16 @@ function launchAntiCheatExamOverlay(formUrl) {
 
   const embedUrl = toEmbedFormUrl(formUrl);
   overlay.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#1e293b;border-bottom:1px solid rgba(255,255,255,.12);">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
-        <img src="./assets/logo_dsaku_guru.png" alt="Logo EXAM GO D'SAKU GURU" style="width:30px;height:30px;object-fit:contain;border-radius:8px;flex-shrink:0;" />
-        <div style="line-height:1.15;">
-          <div style="font-weight:900;font-size:13.5px;letter-spacing:.8px;">EXAM GO</div>
-          <div style="font-weight:800;font-size:10px;color:#fbbf24;letter-spacing:1.2px;">D'SAKU GURU</div>
-        </div>
-        <span id="exam-timer" style="font-size:12px;background:rgba(99,102,241,.25);color:#c7d2fe;padding:2px 8px;border-radius:999px;">00:00</span>
-        <span id="exam-violation-pill" style="font-size:12px;background:rgba(22,163,74,.25);color:#bbf7d0;padding:2px 8px;border-radius:999px;">Pelanggaran: 0</span>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:44px;padding:0 8px 0 10px;background:#0f172a;border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
+        <img src="./assets/logo_dsaku_guru.png" alt="Logo EXAM GO" style="width:22px;height:22px;object-fit:contain;flex-shrink:0;" />
+        <span style="font-weight:900;font-size:12px;letter-spacing:.6px;white-space:nowrap;">EXAM GO</span>
+        <span id="exam-timer" style="font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.12);color:#fff;padding:2px 7px;border-radius:999px;white-space:nowrap;">00:00</span>
+        <span id="exam-violation-pill" title="Jumlah pelanggaran pindah layar" style="font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;background:rgba(34,197,94,.2);color:#86efac;padding:2px 6px;border-radius:999px;white-space:nowrap;">🛡 0</span>
       </div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" id="exam-reload-btn" style="background:#334155;color:#fff;border:none;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px;">↻ Muat Ulang</button>
-        <button type="button" id="exam-exit-btn" style="background:#e11d48;color:#fff;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700;">Selesai</button>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        <button type="button" id="exam-reload-btn" title="Muat ulang soal" aria-label="Muat ulang soal" style="background:transparent;color:rgba(255,255,255,.9);border:none;border-radius:999px;width:32px;height:32px;cursor:pointer;font-size:16px;display:grid;place-items:center;">↻</button>
+        <button type="button" id="exam-exit-btn" style="background:#e11d48;color:#fff;border:none;border-radius:999px;padding:5px 11px;cursor:pointer;font-size:11.5px;font-weight:800;white-space:nowrap;">Selesai</button>
       </div>
     </div>
     <div style="position:relative;flex:1;background:#fff;">
@@ -152,9 +149,9 @@ function launchAntiCheatExamOverlay(formUrl) {
     violations += 1;
     const pill = document.getElementById("exam-violation-pill");
     if (pill) {
-      pill.textContent = `Pelanggaran: ${violations}`;
-      pill.style.background = "rgba(225,29,72,.35)";
-      pill.style.color = "#fecdd3";
+      pill.textContent = `⚠ ${violations}`;
+      pill.style.background = "rgba(253,230,138,.22)";
+      pill.style.color = "#fde68a";
     }
     const banner = document.getElementById("exam-warning-banner");
     const txt = document.getElementById("exam-warning-text");

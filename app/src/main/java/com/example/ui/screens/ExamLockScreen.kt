@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,9 +69,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -196,10 +201,10 @@ fun ExamLockScreen(
 
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize().imePadding()) {
-            // Minimal Anti-Cheat Header Bar
+            // Slim, responsive single-row professional exam header
             Surface(
-                color = if (violationCount > 0) Color(0xFF991B1B) else VioletDeep,
-                shadowElevation = 4.dp,
+                color = if (violationCount > 0) Color(0xFF991B1B) else Color(0xFF0F172A),
+                shadowElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars)
@@ -207,45 +212,94 @@ fun ExamLockScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .height(48.dp)
+                        .padding(start = 10.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.logo_dsaku_guru),
                         contentDescription = "Logo EXAM GO D'SAKU GURU",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(22.dp)
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "EXAM GO",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                            color = Color.White,
-                            maxLines = 1
-                        )
+                    Text(
+                        text = "EXAM GO",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.6.sp
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
+                    )
+                    // Compact tabular timer pill
+                    Surface(
+                        color = Color.White.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(50)
+                    ) {
                         Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(
-                                text = "D'SAKU GURU",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = GoldAccent,
-                                maxLines = 1
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = "Waktu ujian",
+                                tint = GoldAccent,
+                                modifier = Modifier.size(12.dp)
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Timer, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(timerText, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.9f))
-                            }
                             Text(
-                                text = "• Pelanggaran: $violationCount",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (violationCount > 0) Color(0xFFFDE68A) else StatusSuccessFg
+                                text = timerText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
+                    // Compact violation badge
+                    Surface(
+                        color = if (violationCount > 0) {
+                            Color(0xFFFDE68A).copy(alpha = 0.22f)
+                        } else {
+                            Color(0xFF22C55E).copy(alpha = 0.18f)
+                        },
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (violationCount > 0) Icons.Rounded.WarningAmber else Icons.Rounded.Shield,
+                                contentDescription = "Pelanggaran $violationCount",
+                                tint = if (violationCount > 0) Color(0xFFFDE68A) else Color(0xFF86EFAC),
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = "$violationCount",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (violationCount > 0) Color(0xFFFDE68A) else Color(0xFF86EFAC),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
                     IconButton(
                         onClick = { webViewRef?.reload() },
                         modifier = Modifier.testTag("exam_reload_button")
@@ -253,20 +307,34 @@ fun ExamLockScreen(
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "Muat ulang soal",
-                            tint = Color.White
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(19.dp)
                         )
                     }
-                    OutlinedButton(
-                        onClick = { showExitConfirm = true },
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(50),
+
+                    Box(
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .testTag("exam_exit_button")
+                            .minimumInteractiveComponentSize()
+                            .clickable(role = Role.Button) { showExitConfirm = true }
+                            .testTag("exam_exit_button"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Logout, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Selesai", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        Surface(
+                            color = Color(0xFFE11D48),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "Selesai",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.5.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
