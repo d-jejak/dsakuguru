@@ -14,21 +14,71 @@ import com.google.zxing.common.HybridBinarizer
  * Strict validator for Google Form exam URLs & lightweight offline ZXing QR decoder.
  */
 object ExamUrlValidator {
+    private val embeddedHttpUrlRegex = Regex("""https?://[^\s"'<>\]\)]+""", RegexOption.IGNORE_CASE)
+    private val fallbackUrlRegex = Regex("""S\.browser_fallback_url=([^;\s]+)""", RegexOption.IGNORE_CASE)
+    private val base64CandidateRegex = Regex("""^[A-Za-z0-9+/=_-]{16,}$""")
+
     /**
-     * Accepts any valid web exam URL (`https://` or `http://`) such as Google Form,
-     * Quizizz, Wordwall, Microsoft Forms, school CBT, shortlinks (bit.ly, s.id), etc.
-     * Blocks dangerous or non-web schemes (`javascript:`, `file:`, `intent:`, `data:`, etc.).
+     * Accepts any valid web exam URL (`https://` or `http://`) — including Google Form,
+     * Quizizz, Wordwall, Microsoft Forms, school CBT, IP:port servers, shortlinks,
+     * URLs embedded inside text/JSON, `intent://` fallback URLs, and Base64-encoded URLs.
+     * Blocks dangerous non-web schemes (`javascript:`, `file:`, `data:`, etc.).
      */
     fun normalizeAndValidateExamUrl(rawInput: String?): String? {
-        val trimmed = rawInput.orEmpty().trim()
+        val cleaned = rawInput.orEmpty()
+            .replace("\uFEFF", "")
+            .replace("\u200B", "")
+            .trim()
+        if (cleaned.isBlank()) return null
+
+        // 1. Check intent:// fallback URL (e.g., from school app QR codes)
+        fallbackUrlRegex.find(cleaned)?.groupValues?.getOrNull(1)?.let { encoded ->
+            val decoded = runCatching { android.net.Uri.decode(encoded) }.getOrNull()
+            validateSingleHttpUrl(decoded)?.let { return it }
+        }
+
+        // 2. Try direct HTTP/HTTPS or bare domain/IP validation
+        validateSingleHttpUrl(cleaned)?.let { return it }
+
+        // 3. Extract first embedded http(s) URL from text, JSON, or wrapper strings
+        embeddedHttpUrlRegex.find(cleaned)?.value?.let { match ->
+            val trimmedMatch = match.trimEnd('.', ',', ';', ')', ']', '"', '\'')
+            validateSingleHttpUrl(trimmedMatch)?.let { return it }
+        }
+
+        // 4. Try Base64 decoding (used by some CBT / Exambro QR generators)
+        val compact = cleaned.replace("\\s+".toRegex(), "")
+        if (base64CandidateRegex.matches(compact)) {
+            val decodedText = runCatching {
+                val flags = if (compact.contains('-') || compact.contains('_')) {
+                    android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+                } else {
+                    android.util.Base64.DEFAULT
+                }
+                String(android.util.Base64.decode(compact, flags), Charsets.UTF_8).trim()
+            }.getOrNull()
+            if (!decodedText.isNullOrBlank()) {
+                validateSingleHttpUrl(decodedText)?.let { return it }
+                embeddedHttpUrlRegex.find(decodedText)?.value?.let { match ->
+                    val trimmedMatch = match.trimEnd('.', ',', ';', ')', ']', '"', '\'')
+                    validateSingleHttpUrl(trimmedMatch)?.let { return it }
+                }
+            }
+        }
+
+        return null
+    }
+
+    private fun validateSingleHttpUrl(raw: String?): String? {
+        val trimmed = raw.orEmpty().trim()
         if (trimmed.isBlank()) return null
         val lower = trimmed.lowercase()
-        // Explicitly reject non-web schemes
         val colonIdx = lower.indexOf(':')
         if (colonIdx > 0 && !lower.startsWith("http://") && !lower.startsWith("https://")) {
-            val maybeScheme = lower.substring(0, colonIdx)
-            val isDomainWithPort = maybeScheme.contains('.') && !maybeScheme.contains(' ')
-            if (!isDomainWithPort) return null
+            val beforeColon = lower.substring(0, colonIdx)
+            val isDomainOrIpWithPort = (beforeColon.contains('.') || beforeColon == "localhost") &&
+                !beforeColon.contains(' ') && !beforeColon.contains('/')
+            if (!isDomainOrIpWithPort) return null
         }
         val withScheme = if (lower.startsWith("http://") || lower.startsWith("https://")) {
             trimmed
@@ -52,9 +102,8 @@ object ExamUrlValidator {
 
     /**
      * Allowlist for WebView navigation inside Anti-Nyontek Exam mode:
-     * allows standard web pages (`https://`, `http://`, `about:`, `data:`) so redirects
-     * and non-Google-Form CBT platforms work smoothly, while blocking app-escape schemes
-     * (`intent:`, `whatsapp:`, `tel:`, `mailto:`, `market:`, `file:`, `javascript:`).
+     * allows standard web pages (`https://`, `http://`, `about:`, `data:`, `blob:`),
+     * while blocking app-escape schemes (`intent:`, `whatsapp:`, `tel:`, `mailto:`, `market:`, `file:`, `javascript:`).
      */
     fun isAllowedDuringExamNavigation(url: String?): Boolean {
         val uri = runCatching { android.net.Uri.parse(url.orEmpty()) }.getOrNull() ?: return false

@@ -362,25 +362,27 @@ fun SoftFeatureBentoCard(
     SoftCard(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 88.dp)
+            .heightIn(min = 84.dp)
             .testTag("feature_card_${feature.code.lowercase()}"),
-        cornerRadius = 16.dp,
+        cornerRadius = 14.dp,
         onClick = onClick,
-        contentPadding = 10.dp
+        contentPadding = 6.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .claymorphicGlow(
                         cornerRadius = 11.dp,
                         glowColor = orbStart,
                         darkTheme = darkTheme,
-                        blurRadius = 6.dp,
+                        blurRadius = 5.dp,
                         offsetY = 2.dp
                     )
                     .clip(RoundedCornerShape(11.dp))
@@ -388,7 +390,7 @@ fun SoftFeatureBentoCard(
                     .clayInnerBevel(
                         cornerRadius = 11.dp,
                         darkTheme = false,
-                        strokeWidth = 1.2.dp,
+                        strokeWidth = 1.dp,
                         brightAlpha = 0.55f,
                         shadeAlpha = 0.25f
                     ),
@@ -402,14 +404,14 @@ fun SoftFeatureBentoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(7.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = feature.shortLabel,
-                style = MaterialTheme.typography.labelMedium.copy(
+                style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp
+                    fontSize = 10.sp,
+                    lineHeight = 12.5.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,

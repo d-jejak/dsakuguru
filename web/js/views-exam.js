@@ -5,14 +5,15 @@
  */
 import { esc, openModal, showToast } from "./helpers.js";
 
-function normalizeExamUrl(raw) {
+function validateSingleHttpUrl(raw) {
   const txt = String(raw || "").trim();
   if (!txt) return null;
   const lower = txt.toLowerCase();
   const colonIdx = lower.indexOf(":");
   if (colonIdx > 0 && !lower.startsWith("http://") && !lower.startsWith("https://")) {
-    const maybeScheme = lower.slice(0, colonIdx);
-    const isDomainWithPort = maybeScheme.includes(".") && !maybeScheme.includes(" ");
+    const beforeColon = lower.slice(0, colonIdx);
+    const isDomainWithPort = (beforeColon.includes(".") || beforeColon === "localhost") &&
+      !beforeColon.includes(" ") && !beforeColon.includes("/");
     if (!isDomainWithPort) return null;
   }
   const candidate = /^https?:\/\//i.test(txt) ? txt : `https://${txt}`;
@@ -21,6 +22,50 @@ function normalizeExamUrl(raw) {
   if (u.protocol !== "https:" && u.protocol !== "http:") return null;
   if (!u.hostname || (!u.hostname.includes(".") && u.hostname !== "localhost")) return null;
   return u.toString();
+}
+
+function normalizeExamUrl(raw) {
+  const cleaned = String(raw || "").replace(/[\uFEFF\u200B]/g, "").trim();
+  if (!cleaned) return null;
+
+  // 1. intent:// fallback URL
+  const fbMatch = cleaned.match(/S\.browser_fallback_url=([^;\s]+)/i);
+  if (fbMatch?.[1]) {
+    try {
+      const fb = validateSingleHttpUrl(decodeURIComponent(fbMatch[1]));
+      if (fb) return fb;
+    } catch { /* ignore */ }
+  }
+
+  // 2. Direct URL or bare domain/IP
+  const direct = validateSingleHttpUrl(cleaned);
+  if (direct) return direct;
+
+  // 3. Embedded URL inside text or JSON
+  const emb = cleaned.match(/https?:\/\/[^\s"'<>\]\)]+/i);
+  if (emb?.[0]) {
+    const trimmed = emb[0].replace(/[.,;)\]"']+$/, "");
+    const found = validateSingleHttpUrl(trimmed);
+    if (found) return found;
+  }
+
+  // 4. Base64-encoded exam URL
+  const compact = cleaned.replace(/\s+/g, "");
+  if (/^[A-Za-z0-9+/=_-]{16,}$/.test(compact)) {
+    try {
+      const std = compact.replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = atob(std).trim();
+      const d1 = validateSingleHttpUrl(decoded);
+      if (d1) return d1;
+      const dEmb = decoded.match(/https?:\/\/[^\s"'<>\]\)]+/i);
+      if (dEmb?.[0]) {
+        const d2 = validateSingleHttpUrl(dEmb[0].replace(/[.,;)\]"']+$/, ""));
+        if (d2) return d2;
+      }
+    } catch { /* not valid base64 */ }
+  }
+
+  return null;
 }
 
 function toEmbedFormUrl(url) {
@@ -334,10 +379,11 @@ export function openExamScannerModal() {
                   showToast("QR Code soal berhasil dipindai!");
                   rerender();
                 } else {
-                  statusMsg = "⚠ QR bukan tautan website soal yang valid.";
+                  const preview = String(codes[0].rawValue).trim().slice(0, 120);
+                  statusMsg = `QR terbaca sebagai kode/link aplikasi khusus (bukan link web http/https): "${preview}"`;
                   statusColor = "#be123c";
-                  const el = document.getElementById("exam-url-status");
-                  if (el) { el.textContent = statusMsg; el.style.color = statusColor; }
+                  stopCamera();
+                  rerender();
                 }
               }
             } catch {

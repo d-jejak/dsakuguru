@@ -172,7 +172,9 @@ fun ExamScannerScreen(
                     errorMessage = null
                     isCameraActive = false
                 } else {
-                    errorMessage = "Isi QR Code bukan tautan website ujian yang valid (misal https://...)."
+                    val preview = decoded.trim().take(120)
+                    isCameraActive = false
+                    errorMessage = "QR terbaca sebagai kode/link aplikasi khusus (bukan link web http/https):\n\"$preview\""
                 }
             }
         }
@@ -186,7 +188,9 @@ fun ExamScannerScreen(
             errorMessage = null
             isCameraActive = false
         } else {
-            errorMessage = "QR terdeteksi, tetapi bukan tautan website ujian yang valid."
+            val preview = raw.trim().take(120)
+            isCameraActive = false
+            errorMessage = "QR terbaca sebagai kode/link aplikasi khusus (bukan link web http/https):\n\"$preview\""
         }
     }
 
