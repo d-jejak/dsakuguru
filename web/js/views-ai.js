@@ -505,21 +505,31 @@ export function openAiConfigModal(state, onSaved = null) {
   }
   const cfg = getAiConfig();
   const isDeployKey = cfg.source === "deploy";
+  const keyCount = Array.isArray(cfg.apiKeys) ? cfg.apiKeys.length : (cfg.apiKey ? 1 : 0);
   openModal({
     title: "🔑 Pengaturan Kunci API Asisten AI (Khusus Admin)",
     bodyHtml: `
       <form id="ai-cfg-form" class="stack" style="gap:12px;">
         <div class="card-soft" style="font-size:12.5px;line-height:1.55;">
-          <strong>Panduan Admin:</strong>
+          <strong>Panduan Multi-API Key (Cadangan Token):</strong>
           <ol style="margin:6px 0 0;padding-left:18px;">
-            <li>Dapatkan kunci gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> → klik <strong>Create API Key</strong>.</li>
-            <li>Agar seluruh guru otomatis dapat menggunakan Asisten AI di HP/Tab/Laptop tanpa mengatur apa pun, pasang kunci tersebut di <strong>GitHub Repository Secrets → <code>GEMINI_API_KEY</code></strong> (atau <code>AI_PROXY_URL</code>) lalu jalankan ulang deploy web.</li>
-            <li>Kolom di bawah digunakan untuk menyimpan/menguji kunci langsung di perangkat Admin ini. Akun guru biasa tidak dapat melihat atau mengubah pengaturan ini.</li>
+            <li>Dapatkan kunci di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> → klik <strong>Create API Key</strong>.</li>
+            <li>Anda dapat memasukkan <strong>beberapa API Key sekaligus</strong> (1 kunci per baris). Saat API Key #1 mencapai limit token/rate (429), sistem otomatis beralih ke API Key #2, #3, dst.</li>
+            <li>Untuk produksi multi-pengguna Web, disarankan memasang kunci di <strong>GitHub Repository Secrets → <code>GEMINI_API_KEY</code></strong> (bisa dipisah koma) atau <code>AI_PROXY_URL</code>.</li>
+            <li>Pada aplikasi <strong>Android</strong>, AI berjalan via <em>Firebase AI Logic</em> — peningkatan kuota dilakukan melalui Firebase / Google Cloud Console.</li>
           </ol>
         </div>
         <div class="field" style="margin:0;">
-          <label>Gemini API Key ${isDeployKey ? `<span class="pill pill-green" style="margin-left:6px;">Aktif dari GitHub Secrets</span>` : ""}</label>
-          <input class="input" type="password" name="apiKey" id="ai-key-input" autocomplete="off" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa di browser Admin)" : "AIzaSy..."}" value="${isDeployKey ? "" : esc(cfg.apiKey)}" />
+          <label>
+            Daftar Gemini API Key (1 kunci per baris)
+            ${isDeployKey
+              ? `<span class="pill pill-green" style="margin-left:6px;">${keyCount} Kunci dari GitHub Secrets</span>`
+              : keyCount > 0
+                ? `<span class="pill pill-primary" style="margin-left:6px;">${keyCount} Kunci Aktif</span>`
+                : ""}
+          </label>
+          <textarea class="input" rows="4" name="apiKey" id="ai-key-input" autocomplete="off" spellcheck="false" style="font-family:monospace;font-size:12px;" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa di browser Admin)" : "AIzaSy... (API Key utama)\nAIzaSy... (API Key cadangan 1)\nAIzaSy... (API Key cadangan 2)"}">${isDeployKey ? "" : esc((cfg.apiKeys || []).join("\n"))}</textarea>
+          <div class="muted" style="font-size:11.5px;margin-top:4px;">Disimpan lokal di browser Admin (tidak dikirim ke publik atau akun guru).</div>
         </div>
         <div class="field" style="margin:0;">
           <label>URL Proxy AI (Opsional — direkomendasikan untuk produksi)</label>
@@ -544,7 +554,8 @@ export function openAiConfigModal(state, onSaved = null) {
         e.preventDefault();
         const fd = new FormData(e.target);
         saveAiConfigOverride(fd.get("apiKey"), fd.get("proxyUrl"));
-        showToast("Pengaturan Asisten AI berhasil disimpan!", "success");
+        const updated = getAiConfig();
+        showToast(`Pengaturan Asisten AI disimpan (${updated.apiKeys.length} API Key aktif)!`, "success");
         close();
         if (onSaved) onSaved();
       });

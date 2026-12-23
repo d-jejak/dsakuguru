@@ -54,10 +54,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.model.UpgradePackage
 import com.example.model.UpgradePaymentConfig
 import com.example.model.UpgradePaymentRequest
 import com.example.model.UpgradeRequestStatus
 import com.example.model.UserAccount
+import com.example.model.formatRupiah
 import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
 import com.example.ui.theme.StatusSuccessBg
@@ -92,7 +94,9 @@ fun AdminUpgradeManagementCard(
     var accountNumber by remember { mutableStateOf("") }
     var accountHolder by remember { mutableStateOf("") }
     var adminWhatsapp by remember { mutableStateOf("") }
+    var paymentNote by remember { mutableStateOf("Sertakan nominal persis (termasuk 3 digit kode unik) agar verifikasi Admin lebih cepat.") }
     var qrisImageBase64 by remember { mutableStateOf("") }
+    var editablePackages by remember { mutableStateOf(UpgradePackage.defaults) }
     var requests by remember { mutableStateOf<List<UpgradePaymentRequest>>(emptyList()) }
     var workingRequestId by remember { mutableStateOf<String?>(null) }
 
@@ -104,7 +108,9 @@ fun AdminUpgradeManagementCard(
             accountNumber = cfg.accountNumber
             accountHolder = cfg.accountHolder
             adminWhatsapp = cfg.adminWhatsapp
+            paymentNote = cfg.note
             qrisImageBase64 = cfg.qrisImageBase64
+            editablePackages = cfg.packages.ifEmpty { UpgradePackage.defaults }
             val list = UpgradePaymentRepository.loadAllRequestsForAdmin(context)
             requests = list
             onPendingCountChange(list.count { it.status == UpgradeRequestStatus.PENDING })
@@ -258,10 +264,136 @@ fun AdminUpgradeManagementCard(
                     }
                 }
 
+                OutlinedTextField(
+                    value = paymentNote,
+                    onValueChange = { paymentNote = it },
+                    label = { Text("Catatan Pembayaran") },
+                    singleLine = false,
+                    maxLines = 2,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Editable Upgrade Packages & Prices
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Edit Harga & Kuota Paket Upgrade",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                    )
+                    Text(
+                        text = "Isi kuota -1 untuk Tanpa Batas. Perubahan harga langsung berlaku untuk seluruh guru.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    editablePackages.forEachIndexed { idx, pkg ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Paket ${idx + 1} (${pkg.id})",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = VioletPrimary
+                                    )
+                                    Text(
+                                        text = formatRupiah(pkg.priceRupiah),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = pkg.name,
+                                    onValueChange = { updated ->
+                                        editablePackages = editablePackages.toMutableList().apply {
+                                            this[idx] = pkg.copy(name = updated.take(40))
+                                        }
+                                    },
+                                    label = { Text("Nama Paket") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = if (pkg.priceRupiah == 0) "" else pkg.priceRupiah.toString(),
+                                        onValueChange = { raw ->
+                                            val digits = raw.filter { it in '0'..'9' }.take(9)
+                                            editablePackages = editablePackages.toMutableList().apply {
+                                                this[idx] = pkg.copy(priceRupiah = digits.toIntOrNull() ?: 0)
+                                            }
+                                        },
+                                        label = { Text("Harga (Rp)") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("admin_pkg_price_${pkg.id.lowercase()}")
+                                    )
+                                    OutlinedTextField(
+                                        value = pkg.dailyLimit.toString(),
+                                        onValueChange = { raw ->
+                                            val cleaned = raw.filter { it in '0'..'9' || it == '-' }.take(4)
+                                            val parsed = cleaned.toIntOrNull()
+                                            if (parsed != null || cleaned.isEmpty() || cleaned == "-") {
+                                                editablePackages = editablePackages.toMutableList().apply {
+                                                    this[idx] = pkg.copy(dailyLimit = parsed ?: if (cleaned == "-") -1 else 0)
+                                                }
+                                            }
+                                        },
+                                        label = { Text("Kuota/Hari") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(0.75f)
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = pkg.durationLabel,
+                                    onValueChange = { updated ->
+                                        editablePackages = editablePackages.toMutableList().apply {
+                                            this[idx] = pkg.copy(durationLabel = updated.take(24))
+                                        }
+                                    },
+                                    label = { Text("Durasi (cth: 30 Hari / 1 Semester)") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Button(
                     onClick = {
                         scope.launch {
                             isSavingCfg = true
+                            val sanitizedPackages = editablePackages.map { p ->
+                                p.copy(
+                                    name = p.name.trim().ifBlank { "Paket Upgrade" },
+                                    dailyLimit = when {
+                                        p.dailyLimit == -1 -> -1
+                                        p.dailyLimit < 1 -> 5
+                                        else -> p.dailyLimit
+                                    },
+                                    priceRupiah = p.priceRupiah.coerceAtLeast(1_000),
+                                    durationLabel = p.durationLabel.trim().ifBlank { "30 Hari" }
+                                )
+                            }
+                            editablePackages = sanitizedPackages
                             val res = UpgradePaymentRepository.saveConfigByAdmin(
                                 context = context,
                                 actor = currentUser,
@@ -270,12 +402,14 @@ fun AdminUpgradeManagementCard(
                                     accountNumber = accountNumber,
                                     accountHolder = accountHolder,
                                     adminWhatsapp = adminWhatsapp,
-                                    qrisImageBase64 = qrisImageBase64
+                                    qrisImageBase64 = qrisImageBase64,
+                                    note = paymentNote,
+                                    packages = sanitizedPackages
                                 )
                             )
                             isSavingCfg = false
                             res.onSuccess {
-                                onNotify("Pengaturan BRI & QRIS tersimpan dan tersinkron ke semua guru.")
+                                onNotify("Pengaturan BRI, QRIS & harga paket tersimpan ke semua guru.")
                             }.onFailure { err ->
                                 onNotify(err.message ?: "Gagal menyimpan pengaturan pembayaran.")
                             }
@@ -293,7 +427,7 @@ fun AdminUpgradeManagementCard(
                     } else {
                         Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Simpan Pengaturan BRI & QRIS", fontWeight = FontWeight.Bold)
+                        Text("Simpan Pengaturan & Harga Paket", fontWeight = FontWeight.Bold)
                     }
                 }
             }

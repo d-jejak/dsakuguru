@@ -100,7 +100,7 @@ fun UpgradePaymentDialog(
     var isLoading by remember { mutableStateOf(true) }
     var isSubmitting by remember { mutableStateOf(false) }
 
-    var selectedPkgId by remember { mutableStateOf("PRO_30") }
+    var selectedPkgId by remember { mutableStateOf("PRO_15") }
     var selectedMethod by remember { mutableStateOf(UpgradePaymentMethod.BRI) }
     var senderName by remember { mutableStateOf(currentUser.fullName) }
     var note by remember { mutableStateOf("") }
@@ -113,6 +113,9 @@ fun UpgradePaymentDialog(
         isLoading = true
         val loadedCfg = UpgradePaymentRepository.loadConfig(context)
         config = loadedCfg
+        if (loadedCfg.packages.isNotEmpty() && loadedCfg.packages.none { it.id == selectedPkgId }) {
+            selectedPkgId = loadedCfg.packages.getOrNull(1)?.id ?: loadedCfg.packages.first().id
+        }
         latestRequest = UpgradePaymentRepository.loadMyLatestRequest(context, currentUser.id)
         if (!loadedCfg.isBriConfigured && loadedCfg.isQrisConfigured) {
             selectedMethod = UpgradePaymentMethod.QRIS

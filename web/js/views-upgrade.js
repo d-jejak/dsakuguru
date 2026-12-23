@@ -14,9 +14,9 @@ const CLOUD_REQ_PREFIX = "upgrade_req_";
 const QUOTA_POLICY_KEY = "ai_quota_policy";
 
 export const DEFAULT_UPGRADE_PACKAGES = [
-  { id: "HEMAT_15", name: "Paket Hemat", dailyLimit: 15, priceRupiah: 15000, durationLabel: "30 Hari", description: "Cocok untuk guru aktif membuat perangkat rutin." },
-  { id: "PRO_30", name: "Paket Pro", dailyLimit: 30, priceRupiah: 25000, durationLabel: "30 Hari", description: "Ideal untuk wali kelas, mapel & penyusunan rapor." },
-  { id: "UNLIMITED", name: "Paket Tanpa Batas", dailyLimit: -1, priceRupiah: 49000, durationLabel: "30 Hari", description: "Generate sepuasnya tanpa batas harian." }
+  { id: "HEMAT_5", name: "Paket Hemat", dailyLimit: 5, priceRupiah: 15000, durationLabel: "30 Hari", description: "Cocok untuk kebutuhan harian normal guru." },
+  { id: "PRO_15", name: "Paket Pro", dailyLimit: 15, priceRupiah: 25000, durationLabel: "30 Hari", description: "Lega untuk wali kelas, mapel, ujian & rapor." },
+  { id: "FAIR_30", name: "Paket Tanpa Batas (Fair Use)", dailyLimit: 30, priceRupiah: 49000, durationLabel: "30 Hari", description: "Kuota tinggi 30 dok/hari (fair use) untuk pemakaian intensif." }
 ];
 
 function formatRupiah(amount) {
@@ -182,7 +182,7 @@ export async function openUpgradePaymentModal(state, actions) {
     try { latestReq = JSON.parse(existingRow.value); } catch { latestReq = null; }
   }
 
-  let selectedPkgId = config.packages[1]?.id || config.packages[0]?.id || "PRO_30";
+  let selectedPkgId = config.packages[1]?.id || config.packages[0]?.id || "PRO_15";
   let selectedMethod = config.accountNumber ? "BRI" : (config.qrisImageBase64 ? "QRIS" : "BRI");
   const sessionCode = computeUniqueCode(user.id, Date.now());
 
@@ -442,8 +442,40 @@ export function renderAdminUpgradeTabHtml(state) {
             ` : `<span class="muted" style="font-size:12px;">Belum ada gambar QRIS.</span>`}
           </div>
         </div>
+        <div class="field" style="margin-top:14px;">
+          <label style="font-size:13.5px;font-weight:900;">💰 Edit Harga &amp; Kuota Paket Upgrade</label>
+          <div class="muted" style="font-size:11.5px;margin-bottom:8px;">Isi kuota <code>-1</code> untuk Tanpa Batas. Perubahan harga langsung berlaku di Android &amp; Web.</div>
+          <div class="stack" style="gap:8px;">
+            ${cfg.packages.map((p, idx) => `
+              <div class="card-soft" style="padding:10px 12px;" data-adm-pkg-row="${idx}" data-pkg-id="${esc(p.id)}" data-pkg-desc="${esc(p.description || "")}">
+                <div class="row-between" style="margin-bottom:6px;">
+                  <strong style="font-size:12.5px;color:var(--primary);">Paket ${idx + 1} (${esc(p.id)})</strong>
+                  <span class="pill pill-primary">${esc(formatRupiah(p.priceRupiah))}</span>
+                </div>
+                <div class="grid-2" style="gap:8px;">
+                  <div class="field" style="margin:0;">
+                    <label style="font-size:11px;">Nama Paket</label>
+                    <input class="input" data-pkg-field="name" value="${esc(p.name)}" />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label style="font-size:11px;">Harga (Rp)</label>
+                    <input type="number" min="1000" step="1000" class="input" data-pkg-field="price" value="${esc(p.priceRupiah)}" />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label style="font-size:11px;">Kuota / Hari (-1 = ∞)</label>
+                    <input type="number" min="-1" class="input" data-pkg-field="limit" value="${esc(p.dailyLimit)}" />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label style="font-size:11px;">Durasi</label>
+                    <input class="input" data-pkg-field="duration" value="${esc(p.durationLabel || "30 Hari")}" placeholder="30 Hari / 1 Semester" />
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
         <div style="margin-top:12px;">
-          <button type="button" class="btn btn-primary" id="adm-upg-save-cfg">💾 Simpan Pengaturan BRI / QRIS</button>
+          <button type="button" class="btn btn-primary" id="adm-upg-save-cfg">💾 Simpan Pengaturan &amp; Harga Paket</button>
         </div>
       </div>
 
@@ -520,6 +552,25 @@ export function bindAdminUpgradeTabEvents(state, actions) {
 
   document.getElementById("adm-upg-save-cfg")?.addEventListener("click", async () => {
     const current = getUpgradeConfigFromState(state);
+    const pkgNodes = Array.from(document.querySelectorAll("[data-adm-pkg-row]"));
+    const editedPackages = pkgNodes.length
+      ? pkgNodes.map((node, idx) => {
+          const fallback = current.packages[idx] || DEFAULT_UPGRADE_PACKAGES[idx] || {};
+          const name = (node.querySelector('[data-pkg-field="name"]')?.value || fallback.name || "Paket Upgrade").trim();
+          const priceRaw = parseInt(node.querySelector('[data-pkg-field="price"]')?.value || "", 10);
+          const limitRaw = parseInt(node.querySelector('[data-pkg-field="limit"]')?.value || "", 10);
+          const duration = (node.querySelector('[data-pkg-field="duration"]')?.value || fallback.durationLabel || "30 Hari").trim();
+          return {
+            id: node.dataset.pkgId || fallback.id || `PKG_${idx}`,
+            name,
+            dailyLimit: limitRaw === -1 ? -1 : (Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 5),
+            priceRupiah: Number.isFinite(priceRaw) && priceRaw >= 1000 ? priceRaw : (fallback.priceRupiah || 15000),
+            durationLabel: duration,
+            description: node.dataset.pkgDesc || fallback.description || ""
+          };
+        })
+      : current.packages;
+
     const payload = {
       ...current,
       bankName: (document.getElementById("adm-upg-bank")?.value || "BRI").trim(),
@@ -528,6 +579,7 @@ export function bindAdminUpgradeTabEvents(state, actions) {
       adminWhatsapp: (document.getElementById("adm-upg-wa")?.value || "").replace(/\D/g, ""),
       note: (document.getElementById("adm-upg-note")?.value || "").trim(),
       qrisImageBase64: stripDataUrlPrefix(draftQris),
+      packages: editedPackages,
       updatedBy: state.user?.full_name || "Admin",
       updatedAtMs: Date.now()
     };
@@ -540,7 +592,7 @@ export function bindAdminUpgradeTabEvents(state, actions) {
         updated_at_ms: payload.updatedAtMs
       }, "key");
       upsertSettingInState(state, CLOUD_CONFIG_KEY, val, payload.updatedBy, payload.updatedAtMs);
-      showToast("Pengaturan BRI / QRIS berhasil disimpan ke Supabase!");
+      showToast("Pengaturan BRI, QRIS & harga paket berhasil disimpan ke Supabase!");
       actions.render();
     } catch (err) {
       showToast(err.message || "Gagal menyimpan pengaturan pembayaran.", "error");

@@ -428,8 +428,16 @@ export function renderAdminUsersView(state) {
     return `${u.full_name} ${u.email} ${u.school_name} ${u.status_code}`.toLowerCase().includes(q);
   });
 
+  const androidPolicyRow = state.appSettings.find((s) => s.key === "ai_quota_policy");
+  let policyQuota = null;
+  if (androidPolicyRow?.value) {
+    try {
+      const p = JSON.parse(androidPolicyRow.value);
+      if (Number(p?.defaultDailyLimit) > 0) policyQuota = String(p.defaultDailyLimit);
+    } catch { /* ignore */ }
+  }
   const quotaSetting = state.appSettings.find((s) => s.key === "daily_ai_quota_per_teacher");
-  const currentQuota = quotaSetting?.value || "10";
+  const currentQuota = policyQuota || quotaSetting?.value || "2";
   const aiCfg = getAiConfig();
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
   const approvedCount = state.allUsers.filter((u) => u.status_code === "APPROVED").length;
@@ -674,8 +682,25 @@ export function bindAdminUsersEvents(state, actions) {
   });
 
   document.getElementById("btn-save-quota")?.addEventListener("click", async () => {
-    const val = Math.max(1, Math.min(200, parseInt(document.getElementById("admin-quota-input")?.value, 10) || 10));
+    const val = Math.max(1, Math.min(100, parseInt(document.getElementById("admin-quota-input")?.value, 10) || 2));
     try {
+      const existingRow = state.appSettings.find((s) => s.key === "ai_quota_policy");
+      let policy = { defaultDailyLimit: val, adminExempt: true, perUserLimits: {} };
+      if (existingRow?.value) {
+        try {
+          const parsed = JSON.parse(existingRow.value);
+          if (parsed && typeof parsed === "object") policy = { ...policy, ...parsed };
+        } catch { /* ignore */ }
+      }
+      policy.defaultDailyLimit = val;
+      policy.updatedBy = state.user.full_name;
+      policy.updatedAtMs = Date.now();
+      await sb.upsert("dsaku_app_settings", {
+        key: "ai_quota_policy",
+        value: JSON.stringify(policy),
+        updated_by: state.user.full_name,
+        updated_at_ms: Date.now()
+      }, "key");
       await sb.upsert("dsaku_app_settings", {
         key: "daily_ai_quota_per_teacher",
         value: String(val),

@@ -39,28 +39,28 @@ data class UpgradePackage(
     companion object {
         val defaults: List<UpgradePackage> = listOf(
             UpgradePackage(
-                id = "HEMAT_15",
+                id = "HEMAT_5",
                 name = "Paket Hemat",
-                dailyLimit = 15,
+                dailyLimit = 5,
                 priceRupiah = 15_000,
                 durationLabel = "30 Hari",
-                description = "Cocok untuk guru aktif membuat perangkat rutin."
+                description = "Cocok untuk kebutuhan harian normal guru."
             ),
             UpgradePackage(
-                id = "PRO_30",
+                id = "PRO_15",
                 name = "Paket Pro",
-                dailyLimit = 30,
+                dailyLimit = 15,
                 priceRupiah = 25_000,
                 durationLabel = "30 Hari",
-                description = "Ideal untuk guru wali kelas, mapel & penyusunan rapor."
+                description = "Lega untuk wali kelas, mapel, ujian & rapor."
             ),
             UpgradePackage(
-                id = "UNLIMITED",
-                name = "Paket Tanpa Batas",
-                dailyLimit = -1,
+                id = "FAIR_30",
+                name = "Paket Tanpa Batas (Fair Use)",
+                dailyLimit = 30,
                 priceRupiah = 49_000,
                 durationLabel = "30 Hari",
-                description = "Generate sepuasnya tanpa batas harian."
+                description = "Kuota tinggi 30 dok/hari (fair use) untuk pemakaian intensif."
             )
         )
     }

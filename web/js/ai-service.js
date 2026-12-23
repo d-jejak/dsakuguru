@@ -34,6 +34,14 @@ function cleanSecret(raw, prefix) {
     .replace(/^["']|["']$/g, "");
 }
 
+function parseApiKeyList(raw) {
+  const parts = String(raw || "")
+    .split(/[\r\n,;]+/)
+    .map((item) => cleanSecret(item, "GEMINI_API_KEY"))
+    .filter(Boolean);
+  return Array.from(new Set(parts));
+}
+
 export function getAiConfig() {
   const fromWindow = window.DSAKU_CONFIG || {};
   let fromLocal = {};
@@ -42,25 +50,39 @@ export function getAiConfig() {
   } catch {
     fromLocal = {};
   }
-  const apiKey = cleanSecret(fromLocal.GEMINI_API_KEY || fromWindow.GEMINI_API_KEY || "", "GEMINI_API_KEY");
+  const localKeys = [
+    ...parseApiKeyList(fromLocal.GEMINI_API_KEY),
+    ...(Array.isArray(fromLocal.GEMINI_API_KEYS) ? parseApiKeyList(fromLocal.GEMINI_API_KEYS.join("\n")) : [])
+  ];
+  const deployKeys = [
+    ...parseApiKeyList(fromWindow.GEMINI_API_KEY),
+    ...(Array.isArray(fromWindow.GEMINI_API_KEYS) ? parseApiKeyList(fromWindow.GEMINI_API_KEYS.join("\n")) : [])
+  ];
+  const apiKeys = Array.from(new Set(localKeys.length ? localKeys : deployKeys));
+  const apiKey = apiKeys[0] || "";
   const proxyUrl = cleanSecret(fromLocal.AI_PROXY_URL || fromWindow.AI_PROXY_URL || "", "AI_PROXY_URL").replace(/\/+$/, "");
-  const configured = Boolean(apiKey || proxyUrl);
+  const configured = Boolean(apiKeys.length || proxyUrl);
   return {
     apiKey,
+    apiKeys,
     proxyUrl,
     configured,
-    source: fromLocal.GEMINI_API_KEY || fromLocal.AI_PROXY_URL ? "browser" : configured ? "deploy" : "none"
+    source: localKeys.length || fromLocal.AI_PROXY_URL ? "browser" : configured ? "deploy" : "none"
   };
 }
 
-export function saveAiConfigOverride(apiKey, proxyUrl = "") {
-  const k = cleanSecret(apiKey, "GEMINI_API_KEY");
+export function saveAiConfigOverride(apiKeyOrList, proxyUrl = "") {
+  const keys = parseApiKeyList(apiKeyOrList);
   const p = cleanSecret(proxyUrl, "AI_PROXY_URL").replace(/\/+$/, "");
-  if (!k && !p) {
+  if (!keys.length && !p) {
     localStorage.removeItem(LS_AI_CFG_KEY);
     return;
   }
-  localStorage.setItem(LS_AI_CFG_KEY, JSON.stringify({ GEMINI_API_KEY: k, AI_PROXY_URL: p }));
+  localStorage.setItem(LS_AI_CFG_KEY, JSON.stringify({
+    GEMINI_API_KEY: keys[0] || "",
+    GEMINI_API_KEYS: keys,
+    AI_PROXY_URL: p
+  }));
 }
 
 /* ==========================================================================
@@ -96,9 +118,9 @@ export function recordLocalDailyUsage(uid) {
 
 export function getDailyQuotaSummary(state) {
   const u = state.user;
-  if (!u) return { usedToday: 0, dailyLimit: 10, isUnlimited: false, isAdminExempt: false, isExhausted: false, remaining: 10 };
+  if (!u) return { usedToday: 0, dailyLimit: 2, isUnlimited: false, isAdminExempt: false, isExhausted: false, remaining: 2 };
 
-  let defaultLimit = 10;
+  let defaultLimit = 2;
   let adminExempt = true;
   let perUserLimits = {};
 
@@ -769,57 +791,67 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
   }
 
   const prompt = buildPerangkatPrompt(req);
-  const triedIds = new Set();
-  const queue = [...GEMINI_MODELS];
-  let discovered = false;
+  const keyPool = cfg.proxyUrl ? [""] : (cfg.apiKeys && cfg.apiKeys.length ? cfg.apiKeys : [cfg.apiKey].filter(Boolean));
   let lastError = null;
   let quotaError = null;
+  let invalidKeyCount = 0;
 
-  while (queue.length > 0) {
-    const model = queue.shift();
-    if (!model || triedIds.has(model.id)) continue;
-    triedIds.add(model.id);
+  for (let kIdx = 0; kIdx < keyPool.length; kIdx++) {
+    const activeKey = keyPool[kIdx];
+    const keyTag = keyPool.length > 1 ? ` • API #${kIdx + 1}` : "";
+    const triedIds = new Set();
+    const queue = [...GEMINI_MODELS];
+    let discovered = false;
 
-    if (onModelSwitch) onModelSwitch(model.label);
-    try {
-      const text = await streamSingleGeminiModel({
-        apiKey: cfg.apiKey,
-        proxyUrl: cfg.proxyUrl,
-        modelId: model.id,
-        prompt,
-        onChunk,
-        signal
-      });
-      return { text, modelLabel: model.label };
-    } catch (err) {
-      if (err.name === "AbortError") throw err;
-      lastError = err;
-      const status = Number(err.status || 0);
-      const msg = String(err.message || "").toLowerCase();
-      // Do not retry on invalid API key (401/403/invalid key)
-      if (status === 401 || status === 403 || msg.includes("api key not valid") || msg.includes("api_key_invalid")) {
-        throw new Error(
-          isAdmin
-            ? "Kunci API Gemini tidak valid atau belum aktif. Periksa kembali pengaturan Kunci API di menu Admin."
-            : "Layanan Asisten AI sedang tidak aktif. Silakan hubungi Admin untuk memeriksa konfigurasi."
-        );
-      }
-      if (status === 429 || /quota|rate limit|resource_exhausted/.test(msg)) {
-        quotaError = err;
-      }
-      // If preset queue is exhausted and we haven't queried live models yet, auto-discover from Google API
-      if (queue.length === 0 && !discovered && !cfg.proxyUrl && cfg.apiKey) {
-        discovered = true;
-        const autoModels = await discoverAvailableGeminiModels(cfg.apiKey, signal);
-        for (const am of autoModels) {
-          if (!triedIds.has(am.id)) queue.push(am);
+    while (queue.length > 0) {
+      const model = queue.shift();
+      if (!model || triedIds.has(model.id)) continue;
+      triedIds.add(model.id);
+
+      if (onModelSwitch) onModelSwitch(`${model.label}${keyTag}`);
+      try {
+        const text = await streamSingleGeminiModel({
+          apiKey: activeKey,
+          proxyUrl: cfg.proxyUrl,
+          modelId: model.id,
+          prompt,
+          onChunk,
+          signal
+        });
+        return { text, modelLabel: `${model.label}${keyTag}` };
+      } catch (err) {
+        if (err.name === "AbortError") throw err;
+        lastError = err;
+        const status = Number(err.status || 0);
+        const msg = String(err.message || "").toLowerCase();
+        // If one key is invalid and we have backup keys, rotate to the next key
+        if (status === 401 || status === 403 || msg.includes("api key not valid") || msg.includes("api_key_invalid")) {
+          invalidKeyCount += 1;
+          break;
+        }
+        if (status === 429 || /quota|rate limit|resource_exhausted/.test(msg)) {
+          quotaError = err;
+        }
+        if (queue.length === 0 && !discovered && !cfg.proxyUrl && activeKey) {
+          discovered = true;
+          const autoModels = await discoverAvailableGeminiModels(activeKey, signal);
+          for (const am of autoModels) {
+            if (!triedIds.has(am.id)) queue.push(am);
+          }
         }
       }
     }
   }
 
+  if (invalidKeyCount === keyPool.length && !quotaError) {
+    throw new Error(
+      isAdmin
+        ? "Seluruh Kunci API Gemini tidak valid atau belum aktif. Periksa kembali pengaturan Kunci API di menu Admin."
+        : "Layanan Asisten AI sedang tidak aktif. Silakan hubungi Admin untuk memeriksa konfigurasi."
+    );
+  }
   if (quotaError) {
-    throw new Error("Layanan Asisten AI sedang padat atau kuota sementara tercapai. Silakan tunggu beberapa menit lalu coba lagi.");
+    throw new Error("Seluruh API Key sedang padat atau kuota sementara tercapai. Tambahkan API Key cadangan di menu Admin atau tunggu beberapa menit.");
   }
   const msg = String(lastError?.message || "Gagal menghubungi layanan Asisten AI.");
   throw new Error(msg);

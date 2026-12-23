@@ -19,7 +19,7 @@ import java.util.Locale
 /**
  * School-wide & per-teacher daily AI document generation quota policy.
  *
- * - [defaultDailyLimit]: Standard daily document limit for teachers (default = 10, range 1..100).
+ * - [defaultDailyLimit]: Standard daily document limit for teachers (default = 2, range 1..100).
  * - [adminExempt]: Whether Admin accounts are exempt from the daily teacher limit (default = true).
  * - [perUserLimits]: Optional per-teacher overrides keyed by `userId`:
  *     - positive Int (1..100) = custom daily document limit for that teacher
@@ -63,11 +63,11 @@ data class DailyAiQuotaPolicy(
     }
 
     companion object {
-        const val DEFAULT_DAILY_LIMIT = 10
+        const val DEFAULT_DAILY_LIMIT = 2
         const val MIN_DAILY_LIMIT = 1
         const val MAX_DAILY_LIMIT = 100
         const val UNLIMITED_OVERRIDE = -1
-        val PRESET_LIMITS = listOf(5, 10, 15, 20, 30)
+        val PRESET_LIMITS = listOf(2, 5, 10, 15, 25, 30)
     }
 }
 
@@ -93,7 +93,7 @@ data class TeacherDailyQuotaSummary(
 }
 
 /**
- * Manages per-teacher daily AI document limits (default 10 docs/day, editable by Admin),
+ * Manages per-teacher daily AI document limits (default 2 docs/day, editable by Admin),
  * monotonic local usage tracking (deleting docs does not reset quota), and Cloud Supabase
  * sync (`dsaku_app_settings` + `dsaku_activity_logs` / `perangkat_ajar`) so teachers
  * cannot bypass limits across reinstalls or multiple phones.
