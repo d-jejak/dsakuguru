@@ -1,5 +1,5 @@
 import { markdownToHtml } from "./ai-service.js";
-import { generateUuid } from "./crypto.js";
+import { generateUuid, sha256Hex } from "./crypto.js";
 import {
   MAPEL_SD_ALL,
   MAPEL_SMP_ALL,
@@ -81,9 +81,7 @@ export function getWebBaseUrl() {
 }
 
 export async function sha256HexWeb(raw) {
-  const data = new TextEncoder().encode(String(raw || ""));
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(raw);
 }
 
 function compressPhotoFileToDataUrl(file, maxDim = 220, quality = 0.78) {
