@@ -14,12 +14,23 @@ import com.google.zxing.common.HybridBinarizer
  * Strict validator for Google Form exam URLs & lightweight offline ZXing QR decoder.
  */
 object ExamUrlValidator {
-    fun normalizeAndValidateGoogleFormUrl(rawInput: String?): String? {
+    /**
+     * Accepts any valid web exam URL (`https://` or `http://`) such as Google Form,
+     * Quizizz, Wordwall, Microsoft Forms, school CBT, shortlinks (bit.ly, s.id), etc.
+     * Blocks dangerous or non-web schemes (`javascript:`, `file:`, `intent:`, `data:`, etc.).
+     */
+    fun normalizeAndValidateExamUrl(rawInput: String?): String? {
         val trimmed = rawInput.orEmpty().trim()
         if (trimmed.isBlank()) return null
-        val withScheme = if (trimmed.startsWith("http://", ignoreCase = true) ||
-            trimmed.startsWith("https://", ignoreCase = true)
-        ) {
+        val lower = trimmed.lowercase()
+        // Explicitly reject non-web schemes
+        val colonIdx = lower.indexOf(':')
+        if (colonIdx > 0 && !lower.startsWith("http://") && !lower.startsWith("https://")) {
+            val maybeScheme = lower.substring(0, colonIdx)
+            val isDomainWithPort = maybeScheme.contains('.') && !maybeScheme.contains(' ')
+            if (!isDomainWithPort) return null
+        }
+        val withScheme = if (lower.startsWith("http://") || lower.startsWith("https://")) {
             trimmed
         } else {
             "https://$trimmed"
@@ -28,35 +39,30 @@ object ExamUrlValidator {
         val scheme = uri.scheme?.lowercase().orEmpty()
         if (scheme != "https" && scheme != "http") return null
         val host = uri.host?.lowercase().orEmpty()
-        val path = uri.path?.lowercase().orEmpty()
-        val isFormsShort = host == "forms.gle" && path.length > 1
-        val isDocsForm = (host == "docs.google.com" || host.endsWith(".docs.google.com")) &&
-            path.startsWith("/forms/")
-        return if (isFormsShort || isDocsForm) {
-            if (scheme == "http") withScheme.replaceFirst("http://", "https://", ignoreCase = true)
-            else withScheme
-        } else {
-            null
-        }
+        if (host.isBlank() || host.contains(' ')) return null
+        val looksLikeValidHost = host.contains('.') || host == "localhost"
+        return if (looksLikeValidHost) withScheme else null
     }
 
     /**
+     * Backward-compatible alias used by older call sites.
+     */
+    fun normalizeAndValidateGoogleFormUrl(rawInput: String?): String? =
+        normalizeAndValidateExamUrl(rawInput)
+
+    /**
      * Allowlist for WebView navigation inside Anti-Nyontek Exam mode:
-     * only Google Forms + Google sign-in/static resources required to render & submit forms.
+     * allows standard web pages (`https://`, `http://`, `about:`, `data:`) so redirects
+     * and non-Google-Form CBT platforms work smoothly, while blocking app-escape schemes
+     * (`intent:`, `whatsapp:`, `tel:`, `mailto:`, `market:`, `file:`, `javascript:`).
      */
     fun isAllowedDuringExamNavigation(url: String?): Boolean {
         val uri = runCatching { android.net.Uri.parse(url.orEmpty()) }.getOrNull() ?: return false
-        val host = uri.host?.lowercase().orEmpty()
         val scheme = uri.scheme?.lowercase().orEmpty()
-        if (scheme != "https" && scheme != "about" && scheme != "data") return false
-        if (scheme == "about" || scheme == "data") return true
-        return host == "docs.google.com" ||
-            host == "forms.gle" ||
-            host == "accounts.google.com" ||
-            host == "myaccount.google.com" ||
-            host.endsWith(".googleusercontent.com") ||
-            host.endsWith(".gstatic.com") ||
-            host == "www.google.com" && (uri.path.orEmpty().startsWith("/recaptcha") || uri.path.orEmpty().startsWith("/accounts"))
+        if (scheme == "about" || scheme == "data" || scheme == "blob") return true
+        if (scheme != "https" && scheme != "http") return false
+        val host = uri.host?.lowercase().orEmpty()
+        return host.isNotBlank()
     }
 
     fun decodeQrFromYuv(

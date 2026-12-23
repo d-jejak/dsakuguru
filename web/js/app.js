@@ -552,7 +552,7 @@ function renderAuthScreen() {
                 <button type="button" class="btn btn-outline" id="btn-open-exam-qr" style="width:100%;">
                   🛡️ EXAM GO — D'SAKU GURU
                 </button>
-                <div class="muted" style="font-size:11px;margin-top:6px;">Ujian online anti-nyontek (QR Code &amp; Link Google Form) tanpa login guru.</div>
+                <div class="muted" style="font-size:11px;margin-top:6px;">Ujian online anti-nyontek (QR Code &amp; semua link soal) tanpa login guru.</div>
               </div>
             </form>
           ` : `

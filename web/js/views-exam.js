@@ -5,18 +5,22 @@
  */
 import { esc, openModal, showToast } from "./helpers.js";
 
-function normalizeGoogleFormUrl(raw) {
+function normalizeExamUrl(raw) {
   const txt = String(raw || "").trim();
   if (!txt) return null;
-  let candidate = txt;
-  if (!/^https?:\/\//i.test(candidate)) candidate = `https://${candidate}`;
+  const lower = txt.toLowerCase();
+  const colonIdx = lower.indexOf(":");
+  if (colonIdx > 0 && !lower.startsWith("http://") && !lower.startsWith("https://")) {
+    const maybeScheme = lower.slice(0, colonIdx);
+    const isDomainWithPort = maybeScheme.includes(".") && !maybeScheme.includes(" ");
+    if (!isDomainWithPort) return null;
+  }
+  const candidate = /^https?:\/\//i.test(txt) ? txt : `https://${txt}`;
   let u;
   try { u = new URL(candidate); } catch { return null; }
-  if (u.protocol !== "https:") return null;
-  const host = u.hostname.toLowerCase();
-  if (host === "forms.gle" && u.pathname.length > 1) return u.toString();
-  if (host === "docs.google.com" && u.pathname.startsWith("/forms/")) return u.toString();
-  return null;
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  if (!u.hostname || (!u.hostname.includes(".") && u.hostname !== "localhost")) return null;
+  return u.toString();
 }
 
 function toEmbedFormUrl(url) {
@@ -208,14 +212,14 @@ export function openExamScannerModal() {
           <button type="button" class="btn btn-outline btn-sm" id="exam-guide-close" style="padding:2px 8px;">Tutup</button>
         </div>
         <div>1. Pilih tombol <strong>QR Code</strong> untuk memindai QR soal dari guru (kamera hanya aktif setelah Anda menekan tombol Buka Kamera).</div>
-        <div>2. Atau pilih tombol <strong>Link Ujian</strong> untuk menempel tautan Google Form resmi (<code>forms.gle</code> / <code>docs.google.com/forms</code>).</div>
+        <div>2. Atau pilih tombol <strong>Link Ujian</strong> untuk menempel tautan soal ujian (Google Form, Quizizz, Wordwall, CBT sekolah, dll).</div>
         <div>3. Setelah tautan valid, tekan <strong>Mulai Ujian Anti-Nyontek</strong>.</div>
         <div>4. Jawaban pilihan ganda, isian singkat, dan esai tetap bisa diketik normal.</div>
         <div>5. Perpindahan tab/jendela selama ujian tercatat sebagai pelanggaran.</div>
       </div>
     ` : "";
 
-    const validUrl = normalizeGoogleFormUrl(manualUrl);
+    const validUrl = normalizeExamUrl(manualUrl);
 
     const headerHtml = `
       <div class="row-between" style="align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#3b0764,#6d28d9);color:#fff;">
@@ -234,7 +238,7 @@ export function openExamScannerModal() {
     let bodySection = "";
     if (mode === "DASHBOARD") {
       bodySection = `
-        <div class="muted" style="font-size:12px;font-weight:700;text-align:center;">Pilih metode membuka soal ujian Google Form</div>
+        <div class="muted" style="font-size:12px;font-weight:700;text-align:center;">Pilih metode membuka soal ujian online</div>
         <div class="grid-2" style="gap:10px;">
           <button type="button" class="card-soft" id="exam-btn-mode-qr"
             style="padding:18px 12px;text-align:center;cursor:pointer;border:1.5px solid rgba(109,40,217,.35);display:flex;flex-direction:column;align-items:center;gap:8px;">
@@ -246,7 +250,7 @@ export function openExamScannerModal() {
             style="padding:18px 12px;text-align:center;cursor:pointer;border:1.5px solid rgba(2,132,199,.35);display:flex;flex-direction:column;align-items:center;gap:8px;">
             <span style="font-size:30px;">🔗</span>
             <strong style="font-size:14.5px;">Link Ujian</strong>
-            <span class="muted" style="font-size:11.5px;">Tempel tautan Google Form</span>
+            <span class="muted" style="font-size:11.5px;">Tempel tautan soal ujian</span>
           </button>
         </div>
         ${validUrl ? `
@@ -272,15 +276,15 @@ export function openExamScannerModal() {
           <button type="button" class="btn ${isCameraActive ? "btn-outline" : "btn-primary"}" id="exam-toggle-cam-btn" style="width:100%;">
             ${isCameraActive ? "✕ Matikan Kamera" : (hasBarcodeDetector ? "📷 Buka Kamera Scan QR" : "📷 Scan Kamera (Chrome/Edge/Android)")}
           </button>
-          <div id="exam-url-status" style="font-size:11.5px;margin-top:8px;color:${statusColor};">${esc(statusMsg || (validUrl ? "✓ QR Google Form valid siap dibuka!" : "Hanya tautan resmi Google Form yang diterima."))}</div>
+          <div id="exam-url-status" style="font-size:11.5px;margin-top:8px;color:${statusColor};">${esc(statusMsg || (validUrl ? "✓ Tautan QR soal valid siap dibuka!" : "Mendukung Google Form, Quizizz, Wordwall, CBT sekolah, dan link soal lainnya."))}</div>
         </div>
       `;
     } else {
       bodySection = `
         <div class="field">
-          <label>Link Soal Google Form (forms.gle / docs.google.com/forms)</label>
-          <input class="input" id="exam-url-input" placeholder="https://forms.gle/xxxxxx" value="${esc(manualUrl)}" />
-          <div id="exam-url-status" style="font-size:11.5px;margin-top:4px;color:${statusColor};">${esc(statusMsg || (validUrl ? "✓ Tautan Google Form valid & siap dibuka!" : "Hanya tautan resmi Google Form yang dapat dibuka."))}</div>
+          <label>Link Soal Ujian (Google Form, Quizizz, CBT, dll)</label>
+          <input class="input" id="exam-url-input" placeholder="https://..." value="${esc(manualUrl)}" />
+          <div id="exam-url-status" style="font-size:11.5px;margin-top:4px;color:${statusColor};">${esc(statusMsg || (validUrl ? "✓ Tautan soal ujian valid & siap dibuka!" : "Masukkan tautan website soal ujian yang valid."))}</div>
         </div>
       `;
     }
@@ -321,16 +325,16 @@ export function openExamScannerModal() {
             try {
               const codes = await detector.detect(video);
               if (codes.length && codes[0].rawValue) {
-                const valid = normalizeGoogleFormUrl(codes[0].rawValue);
+                const valid = normalizeExamUrl(codes[0].rawValue);
                 if (valid) {
                   manualUrl = valid;
-                  statusMsg = "✓ QR Google Form valid terdeteksi!";
+                  statusMsg = "✓ Tautan QR soal berhasil terdeteksi!";
                   statusColor = "#15803d";
                   stopCamera();
-                  showToast("QR Google Form berhasil dipindai!");
+                  showToast("QR Code soal berhasil dipindai!");
                   rerender();
                 } else {
-                  statusMsg = "⚠ QR bukan tautan Google Form resmi.";
+                  statusMsg = "⚠ QR bukan tautan website soal yang valid.";
                   statusColor = "#be123c";
                   const el = document.getElementById("exam-url-status");
                   if (el) { el.textContent = statusMsg; el.style.color = statusColor; }
@@ -384,17 +388,17 @@ export function openExamScannerModal() {
         });
         document.getElementById("exam-url-input")?.addEventListener("input", (e) => {
           manualUrl = e.target.value;
-          const valid = normalizeGoogleFormUrl(manualUrl);
+          const valid = normalizeExamUrl(manualUrl);
           const el = document.getElementById("exam-url-status");
           if (el) {
             if (!manualUrl.trim()) {
-              el.textContent = "Hanya tautan resmi Google Form yang dapat dibuka.";
+              el.textContent = "Masukkan tautan website soal ujian yang valid.";
               el.style.color = "var(--muted)";
             } else if (valid) {
-              el.textContent = "✓ Tautan Google Form valid & siap dibuka!";
+              el.textContent = "✓ Tautan soal ujian valid & siap dibuka!";
               el.style.color = "#15803d";
             } else {
-              el.textContent = "⚠ Gunakan tautan forms.gle atau docs.google.com/forms.";
+              el.textContent = "⚠ Format tautan tidak valid (contoh: https://...).";
               el.style.color = "#be123c";
             }
           }
@@ -407,9 +411,9 @@ export function openExamScannerModal() {
         close();
       });
       document.getElementById("exam-modal-start")?.addEventListener("click", () => {
-        const valid = normalizeGoogleFormUrl(manualUrl);
+        const valid = normalizeExamUrl(manualUrl);
         if (!valid) {
-          showToast("Pilih QR Code atau masukkan Link Ujian Google Form yang valid terlebih dahulu.", "error");
+          showToast("Pilih QR Code atau masukkan Link Ujian yang valid terlebih dahulu.", "error");
           return;
         }
         stopCamera();

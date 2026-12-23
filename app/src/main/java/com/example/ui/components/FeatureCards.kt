@@ -362,11 +362,11 @@ fun SoftFeatureBentoCard(
     SoftCard(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 122.dp)
+            .heightIn(min = 88.dp)
             .testTag("feature_card_${feature.code.lowercase()}"),
-        cornerRadius = 18.dp,
+        cornerRadius = 16.dp,
         onClick = onClick,
-        contentPadding = 12.dp
+        contentPadding = 10.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -375,20 +375,20 @@ fun SoftFeatureBentoCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .claymorphicGlow(
-                        cornerRadius = 12.dp,
+                        cornerRadius = 11.dp,
                         glowColor = orbStart,
                         darkTheme = darkTheme,
-                        blurRadius = 8.dp,
-                        offsetY = 3.dp
+                        blurRadius = 6.dp,
+                        offsetY = 2.dp
                     )
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(11.dp))
                     .background(Brush.linearGradient(listOf(orbEnd, orbStart)))
                     .clayInnerBevel(
-                        cornerRadius = 12.dp,
+                        cornerRadius = 11.dp,
                         darkTheme = false,
-                        strokeWidth = 1.5.dp,
+                        strokeWidth = 1.2.dp,
                         brightAlpha = 0.55f,
                         shadeAlpha = 0.25f
                     ),
@@ -398,36 +398,21 @@ fun SoftFeatureBentoCard(
                     imageVector = featureIcon(feature),
                     contentDescription = feature.shortLabel,
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(7.dp))
 
             Text(
                 text = feature.shortLabel,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.5.sp,
-                    lineHeight = 16.sp
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(3.dp))
-
-            Text(
-                text = feature.subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.5.sp,
-                    lineHeight = 13.5.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()

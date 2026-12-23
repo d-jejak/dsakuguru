@@ -336,7 +336,7 @@ fun ExamLockScreen(
                                 return if (ExamUrlValidator.isAllowedDuringExamNavigation(target)) {
                                     false
                                 } else {
-                                    blockedUrlNotice = "Akses ke luar Google Form diblokir selama ujian berlangsung."
+                                    blockedUrlNotice = "Akses tautan eksternal / aplikasi lain diblokir selama ujian berlangsung."
                                     true
                                 }
                             }
@@ -365,7 +365,7 @@ fun ExamLockScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CircularProgressIndicator()
-                        Text("Membuka lembar soal Google Form...", fontWeight = FontWeight.Bold)
+                        Text("Membuka lembar soal ujian...", fontWeight = FontWeight.Bold)
                     }
                 }
             }

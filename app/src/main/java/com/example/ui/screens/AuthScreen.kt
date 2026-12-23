@@ -957,7 +957,7 @@ fun AuthScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Ujian online anti-nyontek (QR Code & Link Google Form) tanpa login guru.",
+                        text = "Ujian online anti-nyontek (QR Code & semua link soal) tanpa login guru.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

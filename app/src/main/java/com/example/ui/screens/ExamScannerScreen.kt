@@ -165,28 +165,28 @@ fun ExamScannerScreen(
             if (decoded == null) {
                 errorMessage = "QR Code tidak terdeteksi pada gambar tersebut."
             } else {
-                val safe = ExamUrlValidator.normalizeAndValidateGoogleFormUrl(decoded)
+                val safe = ExamUrlValidator.normalizeAndValidateExamUrl(decoded)
                 if (safe != null) {
                     manualUrl = safe
                     validatedUrl = safe
                     errorMessage = null
                     isCameraActive = false
                 } else {
-                    errorMessage = "QR Code bukan tautan Google Form yang valid (wajib forms.gle atau docs.google.com/forms)."
+                    errorMessage = "Isi QR Code bukan tautan website ujian yang valid (misal https://...)."
                 }
             }
         }
     }
 
     fun handleScannedRaw(raw: String) {
-        val safe = ExamUrlValidator.normalizeAndValidateGoogleFormUrl(raw)
+        val safe = ExamUrlValidator.normalizeAndValidateExamUrl(raw)
         if (safe != null) {
             manualUrl = safe
             validatedUrl = safe
             errorMessage = null
             isCameraActive = false
         } else {
-            errorMessage = "QR terdeteksi, tetapi bukan tautan Google Form resmi."
+            errorMessage = "QR terdeteksi, tetapi bukan tautan website ujian yang valid."
         }
     }
 
@@ -292,7 +292,7 @@ fun ExamScannerScreen(
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = "Ujian Online Google Form • Anti-Nyontek",
+                                text = "Ujian Online Anti-Nyontek • Semua Link Soal",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -328,7 +328,7 @@ fun ExamScannerScreen(
                     )
                     ExamActionTile(
                         title = "Link Ujian",
-                        subtitle = "Tempel tautan Google Form",
+                        subtitle = "Tempel tautan soal ujian",
                         icon = Icons.Rounded.Link,
                         accentColor = Color(0xFF0284C7),
                         onClick = {
@@ -352,7 +352,7 @@ fun ExamScannerScreen(
                             ) {
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = StatusSuccessFg, modifier = Modifier.size(20.dp))
                                 Text(
-                                    text = "Soal Google Form siap dibuka",
+                                    text = "Tautan soal siap dibuka",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                                     color = StatusSuccessFg
                                 )
@@ -450,7 +450,7 @@ fun ExamScannerScreen(
                                         .padding(bottom = 12.dp)
                                 ) {
                                     Text(
-                                        text = "Arahkan kamera ke QR Code Google Form",
+                                        text = "Arahkan kamera ke QR Code soal ujian",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = Color.White,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -540,7 +540,7 @@ fun ExamScannerScreen(
                             errorMessage = errorMessage,
                             validatedUrl = validatedUrl,
                             onStartExam = {
-                                val safe = ExamUrlValidator.normalizeAndValidateGoogleFormUrl(manualUrl)
+                                val safe = ExamUrlValidator.normalizeAndValidateExamUrl(manualUrl)
                                 if (safe != null) onStartExam(safe)
                             }
                         )
@@ -556,7 +556,7 @@ fun ExamScannerScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
                         )
                         Text(
-                            text = "Tempel tautan resmi Google Form yang dibagikan guru (forms.gle atau docs.google.com/forms).",
+                            text = "Tempel tautan soal dari Google Form, Quizizz, Wordwall, Microsoft Forms, CBT sekolah, atau link ujian lainnya.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -564,11 +564,11 @@ fun ExamScannerScreen(
                             value = manualUrl,
                             onValueChange = {
                                 manualUrl = it
-                                validatedUrl = ExamUrlValidator.normalizeAndValidateGoogleFormUrl(it)
+                                validatedUrl = ExamUrlValidator.normalizeAndValidateExamUrl(it)
                                 errorMessage = null
                             },
-                            label = { Text("Tautan Google Form") },
-                            placeholder = { Text("https://forms.gle/... atau docs.google.com/forms/...") },
+                            label = { Text("Tautan Soal Ujian") },
+                            placeholder = { Text("https://... (Google Form, Quizizz, CBT, dll)") },
                             leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -581,11 +581,11 @@ fun ExamScannerScreen(
                             errorMessage = errorMessage,
                             validatedUrl = validatedUrl,
                             onStartExam = {
-                                val safe = ExamUrlValidator.normalizeAndValidateGoogleFormUrl(manualUrl)
+                                val safe = ExamUrlValidator.normalizeAndValidateExamUrl(manualUrl)
                                 if (safe != null) {
                                     onStartExam(safe)
                                 } else {
-                                    errorMessage = "Masukkan tautan Google Form yang valid terlebih dahulu."
+                                    errorMessage = "Masukkan tautan soal ujian yang valid terlebih dahulu."
                                 }
                             }
                         )
@@ -616,11 +616,11 @@ fun ExamScannerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("1. Pilih tombol QR Code untuk memindai QR soal dari guru (bisa lewat kamera atau pilih gambar dari galeri).", style = MaterialTheme.typography.bodySmall)
-                    Text("2. Atau pilih tombol Link Ujian untuk menempel tautan Google Form resmi (forms.gle / docs.google.com/forms).", style = MaterialTheme.typography.bodySmall)
+                    Text("2. Atau pilih tombol Link Ujian untuk menempel tautan soal ujian (Google Form, Quizizz, CBT sekolah, dll).", style = MaterialTheme.typography.bodySmall)
                     Text("3. Setelah tautan terverifikasi hijau, tekan Mulai Ujian Anti-Nyontek.", style = MaterialTheme.typography.bodySmall)
                     Text("4. Selama ujian, layar dikunci penuh, tangkapan layar & salin teks diblokir, dan setiap pindah aplikasi akan tercatat sebagai pelanggaran.", style = MaterialTheme.typography.bodySmall)
                     Text("5. Siswa tetap dapat mengetik jawaban isian singkat maupun esai secara normal dengan keyboard.", style = MaterialTheme.typography.bodySmall)
-                    Text("6. Setelah menekan Kirim (Submit) di Google Form, tekan tombol Selesai di pojok kanan atas untuk keluar.", style = MaterialTheme.typography.bodySmall)
+                    Text("6. Setelah selesai mengirim jawaban, tekan tombol Selesai di pojok kanan atas untuk keluar.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
@@ -751,7 +751,7 @@ private fun ExamValidationFeedback(
                 ) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = StatusSuccessFg, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Tautan Google Form valid & siap dibuka!",
+                        text = "Tautan soal ujian valid & siap dibuka!",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = StatusSuccessFg
                     )
