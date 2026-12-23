@@ -892,7 +892,7 @@ const PAGES_META = {
   penilaian: { title: "Penilaian & Rapor", sub: "Asesmen formatif KKTP, sumatif & deskripsi rapor otomatis" },
   arsip: { title: "Arsip Perangkat Ajar", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen AI dari Web & Android" },
   portofolio: { title: "Portofolio & Arsip Digital Guru", sub: "Link khusus CV pribadi, etalase perangkat ajar, link pendek & kartu QR" },
-  profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sinkron cloud Supabase, sandi & pembaruan fitur" },
+  profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sandi akun & pembaruan fitur" },
   panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
   admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman ke semua guru, sekolah, atau guru tertentu" },
@@ -1066,9 +1066,9 @@ function renderAppShell() {
                 </button>
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="profil"><span>⚙ Profil & Pengaturan</span></button>
-                <div class="dropdown-sep"></div>
-                <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Supabase</span></button>
                 ${isAdmin ? `
+                  <div class="dropdown-sep"></div>
+                  <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Supabase (Admin)</span></button>
                   <div class="dropdown-sep"></div>
                   <button class="dropdown-item" data-action="ai-cfg"><span>🔑 Kunci API Asisten AI (Admin)</span></button>
                 ` : ""}
@@ -1156,7 +1156,7 @@ function bindShellEvents() {
       else if (act === "theme") toggleTheme();
       else if (act === "notifs") openNotificationsModal();
       else if (act === "profil") actions.navigate("profil");
-      else if (act === "sb-cfg") openSupabaseConfigModal();
+      else if (act === "sb-cfg" && state.user?.role_code === "ADMIN") openSupabaseConfigModal();
       else if (act === "ai-cfg" && state.user?.role_code === "ADMIN") openAiConfigModal(state, () => render());
       else if (act === "logout") logout();
     });

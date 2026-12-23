@@ -132,43 +132,45 @@ export function renderProfilView(state) {
           </form>
         </div>
 
-        <!-- 2. Sinkronisasi Cloud Supabase -->
+        <!-- 2. Keamanan Akun (& Sinkronisasi Cloud Supabase khusus Admin) -->
         <div class="card stack" style="gap:12px;">
-          <div class="row-between">
-            <div>
-              <h3 style="margin:0;font-size:16.5px;font-weight:900;">☁ Sinkronisasi Cloud Supabase</h3>
-              <div class="muted">Menjaga data HP Android & Laptop Web selalu sama secara real-time.</div>
-            </div>
-            <span class="pill ${cfg.configured ? "pill-green" : "pill-amber"}">
-              ${cfg.configured ? "● Terhubung" : "⚠ Belum Diatur"}
-            </span>
-          </div>
-
-          <div class="card-soft stack" style="gap:8px;">
+          ${u.role_code === "ADMIN" ? `
             <div class="row-between">
-              <span class="muted">Sinkron Terakhir</span>
-              <strong>${extras.lastSyncMs ? esc(formatShortDate(extras.lastSyncMs)) : "Baru saja"}</strong>
+              <div>
+                <h3 style="margin:0;font-size:16.5px;font-weight:900;">☁ Sinkronisasi Cloud Supabase</h3>
+                <div class="muted">Menjaga data HP Android & Laptop Web selalu sama secara real-time.</div>
+              </div>
+              <span class="pill ${cfg.configured ? "pill-green" : "pill-amber"}">
+                ${cfg.configured ? "● Terhubung" : "⚠ Belum Diatur"}
+              </span>
             </div>
-            <div class="row-between">
-              <span class="muted">Data Tersinkron (Akun Anda)</span>
-              <strong>${state.classrooms.length} Kelas • ${state.students.length} Siswa • ${state.documents.length} Arsip</strong>
-            </div>
-            <div class="row-between">
-              <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
-                <input type="checkbox" id="profil-autosync-chk" ${extras.autoSync ? "checked" : ""} />
-                Sinkron otomatis saat membuka aplikasi
-              </label>
-            </div>
-          </div>
 
-          <div class="toolbar-group">
-            <button class="btn btn-primary" id="profil-sync-now">↻ Sinkron Sekarang</button>
-            <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Supabase</button>
-            ${u.role_code === "ADMIN" ? `<button class="btn btn-outline" id="profil-open-ai-cfg">🔑 Kunci API Asisten AI (Admin)</button>` : ""}
-            <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 16 Tabel</button>
-          </div>
+            <div class="card-soft stack" style="gap:8px;">
+              <div class="row-between">
+                <span class="muted">Sinkron Terakhir</span>
+                <strong>${extras.lastSyncMs ? esc(formatShortDate(extras.lastSyncMs)) : "Baru saja"}</strong>
+              </div>
+              <div class="row-between">
+                <span class="muted">Data Tersinkron (Akun Anda)</span>
+                <strong>${state.classrooms.length} Kelas • ${state.students.length} Siswa • ${state.documents.length} Arsip</strong>
+              </div>
+              <div class="row-between">
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
+                  <input type="checkbox" id="profil-autosync-chk" ${extras.autoSync ? "checked" : ""} />
+                  Sinkron otomatis saat membuka aplikasi
+                </label>
+              </div>
+            </div>
 
-          <hr style="border:0;border-top:1px solid var(--border);width:100%;margin:4px 0;" />
+            <div class="toolbar-group">
+              <button class="btn btn-primary" id="profil-sync-now">↻ Sinkron Sekarang</button>
+              <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Supabase</button>
+              <button class="btn btn-outline" id="profil-open-ai-cfg">🔑 Kunci API Asisten AI (Admin)</button>
+              <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 16 Tabel</button>
+            </div>
+
+            <hr style="border:0;border-top:1px solid var(--border);width:100%;margin:4px 0;" />
+          ` : ""}
 
           <!-- Ganti Kata Sandi -->
           <div>
@@ -223,18 +225,24 @@ export function renderProfilView(state) {
 
 export function bindProfilEvents(state, actions) {
   document.getElementById("profil-toggle-theme")?.addEventListener("click", () => actions.toggleTheme());
-  document.getElementById("profil-sync-now")?.addEventListener("click", () => actions.refreshAll());
-  document.getElementById("profil-open-sb-cfg")?.addEventListener("click", () => actions.openSupabaseConfig());
+  document.getElementById("profil-sync-now")?.addEventListener("click", () => {
+    if (state.user?.role_code === "ADMIN") actions.refreshAll();
+  });
+  document.getElementById("profil-open-sb-cfg")?.addEventListener("click", () => {
+    if (state.user?.role_code === "ADMIN") actions.openSupabaseConfig();
+  });
   document.getElementById("profil-open-ai-cfg")?.addEventListener("click", () => {
     if (state.user?.role_code === "ADMIN") openAiConfigModal(state, () => actions.render());
   });
 
   document.getElementById("profil-autosync-chk")?.addEventListener("change", (e) => {
+    if (state.user?.role_code !== "ADMIN") return;
     saveLocalProfileExtras(state.user.id, { autoSync: e.target.checked });
     showToast(e.target.checked ? "Sinkron otomatis diaktifkan." : "Sinkron otomatis dimatikan.", "success");
   });
 
   document.getElementById("profil-show-sql")?.addEventListener("click", () => {
+    if (state.user?.role_code !== "ADMIN") return;
     openModal({
       title: "Skrip SQL Lengkap 16 Tabel Supabase D'SAKU GURU",
       bodyHtml: `

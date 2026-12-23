@@ -484,36 +484,38 @@ fun ProfileSupabaseScreen(
                     )
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                )
+                if (currentUser.role == UserRole.ADMIN) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
 
-                ProfileMenuRow(
-                    icon = if (supabaseState is SupabaseConnectionState.Connected) {
-                        Icons.Rounded.CloudDone
-                    } else {
-                        Icons.Rounded.CloudOff
-                    },
-                    iconTint = if (supabaseState is SupabaseConnectionState.Connected) {
-                        StatusSuccessFg
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    title = "Sinkronisasi Cloud",
-                    subtitle = cloudSubtitle,
-                    trailingContent = if (isSyncing) {
-                        {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    } else null,
-                    onClick = { showCloudDialog = true },
-                    modifier = Modifier.testTag("profile_cloud_menu_row")
-                )
+                    ProfileMenuRow(
+                        icon = if (supabaseState is SupabaseConnectionState.Connected) {
+                            Icons.Rounded.CloudDone
+                        } else {
+                            Icons.Rounded.CloudOff
+                        },
+                        iconTint = if (supabaseState is SupabaseConnectionState.Connected) {
+                            StatusSuccessFg
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        title = "Sinkronisasi Cloud",
+                        subtitle = cloudSubtitle,
+                        trailingContent = if (isSyncing) {
+                            {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else null,
+                        onClick = { showCloudDialog = true },
+                        modifier = Modifier.testTag("profile_cloud_menu_row")
+                    )
+                }
 
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 14.dp),
@@ -686,8 +688,8 @@ fun ProfileSupabaseScreen(
         )
     }
 
-    // Dialog 3: Sinkronisasi Cloud
-    if (showCloudDialog) {
+    // Dialog 3: Sinkronisasi Cloud (khusus Admin)
+    if (showCloudDialog && currentUser.role == UserRole.ADMIN) {
         CloudSyncDialog(
             supabaseState = supabaseState,
             isSyncing = isSyncing,
