@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -158,6 +159,7 @@ fun ProfileSupabaseScreen(
     onOpenAdminDashboard: () -> Unit,
     onOpenPrincipalDashboard: () -> Unit = {},
     onOpenPortfolio: () -> Unit = {},
+    onOpenUpgrade: () -> Unit = {},
     onOpenGuide: () -> Unit,
     onSaveGithubRepo: (String) -> Unit = {},
     onCheckForUpdate: () -> Unit = {},
@@ -464,6 +466,23 @@ fun ProfileSupabaseScreen(
                     onClick = onOpenPortfolio,
                     modifier = Modifier.testTag("profile_portfolio_menu_row")
                 )
+
+                if (currentUser.role != UserRole.ADMIN) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+
+                    ProfileMenuRow(
+                        icon = Icons.Rounded.WorkspacePremium,
+                        iconTint = GoldAccent,
+                        title = "Upgrade Kuota AI (BRI / QRIS)",
+                        subtitle = "Tambah batas generate dokumen harian via transfer BRI atau QRIS",
+                        badgeText = "Pro",
+                        onClick = onOpenUpgrade,
+                        modifier = Modifier.testTag("profile_upgrade_menu_row")
+                    )
+                }
 
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 14.dp),

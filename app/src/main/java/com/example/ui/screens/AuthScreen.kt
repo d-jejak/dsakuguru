@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -152,6 +154,7 @@ fun AuthScreen(
     onSetupInitialAdmin: (fullName: String, email: String, password: String, schoolName: String) -> Unit,
     onResetTeacherAccount: (String, String, String) -> Unit,
     onClearBanner: () -> Unit,
+    onOpenExamQr: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeTab by remember { mutableStateOf(AuthTab.LOGIN) }
@@ -393,16 +396,14 @@ fun AuthScreen(
                                 )
                             )
                     )
-                    Text(
-                        text = if (activeTab == AuthTab.LOGIN) {
-                            "Satu portal login untuk semua guru — kelola kelas, presensi, jurnal, nilai & Asisten AI."
-                        } else {
-                            "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP, nomor WA & NPSN 8 digit."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        textAlign = TextAlign.Center
-                    )
+                    if (activeTab == AuthTab.REGISTER) {
+                        Text(
+                            text = "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP, nomor WA & NPSN 8 digit.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.9f),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
 
@@ -927,6 +928,42 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .testTag("auth_submit_button")
                 )
+
+                if (activeTab == AuthTab.LOGIN) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onOpenExamQr,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .testTag("auth_exam_qr_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCodeScanner,
+                            contentDescription = "Scan QR Ujian Online",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "EXAM GO — D'SAKU GURU",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Ujian online anti-nyontek (QR Code & Link Google Form) tanpa login guru.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 if (!hasAdminAccount && !isCloudSyncing) {
                     Spacer(modifier = Modifier.height(12.dp))

@@ -3,6 +3,11 @@ import { generateUuid, hashPassword } from "./crypto.js";
 import { sb } from "./supabase.js";
 import { getAiConfig } from "./ai-service.js";
 import { openAiConfigModal } from "./views-ai.js";
+import {
+  bindAdminUpgradeTabEvents,
+  getUpgradeRequestsFromState,
+  renderAdminUpgradeTabHtml
+} from "./views-upgrade.js";
 
 function generateTempPasswordWeb() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -428,21 +433,24 @@ export function renderAdminUsersView(state) {
   const aiCfg = getAiConfig();
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
   const approvedCount = state.allUsers.filter((u) => u.status_code === "APPROVED").length;
+  const pendingUpgradeCount = getUpgradeRequestsFromState(state).filter((r) => r.status === "PENDING").length;
 
   return `
     <div class="stack">
       <div class="row-between">
         <div class="subtab-bar">
           <button class="subtab-btn ${tab === "accounts" ? "active" : ""}" data-admin-utab="accounts">🛡 Akun & Kuota AI (${state.allUsers.length})</button>
+          <button class="subtab-btn ${tab === "upgrade" ? "active" : ""}" data-admin-utab="upgrade">💳 Upgrade BRI/QRIS${pendingUpgradeCount > 0 ? ` (${pendingUpgradeCount})` : ""}</button>
           <button class="subtab-btn ${tab === "logs" ? "active" : ""}" data-admin-utab="logs">📈 Log Aktivitas Guru (${state.activityLogs.length})</button>
         </div>
         <div class="toolbar-group">
           <span class="pill pill-green">Aktif: ${approvedCount}</span>
           ${pendingCount > 0 ? `<span class="pill pill-amber">Menunggu: ${pendingCount}</span>` : ""}
+          ${pendingUpgradeCount > 0 ? `<span class="pill pill-amber">Upgrade: ${pendingUpgradeCount}</span>` : ""}
         </div>
       </div>
 
-      ${tab === "accounts" ? `
+      ${tab === "upgrade" ? renderAdminUpgradeTabHtml(state) : tab === "accounts" ? `
         <div class="card row-between">
           <div>
             <strong>⚡ Kuota Harian Asisten AI per Guru</strong>
@@ -592,6 +600,10 @@ export function bindAdminUsersEvents(state, actions) {
       actions.render();
     });
   });
+
+  if (state.adminUsersTab === "upgrade") {
+    bindAdminUpgradeTabEvents(state, actions);
+  }
 
   document.getElementById("admin-user-search")?.addEventListener("input", (e) => {
     state.userSearch = e.target.value;

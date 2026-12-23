@@ -115,6 +115,7 @@ fun GeneratorScreen(
     aiQuotaStatus: AiQuotaStatus? = null,
     teacherDailyQuota: TeacherDailyQuotaSummary? = null,
     onQuotaExpired: () -> Unit = {},
+    onUpgradeClick: (() -> Unit)? = null,
     onBack: () -> Unit,
     onSelectJenjang: (JenjangPendidikan) -> Unit,
     onSelectKelas: (KelasJenjang) -> Unit,
@@ -328,7 +329,10 @@ fun GeneratorScreen(
 
                 // Per-Teacher Daily AI Quota Summary Card
                 if (teacherDailyQuota != null) {
-                    TeacherDailyQuotaCard(summary = teacherDailyQuota)
+                    TeacherDailyQuotaCard(
+                        summary = teacherDailyQuota,
+                        onUpgradeClick = onUpgradeClick
+                    )
                 }
 
                 // Active AI Quota / Rate-Limit Cooldown Banner (persists across screens & restarts)

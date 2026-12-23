@@ -19,6 +19,10 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,11 +49,12 @@ import com.example.ui.theme.VioletPrimary
 
 /**
  * Compact card displayed in the AI Assistant & Generator screens showing the teacher's
- * personal daily document generation quota (e.g., 3/10 today) or Unlimited Admin/Custom access.
+ * personal daily document generation quota (e.g., 3/5 today) or Unlimited Admin/Custom access.
  */
 @Composable
 fun TeacherDailyQuotaCard(
     summary: TeacherDailyQuotaSummary,
+    onUpgradeClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isLow = !summary.isUnlimited && !summary.isExhausted && summary.remaining <= 2
@@ -131,7 +136,7 @@ fun TeacherDailyQuotaCard(
                             summary.isUnlimited ->
                                 "Akses tanpa batas harian • Hari ini sudah membuat ${summary.usedToday} dokumen."
                             summary.isExhausted ->
-                                "Tercapai ${summary.usedToday}/${summary.dailyLimit} dokumen. Reset otomatis besok pukul 00.00 atau hubungi Admin."
+                                "Tercapai ${summary.usedToday}/${summary.dailyLimit} dokumen. Reset besok pukul 00.00 atau upgrade kuota via BRI/QRIS."
                             else ->
                                 "Sisa ${summary.remaining} dari ${summary.dailyLimit} dokumen hari ini (reset pukul 00.00)."
                         },
@@ -186,6 +191,27 @@ fun TeacherDailyQuotaCard(
                             .clip(RoundedCornerShape(50))
                             .background(barBrush)
                     )
+                }
+                if (onUpgradeClick != null && !summary.isAdminExempt) {
+                    Button(
+                        onClick = onUpgradeClick,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (summary.isExhausted) StatusErrorFg else VioletPrimary,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("quota_upgrade_button")
+                    ) {
+                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (summary.isExhausted) "Upgrade Kuota Sekarang (BRI / QRIS)" else "Upgrade Kuota AI (BRI / QRIS)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
         }

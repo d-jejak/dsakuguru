@@ -107,6 +107,7 @@ import com.example.ui.components.AdminAiLimitCheckCard
 import com.example.ui.components.AdminDailyQuotaPolicyCard
 import com.example.ui.components.AdminFunUserAwardsCard
 import com.example.ui.components.AdminTeacherDigestCard
+import com.example.ui.components.AdminUpgradeManagementCard
 import com.example.ui.components.computeFunUserAwards
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
@@ -121,8 +122,9 @@ import com.example.ui.theme.StatusWarningFg
 import com.example.ui.theme.VioletPrimary
 
 private enum class AdminDashboardSection(val label: String) {
-    USERS("Akun Guru"),
-    AI_LIMIT("Cek Limit AI"),
+    USERS("Akun"),
+    UPGRADE("Upgrade"),
+    AI_LIMIT("Limit AI"),
     ACTIVITY("Aktivitas")
 }
 
@@ -163,7 +165,9 @@ fun AdminUsersScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val screenContext = LocalContext.current
     var section by remember { mutableStateOf(AdminDashboardSection.USERS) }
+    var pendingUpgradeCount by remember { mutableIntStateOf(0) }
     var filter by remember { mutableStateOf(AdminUserFilter.ALL) }
     var userSearchQuery by remember { mutableStateOf("") }
     var activityFilter by remember { mutableStateOf(AdminActivityFilter.ALL) }
@@ -281,6 +285,8 @@ fun AdminUsersScreen(
                     when (item) {
                         AdminDashboardSection.USERS ->
                             if (pendingCount > 0) "${item.label} ($pendingCount)" else item.label
+                        AdminDashboardSection.UPGRADE ->
+                            if (pendingUpgradeCount > 0) "${item.label} ($pendingUpgradeCount)" else item.label
                         AdminDashboardSection.AI_LIMIT ->
                             if (aiQuotaStatus != null) "Limit AI (!)" else item.label
                         AdminDashboardSection.ACTIVITY -> item.label
@@ -291,6 +297,22 @@ fun AdminUsersScreen(
         }
 
         when (section) {
+            AdminDashboardSection.UPGRADE -> {
+                item {
+                    AdminUpgradeManagementCard(
+                        currentUser = currentUser,
+                        onApproveQuota = { userId, dailyLimit ->
+                            val teacherName = users.firstOrNull { it.id == userId }?.fullName ?: "Guru"
+                            onSaveTeacherCustomQuota(userId, teacherName, dailyLimit)
+                        },
+                        onNotify = { msg ->
+                            Toast.makeText(screenContext, msg, Toast.LENGTH_LONG).show()
+                        },
+                        onPendingCountChange = { pendingUpgradeCount = it }
+                    )
+                }
+            }
+
             AdminDashboardSection.AI_LIMIT -> {
                 item {
                     AdminDailyQuotaPolicyCard(

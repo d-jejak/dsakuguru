@@ -26,6 +26,7 @@ import {
   showToast
 } from "./helpers.js";
 import { sb, sbRequest } from "./supabase.js";
+import { openUpgradePaymentModal } from "./views-upgrade.js";
 
 export const AI_FEATURES = [
   { code: "PAKET_LENGKAP", label: "Paket Lengkap 1-Klik", icon: "✨", cat: "SEMUA", sub: "RPP + Silabus + Bahan Ajar + LKPD + Soal sekaligus", grad: "linear-gradient(135deg,#9F5BFF,#6D28D9)" },
@@ -574,6 +575,11 @@ function renderQuotaCard(quota) {
         <div class="ai-quota-track" style="margin-top:10px;">
           <div class="ai-quota-fill ${quota.isExhausted ? "exhausted" : ""}" style="width:${pct}%;"></div>
         </div>
+        ${!quota.isAdminExempt ? `
+          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-primary btn-sm" data-ai-upgrade-btn="1">🚀 Upgrade Kuota (BRI / QRIS)</button>
+          </div>
+        ` : ""}
       ` : ""}
     </div>
   `;
@@ -1111,6 +1117,10 @@ export function bindAsistenAiEvents(state, actions) {
     document.getElementById("ai-open-cfg-btn")?.addEventListener("click", openCfg);
     document.getElementById("ai-setup-banner-btn")?.addEventListener("click", openCfg);
   }
+
+  document.querySelectorAll("[data-ai-upgrade-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => openUpgradePaymentModal(state, actions));
+  });
 
   document.getElementById("ai-open-paket-btn")?.addEventListener("click", (e) => {
     stopAiTimers();

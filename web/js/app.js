@@ -67,6 +67,7 @@ import {
   ensurePrincipalStatsLoaded,
   renderPrincipalDashboardView
 } from "./views-principal.js";
+import { openExamScannerModal } from "./views-exam.js";
 
 const LS_SESSION_KEY = "dsaku_web_session_user";
 const LS_THEME_KEY = "dsaku_web_theme";
@@ -547,6 +548,12 @@ function renderAuthScreen() {
                 <button type="button" class="btn btn-sm" style="background:transparent;color:var(--primary);padding:4px 6px;" id="btn-forgot-pw">Lupa sandi?</button>
               </div>
               <button type="submit" class="btn btn-primary" style="width:100%;">Masuk ke D'SAKU GURU</button>
+              <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);text-align:center;">
+                <button type="button" class="btn btn-outline" id="btn-open-exam-qr" style="width:100%;">
+                  🛡️ EXAM GO — D'SAKU GURU
+                </button>
+                <div class="muted" style="font-size:11px;margin-top:6px;">Ujian online anti-nyontek (QR Code &amp; Link Google Form) tanpa login guru.</div>
+              </div>
             </form>
           ` : `
             <form id="register-form">
@@ -606,6 +613,7 @@ function bindAuthEvents() {
   document.getElementById("auth-panduan-btn")?.addEventListener("click", openPanduanModal);
   document.getElementById("auth-theme-btn")?.addEventListener("click", toggleTheme);
   document.getElementById("auth-sb-cfg-btn")?.addEventListener("click", openSupabaseConfigModal);
+  document.getElementById("btn-open-exam-qr")?.addEventListener("click", openExamScannerModal);
 
   document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {

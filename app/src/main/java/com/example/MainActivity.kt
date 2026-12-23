@@ -86,11 +86,14 @@ import com.example.ui.components.AppQuickActionsMenuButton
 import com.example.ui.components.ComposeAnnouncementDialog
 import com.example.ui.components.SchoolAnnouncementsListDialog
 import com.example.ui.components.SoftFloatingBottomBar
+import com.example.ui.components.UpgradePaymentDialog
 import com.example.ui.screens.AdminMessagesScreen
 import com.example.ui.screens.AdminUsersScreen
 import com.example.ui.screens.ArchiveScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DocumentDetailScreen
+import com.example.ui.screens.ExamLockScreen
+import com.example.ui.screens.ExamScannerScreen
 import com.example.ui.screens.GeneratorScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JadwalScreen
@@ -233,6 +236,8 @@ private fun PerangkatAppRoot(
 
     var activeNotification by remember { mutableStateOf<AppNotificationEvent?>(null) }
     var showAuthGuide by remember { mutableStateOf(false) }
+    var showExamScanner by remember { mutableStateOf(false) }
+    var activeExamUrl by remember { mutableStateOf<String?>(null) }
 
     val rootContext = LocalContext.current
     val lockScope = rememberCoroutineScope()
@@ -408,43 +413,66 @@ private fun PerangkatAppRoot(
             }
 
             SessionState.SignedOut -> {
-                if (showAuthGuide) {
-                    Scaffold(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        contentWindowInsets = WindowInsets.statusBars
-                    ) { innerPadding ->
-                        PanduanScreen(
-                            onBack = { showAuthGuide = false },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
+                val examUrl = activeExamUrl
+                when {
+                    examUrl != null -> {
+                        ExamLockScreen(
+                            formUrl = examUrl,
+                            onExitExam = {
+                                activeExamUrl = null
+                                showExamScanner = false
+                            }
                         )
                     }
-                } else {
-                    val latestCreds = remember(savedAccounts) {
-                        suiteViewModel.getMostRecentSavedCredentials()
+
+                    showExamScanner -> {
+                        ExamScannerScreen(
+                            onBack = { showExamScanner = false },
+                            onStartExam = { url -> activeExamUrl = url }
+                        )
                     }
-                    AuthScreen(
-                        isDarkTheme = isDarkTheme,
-                        hasAdminAccount = hasAdminAccount,
-                        isCloudSyncing = isAuthCloudSyncing,
-                        cloudSyncHint = authCloudSyncHint,
-                        savedAccounts = savedAccounts,
-                        initialSavedEmail = latestCreds?.first.orEmpty(),
-                        initialSavedPassword = latestCreds?.second.orEmpty(),
-                        bannerMessage = authBannerMessage,
-                        bannerIsError = authBannerIsError,
-                        onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
-                        onOpenGuide = { showAuthGuide = true },
-                        onSyncCloudAccounts = { suiteViewModel.syncAccountsFromCloud(silent = true) },
-                        onLogin = suiteViewModel::login,
-                        onQuickLoginSavedAccount = suiteViewModel::loginWithSavedAccount,
-                        onForgetSavedAccount = suiteViewModel::forgetSavedAccount,
-                        onRegisterTeacher = suiteViewModel::registerTeacher,
-                        onSetupInitialAdmin = suiteViewModel::setupInitialAdmin,
-                        onResetTeacherAccount = suiteViewModel::resetTeacherPasswordSelf,
-                        onClearBanner = suiteViewModel::clearAuthBanner
-                    )
+
+                    showAuthGuide -> {
+                        Scaffold(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            contentWindowInsets = WindowInsets.statusBars
+                        ) { innerPadding ->
+                            PanduanScreen(
+                                onBack = { showAuthGuide = false },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                            )
+                        }
+                    }
+
+                    else -> {
+                        val latestCreds = remember(savedAccounts) {
+                            suiteViewModel.getMostRecentSavedCredentials()
+                        }
+                        AuthScreen(
+                            isDarkTheme = isDarkTheme,
+                            hasAdminAccount = hasAdminAccount,
+                            isCloudSyncing = isAuthCloudSyncing,
+                            cloudSyncHint = authCloudSyncHint,
+                            savedAccounts = savedAccounts,
+                            initialSavedEmail = latestCreds?.first.orEmpty(),
+                            initialSavedPassword = latestCreds?.second.orEmpty(),
+                            bannerMessage = authBannerMessage,
+                            bannerIsError = authBannerIsError,
+                            onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
+                            onOpenGuide = { showAuthGuide = true },
+                            onOpenExamQr = { showExamScanner = true },
+                            onSyncCloudAccounts = { suiteViewModel.syncAccountsFromCloud(silent = true) },
+                            onLogin = suiteViewModel::login,
+                            onQuickLoginSavedAccount = suiteViewModel::loginWithSavedAccount,
+                            onForgetSavedAccount = suiteViewModel::forgetSavedAccount,
+                            onRegisterTeacher = suiteViewModel::registerTeacher,
+                            onSetupInitialAdmin = suiteViewModel::setupInitialAdmin,
+                            onResetTeacherAccount = suiteViewModel::resetTeacherPasswordSelf,
+                            onClearBanner = suiteViewModel::clearAuthBanner
+                        )
+                    }
                 }
             }
 
@@ -613,6 +641,7 @@ private fun SignedInAppShell(
     val adminActivitySnapshot by suiteViewModel.adminActivitySnapshot.collectAsStateWithLifecycle()
     val isLoadingAdminActivity by suiteViewModel.isLoadingAdminActivity.collectAsStateWithLifecycle()
     val isAdmin = currentUser.role == UserRole.ADMIN
+    var showUpgradeDialog by remember { mutableStateOf(false) }
 
     // Ensure non-Admin users never land on the Admin-only messaging tab
     LaunchedEffect(isAdmin, activeTab) {
@@ -1024,6 +1053,7 @@ private fun SignedInAppShell(
                     aiQuotaStatus = aiQuotaStatus,
                     teacherDailyQuota = teacherDailyQuota,
                     onQuotaExpired = viewModel::clearExpiredAiQuota,
+                    onUpgradeClick = { showUpgradeDialog = true },
                     onBack = { viewModel.navigateBack() },
                     onSelectJenjang = viewModel::selectJenjang,
                     onSelectKelas = viewModel::updateKelas,
@@ -1238,6 +1268,7 @@ private fun SignedInAppShell(
                                     aiQuotaStatus = aiQuotaStatus,
                                     teacherDailyQuota = teacherDailyQuota,
                                     onQuotaExpired = viewModel::clearExpiredAiQuota,
+                                    onUpgradeClick = { showUpgradeDialog = true },
                                     quickActionsMenu = buildQuickActionsMenu("home_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1261,6 +1292,7 @@ private fun SignedInAppShell(
                                         aiQuotaStatus = aiQuotaStatus,
                                         teacherDailyQuota = teacherDailyQuota,
                                         onQuotaExpired = viewModel::clearExpiredAiQuota,
+                                        onUpgradeClick = { showUpgradeDialog = true },
                                         quickActionsMenu = buildQuickActionsMenu("home_quick_actions"),
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1352,6 +1384,9 @@ private fun SignedInAppShell(
                                     onOpenPortfolio = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO)
                                     },
+                                    onOpenUpgrade = {
+                                        showUpgradeDialog = true
+                                    },
                                     onOpenGuide = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PANDUAN)
                                     },
@@ -1397,6 +1432,18 @@ private fun SignedInAppShell(
                     }
                 }
             }
+        }
+
+        if (showUpgradeDialog) {
+            UpgradePaymentDialog(
+                currentUser = currentUser,
+                currentDailyLimit = teacherDailyQuota.dailyLimit,
+                onDismiss = {
+                    showUpgradeDialog = false
+                    viewModel.refreshDailyQuotaPolicyAndUsage()
+                },
+                onNotify = viewModel::showMessage
+            )
         }
     }
 }

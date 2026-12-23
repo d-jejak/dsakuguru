@@ -37,6 +37,7 @@ fun HomeScreen(
     aiQuotaStatus: AiQuotaStatus? = null,
     teacherDailyQuota: TeacherDailyQuotaSummary? = null,
     onQuotaExpired: () -> Unit = {},
+    onUpgradeClick: (() -> Unit)? = null,
     quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -97,6 +98,7 @@ fun HomeScreen(
                 item(span = { GridItemSpan(columns) }) {
                     TeacherDailyQuotaCard(
                         summary = teacherDailyQuota,
+                        onUpgradeClick = onUpgradeClick,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
