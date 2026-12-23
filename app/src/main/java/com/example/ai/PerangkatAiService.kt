@@ -78,17 +78,24 @@ class PerangkatAiService {
         createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
     }
 
-    private fun createHealthProbeModel(modelName: String): GenerativeModel =
+    private fun createHealthProbeModel(modelName: String, level: ThinkingLevel): GenerativeModel =
         Firebase.ai.generativeModel(
             modelName = modelName,
             generationConfig = generationConfig {
                 temperature = 0f
-                maxOutputTokens = 8
+                maxOutputTokens = 512
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
             }
         )
 
-    private val primaryProbeModel by lazy { createHealthProbeModel("gemini-4-hydrogen") }
-    private val fallbackProbeModel by lazy { createHealthProbeModel("gemini-3.5-flash-lite") }
+    private val primaryProbeModel by lazy {
+        createHealthProbeModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+    }
+    private val fallbackProbeModel by lazy {
+        createHealthProbeModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
+    }
 
     /**
      * Ultra-lightweight on-demand probe for Admin to verify whether Asisten AI
