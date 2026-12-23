@@ -178,7 +178,9 @@ fun AdminUsersScreen(
     var deleteTargetUser by remember { mutableStateOf<UserAccount?>(null) }
 
     LaunchedEffect(section) {
-        if (section == AdminDashboardSection.ACTIVITY && activitySnapshot.lastRefreshedAt == 0L) {
+        if ((section == AdminDashboardSection.ACTIVITY || section == AdminDashboardSection.AI_LIMIT) &&
+            activitySnapshot.lastRefreshedAt == 0L
+        ) {
             onRefreshActivities()
         }
     }
@@ -326,7 +328,12 @@ fun AdminUsersScreen(
                         aiQuotaStatus = aiQuotaStatus,
                         healthCheckState = aiHealthCheckState,
                         onCheckLimitNow = onCheckAiLimitNow,
-                        onQuotaExpired = onQuotaExpired
+                        onQuotaExpired = onQuotaExpired,
+                        users = users,
+                        dailyQuotaPolicy = dailyQuotaPolicy,
+                        activityItems = activitySnapshot.items,
+                        isLoadingActivities = isLoadingActivities,
+                        onRefreshActivities = onRefreshActivities
                     )
                 }
             }

@@ -5,6 +5,21 @@ import com.example.ai.AiQuotaStatus
 /**
  * Result of an on-demand Admin AI quota / availability check.
  */
+enum class AiModelProbeState {
+    UNKNOWN,
+    AVAILABLE,
+    LIMITED,
+    ERROR
+}
+
+data class AiModelProbeStatus(
+    val roleLabel: String,
+    val modelId: String,
+    val state: AiModelProbeState,
+    val latencyMs: Long? = null,
+    val detail: String = ""
+)
+
 sealed interface AiHealthCheckState {
     data object Idle : AiHealthCheckState
     data object Checking : AiHealthCheckState
@@ -14,17 +29,20 @@ sealed interface AiHealthCheckState {
         val latencyMs: Long,
         val checkedAtMillis: Long,
         val primaryLimitedFallbackActive: Boolean = false,
-        val note: String
+        val note: String,
+        val modelStatuses: List<AiModelProbeStatus> = emptyList()
     ) : AiHealthCheckState
 
     data class Limited(
         val status: AiQuotaStatus,
-        val checkedAtMillis: Long
+        val checkedAtMillis: Long,
+        val modelStatuses: List<AiModelProbeStatus> = emptyList()
     ) : AiHealthCheckState
 
     data class Error(
         val message: String,
-        val checkedAtMillis: Long
+        val checkedAtMillis: Long,
+        val modelStatuses: List<AiModelProbeStatus> = emptyList()
     ) : AiHealthCheckState
 }
 

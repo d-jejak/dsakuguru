@@ -383,6 +383,11 @@ fun AdminAiLimitCheckCard(
     healthCheckState: AiHealthCheckState,
     onCheckLimitNow: () -> Unit,
     onQuotaExpired: () -> Unit,
+    users: List<UserAccount> = emptyList(),
+    dailyQuotaPolicy: DailyAiQuotaPolicy = DailyAiQuotaPolicy(),
+    activityItems: List<UserActivityItem> = emptyList(),
+    isLoadingActivities: Boolean = false,
+    onRefreshActivities: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isChecking = healthCheckState is AiHealthCheckState.Checking
@@ -394,6 +399,13 @@ fun AdminAiLimitCheckCard(
     }
     val nextDailyResetLabel = remember {
         AiQuotaHelper.formatLocalResetLabel(AiQuotaHelper.computeNextDailyResetMillis())
+    }
+    val quotaOverview = remember(users, dailyQuotaPolicy, activityItems) {
+        computeSchoolQuotaOverview(
+            users = users,
+            policy = dailyQuotaPolicy,
+            activityItems = activityItems
+        )
     }
 
     Column(
@@ -499,6 +511,24 @@ fun AdminAiLimitCheckCard(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = fg.copy(alpha = 0.92f)
                             )
+                            if (quotaOverview.approvedTeachersCount > 0) {
+                                val unlimitedExtra = if (quotaOverview.unlimitedTeachersCount > 0) {
+                                    " (+${quotaOverview.unlimitedTeachersCount} guru tanpa batas)"
+                                } else ""
+                                Text(
+                                    text = "Sisa jatah generate guru hari ini: ${quotaOverview.limitedRemainingTotal}× lagi " +
+                                        "(terpakai ${quotaOverview.usedTodayTotal} dari kapasitas ${quotaOverview.limitedCapacityTotal}× • " +
+                                        "${quotaOverview.exhaustedTeachersCount} guru habis limit)$unlimitedExtra.",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = fg
+                                )
+                            } else {
+                                Text(
+                                    text = "Kuota standar aktif: ${dailyQuotaPolicy.defaultDailyLimit} dok/guru/hari (muat daftar guru untuk total sisa).",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = fg
+                                )
+                            }
                             Text(
                                 text = "Terakhir dicek: ${formatClockShort(healthCheckState.checkedAtMillis)}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -556,6 +586,19 @@ fun AdminAiLimitCheckCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            val modelStatuses = when (healthCheckState) {
+                is AiHealthCheckState.Available -> healthCheckState.modelStatuses
+                is AiHealthCheckState.Limited -> healthCheckState.modelStatuses
+                is AiHealthCheckState.Error -> healthCheckState.modelStatuses
+                else -> emptyList()
+            }
+            AdminAiModelStatusCards(
+                modelStatuses = modelStatuses,
+                isChecking = isChecking
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             Button(
                 onClick = onCheckLimitNow,
                 enabled = !isChecking,
@@ -577,6 +620,13 @@ fun AdminAiLimitCheckCard(
                 )
             }
         }
+
+        // Detailed Teacher Daily Quota Remaining Breakdown
+        AdminAiQuotaOverviewCard(
+            overview = quotaOverview,
+            isLoading = isLoadingActivities,
+            onRefresh = onRefreshActivities
+        )
 
         // Schedule & Quota Guide Card for Admin
         SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
