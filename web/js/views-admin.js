@@ -491,7 +491,7 @@ export function renderAdminUsersView(state) {
                     </td>
                     <td>
                       ${isSelf ? `
-                        <span class="pill pill-primary">${esc(u.role_code === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : u.role_code === "GURU_BK" ? "Guru BK" : u.role_code)}</span>
+                        <span class="pill pill-primary">${esc(u.role_code === "ADMIN" ? "Admin" : u.role_code === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : u.role_code === "GURU_BK" ? "Guru BK" : "Guru")}</span>
                       ` : `
                         <select class="select" style="padding:5px 8px;font-size:12px;min-width:130px;" data-u-role="${esc(u.id)}">
                           <option value="GURU" ${u.role_code === "GURU" ? "selected" : ""}>Guru</option>
@@ -683,7 +683,40 @@ export function bindAdminUsersEvents(state, actions) {
       const nextRole = String(sel.value || "GURU").toUpperCase();
       if (!["GURU", "GURU_BK", "KEPALA_SEKOLAH", "ADMIN"].includes(nextRole)) return;
       try {
-        await sb.patchEq("dsaku_users", "id", sel.dataset.uRole, { role_code: nextRole });
+        const targetId = sel.dataset.uRole;
+        await sb.patchEq("dsaku_users", "id", targetId, { role_code: nextRole });
+        // Also keep profile_meta & school_npsn_user teacherRoleType aligned with new authoritative role
+        const newRoleType = nextRole === "KEPALA_SEKOLAH"
+          ? "KEPALA_SEKOLAH"
+          : nextRole === "GURU_BK"
+          ? "GURU_BK"
+          : nextRole === "ADMIN"
+          ? ""
+          : "GURU_KELAS";
+        for (const metaKey of [`profile_meta_${targetId}`, `school_npsn_user_${targetId}`]) {
+          try {
+            const rows = await sb.select("dsaku_app_settings", { key: `eq.${metaKey}`, limit: "1" });
+            const raw = rows?.[0]?.value;
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object") continue;
+            if (metaKey.startsWith("school_npsn_user_")) parsed.roleCode = nextRole;
+            if (nextRole === "GURU" && String(parsed.teacherRoleType || "").toUpperCase() === "GURU_MAPEL") {
+              parsed.teacherRoleType = "GURU_MAPEL";
+            } else {
+              parsed.teacherRoleType = newRoleType;
+            }
+            parsed.updatedAtMs = Date.now();
+            await sb.upsert("dsaku_app_settings", {
+              key: metaKey,
+              value: JSON.stringify(parsed),
+              updated_by: state.user.full_name,
+              updated_at_ms: Date.now()
+            }, "key");
+          } catch {
+            // Non-blocking metadata sync
+          }
+        }
         const roleLabel = nextRole === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : nextRole === "GURU_BK" ? "Guru BK" : nextRole === "ADMIN" ? "Admin" : "Guru";
         showToast(`Peran pengguna diubah menjadi ${roleLabel}.`, "success");
         await actions.refreshAll();

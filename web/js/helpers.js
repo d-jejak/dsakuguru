@@ -248,13 +248,12 @@ export const REGISTRATION_ROLE_OPTIONS = [
 ];
 
 export function resolveRegistrationRoleType(user, extras) {
-  const explicit = String(extras?.teacherRoleType || "").toUpperCase();
-  if (["GURU_KELAS", "GURU_MAPEL", "GURU_BK", "KEPALA_SEKOLAH"].includes(explicit)) {
-    return explicit;
-  }
   const rc = String(user?.role_code || "GURU").toUpperCase();
   if (rc === "KEPALA_SEKOLAH") return "KEPALA_SEKOLAH";
   if (rc === "GURU_BK") return "GURU_BK";
+  const explicit = String(extras?.teacherRoleType || "").toUpperCase();
+  if (explicit === "GURU_MAPEL") return "GURU_MAPEL";
+  if (explicit === "GURU_KELAS") return "GURU_KELAS";
   return extras?.isGuruKelasSd === false ? "GURU_MAPEL" : "GURU_KELAS";
 }
 

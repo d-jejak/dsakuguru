@@ -432,7 +432,11 @@ fun ProfileSupabaseScreen(
                 val npsnSubtitle = teacherProfile.npsn.filter { it in '0'..'9' }.let {
                     if (it.length == 8) "NPSN $it" else "NPSN belum diisi"
                 }
-                val effectiveRoleLabel = teacherProfile.effectiveRoleType(currentUser.role).label
+                val effectiveRoleLabel = if (currentUser.role == UserRole.ADMIN) {
+                    currentUser.role.label
+                } else {
+                    teacherProfile.effectiveRoleType(currentUser.role).label
+                }
                 val effectiveJenjangRow = JenjangHelper.resolveEffectiveJenjang(
                     schoolName = teacherProfile.namaSekolah.ifBlank { currentUser.schoolName },
                     storedJenjang = teacherProfile.defaultJenjang
@@ -854,8 +858,13 @@ private fun EditTeacherIdentityDialog(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            val displayRoleLabel = if (userRole == UserRole.ADMIN) {
+                                userRole.label
+                            } else {
+                                roleType.label
+                            }
                             Text(
-                                text = "${roleType.label} • ${fixedJenjang.label}",
+                                text = "$displayRoleLabel • ${fixedJenjang.label}",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -1101,7 +1110,7 @@ private fun EditTeacherIdentityDialog(
                             isGuruKelasSd = roleType == RegistrationRoleType.GURU_KELAS && fixedJenjang == JenjangPendidikan.SD,
                             mataPelajaranDiampu = finalSubjects,
                             npsn = npsn.filter { it in '0'..'9' }.take(8),
-                            teacherRoleType = roleType.code,
+                            teacherRoleType = if (userRole == UserRole.ADMIN) "" else roleType.code,
                             whatsappNumber = whatsappNumber.filter { it in '0'..'9' }.take(15)
                         )
                     )

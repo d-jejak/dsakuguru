@@ -898,7 +898,7 @@ export function renderAsistenAiView(state) {
         ${gridFeats.map((f) => `
           <button type="button" class="ai-feature-card" data-ai-pick="${esc(f.code)}">
             <div class="ai-feature-icon" style="background:${f.grad};">${f.icon}</div>
-            <div style="text-align:left;">
+            <div class="ai-feature-body">
               <div class="ai-feature-title">${esc(f.label)}</div>
               <div class="ai-feature-sub">${esc(f.sub)}</div>
             </div>

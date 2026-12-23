@@ -1294,248 +1294,8 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Principal Live School Operational Monitoring Card (shown ONLY on Beranda!)
-            if (isPrincipal) {
-                item(span = { GridItemSpan(columns) }) {
-                    SoftCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("dashboard_principal_monitoring_summary"),
-                        contentPadding = 16.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.linearGradient(listOf(VioletPrimary, MenuPresensiStart))),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.School,
-                                    contentDescription = "Monitoring Sekolah",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Dashboard Kepala Sekolah",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (hasValidNpsn) {
-                                        "Total guru, siswa, jadwal & kelas kosong • NPSN $cleanNpsn"
-                                    } else {
-                                        "Isi NPSN 8 digit agar data operasional sekolah tampil otomatis"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (hasValidNpsn) {
-                                SoftIconCircleButton(
-                                    icon = Icons.Rounded.Refresh,
-                                    contentDescription = "Muat ulang ringkasan sekolah",
-                                    onClick = { loadPrincipalOverview() },
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.testTag("dashboard_principal_refresh_btn")
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (!hasValidNpsn) {
-                            Surface(
-                                color = StatusWarningBg,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.WarningAmber,
-                                        contentDescription = null,
-                                        tint = StatusWarningFg,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Kode NPSN belum valid. Buka Profil untuk melengkapi kode NPSN sekolah Anda.",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = StatusWarningFg,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Button(
-                                onClick = onOpenProfile,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("dashboard_principal_fill_npsn_btn"),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text("Lengkapi NPSN di Profil", fontWeight = FontWeight.Bold)
-                            }
-                        } else if (isLoadingPrincipalStats) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Memuat ringkasan guru sekolah...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            if (principalStatsError != null) {
-                                Text(
-                                    text = principalStatsError ?: "",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = StatusErrorFg,
-                                    modifier = Modifier.padding(bottom = 8.dp)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                PrincipalMiniKpiBox(
-                                    label = "Guru",
-                                    value = "$principalTotalTeachers",
-                                    accent = MenuKelasStart,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PrincipalMiniKpiBox(
-                                    label = "Siswa",
-                                    value = "$principalTotalStudents",
-                                    accent = MenuSiswaStart,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PrincipalMiniKpiBox(
-                                    label = "Jadwal",
-                                    value = "$principalTodaySchedules",
-                                    accent = MenuJadwalStart,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PrincipalMiniKpiBox(
-                                    label = "Kosong",
-                                    value = "$principalEmptyClasses",
-                                    accent = if (principalEmptyClasses > 0) StatusErrorFg else StatusSuccessFg,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (principalSnapshot.schedulesOnDay.isNotEmpty() || principalSnapshot.emptyClassroomsOnDay.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                if (principalSnapshot.emptyClassroomsOnDay.isNotEmpty()) {
-                                    Surface(
-                                        color = StatusWarningBg,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "Kelas kosong ${todayDay.label}: ${principalSnapshot.emptyClassroomsOnDay.take(4).joinToString(", ") { it.name }}${if (principalSnapshot.emptyClassroomsOnDay.size > 4) " +${principalSnapshot.emptyClassroomsOnDay.size - 4}" else ""}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = StatusWarningFg,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                }
-                                principalSnapshot.schedulesOnDay.take(3).forEach { row ->
-                                    Text(
-                                        text = "• ${row.startTime} Kelas ${row.classroomName} — ${row.subject} (${row.teacherName})",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(vertical = 1.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = { onOpenWorkspace(TeacherWorkspaceDestination.KEPALA_SEKOLAH) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("dashboard_principal_open_full_btn"),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.School,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Monitoring Sekolah", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(14.dp),
-                                    onClick = onOpenAiAssistant,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("dashboard_principal_open_ai_btn")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = "Asisten AI Kepsek",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "AI Kepsek",
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shield,
-                                    contentDescription = null,
-                                    tint = StatusSuccessFg,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "Mode Privasi: hanya menampilkan ringkasan kinerja & perangkat guru, tanpa data pribadi siswa.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
+            // Teacher daily schedule & live blocks (Principal now renders full PrincipalDashboardScreen directly in MainActivity)
+            if (!isPrincipal) {
             // Today's Live Auto-Advancing Schedule / Daily Motivation Card (Full-width so text is never truncated)
             item(span = { GridItemSpan(columns) }) {
                 val isMotivationMode = todaySchedulePhase is TodaySchedulePhase.HolidayOrWeekend ||
@@ -2020,7 +1780,8 @@ fun WelcomeDashboardScreen(
             }
             } // end else !isPrincipal
 
-            // Section Title
+            // Section Title (hidden for Principal per request)
+            if (!isPrincipal) {
             item(span = { GridItemSpan(columns) }) {
                 Row(
                     modifier = Modifier
@@ -2031,7 +1792,6 @@ fun WelcomeDashboardScreen(
                 ) {
                     Text(
                         text = when (currentUser.role) {
-                            UserRole.KEPALA_SEKOLAH -> "Menu Kinerja Kepala Sekolah"
                             UserRole.GURU_BK -> "Menu Kinerja Guru BK"
                             else -> "Menu Kinerja Guru"
                         },
@@ -2044,7 +1804,6 @@ fun WelcomeDashboardScreen(
                     ) {
                         Text(
                             text = when (currentUser.role) {
-                                UserRole.KEPALA_SEKOLAH -> "6 Modul Manajerial"
                                 UserRole.GURU_BK -> "6 Modul Layanan BK"
                                 else -> "6 Modul Utama"
                             },
@@ -2146,6 +1905,7 @@ fun WelcomeDashboardScreen(
                     }
                 }
             }
+            } // end if (!isPrincipal) menu grid
 
             // Quick Asisten AI Shortcut Banner for Guru BK & Kepala Sekolah
             if (isBkTeacher || isPrincipal) {

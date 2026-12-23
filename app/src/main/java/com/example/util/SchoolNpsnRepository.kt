@@ -23,6 +23,7 @@ import com.example.model.TeacherProfile
 import com.example.model.TeachingJournal
 import com.example.model.TeachingSchedule
 import com.example.model.UserAccount
+import com.example.model.UserRole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -107,7 +108,7 @@ object SchoolNpsnRepository {
                 put("jenjangCode", profile.defaultJenjang.code)
                 put("subjectsSummary", profile.subjectSummaryLabel(user.role).take(120))
                 put("roleCode", user.role.code)
-                put("teacherRoleType", effectiveRoleType.code)
+                put("teacherRoleType", if (user.role == UserRole.ADMIN) "" else effectiveRoleType.code)
                 put("selectedSubjects", JSONArray(profile.resolvedSubjects(profile.defaultJenjang, user.role)))
                 put("whatsappNumber", profile.whatsappNumber.filter { it in '0'..'9' }.take(15))
                 put("updatedAtMs", System.currentTimeMillis())
@@ -246,6 +247,44 @@ object SchoolNpsnRepository {
             return@withContext meta.npsn
         }
         local
+    }
+
+    /**
+     * Synchronizes roleCode and teacherRoleType in cloud NPSN metadata when an Admin changes a user's role
+     * so stale teacherRoleType (e.g. GURU_BK) never overrides the new authoritative role on next login.
+     */
+    suspend fun syncUserRoleInNpsnMeta(userId: String, newRole: UserRole, updatedBy: String) = withContext(Dispatchers.IO) {
+        val api = SupabaseClientFactory.createSuiteApi() ?: return@withContext
+        runCatching {
+            val key = npsnUserKey(userId)
+            val resp = api.getAppSettings(keyFilter = "eq.$key", limit = 1)
+            if (!resp.isSuccessful) return@withContext
+            val raw = resp.body().orEmpty().firstOrNull()?.value.orEmpty()
+            if (raw.isBlank()) return@withContext
+            val obj = JSONObject(raw)
+            obj.put("roleCode", newRole.code)
+            val newRoleType = when (newRole) {
+                UserRole.KEPALA_SEKOLAH -> "KEPALA_SEKOLAH"
+                UserRole.GURU_BK -> "GURU_BK"
+                UserRole.ADMIN -> ""
+                UserRole.GURU -> {
+                    val prev = obj.optString("teacherRoleType", "")
+                    if (prev.equals("GURU_MAPEL", ignoreCase = true)) "GURU_MAPEL" else "GURU_KELAS"
+                }
+            }
+            obj.put("teacherRoleType", newRoleType)
+            obj.put("updatedAtMs", System.currentTimeMillis())
+            api.upsertAppSettings(
+                payload = listOf(
+                    SupabaseAppSettingDto(
+                        key = key,
+                        value = obj.toString(),
+                        updatedBy = updatedBy.take(80),
+                        updatedAtMs = System.currentTimeMillis()
+                    )
+                )
+            )
+        }
     }
 
     data class PrincipalDashboardData(

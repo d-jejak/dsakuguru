@@ -137,9 +137,15 @@ fun PrincipalDashboardScreen(
     onBack: () -> Unit,
     onOpenProfileSettings: () -> Unit,
     onNotify: (String) -> Unit,
+    showBackButton: Boolean = true,
+    headerTitle: String = "Monitoring Sekolah",
+    headerSubtitle: String = "Total guru, siswa, jadwal mengajar & kelas kosong",
+    quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    BackHandler(onBack = onBack)
+    if (showBackButton) {
+        BackHandler(onBack = onBack)
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -265,23 +271,25 @@ fun PrincipalDashboardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SoftIconCircleButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Kembali",
-                    onClick = onBack,
-                    modifier = Modifier.testTag("principal_back_button")
-                )
-                Spacer(modifier = Modifier.width(12.dp))
+                if (showBackButton) {
+                    SoftIconCircleButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Kembali",
+                        onClick = onBack,
+                        modifier = Modifier.testTag("principal_back_button")
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Monitoring Sekolah",
+                        text = headerTitle,
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Total guru, siswa, jadwal mengajar & kelas kosong",
+                        text = headerSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -311,6 +319,10 @@ fun PrincipalDashboardScreen(
                         onClick = { refreshSchoolData() },
                         modifier = Modifier.testTag("principal_refresh_button")
                     )
+                }
+                if (quickActionsMenu != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    quickActionsMenu()
                 }
             }
         }

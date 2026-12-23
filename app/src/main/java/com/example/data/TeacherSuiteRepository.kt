@@ -522,6 +522,11 @@ class TeacherSuiteRepository(
             }
             dao.updateUserRole(targetUserId, newRole.code)
             dao.findUserById(targetUserId)?.let { cloudSync.pushUser(it) }
+            com.example.util.SchoolNpsnRepository.syncUserRoleInNpsnMeta(
+                userId = targetUserId,
+                newRole = newRole,
+                updatedBy = actor.fullName
+            )
             Result.success("Peran pengguna diperbarui menjadi ${newRole.label}.")
         }
 

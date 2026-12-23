@@ -54,8 +54,8 @@ fun HomeScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val columns = when {
-            maxWidth >= 760.dp -> 4
-            maxWidth >= 320.dp -> 3
+            maxWidth >= 840.dp -> 4
+            maxWidth >= 560.dp -> 3
             else -> 2
         }
 

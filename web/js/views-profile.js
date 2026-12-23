@@ -67,7 +67,7 @@ export function renderProfilView(state) {
             <div class="card-soft row-between" style="margin-bottom:12px;padding:10px 14px;">
               <div>
                 <div class="muted" style="font-size:11.5px;">Peran &amp; Jenjang Terdaftar</div>
-                <strong id="profil-jenjang-summary-text" style="font-size:14px;color:var(--primary);">${esc(roleLabel)} • ${jenjangCode === "SMP" ? "SMP / MTs" : "SD / MI"}</strong>
+                <strong id="profil-jenjang-summary-text" style="font-size:14px;color:var(--primary);">${esc(u.role_code === "ADMIN" ? "Admin" : roleLabel)} • ${jenjangCode === "SMP" ? "SMP / MTs" : "SD / MI"}</strong>
               </div>
               <span class="pill pill-primary" id="profil-jenjang-badge">${esc(jenjangCode)}</span>
             </div>
@@ -367,7 +367,7 @@ export function bindProfilEvents(state, actions) {
       academicYear: String(fd.get("academicYear") || "2026/2027").trim(),
       semester: String(fd.get("semester") || "Semester 1 (Ganjil)"),
       isGuruKelasSd: roleType === "GURU_KELAS" && fixedJenjang === "SD",
-      teacherRoleType: roleType,
+      teacherRoleType: state.user?.role_code === "ADMIN" ? "" : roleType,
       whatsappNumber: normalizedWa || "",
       mataPelajaranDiampu: finalSubjects
     };
@@ -406,7 +406,7 @@ export function bindProfilEvents(state, actions) {
               jenjangCode: fixedJenjang,
               subjectsSummary: subjectSummary,
               roleCode: state.user.role_code || "GURU",
-              teacherRoleType: roleType,
+              teacherRoleType: state.user?.role_code === "ADMIN" ? "" : roleType,
               selectedSubjects: finalSubjects,
               whatsappNumber: normalizedWa || "",
               classroomsCount: (state.classrooms || []).length,

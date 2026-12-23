@@ -646,11 +646,28 @@ class TeacherSuiteViewModel(
             schoolName = user.schoolName.ifBlank { currentProfile.namaSekolah },
             storedJenjang = rawStoredJenjang
         )
-        val resolvedRoleType = com.example.model.RegistrationRoleType.fromCode(
-            code = cloudMeta?.teacherRoleType?.ifBlank { null } ?: currentProfile.teacherRoleType.ifBlank { null },
-            fallbackUserRole = user.role,
-            fallbackIsGuruKelas = currentProfile.isGuruKelasSd
-        )
+        val rawCandidateRoleType = cloudMeta?.teacherRoleType?.ifBlank { null }
+            ?: currentProfile.teacherRoleType.ifBlank { null }
+        val resolvedRoleType = when (user.role) {
+            UserRole.KEPALA_SEKOLAH -> com.example.model.RegistrationRoleType.KEPALA_SEKOLAH
+            UserRole.GURU_BK -> com.example.model.RegistrationRoleType.GURU_BK
+            UserRole.ADMIN -> when {
+                rawCandidateRoleType.equals(com.example.model.RegistrationRoleType.GURU_MAPEL.code, ignoreCase = true) ->
+                    com.example.model.RegistrationRoleType.GURU_MAPEL
+                else -> com.example.model.RegistrationRoleType.GURU_KELAS
+            }
+            UserRole.GURU -> when {
+                rawCandidateRoleType.equals(com.example.model.RegistrationRoleType.GURU_MAPEL.code, ignoreCase = true) ->
+                    com.example.model.RegistrationRoleType.GURU_MAPEL
+                rawCandidateRoleType.equals(com.example.model.RegistrationRoleType.GURU_KELAS.code, ignoreCase = true) ->
+                    com.example.model.RegistrationRoleType.GURU_KELAS
+                else -> if (currentProfile.isGuruKelasSd) {
+                    com.example.model.RegistrationRoleType.GURU_KELAS
+                } else {
+                    com.example.model.RegistrationRoleType.GURU_MAPEL
+                }
+            }
+        }
         val resolvedSubjects = when {
             cloudMeta != null && (cloudMeta.selectedSubjects.isNotEmpty() || resolvedRoleType == com.example.model.RegistrationRoleType.KEPALA_SEKOLAH) ->
                 com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(resolvedRoleType, resolvedJenjang, cloudMeta.selectedSubjects)

@@ -831,31 +831,29 @@ private fun AdminUserListRow(
             }
 
             // Compact Trailing Actions (48.dp touch targets)
-            if (!isSelf) {
-                if (user.status == AccountStatus.PENDING) {
-                    IconButton(
-                        onClick = onQuickApprove,
-                        modifier = Modifier.testTag("admin_approve_${user.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = "Setujui ${user.fullName}",
-                            tint = StatusSuccessFg,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
+            if (!isSelf && user.status == AccountStatus.PENDING) {
                 IconButton(
-                    onClick = onManageClick,
-                    modifier = Modifier.testTag("admin_manage_${user.id}")
+                    onClick = onQuickApprove,
+                    modifier = Modifier.testTag("admin_approve_${user.id}")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Kelola ${user.fullName}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Setujui ${user.fullName}",
+                        tint = StatusSuccessFg,
                         modifier = Modifier.size(22.dp)
                     )
                 }
+            }
+            IconButton(
+                onClick = onManageClick,
+                modifier = Modifier.testTag("admin_manage_${user.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Kelola ${user.fullName}",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }
@@ -1006,31 +1004,32 @@ private fun AdminUserManageDialog(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Nonaktifkan Sementara")
                             }
-                            Text(
-                                text = "Atur Peran Akun:",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                listOf(
-                                    UserRole.GURU to "Guru",
-                                    UserRole.GURU_BK to "Guru BK",
-                                    UserRole.KEPALA_SEKOLAH to "Kepala Sekolah",
-                                    UserRole.ADMIN to "Admin"
-                                ).forEach { (roleOpt, labelOpt) ->
-                                    FilterChip(
-                                        selected = user.role == roleOpt,
-                                        onClick = { onSelectRole(roleOpt) },
-                                        label = { Text(labelOpt) },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("admin_role_${roleOpt.code}_${user.id}")
-                                    )
-                                }
+                        }
+
+                        Text(
+                            text = "Atur Peran Akun:",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            listOf(
+                                UserRole.GURU to "Guru",
+                                UserRole.GURU_BK to "Guru BK",
+                                UserRole.KEPALA_SEKOLAH to "Kepala Sekolah",
+                                UserRole.ADMIN to "Admin"
+                            ).forEach { (roleOpt, labelOpt) ->
+                                FilterChip(
+                                    selected = user.role == roleOpt,
+                                    onClick = { onSelectRole(roleOpt) },
+                                    label = { Text(labelOpt) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("admin_role_${roleOpt.code}_${user.id}")
+                                )
                             }
                         }
 
@@ -1075,6 +1074,13 @@ private fun AdminUserManageDialog(
                             Text("Hapus Akun Ini")
                         }
                     }
+                } else {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    Text(
+                        text = "Peran akun Anda saat ini adalah ${user.role.label}. Demi keamanan, peran Admin aktif tidak dapat diturunkan sendiri dari perangkat ini. Gunakan menu di akun guru lain untuk mengubah peran mereka.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },

@@ -30,7 +30,7 @@ import {
 import { markdownToHtml } from "./ai-service.js";
 import { generateUuid } from "./crypto.js";
 import { sb } from "./supabase.js";
-import { getPrincipalOverviewSnapshot } from "./views-principal.js";
+import { renderPrincipalDashboardView } from "./views-principal.js";
 
 /* ==========================================================================
    NPSN COORDINATION (CONDITIONAL LEAVE + PRINCIPAL NOTICES) & BK HELPERS
@@ -804,154 +804,9 @@ export function renderDashboardView(state) {
     ? "🧠 Guru BK"
     : "👩‍🏫 Guru";
 
-  // Dedicated Beranda for KEPALA SEKOLAH (operational school monitoring directly on Beranda!)
+  // Dedicated Beranda for KEPALA SEKOLAH (direct full operational monitoring dashboard on Beranda!)
   if (isPrincipalRole) {
-    const snap = getPrincipalOverviewSnapshot(cleanNpsn);
-    return `
-      <div class="stack">
-        <div class="hero-card" style="background:linear-gradient(135deg,#4338CA 0%,#6D28D9 55%,#1E1B4B 100%);">
-          <div class="row-between" style="position:relative;z-index:1;">
-            <div style="display:flex;align-items:center;gap:16px;min-width:0;">
-              <div class="hero-avatar-box">${esc(getInitials(u.full_name))}</div>
-              <div>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                  <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                    ${roleBadgeLabel} • ${esc(u.jenjang_code || "SD")}
-                  </span>
-                  <span class="pill" style="background:rgba(245,183,39,0.28);color:#FFF5CC;">
-                    ${snap.hasValidNpsn ? `NPSN: ${esc(snap.npsn)}` : "⚠ NPSN Belum Diisi"}
-                  </span>
-                </div>
-                <h2 style="margin:8px 0 2px;font-size:23px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name)}</h2>
-                <p>${esc(u.school_name || "Sekolah Anda")} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Monitoring Operasional Sekolah</p>
-              </div>
-            </div>
-            <div class="toolbar-group no-print">
-              <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-action="sync">↻ Sinkron Cloud</button>
-              <button class="btn btn-gold" data-nav="profil">⚙ Profil &amp; NPSN</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="card stack" style="gap:12px;">
-          <div class="row-between" style="flex-wrap:wrap;gap:10px;">
-            <div>
-              <h3 style="margin:0;font-size:16.5px;font-weight:900;">📊 Monitoring Operasional Sekolah (NPSN)</h3>
-              <div class="muted">${snap.hasValidNpsn ? `Total guru, siswa, jadwal mengajar &amp; kelas kosong (NPSN ${esc(snap.npsn)}) tanpa data pribadi siswa.` : "Isi NPSN 8 digit di Profil agar data operasional sekolah otomatis tampil di sini."}</div>
-            </div>
-            ${snap.hasValidNpsn
-              ? `<button class="btn btn-primary btn-sm no-print" data-nav="kepala_sekolah">Buka Monitoring Lengkap →</button>`
-              : `<button class="btn btn-primary btn-sm no-print" data-nav="profil">Lengkapi NPSN di Profil</button>`}
-          </div>
-          ${!snap.hasValidNpsn ? `
-            <div class="card-soft" style="font-size:13px;">⚠ Kode NPSN sekolah Anda belum diisi 8 digit. Buka <strong>Profil &amp; Pengaturan</strong> untuk menyimpan NPSN.</div>
-          ` : snap.loading ? `
-            <div class="muted" style="font-size:13px;">Memuat data operasional sekolah...</div>
-          ` : `
-            ${snap.error ? `<div style="color:var(--danger);font-size:12.5px;">${esc(snap.error)}</div>` : ""}
-            <div class="grid-4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
-              <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:var(--primary);">${snap.totalTeachers}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Total Guru</div>
-              </div>
-              <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:#0284C7;">${snap.totalStudents}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Total Siswa</div>
-              </div>
-              <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:#D97706;">${snap.todaySchedulesCount}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Jadwal ${esc(snap.dayLabel)}</div>
-              </div>
-              <div class="card-soft" style="text-align:center;">
-                <div style="font-size:24px;font-weight:900;color:${snap.emptyClassesCount > 0 ? "var(--rose,#dc2626)" : "#059669"};">${snap.emptyClassesCount}</div>
-                <div class="muted" style="font-size:12px;font-weight:700;">Kelas Kosong</div>
-              </div>
-            </div>
-            ${snap.emptyClassesCount > 0 ? `
-              <div class="card-soft" style="font-size:12.5px;border-left:4px solid #F59E0B;">
-                <strong>Kelas Kosong ${esc(snap.dayLabel)}:</strong> ${esc(snap.emptyClassNames.join(", "))}${snap.emptyClassesCount > snap.emptyClassNames.length ? ` +${snap.emptyClassesCount - snap.emptyClassNames.length} lainnya` : ""}
-              </div>
-            ` : ""}
-            ${snap.previewSchedules.length > 0 ? `
-              <div class="stack" style="gap:4px;font-size:12.5px;">
-                ${snap.previewSchedules.map((r) => `<div class="muted">• <strong>${esc(r.startTime)}</strong> Kelas ${esc(r.classroomName)} — ${esc(r.subject)} (${esc(r.teacherName)})</div>`).join("")}
-              </div>
-            ` : ""}
-          `}
-        </div>
-
-        <div>
-          <div class="row-between" style="margin-bottom:10px;">
-            <div>
-              <h3 style="margin:0;font-size:16.5px;font-weight:900;">Menu Kinerja Kepala Sekolah</h3>
-              <div class="muted">6 modul utama monitoring, administrasi, dan manajerial sekolah</div>
-            </div>
-            <button class="btn btn-outline btn-sm no-print" data-nav="panduan">📖 Panduan</button>
-          </div>
-          <div class="menu-bento-grid">
-            <button type="button" class="menu-bento-card tile-kelas" data-nav="kepala_sekolah">
-              <div class="menu-bento-icon">🏫</div>
-              <div class="menu-bento-title">Monitoring Sekolah</div>
-              <span class="menu-bento-badge">${snap.hasValidNpsn ? `${snap.totalTeachers} Guru` : "Atur NPSN"}</span>
-            </button>
-            <button type="button" class="menu-bento-card tile-nilai" data-nav="asisten_ai">
-              <div class="menu-bento-icon">✨</div>
-              <div class="menu-bento-title">Asisten AI Kepsek</div>
-              <span class="menu-bento-badge">9 Fitur KS</span>
-            </button>
-            <button type="button" class="menu-bento-card tile-siswa" data-nav="kelas">
-              <div class="menu-bento-icon">🏛</div>
-              <div class="menu-bento-title">Data Rombel</div>
-              <span class="menu-bento-badge">${state.classrooms.length} Kelas</span>
-            </button>
-            <button type="button" class="menu-bento-card tile-jadwal" data-nav="jadwal">
-              <div class="menu-bento-icon">📅</div>
-              <div class="menu-bento-title">Kalender &amp; Agenda</div>
-              <span class="menu-bento-badge">${(state.calendarEvents || []).length} Agenda</span>
-            </button>
-            <button type="button" class="menu-bento-card tile-jurnal" data-nav="arsip">
-              <div class="menu-bento-icon">📁</div>
-              <div class="menu-bento-title">Arsip Dokumen KS</div>
-              <span class="menu-bento-badge">${state.documents.length} Dokumen</span>
-            </button>
-            <button type="button" class="menu-bento-card tile-presensi" data-nav="portofolio">
-              <div class="menu-bento-icon">🌐</div>
-              <div class="menu-bento-title">Portofolio Pimpinan</div>
-              <span class="menu-bento-badge">Link &amp; QR</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="card row-between" style="background:linear-gradient(135deg,rgba(79,70,229,0.12),rgba(124,58,237,0.06));border-color:rgba(99,102,241,0.3);">
-            <div>
-              <strong>✨ Asisten AI Kepala Sekolah (9 Dokumen)</strong>
-              <div class="muted">Buat RKT/RKJM, SK Pembagian Tugas, Surat Dinas, Notulen Rapat, Evaluasi, KOSP &amp; Sambutan Resmi.</div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm no-print" data-nav="asisten_ai">Buka AI</button>
-          </div>
-          <div class="card">
-            <div class="row-between" style="margin-bottom:10px;">
-              <h3 style="margin:0;font-size:15.5px;font-weight:900;">📢 Pesan &amp; Pengumuman Sekolah</h3>
-            </div>
-            ${state.announcements.length === 0
-              ? `<div class="muted">Belum ada pengumuman terbaru.</div>`
-              : `<div class="stack" style="gap:8px;">
-                  ${state.announcements.slice(0, 3).map((a) => `
-                    <div class="card-soft">
-                      <div class="row-between">
-                        <strong style="font-size:13px;">${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
-                        <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
-                      </div>
-                      <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
-                    </div>
-                  `).join("")}
-                </div>`
-            }
-          </div>
-        </div>
-      </div>
-    `;
+    return renderPrincipalDashboardView(state);
   }
 
   return `

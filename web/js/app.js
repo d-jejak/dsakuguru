@@ -952,11 +952,10 @@ function renderAppShell() {
 
   const primaryMenuHtml = isPrincipalOnly
     ? `
-        <div class="nav-group-label">Menu Kinerja Kepala Sekolah</div>
-        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda Sekolah</button>
-        <button class="nav-item ${state.activePage === "kepala_sekolah" ? "active" : ""}" data-nav="kepala_sekolah"><span class="nav-icon-dot">🏫</span> Monitoring Sekolah</button>
+        <div class="nav-group-label">Kepala Sekolah</div>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏫</span> Monitoring Sekolah</button>
         <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI Kepsek</button>
-        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Data Kelas &amp; Rombel</button>
+        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏛</span> Data Kelas &amp; Rombel</button>
         <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Kalender &amp; Agenda</button>
         <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Dokumen KS</button>
         <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Pimpinan</button>
@@ -1174,8 +1173,7 @@ function bindShellEvents() {
   switch (state.activePage) {
     case "dashboard":
       if (state.user?.role_code === "KEPALA_SEKOLAH") {
-        const extras = getLocalProfileExtras(state.user.id);
-        ensurePrincipalStatsLoaded(extras.npsn, () => render());
+        bindPrincipalDashboardEvents(state, actions);
       } else if (state.user) {
         ensureTeacherCoordinationLoaded(state, () => render());
         bindTeacherCoordinationEvents(state, actions);
