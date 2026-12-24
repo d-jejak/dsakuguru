@@ -890,8 +890,9 @@ export function renderDashboardView(state) {
         const unreadNoticeCount = teacherCoordState.notices.filter((n) => !(Array.isArray(n.readBy) && n.readBy.includes(u.id))).length;
         const showNoticeCard = cleanNpsn.length === 8 && teacherCoordState.notices.length > 0;
         if (!showLeaveCard && !showNoticeCard) return "";
+        const hasBothCoordCards = showLeaveCard && showNoticeCard;
         return `
-          <div class="grid-2">
+          <div class="${hasBothCoordCards ? "grid-2" : "stack"}">
             ${showLeaveCard ? `
               <div class="card row-between" style="gap:10px;flex-wrap:wrap;">
                 <div>
