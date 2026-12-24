@@ -473,7 +473,14 @@ class PerangkatAiService {
             FeatureType.BK_LAPORAN_LAYANAN,
             FeatureType.BK_HOME_VISIT,
             FeatureType.BK_MATERI_LAYANAN,
-            FeatureType.BK_CATATAN_ANEKDOT -> buildString {
+            FeatureType.BK_CATATAN_ANEKDOT,
+            FeatureType.BK_PEMINATAN_KARIER,
+            FeatureType.BK_BIMBINGAN_KELOMPOK,
+            FeatureType.BK_LKPD_ICE_BREAKING,
+            FeatureType.BK_JURNAL_AGENDA,
+            FeatureType.BK_ADMINISTRASI_SURAT,
+            FeatureType.BK_EVALUASI_UCA,
+            FeatureType.BK_SOP -> buildString {
                 appendLine("- Bidang Layanan BK: ${req.mapel}")
                 appendLine("- Semester / Periode: ${req.semester}")
                 appendLine("- Alokasi Waktu: ${req.alokasiWaktu}")
@@ -854,6 +861,75 @@ class PerangkatAiService {
                 2. Tabel Catatan Anekdot Lengkap (Tanggal/Waktu, Tempat/Konteks, Perilaku Teramati Objektif, Faktor Pemicu, Tindak Lanjut Guru BK, Status Perkembangan) disertai 3 contoh pengisian realistis bertema "${req.topik}"
                 3. Ringkasan Pola Perkembangan & Rekomendasi Kolaborasi (Wali Kelas / Orang Tua)
                 4. Lembar Evaluasi Berkala Mingguan / Bulanan.
+            """.trimIndent()
+
+            FeatureType.BK_PEMINATAN_KARIER -> """
+                Buat **DOKUMEN PANDUAN PEMINATAN & PERENCANAAN KARIER** (Panduan Mapel Pilihan SMA & Studi Lanjut) Bidang **${req.mapel}** untuk **${req.kelas.label}** (${req.kelas.fase}) fokus "${req.topik}":
+                - Gunakan placeholder `[Nama/Inisial Siswa]` pada lembar rencana pribadi.
+                1. Identitas Layanan Peminatan & Perencanaan Individual
+                2. Tabel Pemetaan Minat, Bakat, Nilai Akademik & Rumpun Studi (IPA/Teknologi, Sosial/Humaniora, Kesehatan, Seni/Kreatif, Vokasi/SMK) serta rekomendasi mata pelajaran pilihan SMA/SMK yang relevan
+                3. Lembar Eksplorasi Studi Lanjut & Karier (pertanyaan pemandu refleksi diri untuk siswa dan orang tua)
+                4. Template Rencana Peta Jalan Karier Siswa (Target Jangka Pendek, Menengah, Pilihan Sekolah/Jurusan, Dukungan Orang Tua)
+                5. Rekomendasi Tindak Lanjut Konsultasi Individual.
+            """.trimIndent()
+
+            FeatureType.BK_BIMBINGAN_KELOMPOK -> """
+                Buat **RPL BIMBINGAN KELOMPOK & LAYANAN KELAS BESAR / LINTAS KELAS** Bidang **${req.mapel}** untuk **${req.kelas.label}** (${req.kelas.fase}) topik "${req.topik}":
+                1. Identitas Layanan (Bimbingan Kelompok / Kelas Besar, Bidang ${req.mapel}, Sasaran Peserta, Waktu ${req.alokasiWaktu}, Metode & Media)
+                2. Tujuan Umum & Tujuan Khusus (Ranah Pengenalan, Akomodasi, Tindakan)
+                3. Materi Ringkas & Pesan Kunci yang $karakterSiswa
+                4. Tabel Skenario Tahapan Lengkap (Tahap Pembentukan/Pengantar, Peralihan, Inti/Dinamika Kelompok/Diskusi Lintas Kelas, Pengakhiran + estimasi menit)
+                5. Pertanyaan Pemandu Diskusi, Permainan Singkat & Penutup Reflektif
+                6. Instrumen Evaluasi Proses, Hasil (UCA) & Rencana Tindak Lanjut.
+            """.trimIndent()
+
+            FeatureType.BK_LKPD_ICE_BREAKING -> """
+                Buat **PAKET LKPD & ICE BREAKING LAYANAN BK** siap pakai Bidang **${req.mapel}** untuk **${req.kelas.label}** (${req.kelas.fase}) topik "${req.topik}":
+                1. **Bagian 1 — Lembar Kerja Peserta Didik (LKPD) BK**: Identitas (Nama/Kode, Kelas, Tanggal), Petunjuk Ramah Siswa, Aktivitas Eksplorasi/Studi Kasus, Ruang Refleksi Diri & Tabel Komitmen Tindakan Positif
+                2. **Bagian 2 — Kumpulan 3–5 Permainan Ice Breaking / Energizer BK**: untuk masing-masing cantumkan Nama Permainan, Tujuan Dinamika, Durasi, Alat/Bahan Sederhana, Langkah Bermain, dan Pesan Refleksi/Makna yang dikaitkan ke "${req.topik}"
+                3. Tips Fasilitasi Guru BK agar kelas aktif, aman, dan inklusif.
+            """.trimIndent()
+
+            FeatureType.BK_JURNAL_AGENDA -> """
+                Buat **JURNAL HARIAN & AGENDA KERJA GURU BK** periode **${req.semester}** fokus **${req.mapel}** — "${req.topik}":
+                - Gunakan placeholder `[Inisial Siswa]` / `[Kode Kelompok]` untuk menjaga kerahasiaan data pribadi.
+                1. Identitas Dokumen & Ringkasan Distribusi 4 Komponen Layanan BK (Dasar, Responsif, Perencanaan Individual, Dukungan Sistem)
+                2. Tabel **Jurnal Harian Pelaksanaan Layanan BK** (No, Hari/Tanggal, Jam/JP, Komponen & Jenis Layanan, Sasaran/Kelas, Bidang, Ringkasan Kegiatan, Hasil/Status, Tindak Lanjut) dilengkapi 5 contoh baris pengisian realistis
+                3. Tabel **Agenda Kerja Mingguan / Bulanan Guru BK** (Minggu ke-, Target Kegiatan, Pihak Terlibat, Output Dokumen, Keterangan)
+                4. Rekapitulasi Capaian & Catatan Evaluasi Berkala untuk Kepala Sekolah.
+            """.trimIndent()
+
+            FeatureType.BK_ADMINISTRASI_SURAT -> """
+                Buat **PAKET ADMINISTRASI SURAT RESMI BK** (Surat Panggilan Ortu, Surat Alih Tangan Kasus & Konferensi Kasus) fokus "${req.topik}" Bidang **${req.mapel}**:
+                - WAJIB gunakan placeholder `[Nomor Surat]`, `[Nama Siswa]`, `[Inisial Siswa]`, `[Kelas]`, `[Nama Orang Tua/Wali]`, `[Tanggal]`, `[Waktu]`, `[Tempat]`, `[Nama Lembaga/Ahli]` agar siap diedit tanpa memaparkan data pribadi.
+                - Buat naskah resmi lengkap sesuai kebutuhan "${req.topik}", mencakup bagian utama berikut:
+                  1. **Draft Surat Panggilan / Undangan Orang Tua-Wali** (bahasa santun, kolaboratif, tidak menghakimi, tanpa stigma) + lembar konfirmasi kehadiran
+                  2. **Draft Surat Alih Tangan Kasus (Referral)** ke tenaga ahli/instansi terkait + ringkasan objektif latar belakang (terjaga kerahasiaan)
+                  3. **Draft Undangan & Berita Acara Konferensi Kasus** (Daftar Hadir placeholder, Ringkasan Pembahasan, Keputusan Bersama & Rencana Tindak Lanjut)
+                - Setiap surat sertakan blok penutup formal dan tanda tangan Guru BK / Mengetahui Kepala Sekolah.
+            """.trimIndent()
+
+            FeatureType.BK_EVALUASI_UCA -> """
+                Buat **INSTRUMEN EVALUASI PROSES & HASIL LAYANAN BK (PENILAIAN UCA)** Bidang **${req.mapel}** untuk **${req.kelas.label}** (${req.kelas.fase}) topik "${req.topik}":
+                1. Identitas Instrumen Evaluasi (Komponen Layanan, Sasaran, Waktu ${req.alokasiWaktu})
+                2. **Instrumen Evaluasi Proses (Observasi Guru BK)** dalam tabel (No, Aspek yang Diamati: keaktifan, kenyamanan, keterlibatan diskusi, kesesuaian tahapan; Skala 1–4 / Ya–Tidak; Catatan)
+                3. **Instrumen Evaluasi Hasil — UCA (Understanding / Pemahaman, Comfort / Perasaan Positif, Action / Rencana Tindakan)** dalam tabel pernyataan skala Likert 1–4 + 3 pertanyaan terbuka refleksi siswa
+                4. **Panduan Penskoran, Kategori Capaian & Interpretasi** (Sangat Baik, Baik, Cukup, Perlu Pendampingan)
+                5. Format Rekapitulasi Kelas & Rencana Tindak Lanjut.
+            """.trimIndent()
+
+            FeatureType.BK_SOP -> """
+                Buat **STANDAR OPERASIONAL PROSEDUR (SOP) TATA KELOLA PENYELENGGARAAN BIMBINGAN & KONSELING** untuk Guru BK dengan judul resmi: **"SOP ${req.topik}"**:
+                - Gunakan format dokumen tata kelola mutu sekolah yang rapi, resmi, dan siap cetak/sah (gunakan placeholder `[Nomor Dokumen]`, `[Tanggal Berlaku]`, `[Revisi]`, `[Nama Guru BK]`, `[Nama Kepala Sekolah]`).
+                1. **Identitas Dokumen SOP** (Nama SOP, Nomor Dokumen, Unit Pengelola, Revisi, Tanggal Berlaku, Disusun Oleh, Disahkan Oleh)
+                2. **Tujuan & Ruang Lingkup** penerapan di satuan pendidikan jenjang $jenjangCode
+                3. **Dasar Hukum / Prinsip Etik & Kerahasiaan BK** (termasuk perlindungan data murid & asas kerahasiaan, kesukarelaan, keterbukaan, normatif)
+                4. **Pihak Terkait / Peran & Tanggung Jawab** (Guru BK, Wali Kelas, Guru Mapel, Kepala Sekolah, Orang Tua/Wali, Pihak Eksternal bila relevan)
+                5. **Definisi / Istilah Penting**
+                6. **Tabel Prosedur Operasional Langkah demi Langkah** (No, Tahapan Kegiatan, Pelaksana, Uraian Prosedur Operasional, Dokumen / Formulir Pendukung, Estimasi Waktu, Indikator / Output) — lengkap minimal 8–12 langkah konkret
+                7. **Diagram Alur Ringkas** (format panah `Langkah 1 -> Langkah 2 -> ...`)
+                8. **Pengendalian Mutu, Evaluasi & Indikator Keberhasilan**
+                9. **Daftar Lampiran Formulir & Ketentuan Perlindungan Data / Arsip Rahasia**.
             """.trimIndent()
 
             // ===================== KEPALA SEKOLAH =====================

@@ -599,7 +599,7 @@ class PerangkatViewModel(
         }
     }
 
-    fun openFeatureGenerator(featureType: FeatureType) {
+    fun openFeatureGenerator(featureType: FeatureType, initialTopic: String? = null) {
         activeGenerationJob?.cancel()
         _generationState.value = GenerationUiState.Idle
         val activeJenjang = _selectedJenjang.value
@@ -630,7 +630,11 @@ class PerangkatViewModel(
                 featureType = featureType,
                 temaP5 = current.specificOptions.temaP5
             )
-            val alignedTopik = if (current.topik in availableTopics) current.topik else availableTopics.first()
+            val alignedTopik = when {
+                !initialTopic.isNullOrBlank() -> initialTopic
+                current.topik in availableTopics -> current.topik
+                else -> availableTopics.first()
+            }
             current.copy(
                 featureType = featureType,
                 jenjang = activeJenjang,

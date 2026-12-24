@@ -27,9 +27,13 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Diversity3
 import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Signpost
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -121,6 +125,13 @@ fun featureIcon(type: FeatureType): ImageVector = when (type) {
     FeatureType.BK_HOME_VISIT -> Icons.Rounded.HomeWork
     FeatureType.BK_MATERI_LAYANAN -> Icons.Rounded.AutoStories
     FeatureType.BK_CATATAN_ANEKDOT -> Icons.Rounded.SupportAgent
+    FeatureType.BK_PEMINATAN_KARIER -> Icons.Rounded.Explore
+    FeatureType.BK_BIMBINGAN_KELOMPOK -> Icons.Rounded.Groups
+    FeatureType.BK_LKPD_ICE_BREAKING -> Icons.Rounded.Extension
+    FeatureType.BK_JURNAL_AGENDA -> Icons.Rounded.EditNote
+    FeatureType.BK_ADMINISTRASI_SURAT -> Icons.Rounded.MailOutline
+    FeatureType.BK_EVALUASI_UCA -> Icons.Rounded.AssignmentTurnedIn
+    FeatureType.BK_SOP -> Icons.Rounded.Policy
     // Kepala Sekolah
     FeatureType.KS_RKT_RKJM -> Icons.Rounded.Flag
     FeatureType.KS_SUPERVISI_AKADEMIK -> Icons.Rounded.RateReview

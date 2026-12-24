@@ -1264,6 +1264,9 @@ private fun SignedInAppShell(
 
                                 MainTab.HOME -> HomeScreen(
                                     onFeatureClick = viewModel::openFeatureGenerator,
+                                    onBkSopClick = { sopTitle ->
+                                        viewModel.openFeatureGenerator(FeatureType.BK_SOP, sopTitle)
+                                    },
                                     userRole = currentUser.role,
                                     aiQuotaStatus = aiQuotaStatus,
                                     teacherDailyQuota = teacherDailyQuota,
@@ -1288,6 +1291,9 @@ private fun SignedInAppShell(
                                 } else {
                                     HomeScreen(
                                         onFeatureClick = viewModel::openFeatureGenerator,
+                                        onBkSopClick = { sopTitle ->
+                                            viewModel.openFeatureGenerator(FeatureType.BK_SOP, sopTitle)
+                                        },
                                         userRole = currentUser.role,
                                         aiQuotaStatus = aiQuotaStatus,
                                         teacherDailyQuota = teacherDailyQuota,

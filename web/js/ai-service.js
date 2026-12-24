@@ -488,6 +488,34 @@ export function buildPerangkatPrompt(req) {
       detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Privasi: WAJIB gunakan placeholder [Inisial Siswa] / [Kode Peserta].`;
       tugasSpesifik = `Buat **FORMAT CATATAN ANEKDOT & PEMANTAUAN PERKEMBANGAN SISWA** Bidang **${req.mapel}** fokus "${req.topik}":\n1. Panduan Pengisian Objektif (fakta teramati vs interpretasi)\n2. Tabel Catatan Anekdot (Tanggal, Konteks, Perilaku Objektif, Pemicu, Tindak Lanjut, Status) + 3 contoh pengisian bertema "${req.topik}"\n3. Ringkasan Pola Perkembangan & Rekomendasi Kolaborasi\n4. Lembar Evaluasi Berkala.`;
       break;
+    case "BK_PEMINATAN_KARIER":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Sasaran: ${req.kelasLabel} (${req.fase})\n- Privasi: Gunakan placeholder [Nama/Inisial Siswa].`;
+      tugasSpesifik = `Buat **DOKUMEN PANDUAN PEMINATAN & PERENCANAAN KARIER** (Panduan Mapel Pilihan SMA & Studi Lanjut) Bidang **${req.mapel}** untuk **${req.kelasLabel}** (${req.fase}) fokus "${req.topik}":\n1. Identitas Layanan Peminatan & Perencanaan Individual\n2. Tabel Pemetaan Minat, Bakat, Nilai Akademik & Rumpun Studi (IPA/Teknologi, Sosial/Humaniora, Kesehatan, Seni/Kreatif, Vokasi/SMK) + rekomendasi mata pelajaran pilihan SMA/SMK\n3. Lembar Eksplorasi Studi Lanjut & Karier (refleksi siswa dan orang tua)\n4. Template Peta Jalan Karier Siswa (Target Jangka Pendek, Menengah, Pilihan Sekolah/Jurusan, Dukungan Orang Tua)\n5. Tindak Lanjut Konsultasi Individual.`;
+      break;
+    case "BK_BIMBINGAN_KELOMPOK":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Sasaran: ${req.kelasLabel} (${req.fase})\n- Alokasi Waktu: ${req.alokasiWaktu}`;
+      tugasSpesifik = `Buat **RPL BIMBINGAN KELOMPOK & LAYANAN KELAS BESAR / LINTAS KELAS** Bidang **${req.mapel}** untuk **${req.kelasLabel}** (${req.fase}) topik "${req.topik}":\n1. Identitas Layanan (Kelompok / Kelas Besar, Bidang ${req.mapel}, Waktu ${req.alokasiWaktu}, Metode & Media)\n2. Tujuan Umum & Tujuan Khusus (Pengenalan, Akomodasi, Tindakan)\n3. Materi Ringkas & Pesan Kunci yang ${karakterSiswa}\n4. Tabel Skenario Tahapan Lengkap (Pembentukan, Peralihan, Inti/Dinamika/Diskusi Lintas Kelas, Pengakhiran + estimasi menit)\n5. Pertanyaan Pemandu, Permainan Singkat & Penutup Reflektif\n6. Evaluasi Proses, Hasil (UCA) & Tindak Lanjut.`;
+      break;
+    case "BK_LKPD_ICE_BREAKING":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Sasaran: ${req.kelasLabel} (${req.fase})`;
+      tugasSpesifik = `Buat **PAKET LKPD & ICE BREAKING LAYANAN BK** siap pakai Bidang **${req.mapel}** untuk **${req.kelasLabel}** (${req.fase}) topik "${req.topik}":\n1. **LKPD BK**: Identitas (Nama/Kode, Kelas, Tanggal), Petunjuk Ramah Siswa, Aktivitas Eksplorasi/Studi Kasus, Refleksi Diri & Tabel Komitmen Positif\n2. **3–5 Permainan Ice Breaking / Energizer BK**: Nama Permainan, Tujuan Dinamika, Durasi, Alat/Bahan, Langkah Bermain, dan Pesan Refleksi terkait "${req.topik}"\n3. Tips Fasilitasi Guru BK agar kelas aktif, aman & inklusif.`;
+      break;
+    case "BK_JURNAL_AGENDA":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Periode: ${req.semester}\n- Privasi: Gunakan placeholder [Inisial Siswa] / [Kode Kelompok].`;
+      tugasSpesifik = `Buat **JURNAL HARIAN & AGENDA KERJA GURU BK** periode **${req.semester}** fokus **${req.mapel}** — "${req.topik}":\n1. Identitas Dokumen & Ringkasan 4 Komponen Layanan BK\n2. Tabel **Jurnal Harian Pelaksanaan Layanan BK** (No, Hari/Tanggal, Jam/JP, Komponen, Sasaran/Kelas, Bidang, Ringkasan Kegiatan, Hasil/Status, Tindak Lanjut) + 5 contoh baris realistis\n3. Tabel **Agenda Kerja Mingguan / Bulanan Guru BK** (Minggu ke-, Target Kegiatan, Pihak Terlibat, Output Dokumen, Keterangan)\n4. Rekapitulasi Capaian & Catatan Evaluasi Berkala untuk Kepala Sekolah.`;
+      break;
+    case "BK_ADMINISTRASI_SURAT":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Privasi: WAJIB gunakan placeholder [Nomor Surat], [Nama Siswa], [Inisial Siswa], [Kelas], [Nama Orang Tua/Wali], [Tanggal], [Waktu], [Tempat], [Nama Lembaga/Ahli].`;
+      tugasSpesifik = `Buat **PAKET ADMINISTRASI SURAT RESMI BK** (Surat Panggilan Ortu, Surat Alih Tangan Kasus & Konferensi Kasus) fokus "${req.topik}" Bidang **${req.mapel}**:\n1. **Draft Surat Panggilan / Undangan Orang Tua-Wali** (santun, kolaboratif, tanpa stigma) + lembar konfirmasi kehadiran\n2. **Draft Surat Alih Tangan Kasus (Referral)** ke tenaga ahli/instansi + ringkasan objektif latar belakang (rahasia)\n3. **Draft Undangan & Berita Acara Konferensi Kasus** (Daftar Hadir placeholder, Ringkasan Pembahasan, Keputusan Bersama & Tindak Lanjut)\nSetiap surat dilengkapi penutup formal dan blok tanda tangan Guru BK / Mengetahui Kepala Sekolah.`;
+      break;
+    case "BK_EVALUASI_UCA":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Sasaran: ${req.kelasLabel} (${req.fase})\n- Alokasi Waktu: ${req.alokasiWaktu}`;
+      tugasSpesifik = `Buat **INSTRUMEN EVALUASI PROSES & HASIL LAYANAN BK (PENILAIAN UCA)** Bidang **${req.mapel}** untuk **${req.kelasLabel}** (${req.fase}) topik "${req.topik}":\n1. Identitas Instrumen Evaluasi\n2. Tabel **Evaluasi Proses** (observasi keaktifan, kenyamanan, keterlibatan, kesesuaian tahapan; skala 1–4 + catatan)\n3. Tabel **Evaluasi Hasil — UCA** (Understanding/Pemahaman, Comfort/Perasaan Positif, Action/Rencana Tindakan; skala Likert 1–4) + 3 pertanyaan terbuka refleksi siswa\n4. Panduan Penskoran & Kategori Capaian (Sangat Baik, Baik, Cukup, Perlu Pendampingan)\n5. Rekapitulasi Kelas & Rencana Tindak Lanjut.`;
+      break;
+    case "BK_SOP":
+      detailKhusus = `- Bidang Layanan BK: ${req.mapel}\n- Jenjang: ${req.jenjang}\n- Privasi: Gunakan placeholder [Nomor Dokumen], [Tanggal Berlaku], [Revisi], [Nama Guru BK], [Nama Kepala Sekolah].`;
+      tugasSpesifik = `Buat **STANDAR OPERASIONAL PROSEDUR (SOP) TATA KELOLA PENYELENGGARAAN BIMBINGAN & KONSELING** untuk Guru BK dengan judul resmi: **"SOP ${req.topik}"**:\n1. **Identitas Dokumen SOP** (Nama SOP, Nomor Dokumen, Unit Pengelola, Revisi, Tanggal Berlaku, Disusun Oleh, Disahkan Oleh)\n2. **Tujuan & Ruang Lingkup** jenjang ${req.jenjang}\n3. **Dasar Hukum, Prinsip Etik & Kerahasiaan BK** (termasuk perlindungan data murid)\n4. **Pihak Terkait / Peran & Tanggung Jawab**\n5. **Definisi / Istilah Penting**\n6. **Tabel Prosedur Operasional Langkah demi Langkah** (No, Tahapan Kegiatan, Pelaksana, Uraian Prosedur, Dokumen/Formulir, Estimasi Waktu, Output) minimal 8–12 langkah konkret\n7. **Diagram Alur Ringkas** (Langkah 1 -> Langkah 2 -> ...)\n8. **Pengendalian Mutu, Evaluasi & Indikator Keberhasilan**\n9. **Daftar Lampiran Formulir & Ketentuan Perlindungan Data / Arsip Rahasia**.`;
+      break;
     // ===================== KEPALA SEKOLAH =====================
     case "KS_RKT_RKJM":
       detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Periode: ${req.semester}\n- Privasi: Format kelembagaan resmi.`;

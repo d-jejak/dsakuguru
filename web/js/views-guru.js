@@ -1008,8 +1008,8 @@ export function renderDashboardView(state) {
       <div class="grid-2">
         <div class="card row-between" style="background:linear-gradient(135deg,rgba(159,91,255,0.12),rgba(124,58,237,0.06));border-color:rgba(124,58,237,0.28);">
           <div>
-            <strong>✨ ${isBkRole ? "Asisten AI Guru BK (9 Dokumen)" : "Asisten AI &amp; Bank Soal (UH/STS/SAS)"}</strong>
-            <div class="muted">${isBkRole ? "Susun RPL Klasikal, Konseling, PROTA BK, AKPD, Home Visit &amp; Laporan Layanan dengan placeholder privasi." : "Buat RPP, Modul Ajar, LKPD, serta paket ujian lengkap kisi-kisi &amp; kunci terpisah siap fotokopi."}</div>
+            <strong>✨ ${isBkRole ? "Asisten AI Guru BK (6 Sub-Menu &amp; 18 SOP)" : "Asisten AI &amp; Bank Soal (UH/STS/SAS)"}</strong>
+            <div class="muted">${isBkRole ? "Susun Asesmen &amp; Peminatan, PROTA, RPL, Bimbingan Kelompok, Jurnal, Surat BK, Evaluasi UCA &amp; 18 SOP BK dengan placeholder privasi." : "Buat RPP, Modul Ajar, LKPD, serta paket ujian lengkap kisi-kisi &amp; kunci terpisah siap fotokopi."}</div>
           </div>
           <div class="toolbar-group no-print">
             ${!isBkRole ? `<button type="button" class="btn btn-outline btn-sm" id="btn-quick-bank-soal">📋 Buat Bank Soal</button>` : ""}

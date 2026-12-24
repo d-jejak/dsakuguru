@@ -330,11 +330,74 @@ enum class FeatureType(
     BK_CATATAN_ANEKDOT(
         code = "BK_CATATAN_ANEKDOT",
         cardTitle = "CATATAN KASUS & RUJUKAN",
-        shortLabel = "Catatan Kasus",
+        shortLabel = "Catatan Anekdot",
         subtitle = "Format anekdot, konferensi kasus & alih tangan.",
         category = FeatureCategory.ASESMEN,
         gradientStart = Color(0xFF4F46E5),
         gradientEnd = Color(0xFF818CF8)
+    ),
+    BK_PEMINATAN_KARIER(
+        code = "BK_PEMINATAN_KARIER",
+        cardTitle = "PEMINATAN & PERENCANAAN KARIER",
+        shortLabel = "Peminatan & Karier",
+        subtitle = "Panduan mapel pilihan SMA & studi lanjut.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFFEA580C),
+        gradientEnd = Color(0xFFFB923C)
+    ),
+    BK_BIMBINGAN_KELOMPOK(
+        code = "BK_BIMBINGAN_KELOMPOK",
+        cardTitle = "BIMBINGAN KELOMPOK & KELAS BESAR",
+        shortLabel = "Bimbingan Kel.",
+        subtitle = "RPL bimbingan kelompok & lintas kelas besar.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF0891B2),
+        gradientEnd = Color(0xFF22D3EE)
+    ),
+    BK_LKPD_ICE_BREAKING(
+        code = "BK_LKPD_ICE_BREAKING",
+        cardTitle = "LKPD & ICE BREAKING BK",
+        shortLabel = "LKPD & Ice Break",
+        subtitle = "Lembar kerja siswa & permainan dinamika kelas.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFFDB2777),
+        gradientEnd = Color(0xFFF472B6)
+    ),
+    BK_JURNAL_AGENDA(
+        code = "BK_JURNAL_AGENDA",
+        cardTitle = "JURNAL HARIAN & AGENDA KERJA BK",
+        shortLabel = "Jurnal & Agenda",
+        subtitle = "Buku harian layanan & jadwal agenda kerja BK.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF65A30D),
+        gradientEnd = Color(0xFFA3E635)
+    ),
+    BK_ADMINISTRASI_SURAT(
+        code = "BK_ADMINISTRASI_SURAT",
+        cardTitle = "ADMINISTRASI SURAT BK",
+        shortLabel = "Surat BK",
+        subtitle = "Surat panggilan ortu, alih tangan & konferensi kasus.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFFBE123C),
+        gradientEnd = Color(0xFFFB7185)
+    ),
+    BK_EVALUASI_UCA(
+        code = "BK_EVALUASI_UCA",
+        cardTitle = "EVALUASI PROSES & HASIL (UCA)",
+        shortLabel = "Evaluasi UCA",
+        subtitle = "Instrumen penilaian proses & hasil layanan UCA.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFF0369A1),
+        gradientEnd = Color(0xFF38BDF8)
+    ),
+    BK_SOP(
+        code = "BK_SOP",
+        cardTitle = "SOP TATA KELOLA BK",
+        shortLabel = "SOP BK",
+        subtitle = "18 dokumen SOP penyelenggaraan layanan BK.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF334155),
+        gradientEnd = Color(0xFF64748B)
     ),
 
     // --- Administrasi Khusus Kepala Sekolah ---
@@ -438,11 +501,38 @@ enum class FeatureType(
             RUBRIK_ASESMEN, REMEDIAL_PENGAYAAN, DESKRIPSI_RAPOR
         )
 
-        val bkGridFeatures: List<FeatureType> = listOf(
-            BK_RPL_KLASIKAL, BK_KONSELING_INDIVIDU, BK_KONSELING_KELOMPOK,
-            BK_PROTA_PROSEM, BK_AKPD_ASESMEN, BK_LAPORAN_LAYANAN,
-            BK_HOME_VISIT, BK_MATERI_LAYANAN, BK_CATATAN_ANEKDOT
+        val bkFeatureGroups: List<Pair<String, List<FeatureType>>> = listOf(
+            "1. ASESMEN (Pemetaan Kebutuhan)" to listOf(
+                BK_AKPD_ASESMEN,
+                BK_PEMINATAN_KARIER
+            ),
+            "2. PERENCANAAN PROGRAM" to listOf(
+                BK_PROTA_PROSEM
+            ),
+            "3. PELAKSANAAN LAYANAN" to listOf(
+                BK_RPL_KLASIKAL,
+                BK_BIMBINGAN_KELOMPOK,
+                BK_KONSELING_INDIVIDU,
+                BK_KONSELING_KELOMPOK,
+                BK_MATERI_LAYANAN,
+                BK_LKPD_ICE_BREAKING
+            ),
+            "4. PENCATATAN & ADMINISTRASI RESPONSIF" to listOf(
+                BK_JURNAL_AGENDA,
+                BK_HOME_VISIT,
+                BK_CATATAN_ANEKDOT,
+                BK_ADMINISTRASI_SURAT
+            ),
+            "5. EVALUASI, PELAPORAN & TINDAK LANJUT" to listOf(
+                BK_EVALUASI_UCA,
+                BK_LAPORAN_LAYANAN
+            ),
+            "6. SOP BK" to listOf(
+                BK_SOP
+            )
         )
+
+        val bkGridFeatures: List<FeatureType> = bkFeatureGroups.flatMap { it.second }
 
         val principalGridFeatures: List<FeatureType> = listOf(
             KS_RKT_RKJM, KS_SUPERVISI_AKADEMIK, KS_SK_PEMBAGIAN_TUGAS,
@@ -901,6 +991,27 @@ object CurriculumData {
         "Peserta Didik"
     )
 
+    val bkSopList: List<String> = listOf(
+        "Penyusunan Program Bimbingan Konseling",
+        "Asesmen Kebutuhan Murid",
+        "Pembagian Tugas Guru BK",
+        "Bimbingan Klasikal",
+        "Bimbingan Kelompok",
+        "Konseling Individu",
+        "Konseling Kelompok",
+        "Layanan Konsultasi",
+        "Penerimaan dan Identifikasi Masalah",
+        "Penanganan Masalah Murid",
+        "Penanganan Kasus Perlindungan",
+        "Alih Tangan Kasus",
+        "Konferensi Kasus",
+        "Kunjungan Rumah",
+        "Kolaborasi dengan Guru Lain",
+        "Konsultasi dengan Orang Tua/Wali Murid",
+        "Evaluasi Pelaporan & Tindak Lanjut",
+        "Pengelolaan & Perlindungan Data"
+    )
+
     fun bkTopikSuggestions(featureType: FeatureType, bidang: String): List<String> {
         val byBidang = when (bidang) {
             "Sosial" -> listOf(
@@ -933,6 +1044,41 @@ object CurriculumData {
             )
         }
         return when (featureType) {
+            FeatureType.BK_SOP -> bkSopList
+            FeatureType.BK_PEMINATAN_KARIER -> listOf(
+                "Panduan Pemilihan Mata Pelajaran Pilihan SMA",
+                "Eksplorasi Peminatan SMA vs SMK & Studi Lanjut",
+                "Pemetaan Minat Bakat (Holland / RIASEC) & Karier",
+                "Peta Rencana Studi & Karier Pasca Lulus"
+            ) + byBidang
+            FeatureType.BK_BIMBINGAN_KELOMPOK -> listOf(
+                "Bimbingan Kelompok: Komunikasi Asertif & Empati",
+                "Layanan Kelas Besar: Pencegahan Bullying & Kesehatan Mental",
+                "Layanan Lintas Kelas: Pengenalan Peminatan & Studi Lanjut",
+                "Dinamika Kelompok: Manajemen Stres Belajar"
+            ) + byBidang
+            FeatureType.BK_LKPD_ICE_BREAKING -> listOf(
+                "LKPD Refleksi Diri & Mengenal Kekuatan Pribadi",
+                "Paket 5 Ice Breaking & Energizer Bimbingan Klasikal",
+                "LKPD Diskusi Kasus Anti-Bullying & Pergaulan Sehat",
+                "Permainan Dinamika Kelompok & Kerja Sama Tim"
+            ) + byBidang
+            FeatureType.BK_JURNAL_AGENDA -> listOf(
+                "Jurnal Harian Layanan BK Bulanan (Semua Komponen)",
+                "Agenda Kerja Mingguan & Kalender Layanan BK Semester",
+                "Buku Log Layanan Responsif & Konsultasi Wali Kelas"
+            ) + byBidang
+            FeatureType.BK_ADMINISTRASI_SURAT -> listOf(
+                "Surat Panggilan Orang Tua / Wali Murid",
+                "Surat Alih Tangan Kasus (Referral) ke Tenaga Ahli",
+                "Surat Undangan & Berita Acara Konferensi Kasus",
+                "Surat Kesepakatan Pendampingan & Komitmen Bersama"
+            )
+            FeatureType.BK_EVALUASI_UCA -> listOf(
+                "Instrumen Penilaian Proses & Hasil (UCA) Bimbingan Klasikal",
+                "Angket Kepuasan & Evaluasi Layanan Konseling Individu/Kelompok",
+                "Rubrik Analisis UCA (Understanding, Comfort, Action) Semester"
+            ) + byBidang
             FeatureType.BK_PROTA_PROSEM -> listOf(
                 "Program Tahunan & Semester BK Lengkap 4 Bidang",
                 "Rencana Layanan Semester Ganjil Berbasis AKPD",
