@@ -1057,13 +1057,13 @@ class TeacherSuiteViewModel(
         category: AnnouncementCategory
     ) {
         val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
-        val cleanTitle = title.trim()
         val cleanMsg = message.trim()
-        if (cleanTitle.length < 3 || cleanMsg.length < 5) {
-            _statusMessage.value = "Judul dan isi saran/masukan wajib diisi."
+        if (cleanMsg.length < 5) {
+            _statusMessage.value = "Detail saran/masukan wajib diisi minimal 5 karakter."
             return
         }
         val safeCategory = if (category.isFeedback) category else AnnouncementCategory.SARAN_FITUR
+        val effectiveTitle = title.trim().ifBlank { safeCategory.label }.take(120)
         val audienceField = SchoolAnnouncement.encodeFeedbackMeta(
             roleLabel = actor.role.label,
             schoolName = actor.schoolName.ifBlank { "-" }
@@ -1074,7 +1074,7 @@ class TeacherSuiteViewModel(
                 schoolName = audienceField,
                 authorUserId = actor.id,
                 authorName = actor.fullName,
-                title = cleanTitle.take(120),
+                title = effectiveTitle,
                 message = cleanMsg.take(1500),
                 category = safeCategory,
                 pinned = false,

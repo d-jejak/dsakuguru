@@ -88,10 +88,9 @@ fun UserFeedbackScreen(
     val categories = remember { AnnouncementCategory.feedbackCategories }
     var selectedCategory by remember { mutableStateOf(categories.first()) }
     var categoryExpanded by remember { mutableStateOf(false) }
-    var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
 
-    val canSend = title.trim().length >= 3 && body.trim().length >= 5
+    val canSend = body.trim().length >= 5
     val dateFmt = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")) }
 
     val mySentFeedback = remember(announcements, currentUser.id) {
@@ -276,19 +275,6 @@ fun UserFeedbackScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Subjek / Judul Masukan *") },
-                        placeholder = { Text("Mis. Usulan fitur ekspor jadwal / kendala login") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("user_feedback_title_input")
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedTextField(
                         value = body,
                         onValueChange = { body = it },
                         label = { Text("Detail Saran / Masukan *") },
@@ -308,8 +294,7 @@ fun UserFeedbackScreen(
                         enabled = canSend,
                         onClick = {
                             if (canSend) {
-                                onSubmitFeedback(title.trim(), body.trim(), selectedCategory)
-                                title = ""
+                                onSubmitFeedback(selectedCategory.label, body.trim(), selectedCategory)
                                 body = ""
                             }
                         },
@@ -479,12 +464,16 @@ fun UserFeedbackScreen(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        if (item.title.isNotBlank() && !item.title.equals(item.category.label, ignoreCase = true)) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                        } else {
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
                         Text(
                             text = item.message,
                             style = MaterialTheme.typography.bodySmall,

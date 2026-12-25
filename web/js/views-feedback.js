@@ -92,17 +92,11 @@ export function renderUserFeedbackView(state) {
         </div>
 
         <form id="user-feedback-form" class="stack" style="gap:10px;">
-          <div class="grid-2">
-            <div class="field" style="margin:0;">
-              <label>Kategori Masukan</label>
-              <select class="select" name="category_code" required>
-                ${FEEDBACK_CATEGORIES.map((c) => `<option value="${esc(c.code)}">${esc(c.label)}</option>`).join("")}
-              </select>
-            </div>
-            <div class="field" style="margin:0;">
-              <label>Subjek / Judul Masukan *</label>
-              <input class="input" name="title" required minlength="3" maxlength="120" placeholder="cth: Usulan fitur ekspor jadwal / kendala login" />
-            </div>
+          <div class="field" style="margin:0;">
+            <label>Kategori Masukan</label>
+            <select class="select" name="category_code" required>
+              ${FEEDBACK_CATEGORIES.map((c) => `<option value="${esc(c.code)}">${esc(c.label)}</option>`).join("")}
+            </select>
           </div>
 
           <div class="field" style="margin:0;">
@@ -147,19 +141,22 @@ export function renderUserFeedbackView(state) {
         ${mySentFeedback.length === 0
           ? `<div class="muted">Belum ada saran atau masukan yang dikirim. Tulis masukan Anda di atas untuk membantu pengembangan aplikasi.</div>`
           : `<div class="stack" style="gap:10px;">
-              ${mySentFeedback.map((fb) => `
+              ${mySentFeedback.map((fb) => {
+                const catLabel = getFeedbackCategoryLabel(fb.category_code);
+                const showTitle = fb.title && fb.title.trim().toLowerCase() !== catLabel.trim().toLowerCase();
+                return `
                 <div class="card-soft">
                   <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:4px;">
                     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                      <strong>${esc(fb.title)}</strong>
-                      <span class="pill pill-primary">${esc(getFeedbackCategoryLabel(fb.category_code))}</span>
+                      ${showTitle ? `<strong>${esc(fb.title)}</strong>` : ""}
+                      <span class="pill pill-primary">${esc(catLabel)}</span>
                     </div>
                     <span class="pill pill-blue">Terkirim ke Admin</span>
                   </div>
                   <div class="muted" style="white-space:pre-line;">${esc(fb.message)}</div>
                   <div class="muted" style="font-size:11.5px;margin-top:5px;">Dikirim pada ${esc(formatShortDate(fb.created_at_ms))}</div>
-                </div>
-              `).join("")}
+                </div>`;
+              }).join("")}
             </div>`
         }
       </div>
@@ -175,11 +172,11 @@ export function bindUserFeedbackEvents(state, actions) {
       return;
     }
     const fd = new FormData(e.target);
-    const title = String(fd.get("title") || "").trim();
     const message = String(fd.get("message") || "").trim();
     const categoryCode = String(fd.get("category_code") || "SARAN_FITUR");
-    if (title.length < 3 || message.length < 5) {
-      showToast("Judul dan isi saran/masukan wajib diisi.", "error");
+    const categoryLabel = getFeedbackCategoryLabel(categoryCode);
+    if (message.length < 5) {
+      showToast("Detail saran/masukan wajib diisi minimal 5 karakter.", "error");
       return;
     }
     const payload = {
@@ -187,7 +184,7 @@ export function bindUserFeedbackEvents(state, actions) {
       school_name: encodeFeedbackMeta(state.user.role_code, state.user.school_name),
       author_user_id: state.user.id,
       author_name: state.user.full_name,
-      title: title.slice(0, 120),
+      title: categoryLabel.slice(0, 120),
       message: message.slice(0, 1500),
       category_code: categoryCode,
       pinned: false,
