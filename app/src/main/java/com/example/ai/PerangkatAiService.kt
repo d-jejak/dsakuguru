@@ -1184,27 +1184,31 @@ class PerangkatAiService {
                 5. Kesimpulan, Rekomendasi & Blok Tanda Tangan Kepala Sekolah.
             """.trimIndent()
 
-            FeatureType.KS_SK_PEMBAGIAN_TUGAS -> """
+            FeatureType.KS_SK_PEMBAGIAN_TUGAS -> {
+                val panduanLampiran = ksSkStructureGuidance(opts.ksJenisSk)
+                """
                 Buat **DRAFT ${opts.ksJenisSk.uppercase()}** tentang "${req.topik}" untuk sasaran **${req.mapel}** (${req.semester}):
                 - Kelengkapan Wajib: **${opts.ksKelengkapanSk.joinToString(", ").ifBlank { "Lengkap" }}**.
-                - Gunakan placeholder `[Nomor SK]`, `[Nama Guru]`, `[NIP]`, `[Pangkat/Gol]`, `[Jabatan]`.
-                1. Kop Surat Resmi Sekolah & Judul Keputusan
-                2. Konsideran Lengkap (**Menimbang**, **Mengingat** regulasi pendidikan terkini secara akurat/umum, **Memperhatikan**)
-                3. Diktum **MEMUTUSKAN / MENETAPKAN** (KESATU, KEDUA, KETIGA, dst.)
-                4. Blok Penetapan Tanggal & Tanda Tangan Kepala Sekolah
-                5. Lampiran Tabel Pembagian Tugas / Susunan Tim (No, Nama/Placeholder, NIP, Jabatan, Uraian Tugas, Beban Jam/JP).
-            """.trimIndent()
+                - Gunakan placeholder `[Nomor SK]`, `[Nama Kepala Sekolah]`, `[Nama Guru/Tendik]`, `[NIP]`, `[Pangkat/Gol]`, `[Jabatan]`, `[Tanggal Penetapan]`.
+                1. Kop Surat Resmi Sekolah & Judul Keputusan Lengkap
+                2. Konsideran Lengkap (**Menimbang**, **Mengingat** regulasi pendidikan nasional/daerah yang relevan secara akurat/umum, **Memperhatikan**)
+                3. Diktum **MEMUTUSKAN / MENETAPKAN** (KESATU, KEDUA, KETIGA, KEEMPAT, dst. sesuai substansi SK)
+                4. Blok Penetapan Tanggal, Tanda Tangan Kepala Sekolah & Tembusan (Dinas Pendidikan / Komite / Arsip)
+                5. Lampiran Resmi Khusus:
+                   $panduanLampiran
+                """.trimIndent()
+            }
 
-            FeatureType.KS_SURAT_DINAS -> """
+            FeatureType.KS_SURAT_DINAS -> {
+                val panduanSurat = ksSuratStructureGuidance(opts.ksJenisSurat)
+                """
                 Buat **DRAFT ${opts.ksJenisSurat.uppercase()}** (Sifat: **${opts.ksSifatSurat}**) untuk sasaran **${req.mapel}** perihal "${req.topik}":
                 - Kelengkapan: **${opts.ksKelengkapanSurat.joinToString(", ").ifBlank { "Kop & Nomor Surat" }}**.
-                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]`, `[Penerima]`.
-                1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.)
-                2. Paragraf Pembuka formal, santun, dan jelas
-                3. Isi Pokok / Rincian Jadwal / Himbauan Poin-Poin Terstruktur
-                4. Paragraf Penutup & Kontak Konfirmasi Tata Usaha
-                5. Blok Tanda Tangan Kepala Sekolah & Tembusan.
-            """.trimIndent()
+                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]`, `[Penerima]`, `[Nama/NISN/NIP]`.
+                - Ikuti format resmi tata naskah dinas sesuai jenis surat berikut:
+                  $panduanSurat
+                """.trimIndent()
+            }
 
             FeatureType.KS_NOTULEN_RAPAT -> """
                 Buat **${opts.ksFormatNotulen.uppercase()} — ${opts.ksJenisRapat.uppercase()}** sasaran **${req.mapel}** agenda "${req.topik}":
@@ -1313,5 +1317,63 @@ class PerangkatAiService {
         }
 
         return "$headerIdentitas\n\nINSTRUKSI PENYUSUNAN:\n$tugasSpesifik"
+    }
+
+    private fun ksSkStructureGuidance(jenisSk: String): String {
+        val j = jenisSk.lowercase()
+        return when {
+            "spmb" in j || "ppdb" in j ->
+                "Lampiran I: Susunan Panitia SPMB/PPDB (No, Nama, NIP, Jabatan Dinas, Jabatan Panitia, Uraian Tugas); Lampiran II: Jadwal Pelaksanaan & Jalur Pendaftaran (Domisili/Afirmasi/Prestasi/Mutasi), Kuota `[...]`, dan Daftar Berkas Persyaratan."
+            "pembagian tugas" in j ->
+                "Lampiran I: Rekapitulasi Pembagian Tugas Mengajar (No, Nama/Placeholder, NIP, Gol/Status, Mapel, Rombel, Total JP/Minggu); Lampiran II: Daftar Tugas Tambahan (Wakasek, Wali Kelas, Kepala Perpus/Lab, Guru Piket) & Jadwal Pengawasan."
+            "bosp" in j || "bos" in j ->
+                "Lampiran I: Susunan Tim Manajemen BOSP/BOS (Penanggung Jawab, Bendahara, Anggota/Perwakilan Komite); Lampiran II: Matriks Uraian Tugas Pengelolaan, Pengadministrasian, Pelaporan & Pemeriksaan Kas."
+            "tppk" in j ->
+                "Lampiran I: Susunan Tim TPPK (unsur Pendidik, Komite/Orang Tua, Tendik sesuai ketentuan pencegahan kekerasan di satuan pendidikan); Lampiran II: Alur Penanganan Laporan, Perlindungan Korban & Kontak Pengaduan Sekolah."
+            "asesmen" in j || "ujian" in j ->
+                "Lampiran I: Susunan Panitia Asesmen/Ujian (Penanggung Jawab, Ketua, Sekretaris, Bendahara, Seksi Naskah/Pengawas/Korektor); Lampiran II: Rincian Tugas, Jadwal Pelaksanaan & Pakta Integritas Pengawas."
+            "kurikulum" in j || "ksp" in j || "kosp" in j ->
+                "Lampiran I: Susunan Tim Pengembang Kurikulum Satuan Pendidikan (Kepala Sekolah, Guru, BK, Komite, Pengawas/Narasumber); Lampiran II: Jadwal Review, Revisi & Pengesahan KSP."
+            "kelulusan" in j || "kenaikan" in j ->
+                "Lampiran I: Kriteria Kelulusan/Kenaikan Kelas & Rekap Hasil Rapat Pleno Dewan Guru (`[Jumlah Peserta]`, `[Lulus/Naik]`, `[Persentase]`); Lampiran II: Daftar Penetapan Peserta Didik dengan placeholder `[Nama Siswa]`, `[NISN]`, `[Keterangan]`."
+            "mpls" in j ->
+                "Lampiran I: Susunan Panitia MPLS & Pendamping; Lampiran II: Rancangan Rundown Kegiatan Ramah Anak (Bebas Perpeloncoan) Hari 1–3."
+            "operator" in j || "dapodik" in j || "it" in j ->
+                "Lampiran I: Penugasan Operator Sekolah, Admin Dapodik/ARKAS/Rapor & Tim IT; Lampiran II: Matriks Sistem Aplikasi, Tanggung Jawab Keamanan Data & Jadwal Pemutakhiran."
+            "non-asn" in j || "gtt" in j || "ptt" in j || "pengangkatan" in j ->
+                "Lampiran I: Data Penugasan GTK Non-ASN (`[Nama]`, `[NUPTK/NIK]`, `[Pendidikan]`, `[Tugas/Mapel]`, `[Sumber Honor]`, `[TMT]`) serta Klausul Evaluasi Kinerja Berkala."
+            "ekstrakurikuler" in j || "p5" in j || "kokurikuler" in j ->
+                "Lampiran I: Daftar Pembina Ekstrakurikuler & Koordinator Projek P5/Kokurikuler (No, Nama, NIP, Bidang/Tema, Hari Latihan, Target Capaian); Lampiran II: Uraian Tugas & Format Jurnal Pembinaan."
+            "wali kelas" in j || "piket" in j || "osis" in j ->
+                "Lampiran I: Daftar Wali Kelas & Rombel Binaan; Lampiran II: Jadwal Guru Piket Harian & Susunan Pembina OSIS/MPK."
+            "akreditasi" in j || "eds" in j || "mutu" in j ->
+                "Lampiran I: Susunan Tim Penjaminan Mutu, EDS & Akreditasi; Lampiran II: Pembagian Koordinator Bukti Fisik per Komponen Mutu & Jadwal Persiapan Visitasi."
+            else ->
+                "Lampiran I: Tabel Susunan Tim / Penugasan (No, Nama/Placeholder, NIP, Jabatan Dinas, Jabatan Tim/Panitia, Uraian Tugas Pokok); Lampiran II: Jadwal Pelaksanaan & Indikator Pelaporan."
+        }
+    }
+
+    private fun ksSuratStructureGuidance(jenisSurat: String): String {
+        val j = jenisSurat.lowercase()
+        return when {
+            "keterangan lulus" in j || "skl" in j ->
+                "1. Kop Surat Sekolah & Judul SURAT KETERANGAN LULUS (`[Nomor Surat]`); 2. Pernyataan resmi 'Yang bertanda tangan di bawah ini...' + Biodata (`[Nama]`, `[TTL]`, `[NIS/NISN]`, `[Asal Sekolah]`); 3. Dasar rapat pleno & pernyataan LULUS; 4. Tabel Daftar Nilai Rata-rata Ujian/Rapor placeholder; 5. Tanggal, Tanda Tangan Kepala Sekolah & Pas Foto `[3x4]`."
+            "keterangan aktif" in j || "kelakuan baik" in j || "pengalaman mengajar" in j ->
+                "1. Kop Surat Sekolah & Judul Surat Keterangan (`[Nomor Surat]`); 2. Identitas Kepala Sekolah (pemberi keterangan); 3. Biodata lengkap yang diterangkan (`[Nama]`, `[TTL]`, `[NIS/NISN atau NIP/NUPTK]`, `[Kelas/Jabatan]`); 4. Pernyataan resmi status aktif/berkelakuan baik/pengalaman mengajar & keperluan surat; 5. Penutup & Blok Tanda Tangan Kepala Sekolah."
+            "surat tugas" in j || "sppd" in j ->
+                "1. Kop Surat Sekolah & Judul SURAT TUGAS (`[Nomor Surat]`); 2. Bagian **Dasar** (undangan/surat dinas terkait); 3. Bagian **MEMERINTAHKAN / MENUGASKAN Kepada** (Tabel: No, Nama/Placeholder, NIP, Pangkat/Gol, Jabatan); 4. Bagian **Untuk** (uraian tugas, hari/tanggal, waktu, tempat, kewajiban laporan hasil); 5. Penutup, Tanda Tangan Kepala Sekolah & Opsional Kolom Verifikasi Tujuan (SPPD)."
+            "pindah" in j || "mutasi" in j ->
+                "1. Kop Surat Sekolah & Metadata (`Nomor`, `Perihal: Surat Keterangan Pindah/Mutasi Sekolah`); 2. Identitas Siswa (`[Nama]`, `[TTL]`, `[NIS/NISN]`, `[Kelas]`, `[Nama Orang Tua]`); 3. Sekolah Tujuan (`[Nama Sekolah Tujuan]`, `[Alamat]`, `[Alasan Mutasi]`); 4. Pernyataan kelengkapan berkas (Rapor, Buku Induk, Validasi Dapodik); 5. Penutup, Tanda Tangan Kepala Sekolah & Tembusan."
+            "kuasa" in j || "mandat" in j ->
+                "1. Kop Surat Sekolah & Judul SURAT KUASA (`[Nomor Surat]`); 2. Identitas Pihak Pertama (Pemberi Kuasa — Kepala Sekolah); 3. Identitas Pihak Kedua (Penerima Kuasa — `[Nama/NIP/Jabatan]`); 4. Uraian batas kewenangan & jangka waktu berlaku; 5. Klausul pertanggungjawaban & Blok Tanda Tangan Kedua Pihak beserta `[Meterai Rp10.000]`."
+            "berita acara" in j ->
+                "1. Kop Surat Sekolah & Judul BERITA ACARA (`[Nomor]`); 2. Kalimat pembuka ('Pada hari ini [Hari], tanggal [Tanggal]...'); 3. Identitas Pihak Pertama & Pihak Kedua (atau pimpinan kegiatan); 4. Uraian hasil kegiatan / daftar barang serah terima dalam tabel; 5. Penutup & Blok Tanda Tangan Pihak Pertama, Pihak Kedua, Saksi-saksi & Kepala Sekolah."
+            "panggilan orang tua" in j || "teguran" in j ->
+                "1. Kop Surat Sekolah & Metadata (`Nomor`, `Sifat: Penting/Rahasia`, `Lampiran`, `Perihal`, `Kepada Yth.`); 2. Pembuka formal, empatik namun tegas; 3. Uraian keperluan/pembinaan secara objektif tanpa mencantumkan stigma/nama siswa lain; 4. Jadwal pertemuan (`[Hari/Tanggal]`, `[Waktu]`, `[Tempat]`) atau langkah perbaikan yang diharapkan; 5. Penutup, Tanda Tangan & Tembusan."
+            "dispensasi" in j ->
+                "1. Kop Surat Sekolah & Judul SURAT DISPENSASI (`[Nomor Surat]`); 2. Dasar pelaksanaan lomba/kegiatan resmi; 3. Tabel daftar siswa yang diberi dispensasi (`[No]`, `[Nama]`, `[NISN]`, `[Kelas]`, `[Keterangan]`); 4. Rentang tanggal/jam dispensasi & keterangan tetap mengikuti penilaian susulan bila diperlukan; 5. Tanda Tangan Kepala Sekolah."
+            else ->
+                "1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.); 2. Paragraf Pembuka formal, santun, dan jelas; 3. Isi Pokok / Rincian Jadwal / Permohonan / Daftar Lampiran Terstruktur; 4. Paragraf Penutup & Kontak Konfirmasi Tata Usaha; 5. Blok Tanda Tangan Kepala Sekolah & Tembusan."
+        }
     }
 }

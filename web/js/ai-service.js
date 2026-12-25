@@ -284,6 +284,79 @@ export function markdownToHtml(rawMarkdown) {
 /* ==========================================================================
    CURRICULUM PROMPT BUILDER (1:1 Android PerangkatAiService.kt)
    ========================================================================== */
+function getSkStructureGuidance(jenisSk) {
+  const j = String(jenisSk || "").toLowerCase();
+  if (j.includes("spmb") || j.includes("ppdb")) {
+    return "Lampiran I: Susunan Panitia SPMB/PPDB (No, Nama, NIP, Jabatan Dinas, Jabatan Panitia, Uraian Tugas); Lampiran II: Jadwal Pelaksanaan & Jalur Pendaftaran (Domisili/Afirmasi/Prestasi/Mutasi), Kuota `[...]`, dan Daftar Berkas Persyaratan.";
+  }
+  if (j.includes("pembagian tugas")) {
+    return "Lampiran I: Rekapitulasi Pembagian Tugas Mengajar (No, Nama/Placeholder, NIP, Gol/Status, Mapel, Rombel, Total JP/Minggu); Lampiran II: Daftar Tugas Tambahan (Wakasek, Wali Kelas, Kepala Perpus/Lab, Guru Piket) & Jadwal Pengawasan.";
+  }
+  if (j.includes("bosp") || j.includes("bos")) {
+    return "Lampiran I: Susunan Tim Manajemen BOSP/BOS (Penanggung Jawab, Bendahara, Anggota/Perwakilan Komite); Lampiran II: Matriks Uraian Tugas Pengelolaan, Pengadministrasian, Pelaporan & Pemeriksaan Kas.";
+  }
+  if (j.includes("tppk")) {
+    return "Lampiran I: Susunan Tim TPPK (unsur Pendidik, Komite/Orang Tua, Tendik sesuai ketentuan pencegahan kekerasan di satuan pendidikan); Lampiran II: Alur Penanganan Laporan, Perlindungan Korban & Kontak Pengaduan Sekolah.";
+  }
+  if (j.includes("asesmen") || j.includes("ujian")) {
+    return "Lampiran I: Susunan Panitia Asesmen/Ujian (Penanggung Jawab, Ketua, Sekretaris, Bendahara, Seksi Naskah/Pengawas/Korektor); Lampiran II: Rincian Tugas, Jadwal Pelaksanaan & Pakta Integritas Pengawas.";
+  }
+  if (j.includes("kurikulum") || j.includes("ksp") || j.includes("kosp")) {
+    return "Lampiran I: Susunan Tim Pengembang Kurikulum Satuan Pendidikan (Kepala Sekolah, Guru, BK, Komite, Pengawas/Narasumber); Lampiran II: Jadwal Review, Revisi & Pengesahan KSP.";
+  }
+  if (j.includes("kelulusan") || j.includes("kenaikan")) {
+    return "Lampiran I: Kriteria Kelulusan/Kenaikan Kelas & Rekap Hasil Rapat Pleno Dewan Guru (`[Jumlah Peserta]`, `[Lulus/Naik]`, `[Persentase]`); Lampiran II: Daftar Penetapan Peserta Didik dengan placeholder `[Nama Siswa]`, `[NISN]`, `[Keterangan]`.";
+  }
+  if (j.includes("mpls")) {
+    return "Lampiran I: Susunan Panitia MPLS & Pendamping; Lampiran II: Rancangan Rundown Kegiatan Ramah Anak (Bebas Perpeloncoan) Hari 1–3.";
+  }
+  if (j.includes("operator") || j.includes("dapodik") || j.includes(" it")) {
+    return "Lampiran I: Penugasan Operator Sekolah, Admin Dapodik/ARKAS/Rapor & Tim IT; Lampiran II: Matriks Sistem Aplikasi, Tanggung Jawab Keamanan Data & Jadwal Pemutakhiran.";
+  }
+  if (j.includes("non-asn") || j.includes("gtt") || j.includes("ptt") || j.includes("pengangkatan")) {
+    return "Lampiran I: Data Penugasan GTK Non-ASN (`[Nama]`, `[NUPTK/NIK]`, `[Pendidikan]`, `[Tugas/Mapel]`, `[Sumber Honor]`, `[TMT]`) serta Klausul Evaluasi Kinerja Berkala.";
+  }
+  if (j.includes("ekstrakurikuler") || j.includes("p5") || j.includes("kokurikuler")) {
+    return "Lampiran I: Daftar Pembina Ekstrakurikuler & Koordinator Projek P5/Kokurikuler (No, Nama, NIP, Bidang/Tema, Hari Latihan, Target Capaian); Lampiran II: Uraian Tugas & Format Jurnal Pembinaan.";
+  }
+  if (j.includes("wali kelas") || j.includes("piket") || j.includes("osis")) {
+    return "Lampiran I: Daftar Wali Kelas & Rombel Binaan; Lampiran II: Jadwal Guru Piket Harian & Susunan Pembina OSIS/MPK.";
+  }
+  if (j.includes("akreditasi") || j.includes("eds") || j.includes("mutu")) {
+    return "Lampiran I: Susunan Tim Penjaminan Mutu, EDS & Akreditasi; Lampiran II: Pembagian Koordinator Bukti Fisik per Komponen Mutu & Jadwal Persiapan Visitasi.";
+  }
+  return "Lampiran I: Tabel Susunan Tim / Penugasan (No, Nama/Placeholder, NIP, Jabatan Dinas, Jabatan Tim/Panitia, Uraian Tugas Pokok); Lampiran II: Jadwal Pelaksanaan & Indikator Pelaporan.";
+}
+
+function getSuratStructureGuidance(jenisSurat) {
+  const j = String(jenisSurat || "").toLowerCase();
+  if (j.includes("keterangan lulus") || j.includes("skl")) {
+    return "1. Kop Surat Sekolah & Judul SURAT KETERANGAN LULUS (`[Nomor Surat]`); 2. Pernyataan resmi 'Yang bertanda tangan di bawah ini...' + Biodata (`[Nama]`, `[TTL]`, `[NIS/NISN]`, `[Asal Sekolah]`); 3. Dasar rapat pleno & pernyataan LULUS; 4. Tabel Daftar Nilai Rata-rata Ujian/Rapor placeholder; 5. Tanggal, Tanda Tangan Kepala Sekolah & Pas Foto `[3x4]`.";
+  }
+  if (j.includes("keterangan aktif") || j.includes("kelakuan baik") || j.includes("pengalaman mengajar")) {
+    return "1. Kop Surat Sekolah & Judul Surat Keterangan (`[Nomor Surat]`); 2. Identitas Kepala Sekolah (pemberi keterangan); 3. Biodata lengkap yang diterangkan (`[Nama]`, `[TTL]`, `[NIS/NISN atau NIP/NUPTK]`, `[Kelas/Jabatan]`); 4. Pernyataan resmi status aktif/berkelakuan baik/pengalaman mengajar & keperluan surat; 5. Penutup & Blok Tanda Tangan Kepala Sekolah.";
+  }
+  if (j.includes("surat tugas") || j.includes("sppd")) {
+    return "1. Kop Surat Sekolah & Judul SURAT TUGAS (`[Nomor Surat]`); 2. Bagian **Dasar** (undangan/surat dinas terkait); 3. Bagian **MEMERINTAHKAN / MENUGASKAN Kepada** (Tabel: No, Nama/Placeholder, NIP, Pangkat/Gol, Jabatan); 4. Bagian **Untuk** (uraian tugas, hari/tanggal, waktu, tempat, kewajiban laporan hasil); 5. Penutup, Tanda Tangan Kepala Sekolah & Opsional Kolom Verifikasi Tujuan (SPPD).";
+  }
+  if (j.includes("pindah") || j.includes("mutasi")) {
+    return "1. Kop Surat Sekolah & Metadata (`Nomor`, `Perihal: Surat Keterangan Pindah/Mutasi Sekolah`); 2. Identitas Siswa (`[Nama]`, `[TTL]`, `[NIS/NISN]`, `[Kelas]`, `[Nama Orang Tua]`); 3. Sekolah Tujuan (`[Nama Sekolah Tujuan]`, `[Alamat]`, `[Alasan Mutasi]`); 4. Pernyataan kelengkapan berkas (Rapor, Buku Induk, Validasi Dapodik); 5. Penutup, Tanda Tangan Kepala Sekolah & Tembusan.";
+  }
+  if (j.includes("kuasa") || j.includes("mandat")) {
+    return "1. Kop Surat Sekolah & Judul SURAT KUASA (`[Nomor Surat]`); 2. Identitas Pihak Pertama (Pemberi Kuasa — Kepala Sekolah); 3. Identitas Pihak Kedua (Penerima Kuasa — `[Nama/NIP/Jabatan]`); 4. Uraian batas kewenangan & jangka waktu berlaku; 5. Klausul pertanggungjawaban & Blok Tanda Tangan Kedua Pihak beserta `[Meterai Rp10.000]`.";
+  }
+  if (j.includes("berita acara")) {
+    return "1. Kop Surat Sekolah & Judul BERITA ACARA (`[Nomor]`); 2. Kalimat pembuka ('Pada hari ini [Hari], tanggal [Tanggal]...'); 3. Identitas Pihak Pertama & Pihak Kedua (atau pimpinan kegiatan); 4. Uraian hasil kegiatan / daftar barang serah terima dalam tabel; 5. Penutup & Blok Tanda Tangan Pihak Pertama, Pihak Kedua, Saksi-saksi & Kepala Sekolah.";
+  }
+  if (j.includes("panggilan orang tua") || j.includes("teguran")) {
+    return "1. Kop Surat Sekolah & Metadata (`Nomor`, `Sifat: Penting/Rahasia`, `Lampiran`, `Perihal`, `Kepada Yth.`); 2. Pembuka formal, empatik namun tegas; 3. Uraian keperluan/pembinaan secara objektif tanpa mencantumkan stigma/nama siswa lain; 4. Jadwal pertemuan (`[Hari/Tanggal]`, `[Waktu]`, `[Tempat]`) atau langkah perbaikan yang diharapkan; 5. Penutup, Tanda Tangan & Tembusan.";
+  }
+  if (j.includes("dispensasi")) {
+    return "1. Kop Surat Sekolah & Judul SURAT DISPENSASI (`[Nomor Surat]`); 2. Dasar pelaksanaan lomba/kegiatan resmi; 3. Tabel daftar siswa yang diberi dispensasi (`[No]`, `[Nama]`, `[NISN]`, `[Kelas]`, `[Keterangan]`); 4. Rentang tanggal/jam dispensasi & keterangan tetap mengikuti penilaian susulan bila diperlukan; 5. Tanda Tangan Kepala Sekolah.";
+  }
+  return "1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.); 2. Paragraf Pembuka formal, santun, dan jelas; 3. Isi Pokok / Rincian Jadwal / Permohonan / Daftar Lampiran Terstruktur; 4. Paragraf Penutup & Kontak Konfirmasi Tata Usaha; 5. Blok Tanda Tangan Kepala Sekolah & Tembusan.";
+}
+
 export function buildPerangkatPrompt(req) {
   const jenjangCode = String(req.jenjang || "SD").toUpperCase();
   const isSd = jenjangCode === "SD";
@@ -577,18 +650,20 @@ export function buildPerangkatPrompt(req) {
       break;
     }
     case "KS_SK_PEMBAGIAN_TUGAS": {
-      const jenis = o.ksJenisSk || "SK Pembagian Tugas Mengajar";
+      const jenis = o.ksJenisSk || "SK Pembagian Tugas Mengajar & Tugas Tambahan";
       const komp = (o.ksKelengkapanSk || []).join(", ") || "Lengkap";
-      detailKhusus = `- Jenis SK: ${jenis}\n- Kelengkapan: ${komp}\n- Periode: ${req.semester}\n- Privasi: Gunakan placeholder [Nomor SK], [Nama Guru], [NIP], [Pangkat/Gol], [Jabatan].`;
-      tugasSpesifik = `Buat **DRAFT ${jenis.toUpperCase()}** tentang "${req.topik}" untuk **${req.mapel}** (${req.semester}):\n- Kelengkapan wajib: **${komp}**.\n1. Kop Surat Resmi & Judul Keputusan\n2. Konsideran Lengkap (Menimbang, Mengingat, Memperhatikan)\n3. Diktum MEMUTUSKAN / MENETAPKAN (KESATU, KEDUA, dst.)\n4. Blok Penetapan & Tanda Tangan Kepala Sekolah\n5. Lampiran Tabel Pembagian Tugas / Susunan Tim.`;
+      const panduan = getSkStructureGuidance(jenis);
+      detailKhusus = `- Jenis SK: ${jenis}\n- Kelengkapan: ${komp}\n- Periode: ${req.semester}\n- Privasi: Gunakan placeholder [Nomor SK], [Nama Kepala Sekolah], [Nama Guru/Tendik], [NIP], [Pangkat/Gol], [Jabatan], [Tanggal Penetapan].`;
+      tugasSpesifik = `Buat **DRAFT ${jenis.toUpperCase()}** tentang "${req.topik}" untuk **${req.mapel}** (${req.semester}):\n- Kelengkapan wajib: **${komp}**.\n1. Kop Surat Resmi Sekolah & Judul Keputusan Lengkap\n2. Konsideran Lengkap (Menimbang, Mengingat regulasi pendidikan yang relevan secara akurat/umum, Memperhatikan)\n3. Diktum MEMUTUSKAN / MENETAPKAN (KESATU, KEDUA, KETIGA, KEEMPAT, dst. sesuai substansi SK)\n4. Blok Penetapan Tanggal, Tanda Tangan Kepala Sekolah & Tembusan\n5. Lampiran Resmi Khusus:\n   ${panduan}`;
       break;
     }
     case "KS_SURAT_DINAS": {
-      const jenis = o.ksJenisSurat || "Surat Undangan Rapat";
+      const jenis = o.ksJenisSurat || "Surat Undangan Rapat Dinas / Dewan Guru";
       const sifat = o.ksSifatSurat || "Biasa";
       const komp = (o.ksKelengkapanSurat || []).join(", ") || "Kop & Nomor Surat";
-      detailKhusus = `- Jenis Surat: ${jenis}\n- Sifat: ${sifat}\n- Kelengkapan: ${komp}\n- Placeholder: Gunakan [Nomor Surat], [Tanggal], [Waktu], [Tempat], [Penerima].`;
-      tugasSpesifik = `Buat **DRAFT ${jenis.toUpperCase()}** (Sifat: **${sifat}**) untuk **${req.mapel}** perihal "${req.topik}":\n- Kelengkapan: **${komp}**.\n1. Kop Surat Sekolah & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.)\n2. Pembuka formal & santun\n3. Isi Pokok / Rincian Jadwal / Himbauan Terstruktur\n4. Penutup & Kontak Konfirmasi TU\n5. Blok Tanda Tangan Kepala Sekolah & Tembusan.`;
+      const panduan = getSuratStructureGuidance(jenis);
+      detailKhusus = `- Jenis Surat: ${jenis}\n- Sifat: ${sifat}\n- Kelengkapan: ${komp}\n- Placeholder: Gunakan [Nomor Surat], [Tanggal], [Waktu], [Tempat], [Penerima], [Nama/NISN/NIP].`;
+      tugasSpesifik = `Buat **DRAFT ${jenis.toUpperCase()}** (Sifat: **${sifat}**) untuk **${req.mapel}** perihal "${req.topik}":\n- Kelengkapan: **${komp}**.\n- Ikuti format resmi tata naskah dinas sesuai jenis surat berikut:\n  ${panduan}`;
       break;
     }
     case "KS_NOTULEN_RAPAT": {

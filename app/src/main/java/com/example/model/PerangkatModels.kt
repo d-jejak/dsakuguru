@@ -428,18 +428,18 @@ enum class FeatureType(
     ),
     KS_SK_PEMBAGIAN_TUGAS(
         code = "KS_SK_PEMBAGIAN_TUGAS",
-        cardTitle = "SK PEMBAGIAN TUGAS & PANITIA",
-        shortLabel = "SK Tugas",
-        subtitle = "Draf SK resmi Kepala Sekolah & lampiran tugas.",
+        cardTitle = "KUMPULAN SK KEPALA SEKOLAH",
+        shortLabel = "SK Sekolah",
+        subtitle = "SK Tugas, SPMB, KSP, BOSP, TPPK, Ujian, GTK & lainnya.",
         category = FeatureCategory.PERENCANAAN,
         gradientStart = Color(0xFF7C3AED),
         gradientEnd = Color(0xFFA78BFA)
     ),
     KS_SURAT_DINAS(
         code = "KS_SURAT_DINAS",
-        cardTitle = "SURAT DINAS & EDARAN SEKOLAH",
+        cardTitle = "KUMPULAN SURAT DINAS SEKOLAH",
         shortLabel = "Surat Dinas",
-        subtitle = "Undangan rapat, edaran wali murid & surat tugas.",
+        subtitle = "Edaran, undangan, tugas, SKL, mutasi, rekomendasi & berita acara.",
         category = FeatureCategory.PELAKSANAAN,
         gradientStart = Color(0xFF2563EB),
         gradientEnd = Color(0xFF60A5FA)
@@ -1457,37 +1457,69 @@ object CurriculumData {
     )
 
     val ksJenisSkList = listOf(
-        "SK Pembagian Tugas Mengajar",
-        "SK Tim Pengembang Kurikulum (KSP)",
-        "SK Panitia Asesmen / Ujian",
-        "SK Tim TPPK (Anti-Kekerasan)",
-        "SK Panitia MPLS / SPMB",
-        "SK Tim Manajemen BOS",
-        "SK Pembina Ekstrakurikuler"
+        "SK Pembagian Tugas Mengajar & Tugas Tambahan",
+        "SK Panitia SPMB / PPDB (Penerimaan Murid Baru)",
+        "SK Tim Pengembang Kurikulum (KSP / KOSP)",
+        "SK Tim Manajemen BOSP / BOS",
+        "SK Panitia Asesmen / Ujian Sekolah (STS, SAS, ASAJ)",
+        "SK Tim TPPK (Pencegahan & Penanganan Kekerasan)",
+        "SK Wali Kelas, Guru Piket & Pembina OSIS",
+        "SK Pembina Ekstrakurikuler & Kokurikuler / P5",
+        "SK Tim Supervisi Akademik & Tendik",
+        "SK Tim Penjaminan Mutu, EDS & Akreditasi",
+        "SK Panitia MPLS (Masa Pengenalan Lingkungan Sekolah)",
+        "SK Penetapan Kenaikan Kelas / Kelulusan Murid",
+        "SK Tim Literasi, Numerasi & Perpustakaan",
+        "SK Operator Sekolah, Dapodik & Tim IT",
+        "SK Tim Pengelola Aset, Sarpras & K3 Sekolah",
+        "SK Tim UKS, Gerakan Sekolah Sehat & Adiwiyata",
+        "SK Pengangkatan / Penugasan GTK Non-ASN (GTT/PTT)",
+        "SK Tim Penilai Kinerja Guru (PKG) & Kombel / IHT",
+        "SK Panitia Kegiatan Besar / Hari Besar Nasional & Agama",
+        "SK Tim Bimbingan Konseling (BK) & Layanan Inklusi",
+        "SK Tim Humas, Kemitraan & Publikasi Sekolah",
+        "SK Tim Pengelola Pengaduan / Layanan Publik Sekolah"
     )
     val ksKelengkapanSkList = listOf(
         "Konsideran Lengkap",
         "Diktum Penetapan",
         "Tabel Lampiran Tugas / JP",
         "Matriks Uraian Tugas",
-        "Tembusan Dinas Pendidikan"
+        "Tembusan Dinas Pendidikan",
+        "Lembar Kesediaan / Pernyataan"
     )
 
     val ksJenisSuratList = listOf(
-        "Surat Undangan Rapat",
-        "Surat Edaran Orang Tua / Wali",
-        "Surat Tugas Guru / Tendik",
-        "Surat Pemberitahuan Resmi",
-        "Surat Keterangan Aktif / Baik",
-        "Surat Rekomendasi / Pengantar Dinas",
-        "Surat Teguran / Pembinaan GTK"
+        "Surat Undangan Rapat Dinas / Dewan Guru",
+        "Surat Undangan Orang Tua / Wali Murid & Komite",
+        "Surat Edaran Resmi Sekolah (Libur / Kebijakan)",
+        "Surat Tugas Guru / Tendik (SPPD / Dinas Luar)",
+        "Surat Pemberitahuan Kegiatan / Agenda Sekolah",
+        "Surat Keterangan Aktif Belajar Siswa",
+        "Surat Keterangan Kelakuan Baik / Disiplin",
+        "Surat Keterangan Lulus (SKL)",
+        "Surat Pindah / Mutasi Siswa (Keluar & Masuk)",
+        "Surat Rekomendasi Siswa (Beasiswa / Lomba / SNBP)",
+        "Surat Panggilan Orang Tua / Wali Murid",
+        "Surat Teguran / Peringatan & Pembinaan GTK",
+        "Surat Permohonan Narasumber / Pemateri",
+        "Surat Permohonan Izin / Kerja Sama Instansi",
+        "Surat Permohonan Bantuan Sarpras / Beasiswa",
+        "Surat Pengantar Dokumen ke Dinas Pendidikan",
+        "Surat Balasan Resmi / Konfirmasi Instansi",
+        "Surat Keterangan Pengalaman Mengajar / Aktif GTK",
+        "Surat Rekomendasi / Izin Tugas Belajar GTK",
+        "Surat Kuasa / Mandat Kepala Sekolah",
+        "Berita Acara Kegiatan / Serah Terima",
+        "Surat Dispensasi Siswa (Lomba / Kegiatan)"
     )
     val ksSifatSuratList = listOf("Biasa", "Penting / Segera", "Rahasia / Terbatas")
     val ksKelengkapanSuratList = listOf(
         "Kop & Nomor Surat",
         "Lampiran Rundown / Daftar",
         "Kontak Konfirmasi TU",
-        "Blok Tembusan"
+        "Blok Tembusan",
+        "Kolom Balasan / Tanda Terima"
     )
 
     val ksJenisRapatList = listOf(
@@ -1792,15 +1824,19 @@ object CurriculumData {
         )
         FeatureType.KS_SK_PEMBAGIAN_TUGAS -> listOf(
             "SK Pembagian Tugas Mengajar & Tugas Tambahan Guru",
-            "SK Tim Pengembang Kurikulum Satuan Pendidikan (KOSP)",
-            "SK Panitia Sumatif / Asesmen Akhir Semester",
-            "SK Tim Pencegahan & Penanganan Kekerasan (TPPK)"
+            "SK Panitia SPMB / PPDB Tahun Ajaran Baru",
+            "SK Tim Manajemen BOSP & Pengelola Keuangan Sekolah",
+            "SK Tim Pencegahan & Penanganan Kekerasan (TPPK)",
+            "SK Tim Pengembang Kurikulum Satuan Pendidikan (KSP)",
+            "SK Penetapan Kelulusan / Kenaikan Kelas Murid"
         )
         FeatureType.KS_SURAT_DINAS -> listOf(
             "Undangan Rapat Dinas Dewan Guru & Evaluasi Semester",
+            "Surat Tugas Guru / Tendik (SPPD / Pelatihan / MGMP)",
             "Surat Edaran Orang Tua: Libur & Agenda Akhir Semester",
-            "Surat Tugas Guru Mengikuti Pelatihan / KKG / MGMP",
-            "Undangan Rapat Komite & Sosialisasi Program Sekolah"
+            "Surat Keterangan Aktif Belajar / Rekomendasi Siswa",
+            "Surat Pindah / Mutasi Siswa & Pengantar Berkas",
+            "Surat Pengantar Dokumen Resmi ke Dinas Pendidikan"
         )
         FeatureType.KS_NOTULEN_RAPAT -> listOf(
             "Notulen Rapat Kenaikan Kelas / Kelulusan Peserta Didik",

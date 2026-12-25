@@ -104,8 +104,8 @@ export const PRINCIPAL_AI_FEATURES = [
   { code: "KS_SUPERVISI_TENDIK", label: "Supervisi Tendik", icon: "🧑‍💼", cat: "SUPERVISI", sub: "Instrumen penilaian TU, perpus, lab & layanan", grad: "linear-gradient(135deg,#0369A1,#38BDF8)" },
   { code: "KS_EVALUASI_PKG", label: "Evaluasi PKG", icon: "⭐", cat: "SUPERVISI", sub: "Rekap kinerja guru & rencana pembinaan PKB", grad: "linear-gradient(135deg,#F59E0B,#B45309)" },
   // Baris 3: Tata Usaha, SK & Persuratan
-  { code: "KS_SK_PEMBAGIAN_TUGAS", label: "SK Tugas & Tim", icon: "📜", cat: "ADMINISTRASI", sub: "Draft SK Kepala Sekolah & lampiran tabel", grad: "linear-gradient(135deg,#6366F1,#4338CA)" },
-  { code: "KS_SURAT_DINAS", label: "Surat Dinas", icon: "✉", cat: "ADMINISTRASI", sub: "Surat edaran, undangan & pemberitahuan resmi", grad: "linear-gradient(135deg,#14B8A6,#0F766E)" },
+  { code: "KS_SK_PEMBAGIAN_TUGAS", label: "SK Sekolah", icon: "📜", cat: "ADMINISTRASI", sub: "22 jenis SK: Tugas, SPMB, KSP, BOSP, TPPK, Ujian, GTK & lainnya", grad: "linear-gradient(135deg,#6366F1,#4338CA)" },
+  { code: "KS_SURAT_DINAS", label: "Surat Dinas", icon: "✉", cat: "ADMINISTRASI", sub: "22 jenis surat: edaran, undangan, tugas, SKL, mutasi & berita acara", grad: "linear-gradient(135deg,#14B8A6,#0F766E)" },
   { code: "KS_NOTULEN_RAPAT", label: "Notulen Rapat", icon: "🗒", cat: "ADMINISTRASI", sub: "Notulen, keputusan & action plan rapat", grad: "linear-gradient(135deg,#10B981,#047857)" },
   // Baris 4: Regulasi, SOP & Akreditasi
   { code: "KS_SOP_SEKOLAH", label: "SOP Sekolah", icon: "📋", cat: "MUTU", sub: "Prosedur standar PPDB, izin GTK, K3, aset & BOS", grad: "linear-gradient(135deg,#334155,#64748B)" },
@@ -202,8 +202,22 @@ const KS_FEATURE_QUICK_TOPICS = {
   KS_SUPERVISI_AKADEMIK: ["Supervisi Akademik Pembelajaran Mendalam (Deep Learning)", "Observasi Kelas & Pembelajaran Berdiferensiasi", "Supervisi Klinis & Coaching Pasca-Observasi Guru"],
   KS_SUPERVISI_TENDIK: ["Instrumen Supervisi Tenaga Tata Usaha & Arsip", "Evaluasi Layanan Perpustakaan & Literasi Sekolah", "Supervisi Pengelolaan Laboratorium & Keselamatan Kerja"],
   KS_EVALUASI_PKG: ["Laporan Evaluasi Kinerja Guru (PKG) Semester Berjalan", "Rekap Hasil Supervisi Akademik & Rencana Pembinaan", "SKP & Ekspektasi Kinerja GTK Tahun Berjalan"],
-  KS_SK_PEMBAGIAN_TUGAS: ["SK Pembagian Tugas Mengajar & Tugas Tambahan Guru", "SK Tim Pengembang Kurikulum Satuan Pendidikan (KSP)", "SK Tim Pencegahan & Penanganan Kekerasan (TPPK)"],
-  KS_SURAT_DINAS: ["Undangan Rapat Dinas Dewan Guru & Evaluasi Semester", "Surat Edaran Orang Tua: Libur & Agenda Akhir Semester", "Surat Tugas Guru Mengikuti Pelatihan / KKG / MGMP"],
+  KS_SK_PEMBAGIAN_TUGAS: [
+    "SK Pembagian Tugas Mengajar & Tugas Tambahan Guru",
+    "SK Panitia SPMB / PPDB Tahun Ajaran Baru",
+    "SK Tim Manajemen BOSP & Pengelola Keuangan Sekolah",
+    "SK Tim Pencegahan & Penanganan Kekerasan (TPPK)",
+    "SK Tim Pengembang Kurikulum Satuan Pendidikan (KSP)",
+    "SK Penetapan Kelulusan / Kenaikan Kelas Murid"
+  ],
+  KS_SURAT_DINAS: [
+    "Undangan Rapat Dinas Dewan Guru & Evaluasi Semester",
+    "Surat Tugas Guru / Tendik (SPPD / Pelatihan / MGMP)",
+    "Surat Edaran Orang Tua: Libur & Agenda Akhir Semester",
+    "Surat Keterangan Aktif Belajar / Rekomendasi Siswa",
+    "Surat Pindah / Mutasi Siswa & Pengantar Berkas",
+    "Surat Pengantar Dokumen Resmi ke Dinas Pendidikan"
+  ],
   KS_NOTULEN_RAPAT: ["Notulen Rapat Kenaikan Kelas / Kelulusan Peserta Didik", "Notulen Rapat Persiapan Tahun Ajaran Baru & KSP", "Notulen Rapat Koordinasi Komite & Orang Tua"],
   KS_SOP_SEKOLAH: KS_SOP_LIST,
   KS_PERATURAN_SEKOLAH: ["Tata Tertib Peserta Didik Berbasis Disiplin Positif", "Kode Etik & Disiplin Kerja Guru dan Tendik", "Pakta Integritas GTK & Panitia Asesmen Sekolah"],
@@ -669,9 +683,9 @@ function ensureAiState(state) {
         ksJenisPkg: "Rekapitulasi PKG / Kinerja GTK",
         ksPeriodeEvaluasi: "Semester Berjalan",
         ksKomponenPkg: ["Pedagogik & Praktik Kinerja", "Perilaku Kerja (BerAKHLAK)", "Kelengkapan Perangkat Ajar", "Pengembangan Kompetensi / PMM", "Rekomendasi Pembinaan"],
-        ksJenisSk: "SK Pembagian Tugas Mengajar",
+        ksJenisSk: "SK Pembagian Tugas Mengajar & Tugas Tambahan",
         ksKelengkapanSk: ["Konsideran Lengkap", "Diktum Penetapan", "Tabel Lampiran Tugas / JP", "Matriks Uraian Tugas", "Tembusan Dinas Pendidikan"],
-        ksJenisSurat: "Surat Undangan Rapat",
+        ksJenisSurat: "Surat Undangan Rapat Dinas / Dewan Guru",
         ksSifatSurat: "Biasa",
         ksKelengkapanSurat: ["Kop & Nomor Surat", "Lampiran Rundown / Daftar", "Kontak Konfirmasi TU", "Blok Tembusan"],
         ksJenisRapat: "Rapat Dinas Dewan Guru",
@@ -1254,11 +1268,57 @@ const KS_FOKUS_TENDIK_LIST = ["Pelayanan Prima", "Ketertiban Arsip & Dapodik", "
 const KS_JENIS_PKG_LIST = ["Rekapitulasi PKG / Kinerja GTK", "SKP & Ekspektasi Kinerja Guru", "Rencana Tindak Lanjut & PKB", "Laporan Capaian Kinerja Sekolah"];
 const KS_PERIODE_EVAL_LIST = ["Semester Berjalan", "Triwulanan", "Tahunan"];
 const KS_KOMP_PKG_LIST = ["Pedagogik & Praktik Kinerja", "Perilaku Kerja (BerAKHLAK)", "Kelengkapan Perangkat Ajar", "Pengembangan Kompetensi / PMM", "Rekomendasi Pembinaan"];
-const KS_JENIS_SK_LIST = ["SK Pembagian Tugas Mengajar", "SK Tim Pengembang Kurikulum (KSP)", "SK Panitia Asesmen / Ujian", "SK Tim TPPK (Anti-Kekerasan)", "SK Panitia MPLS / SPMB", "SK Tim Manajemen BOS", "SK Pembina Ekstrakurikuler"];
-const KS_KOMP_SK_LIST = ["Konsideran Lengkap", "Diktum Penetapan", "Tabel Lampiran Tugas / JP", "Matriks Uraian Tugas", "Tembusan Dinas Pendidikan"];
-const KS_JENIS_SURAT_LIST = ["Surat Undangan Rapat", "Surat Edaran Orang Tua / Wali", "Surat Tugas Guru / Tendik", "Surat Pemberitahuan Resmi", "Surat Keterangan Aktif / Baik", "Surat Rekomendasi / Pengantar Dinas", "Surat Teguran / Pembinaan GTK"];
+const KS_JENIS_SK_LIST = [
+  "SK Pembagian Tugas Mengajar & Tugas Tambahan",
+  "SK Panitia SPMB / PPDB (Penerimaan Murid Baru)",
+  "SK Tim Pengembang Kurikulum (KSP / KOSP)",
+  "SK Tim Manajemen BOSP / BOS",
+  "SK Panitia Asesmen / Ujian Sekolah (STS, SAS, ASAJ)",
+  "SK Tim TPPK (Pencegahan & Penanganan Kekerasan)",
+  "SK Wali Kelas, Guru Piket & Pembina OSIS",
+  "SK Pembina Ekstrakurikuler & Kokurikuler / P5",
+  "SK Tim Supervisi Akademik & Tendik",
+  "SK Tim Penjaminan Mutu, EDS & Akreditasi",
+  "SK Panitia MPLS (Masa Pengenalan Lingkungan Sekolah)",
+  "SK Penetapan Kenaikan Kelas / Kelulusan Murid",
+  "SK Tim Literasi, Numerasi & Perpustakaan",
+  "SK Operator Sekolah, Dapodik & Tim IT",
+  "SK Tim Pengelola Aset, Sarpras & K3 Sekolah",
+  "SK Tim UKS, Gerakan Sekolah Sehat & Adiwiyata",
+  "SK Pengangkatan / Penugasan GTK Non-ASN (GTT/PTT)",
+  "SK Tim Penilai Kinerja Guru (PKG) & Kombel / IHT",
+  "SK Panitia Kegiatan Besar / Hari Besar Nasional & Agama",
+  "SK Tim Bimbingan Konseling (BK) & Layanan Inklusi",
+  "SK Tim Humas, Kemitraan & Publikasi Sekolah",
+  "SK Tim Pengelola Pengaduan / Layanan Publik Sekolah"
+];
+const KS_KOMP_SK_LIST = ["Konsideran Lengkap", "Diktum Penetapan", "Tabel Lampiran Tugas / JP", "Matriks Uraian Tugas", "Tembusan Dinas Pendidikan", "Lembar Kesediaan / Pernyataan"];
+const KS_JENIS_SURAT_LIST = [
+  "Surat Undangan Rapat Dinas / Dewan Guru",
+  "Surat Undangan Orang Tua / Wali Murid & Komite",
+  "Surat Edaran Resmi Sekolah (Libur / Kebijakan)",
+  "Surat Tugas Guru / Tendik (SPPD / Dinas Luar)",
+  "Surat Pemberitahuan Kegiatan / Agenda Sekolah",
+  "Surat Keterangan Aktif Belajar Siswa",
+  "Surat Keterangan Kelakuan Baik / Disiplin",
+  "Surat Keterangan Lulus (SKL)",
+  "Surat Pindah / Mutasi Siswa (Keluar & Masuk)",
+  "Surat Rekomendasi Siswa (Beasiswa / Lomba / SNBP)",
+  "Surat Panggilan Orang Tua / Wali Murid",
+  "Surat Teguran / Peringatan & Pembinaan GTK",
+  "Surat Permohonan Narasumber / Pemateri",
+  "Surat Permohonan Izin / Kerja Sama Instansi",
+  "Surat Permohonan Bantuan Sarpras / Beasiswa",
+  "Surat Pengantar Dokumen ke Dinas Pendidikan",
+  "Surat Balasan Resmi / Konfirmasi Instansi",
+  "Surat Keterangan Pengalaman Mengajar / Aktif GTK",
+  "Surat Rekomendasi / Izin Tugas Belajar GTK",
+  "Surat Kuasa / Mandat Kepala Sekolah",
+  "Berita Acara Kegiatan / Serah Terima",
+  "Surat Dispensasi Siswa (Lomba / Kegiatan)"
+];
 const KS_SIFAT_SURAT_LIST = ["Biasa", "Penting / Segera", "Rahasia / Terbatas"];
-const KS_KOMP_SURAT_LIST = ["Kop & Nomor Surat", "Lampiran Rundown / Daftar", "Kontak Konfirmasi TU", "Blok Tembusan"];
+const KS_KOMP_SURAT_LIST = ["Kop & Nomor Surat", "Lampiran Rundown / Daftar", "Kontak Konfirmasi TU", "Blok Tembusan", "Kolom Balasan / Tanda Terima"];
 const KS_JENIS_RAPAT_LIST = ["Rapat Dinas Dewan Guru", "Rapat Kenaikan / Kelulusan", "Rapat Kerja Awal Tahun / KSP", "Rapat Komite & Wali Murid", "Rapat Evaluasi Bulanan / P5", "Rapat Koordinasi Kasus / TPPK"];
 const KS_FORMAT_NOTULEN_LIST = ["Lengkap (Notulen + RTL + Absensi)", "Notulen Resmi & Keputusan", "Ringkasan Eksekutif & RTL"];
 const KS_KOMP_NOTULEN_LIST = ["Identitas & Agenda", "Ringkasan Diskusi", "Keputusan Resmi", "Tabel Action Plan & PJ", "Template Daftar Hadir"];
@@ -1341,13 +1401,13 @@ function renderKsSpecificFieldsHtml(ai) {
       `;
     case "KS_SK_PEMBAGIAN_TUGAS":
       return `
-        ${renderBkSelectField("Jenis Surat Keputusan (SK)", "ksJenisSk", KS_JENIS_SK_LIST, o.ksJenisSk)}
+        ${renderBkSelectField("Pilih Jenis SK Administrasi Sekolah (22 Jenis SK)", "ksJenisSk", KS_JENIS_SK_LIST, o.ksJenisSk)}
         ${renderBkMultiChips("Kelengkapan Format SK", "ksKelengkapanSk", KS_KOMP_SK_LIST, o.ksKelengkapanSk)}
       `;
     case "KS_SURAT_DINAS":
       return `
         <div class="grid-2">
-          ${renderBkSelectField("Jenis Surat Resmi", "ksJenisSurat", KS_JENIS_SURAT_LIST, o.ksJenisSurat)}
+          ${renderBkSelectField("Pilih Jenis Surat Dinas Sekolah (22 Jenis Surat)", "ksJenisSurat", KS_JENIS_SURAT_LIST, o.ksJenisSurat)}
           ${renderBkSelectField("Sifat Surat", "ksSifatSurat", KS_SIFAT_SURAT_LIST, o.ksSifatSurat)}
         </div>
         ${renderBkMultiChips("Kelengkapan Surat", "ksKelengkapanSurat", KS_KOMP_SURAT_LIST, o.ksKelengkapanSurat)}
