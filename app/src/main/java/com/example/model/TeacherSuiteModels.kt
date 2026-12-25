@@ -492,14 +492,26 @@ data class StudentSummativeSummary(
     val achievedCount: Int
 )
 
-enum class AnnouncementCategory(val code: String, val label: String) {
+enum class AnnouncementCategory(
+    val code: String,
+    val label: String,
+    val isFeedback: Boolean = false
+) {
     PESAN_ADMIN("PESAN_ADMIN", "Pesan Admin"),
     PENGUMUMAN("PENGUMUMAN", "Pengumuman Sekolah"),
     SUPERVISI("SUPERVISI", "Supervisi Perangkat Ajar"),
     RAPOR("RAPOR", "Batas Nilai & Rapor"),
-    AGENDA("AGENDA", "Agenda & Rapat Guru");
+    AGENDA("AGENDA", "Agenda & Rapat Guru"),
+    SARAN_FITUR("SARAN_FITUR", "Saran Fitur Baru", isFeedback = true),
+    BUG_PERBAIKAN("BUG_PERBAIKAN", "Laporan Bug / Kendala", isFeedback = true),
+    TAMPILAN_UI("TAMPILAN_UI", "Masukan Tampilan & UX", isFeedback = true),
+    KONTEN_AI("KONTEN_AI", "Pengembangan Asisten AI", isFeedback = true),
+    MASUKAN_LAIN("MASUKAN_LAIN", "Masukan Lainnya", isFeedback = true);
 
     companion object {
+        val adminCategories: List<AnnouncementCategory> = entries.filterNot { it.isFeedback }
+        val feedbackCategories: List<AnnouncementCategory> = entries.filter { it.isFeedback }
+
         fun fromCode(code: String?): AnnouncementCategory =
             entries.firstOrNull { it.code == code } ?: PESAN_ADMIN
     }
@@ -519,6 +531,9 @@ data class SchoolAnnouncement(
     val isDirectMessage: Boolean
         get() = schoolName.startsWith(DIRECT_USER_PREFIX)
 
+    val isFeedbackToAdmin: Boolean
+        get() = schoolName.startsWith(ADMIN_FEEDBACK_PREFIX)
+
     val recipientUserId: String?
         get() = if (isDirectMessage) {
             schoolName.removePrefix(DIRECT_USER_PREFIX).substringBefore('|').takeIf { it.isNotBlank() }
@@ -533,8 +548,26 @@ data class SchoolAnnouncement(
             null
         }
 
+    val feedbackSenderRole: String?
+        get() = if (isFeedbackToAdmin) {
+            schoolName.removePrefix(ADMIN_FEEDBACK_PREFIX).substringBefore('|').trim().takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+
+    val feedbackSenderSchool: String?
+        get() = if (isFeedbackToAdmin) {
+            schoolName.removePrefix(ADMIN_FEEDBACK_PREFIX).substringAfter('|', "").trim().takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+
+    val feedbackSenderMeta: String
+        get() = listOfNotNull(feedbackSenderRole, feedbackSenderSchool).joinToString(" • ").ifBlank { "Pengguna" }
+
     val audienceLabel: String
         get() = when {
+            isFeedbackToAdmin -> "Ke Admin • $feedbackSenderMeta"
             isDirectMessage -> "Khusus: ${recipientDisplayName ?: "Guru"}"
             schoolName.isBlank() -> "Semua Guru"
             else -> "Sekolah: $schoolName"
@@ -542,10 +575,17 @@ data class SchoolAnnouncement(
 
     companion object {
         const val DIRECT_USER_PREFIX = "USER:"
+        const val ADMIN_FEEDBACK_PREFIX = "ADMIN_FEEDBACK:"
 
         fun encodeDirectRecipient(userId: String, fullName: String): String {
             val safeName = fullName.replace('|', ' ').trim().take(60)
             return "$DIRECT_USER_PREFIX${userId.trim()}|$safeName"
+        }
+
+        fun encodeFeedbackMeta(roleLabel: String, schoolName: String): String {
+            val safeRole = roleLabel.replace('|', ' ').trim().take(40)
+            val safeSchool = schoolName.replace('|', ' ').trim().take(80)
+            return "$ADMIN_FEEDBACK_PREFIX$safeRole|$safeSchool"
         }
     }
 }

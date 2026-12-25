@@ -710,6 +710,20 @@ class TeacherSuiteRepository(
             Result.success(feedback)
         }
 
+    suspend fun saveFeedbackToAdmin(actor: UserAccount, feedback: SchoolAnnouncement): Result<String> =
+        withContext(Dispatchers.IO) {
+            if (actor.status != AccountStatus.APPROVED) {
+                return@withContext Result.failure(IllegalAccessException("Hanya akun aktif yang dapat mengirim pesan ke Admin."))
+            }
+            if (!feedback.isFeedbackToAdmin || feedback.authorUserId != actor.id) {
+                return@withContext Result.failure(IllegalArgumentException("Format pesan ke Admin tidak valid."))
+            }
+            val entity = SchoolAnnouncementEntity.fromDomain(feedback)
+            dao.upsertAnnouncement(entity)
+            cloudSync.pushAnnouncement(entity)
+            Result.success("Terima kasih! Saran dan masukan Anda telah dikirim ke Admin.")
+        }
+
     suspend fun deleteAnnouncement(actor: UserAccount, id: String): Result<String> =
         withContext(Dispatchers.IO) {
             if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {

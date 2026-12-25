@@ -948,7 +948,7 @@ fun ComposeAnnouncementDialog(
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(AnnouncementCategory.entries, key = { it.code }) { item ->
+                    items(AnnouncementCategory.adminCategories, key = { it.code }) { item ->
                         FilterChip(
                             selected = category == item,
                             onClick = { category = item },

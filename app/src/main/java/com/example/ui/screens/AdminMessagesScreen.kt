@@ -19,15 +19,19 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Feedback
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +110,12 @@ fun AdminMessagesScreen(
     var pinned by remember { mutableStateOf(true) }
 
     val selectedTeacher = teachers.firstOrNull { it.id == selectedTeacherId }
+    val incomingFeedback = remember(announcements) {
+        announcements.filter { it.isFeedbackToAdmin }.sortedByDescending { it.createdAt }
+    }
+    val sentAnnouncements = remember(announcements) {
+        announcements.filterNot { it.isFeedbackToAdmin }
+    }
     val canSend = title.trim().length >= 3 &&
         body.trim().length >= 5 &&
         (scope != CenterMessageScope.SPECIFIC_TEACHER || selectedTeacher != null)
@@ -184,7 +194,7 @@ fun AdminMessagesScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "${teachers.size} akun guru • ${announcements.size} pesan terkirim",
+                                text = "${incomingFeedback.size} masukan masuk • ${sentAnnouncements.size} pesan terkirim",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.9f)
                             )
@@ -267,7 +277,7 @@ fun AdminMessagesScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(AnnouncementCategory.entries, key = { it.code }) { item ->
+                        items(AnnouncementCategory.adminCategories, key = { it.code }) { item ->
                             FilterChip(
                                 selected = category == item,
                                 onClick = { category = item },
@@ -348,6 +358,156 @@ fun AdminMessagesScreen(
                 }
             }
 
+            // Incoming User Feedback & Suggestions Section
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Inbox,
+                            contentDescription = null,
+                            tint = GoldDeep,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Saran & Masukan Masuk",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Surface(
+                        color = GoldAccent.copy(alpha = 0.24f),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "${incomingFeedback.size} Masuk",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MenuKelasStart,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            if (incomingFeedback.isEmpty()) {
+                item {
+                    SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Feedback,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = "Belum ada saran atau masukan masuk dari pengguna.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(incomingFeedback, key = { "fb_${it.id}" }) { fb ->
+                    SoftCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = 16.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Feedback,
+                                    contentDescription = null,
+                                    tint = GoldDeep,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = fb.category.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MenuKelasStart,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        scope = CenterMessageScope.SPECIFIC_TEACHER
+                                        selectedTeacherId = fb.authorUserId
+                                        category = AnnouncementCategory.PESAN_ADMIN
+                                        title = if (fb.title.startsWith("Re:", ignoreCase = true)) fb.title else "Re: ${fb.title}"
+                                        pinned = false
+                                    },
+                                    modifier = Modifier.testTag("admin_feedback_reply_${fb.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Reply,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Balas", fontWeight = FontWeight.Bold)
+                                }
+                                IconButton(
+                                    onClick = { onDeleteMessage(fb.id) },
+                                    modifier = Modifier.testTag("admin_feedback_delete_${fb.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Hapus Masukan",
+                                        tint = StatusErrorFg
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            color = GoldAccent.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = "${fb.authorName} • ${fb.feedbackSenderMeta}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MenuKelasStart,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = fb.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = fb.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Dikirim pada ${dateFmt.format(Date(fb.createdAt))}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             // Sent History Section Title
             item {
                 Row(
@@ -365,7 +525,7 @@ fun AdminMessagesScreen(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = "${announcements.size} Pesan",
+                            text = "${sentAnnouncements.size} Pesan",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -374,7 +534,7 @@ fun AdminMessagesScreen(
                 }
             }
 
-            if (announcements.isEmpty()) {
+            if (sentAnnouncements.isEmpty()) {
                 item {
                     SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 24.dp) {
                         Column(
@@ -397,7 +557,7 @@ fun AdminMessagesScreen(
                     }
                 }
             } else {
-                items(announcements, key = { it.id }) { item ->
+                items(sentAnnouncements, key = { it.id }) { item ->
                     SoftCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 22.dp, contentPadding = 16.dp) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

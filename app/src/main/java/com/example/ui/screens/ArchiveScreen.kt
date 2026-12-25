@@ -50,12 +50,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ai.TeacherDailyQuotaSummary
 import com.example.model.FeatureType
 import com.example.model.PerangkatDocument
+import com.example.ui.components.ArchiveRealtimeChartCard
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
-import com.example.ui.components.SoftMiniBarChart
 import com.example.ui.components.featureIcon
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.GoldSoftTrack
@@ -83,6 +84,8 @@ fun ArchiveScreen(
     onOpenDocument: (String) -> Unit,
     onDeleteDocument: (String) -> Unit,
     onCreateFirstClick: () -> Unit,
+    allDocuments: List<PerangkatDocument> = documents,
+    teacherDailyQuota: TeacherDailyQuotaSummary? = null,
     quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -145,25 +148,13 @@ fun ArchiveScreen(
             }
         }
 
-        // Analytics Summary SoftCard (Matching Screen 2 Bar Chart + 3 Metrics)
+        // Animated Realtime Analytics Card (Total Perangkat & Sisa Kuota Generate AI)
         item {
-            val localOnlyCount = (allDocumentsCount - syncedDocumentsCount).coerceAtLeast(0)
-            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
-                SoftMiniBarChart(
-                    values = listOf(0.55f, 0.85f, 0.48f, 0.72f, 0.90f, 0.64f),
-                    labels = listOf("RPP", "SIL", "MDL", "ATP", "LKPD", "SOAL"),
-                    chartHeight = 56.dp
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    SummaryStatBlock(label = "Total", value = allDocumentsCount.toString())
-                    SummaryStatBlock(label = "Supabase", value = syncedDocumentsCount.toString(), highlight = VioletPrimary)
-                    SummaryStatBlock(label = "Lokal", value = localOnlyCount.toString(), highlight = GoldAccent)
-                }
-            }
+            ArchiveRealtimeChartCard(
+                allDocuments = allDocuments,
+                teacherDailyQuota = teacherDailyQuota,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         // Soft Search Bar

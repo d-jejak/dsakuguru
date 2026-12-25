@@ -888,6 +888,10 @@ export function bindAdminUsersEvents(state, actions) {
 function formatRecipientBadge(schoolName) {
   const s = String(schoolName || "").trim();
   if (!s) return `<span class="pill pill-primary">Semua Guru</span>`;
+  if (s.startsWith("ADMIN_FEEDBACK:")) {
+    const meta = s.slice(15).split("|").map((p) => p.trim()).filter(Boolean).join(" • ");
+    return `<span class="pill pill-gold">💬 Masukan • ${esc(meta || "Pengguna")}</span>`;
+  }
   if (s.startsWith("USER:")) {
     const parts = s.slice(5).split("|");
     const name = parts[1] || parts[0];
@@ -896,9 +900,24 @@ function formatRecipientBadge(schoolName) {
   return `<span class="pill pill-blue">🏫 ${esc(s)}</span>`;
 }
 
+const FEEDBACK_CAT_LABELS = {
+  SARAN_FITUR: "Saran Fitur Baru",
+  BUG_PERBAIKAN: "Laporan Bug / Kendala",
+  TAMPILAN_UI: "Masukan Tampilan & UX",
+  KONTEN_AI: "Pengembangan Asisten AI",
+  MASUKAN_LAIN: "Masukan Lainnya"
+};
+
 export function renderAdminMessagesView(state) {
   const scope = state.adminMsgScope || "ALL";
+  const selectedReplyUid = state.adminMsgTargetUserId || "";
+  const prefillTitle = state.adminMsgPrefillTitle || "";
   const teachers = state.allUsers.filter((u) => u.id !== state.user.id);
+  const incomingFeedback = (state.announcements || [])
+    .filter((a) => String(a.school_name || "").trim().startsWith("ADMIN_FEEDBACK:"))
+    .sort((a, b) => (b.created_at_ms || 0) - (a.created_at_ms || 0));
+  const sentAnnouncements = (state.announcements || [])
+    .filter((a) => !String(a.school_name || "").trim().startsWith("ADMIN_FEEDBACK:"));
 
   return `
     <div class="stack">
@@ -906,7 +925,7 @@ export function renderAdminMessagesView(state) {
         <h3 style="margin:0 0 12px;font-weight:900;">📢 Kirim Pesan / Pengumuman ke Guru</h3>
         <form id="admin-msg-form" class="stack" style="gap:10px;">
           <div class="grid-2">
-            <div class="field" style="margin:0;"><label>Judul Pesan</label><input class="input" name="title" required placeholder="cth: Rapat Dewan Guru Jumat" /></div>
+            <div class="field" style="margin:0;"><label>Judul Pesan</label><input class="input" name="title" required value="${esc(prefillTitle)}" placeholder="cth: Rapat Dewan Guru Jumat" /></div>
             <div class="field" style="margin:0;"><label>Kategori</label>
               <select class="select" name="category_code">
                 <option value="PENGUMUMAN">📢 Pengumuman</option>
@@ -930,7 +949,7 @@ export function renderAdminMessagesView(state) {
                 <select class="select" name="target_user" required>
                   ${teachers.length === 0
                     ? `<option value="">Belum ada akun guru lain</option>`
-                    : teachers.map((t) => `<option value="${esc(t.id)}|${esc(t.full_name)}">${esc(t.full_name)} (${esc(t.school_name || t.email)})</option>`).join("")}
+                    : teachers.map((t) => `<option value="${esc(t.id)}|${esc(t.full_name)}" ${selectedReplyUid === t.id ? "selected" : ""}>${esc(t.full_name)} (${esc(t.school_name || t.email)})</option>`).join("")}
                 </select>
               </div>
             ` : `<div></div>`}
@@ -939,7 +958,7 @@ export function renderAdminMessagesView(state) {
           <div class="field" style="margin:0;"><label>Isi Pesan</label><textarea class="textarea" name="message" required placeholder="Tulis informasi untuk guru..."></textarea></div>
           <div class="row-between">
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
-              <input type="checkbox" name="pinned" /> Sematkan di bagian atas (Pin)
+              <input type="checkbox" name="pinned" ${prefillTitle ? "" : "checked"} /> Sematkan di bagian atas (Pin)
             </label>
             <button type="submit" class="btn btn-primary">📨 Kirim Pesan Sekarang</button>
           </div>
@@ -947,11 +966,40 @@ export function renderAdminMessagesView(state) {
       </div>
 
       <div class="card">
-        <h3 style="margin:0 0 12px;font-weight:900;">Riwayat Pesan Terkirim (${state.announcements.length})</h3>
-        ${state.announcements.length === 0
+        <div class="row-between" style="margin-bottom:12px;">
+          <h3 style="margin:0;font-weight:900;">📥 Saran &amp; Masukan Masuk (${incomingFeedback.length})</h3>
+          <span class="pill pill-gold">${incomingFeedback.length} Masuk</span>
+        </div>
+        ${incomingFeedback.length === 0
+          ? `<div class="muted">Belum ada saran atau masukan masuk dari pengguna.</div>`
+          : `<div class="stack" style="gap:10px;">
+              ${incomingFeedback.map((fb) => `
+                <div class="card-soft" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;">
+                      <strong>${esc(fb.title)}</strong>
+                      <span class="pill pill-primary">${esc(FEEDBACK_CAT_LABELS[fb.category_code] || fb.category_code || "Masukan")}</span>
+                      ${formatRecipientBadge(fb.school_name)}
+                    </div>
+                    <div class="muted" style="white-space:pre-line;">${esc(fb.message)}</div>
+                    <div class="muted" style="font-size:11.5px;margin-top:5px;">Dari <strong>${esc(fb.author_name)}</strong> • ${esc(formatShortDate(fb.created_at_ms))}</div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button type="button" class="btn btn-outline btn-sm" data-reply-uid="${esc(fb.author_user_id)}" data-reply-title="${esc(fb.title)}">↩ Balas</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-del-msg="${esc(fb.id)}">Hapus</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>`
+        }
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 12px;font-weight:900;">Riwayat Pesan Terkirim (${sentAnnouncements.length})</h3>
+        ${sentAnnouncements.length === 0
           ? `<div class="muted">Belum ada pesan terkirim.</div>`
           : `<div class="stack" style="gap:10px;">
-              ${state.announcements.map((a) => `
+              ${sentAnnouncements.map((a) => `
                 <div class="card-soft" style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;">
                   <div>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;">
@@ -975,7 +1023,22 @@ export function renderAdminMessagesView(state) {
 export function bindAdminMessagesEvents(state, actions) {
   document.getElementById("admin-msg-scope")?.addEventListener("change", (e) => {
     state.adminMsgScope = e.target.value;
+    if (e.target.value !== "USER") {
+      state.adminMsgTargetUserId = "";
+      state.adminMsgPrefillTitle = "";
+    }
     actions.render();
+  });
+
+  document.querySelectorAll("[data-reply-uid]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rawTitle = String(btn.dataset.replyTitle || "").trim();
+      state.adminMsgScope = "USER";
+      state.adminMsgTargetUserId = btn.dataset.replyUid || "";
+      state.adminMsgPrefillTitle = /^re:/i.test(rawTitle) ? rawTitle : `Re: ${rawTitle}`;
+      actions.render();
+      document.getElementById("admin-msg-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   });
 
   document.getElementById("admin-msg-form")?.addEventListener("submit", async (e) => {
@@ -1007,6 +1070,8 @@ export function bindAdminMessagesEvents(state, actions) {
     };
     try {
       await sb.upsert("dsaku_announcements", payload);
+      state.adminMsgTargetUserId = "";
+      state.adminMsgPrefillTitle = "";
       showToast("Pesan berhasil dikirim!", "success");
       await actions.refreshAll();
     } catch (err) {
@@ -1016,10 +1081,10 @@ export function bindAdminMessagesEvents(state, actions) {
 
   document.querySelectorAll("[data-del-msg]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      if (!confirm("Hapus pengumuman ini?")) return;
+      if (!confirm("Hapus pesan ini?")) return;
       try {
         await sb.deleteEq("dsaku_announcements", "id", btn.dataset.delMsg);
-        showToast("Pengumuman dihapus.", "success");
+        showToast("Pesan dihapus.", "success");
         await actions.refreshAll();
       } catch (err) {
         showToast(err.message, "error");

@@ -52,6 +52,11 @@ import {
   renderAdminUsersView
 } from "./views-admin.js";
 import {
+  ADMIN_FEEDBACK_PREFIX,
+  bindUserFeedbackEvents,
+  renderUserFeedbackView
+} from "./views-feedback.js";
+import {
   bindProfilEvents,
   openPanduanModal,
   renderPanduanView,
@@ -281,6 +286,9 @@ function sanitizePostgrestLike(raw) {
 function isAnnouncementVisibleToUser(item, user) {
   if (user.role_code === "ADMIN") return true;
   const target = String(item.school_name || "").trim();
+  if (target.startsWith(ADMIN_FEEDBACK_PREFIX)) {
+    return item.author_user_id === user.id;
+  }
   if (target.startsWith("USER:")) {
     const recipientUid = target.slice(5).split("|")[0].trim();
     return recipientUid === user.id;
@@ -589,12 +597,16 @@ function logout() {
 }
 
 function openNotificationsModal() {
+  const isAdmin = state.user?.role_code === "ADMIN";
+  const items = isAdmin
+    ? state.announcements
+    : state.announcements.filter((a) => !String(a.school_name || "").startsWith(ADMIN_FEEDBACK_PREFIX));
   openModal({
-    title: "Notifikasi & Pengumuman Sekolah",
-    bodyHtml: state.announcements.length === 0
+    title: isAdmin ? "Notifikasi, Masukan & Pengumuman" : "Notifikasi & Pengumuman Sekolah",
+    bodyHtml: items.length === 0
       ? `<div class="muted">Belum ada pengumuman dari Admin.</div>`
       : `<div class="stack" style="gap:10px;">
-          ${state.announcements.map((a) => `
+          ${items.map((a) => `
             <div class="card-soft">
               <div class="row-between">
                 <strong>${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
@@ -673,7 +685,7 @@ function renderAuthScreen() {
                 </label>
                 <button type="button" class="btn btn-sm" style="background:transparent;color:var(--primary);padding:4px 6px;" id="btn-forgot-pw">Lupa sandi?</button>
               </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">Masuk ke D'SAKU GURU</button>
+              <button type="submit" class="btn btn-primary" style="width:100%;">LOGIN</button>
               <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);text-align:center;">
                 <button type="button" class="btn btn-primary" id="btn-open-exam-qr" style="width:100%;">
                   🛡️ EXAM GO
@@ -1022,7 +1034,8 @@ const PAGES_META = {
   profil: { title: "Profil & Pengaturan", sub: "Identitas guru, sandi akun & pembaruan fitur" },
   panduan: { title: "Panduan Aplikasi", sub: "Petunjuk lengkap penggunaan D'SAKU GURU Android & Web" },
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
-  admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman ke semua guru, sekolah, atau guru tertentu" },
+  admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman & kelola saran masukan pengguna" },
+  pesan: { title: "Pesan ke Admin", sub: "Saran, masukan & laporan kendala untuk perbaikan dan pengembangan aplikasi" },
   kepala_sekolah: { title: "Monitoring Sekolah", sub: "Total guru, total siswa, jadwal mengajar & kelas kosong (NPSN)" }
 };
 
@@ -1065,6 +1078,9 @@ function renderAppShell() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const meta = getPageMeta(state.activePage, roleCode);
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
+  const bellCount = isAdmin
+    ? state.announcements.length
+    : state.announcements.filter((a) => !String(a.school_name || "").startsWith(ADMIN_FEEDBACK_PREFIX)).length;
 
   let pageHtml = "";
   switch (state.activePage) {
@@ -1081,7 +1097,8 @@ function renderAppShell() {
     case "profil": pageHtml = renderProfilView(state); break;
     case "panduan": pageHtml = renderPanduanView(); break;
     case "admin_users": pageHtml = isAdmin ? renderAdminUsersView(state) : renderDashboardView(state); break;
-    case "admin_messages": pageHtml = isAdmin ? renderAdminMessagesView(state) : renderDashboardView(state); break;
+    case "admin_messages": pageHtml = isAdmin ? renderAdminMessagesView(state) : renderUserFeedbackView(state); break;
+    case "pesan": pageHtml = isAdmin ? renderAdminMessagesView(state) : renderUserFeedbackView(state); break;
     default: pageHtml = renderDashboardView(state); break;
   }
 
@@ -1090,6 +1107,7 @@ function renderAppShell() {
         <div class="nav-group-label">Kepala Sekolah</div>
         <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏫</span> Monitoring Sekolah</button>
         <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI Kepsek</button>
+        <button class="nav-item ${state.activePage === "pesan" ? "active" : ""}" data-nav="pesan"><span class="nav-icon-dot">💬</span> Pesan ke Admin</button>
         <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏛</span> Data Kelas &amp; Rombel</button>
         <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Kalender &amp; Agenda</button>
         <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Dokumen KS</button>
@@ -1100,6 +1118,7 @@ function renderAppShell() {
         <div class="nav-group-label">Menu Kinerja Guru BK</div>
         <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda BK</button>
         <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI BK</button>
+        <button class="nav-item ${state.activePage === "pesan" ? "active" : ""}" data-nav="pesan"><span class="nav-icon-dot">💬</span> Pesan ke Admin</button>
         <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelas Binaan</button>
         <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">🧠</span> Siswa &amp; Catatan BK</button>
         <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Pantau Kehadiran</button>
@@ -1113,6 +1132,7 @@ function renderAppShell() {
         <div class="nav-group-label">Menu Kinerja Guru</div>
         <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏠</span> Beranda</button>
         <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI</button>
+        ${!isAdmin ? `<button class="nav-item ${state.activePage === "pesan" ? "active" : ""}" data-nav="pesan"><span class="nav-icon-dot">💬</span> Pesan ke Admin</button>` : ""}
         <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏫</span> Kelola Kelas</button>
         <button class="nav-item ${state.activePage === "siswa" ? "active" : ""}" data-nav="siswa"><span class="nav-icon-dot">👥</span> Data Siswa</button>
         <button class="nav-item ${state.activePage === "presensi" ? "active" : ""}" data-nav="presensi"><span class="nav-icon-dot">✓</span> Presensi & Grup WA</button>
@@ -1183,7 +1203,7 @@ function renderAppShell() {
             ${state.loading || state.syncingQueue ? `<div class="spinner" style="width:20px;height:20px;border-width:2px;"></div>` : ""}
             <button class="icon-btn" id="btn-overflow-menu" aria-label="Menu Cepat" title="Menu Cepat">
               ${state.menuOpen ? "✕" : "⋮"}
-              ${state.announcements.length > 0 ? `<span class="dot-badge">${Math.min(state.announcements.length, 99)}</span>` : ""}
+              ${bellCount > 0 ? `<span class="dot-badge">${Math.min(bellCount, 99)}</span>` : ""}
             </button>
             ${state.menuOpen ? `
               <div class="dropdown-menu" id="overflow-dropdown">
@@ -1197,7 +1217,7 @@ function renderAppShell() {
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="notifs">
                   <span>🔔 Notifikasi Pesan</span>
-                  ${state.announcements.length ? `<span class="pill pill-rose">${state.announcements.length}</span>` : ""}
+                  ${bellCount ? `<span class="pill pill-rose">${bellCount}</span>` : ""}
                 </button>
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="profil"><span>⚙ Profil & Pengaturan</span></button>
@@ -1246,11 +1266,11 @@ function renderAppShell() {
         <button type="button" class="mob-nav-btn ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai">
           <span class="mob-nav-ico">✨</span><span>Asisten AI</span>
         </button>
+        <button type="button" class="mob-nav-btn ${state.activePage === (isAdmin ? "admin_messages" : "pesan") ? "active" : ""}" data-nav="${isAdmin ? "admin_messages" : "pesan"}">
+          <span class="mob-nav-ico">📨</span><span>${isAdmin ? "Kirim Pesan" : "Pesan"}</span>
+        </button>
         <button type="button" class="mob-nav-btn ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip">
           <span class="mob-nav-ico">📁</span><span>Arsip</span>
-        </button>
-        <button type="button" class="mob-nav-btn ${state.activePage === "profil" ? "active" : ""}" data-nav="profil">
-          <span class="mob-nav-ico">⚙</span><span>Profil</span>
         </button>
         <button type="button" class="mob-nav-btn ${state.sidebarOpen ? "active" : ""}" id="btn-mob-more-menu">
           <span class="mob-nav-ico">☰</span><span>Menu</span>
@@ -1360,7 +1380,14 @@ function bindShellEvents() {
     case "kepala_sekolah": bindPrincipalDashboardEvents(state, actions); break;
     case "profil": bindProfilEvents(state, actions); break;
     case "admin_users": bindAdminUsersEvents(state, actions); break;
-    case "admin_messages": bindAdminMessagesEvents(state, actions); break;
+    case "admin_messages":
+      if (state.user?.role_code === "ADMIN") bindAdminMessagesEvents(state, actions);
+      else bindUserFeedbackEvents(state, actions);
+      break;
+    case "pesan":
+      if (state.user?.role_code === "ADMIN") bindAdminMessagesEvents(state, actions);
+      else bindUserFeedbackEvents(state, actions);
+      break;
   }
 }
 

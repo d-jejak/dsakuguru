@@ -109,6 +109,7 @@ import com.example.util.SchoolNpsnRepository
 import com.example.ui.screens.PresensiScreen
 import com.example.ui.screens.ProfileSupabaseScreen
 import com.example.ui.screens.SiswaScreen
+import com.example.ui.screens.UserFeedbackScreen
 import com.example.ui.screens.WelcomeDashboardScreen
 import com.example.notification.AppNotificationHelper
 import com.example.notification.NotificationPrefs
@@ -643,13 +644,6 @@ private fun SignedInAppShell(
     val isAdmin = currentUser.role == UserRole.ADMIN
     var showUpgradeDialog by remember { mutableStateOf(false) }
 
-    // Ensure non-Admin users never land on the Admin-only messaging tab
-    LaunchedEffect(isAdmin, activeTab) {
-        if (!isAdmin && activeTab == MainTab.ADMIN_MESSAGES) {
-            viewModel.selectTab(MainTab.DASHBOARD)
-        }
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentContext = LocalContext.current
     val appContext = currentContext.applicationContext
@@ -715,7 +709,7 @@ private fun SignedInAppShell(
             }
             AppNotificationHelper.TARGET_ADMIN_MESSAGES -> {
                 suiteViewModel.closeWorkspaceToHub()
-                viewModel.selectTab(if (isAdmin) MainTab.ADMIN_MESSAGES else MainTab.DASHBOARD)
+                viewModel.selectTab(MainTab.ADMIN_MESSAGES)
                 onConsumeNotificationTarget()
             }
             AppNotificationHelper.TARGET_AI_ASSISTANT -> {
@@ -1150,17 +1144,20 @@ private fun SignedInAppShell(
                                         },
                                         label = { Text(stringResource(R.string.nav_home)) }
                                     )
-                                    if (isAdmin) {
+                                    run {
+                                        val msgNavLabel = stringResource(
+                                            if (isAdmin) R.string.nav_admin_messages else R.string.nav_user_messages
+                                        )
                                         NavigationRailItem(
                                             selected = activeTab == MainTab.ADMIN_MESSAGES,
                                             onClick = { viewModel.selectTab(MainTab.ADMIN_MESSAGES) },
                                             icon = {
                                                 Icon(
                                                     imageVector = if (activeTab == MainTab.ADMIN_MESSAGES) Icons.AutoMirrored.Rounded.Send else Icons.AutoMirrored.Outlined.Send,
-                                                    contentDescription = stringResource(R.string.nav_admin_messages)
+                                                    contentDescription = msgNavLabel
                                                 )
                                             },
-                                            label = { Text(stringResource(R.string.nav_admin_messages)) }
+                                            label = { Text(msgNavLabel) }
                                         )
                                     }
                                     NavigationRailItem(
@@ -1225,7 +1222,7 @@ private fun SignedInAppShell(
                                         summativeCount = summativeAssessments.size,
                                         studentNotesCount = studentNotes.size,
                                         aiDocumentsCount = allDocuments.size,
-                                        announcements = announcements,
+                                        announcements = if (isAdmin) announcements else announcements.filterNot { it.isFeedbackToAdmin },
                                         readAnnouncementIds = readAnnouncementIds,
                                         unreadAnnouncementsCount = unreadAnnouncementsCount,
                                         allUsers = allUsers,
@@ -1289,17 +1286,13 @@ private fun SignedInAppShell(
                                         modifier = Modifier.weight(1f)
                                     )
                                 } else {
-                                    HomeScreen(
-                                        onFeatureClick = viewModel::openFeatureGenerator,
-                                        onBkSopClick = { sopTitle ->
-                                            viewModel.openFeatureGenerator(FeatureType.BK_SOP, sopTitle)
-                                        },
-                                        userRole = currentUser.role,
-                                        aiQuotaStatus = aiQuotaStatus,
-                                        teacherDailyQuota = teacherDailyQuota,
-                                        onQuotaExpired = viewModel::clearExpiredAiQuota,
-                                        onUpgradeClick = { showUpgradeDialog = true },
-                                        quickActionsMenu = buildQuickActionsMenu("home_quick_actions"),
+                                    UserFeedbackScreen(
+                                        currentUser = currentUser,
+                                        announcements = announcements,
+                                        isDarkTheme = isDarkTheme,
+                                        onSubmitFeedback = suiteViewModel::submitFeedbackToAdmin,
+                                        onRefresh = { suiteViewModel.syncAllDataWithCloud(silent = false) },
+                                        quickActionsMenu = buildQuickActionsMenu("user_feedback_quick_actions"),
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -1317,6 +1310,8 @@ private fun SignedInAppShell(
                                     onOpenDocument = viewModel::openDocumentDetail,
                                     onDeleteDocument = viewModel::deleteDocument,
                                     onCreateFirstClick = { viewModel.openFeatureGenerator(FeatureType.PAKET_LENGKAP) },
+                                    allDocuments = allDocuments,
+                                    teacherDailyQuota = teacherDailyQuota,
                                     quickActionsMenu = buildQuickActionsMenu("archive_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1415,7 +1410,7 @@ private fun SignedInAppShell(
 
                     if (showGlobalNotificationsDialog) {
                         SchoolAnnouncementsListDialog(
-                            announcements = announcements,
+                            announcements = if (isAdmin) announcements else announcements.filterNot { it.isFeedbackToAdmin },
                             isAdmin = isAdmin,
                             readIds = readAnnouncementIds,
                             currentUserId = currentUser.id,

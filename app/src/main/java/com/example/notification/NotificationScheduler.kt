@@ -485,6 +485,9 @@ object NotificationScheduler {
         val userSchool = currentUser.schoolName.trim().lowercase()
         val relevant = allAnnouncements.filter { item ->
             if (item.authorUserId == currentUser.id) return@filter false
+            if (item.isFeedbackToAdmin) {
+                return@filter currentUser.role == UserRole.ADMIN
+            }
             if (currentUser.role == UserRole.ADMIN) {
                 true
             } else if (item.isDirectMessage) {

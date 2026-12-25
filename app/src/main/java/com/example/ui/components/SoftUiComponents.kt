@@ -638,9 +638,10 @@ fun SoftFloatingBottomBar(
                     .testTag("nav_tab_home")
             )
 
-            // Center Admin-Only Claymorphic "Kirim Pesan" Menu (baseline-aligned with all tabs)
-            if (isAdmin) {
+            // Center Claymorphic Messaging Menu between Asisten AI and Arsip for all roles
+            run {
                 val msgSelected = activeTab == MainTab.ADMIN_MESSAGES
+                val msgLabel = if (isAdmin) "Kirim Pesan" else "Pesan"
                 val interactionSource = remember { MutableInteractionSource() }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -691,7 +692,7 @@ fun SoftFloatingBottomBar(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Kirim Pesan",
+                                contentDescription = msgLabel,
                                 tint = Color.White,
                                 modifier = Modifier.size(17.dp)
                             )
@@ -699,7 +700,7 @@ fun SoftFloatingBottomBar(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Kirim Pesan",
+                        text = msgLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 10.sp,

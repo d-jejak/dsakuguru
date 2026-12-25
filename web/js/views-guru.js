@@ -27,7 +27,7 @@ import {
   showToast,
   todayIso
 } from "./helpers.js";
-import { markdownToHtml } from "./ai-service.js";
+import { getDailyQuotaSummary, markdownToHtml } from "./ai-service.js";
 import { generateUuid } from "./crypto.js";
 import { sb } from "./supabase.js";
 import { renderPrincipalDashboardView } from "./views-principal.js";
@@ -1085,22 +1085,28 @@ export function renderDashboardView(state) {
         <div class="card">
           <div class="row-between" style="margin-bottom:12px;">
             <h3 style="margin:0;font-size:16px;font-weight:900;">📢 Pesan & Pengumuman Sekolah</h3>
-            ${u.role_code === "ADMIN" ? `<button class="btn btn-outline btn-sm" data-nav="admin_messages">Kirim Pesan</button>` : ""}
+            ${u.role_code === "ADMIN"
+              ? `<button class="btn btn-outline btn-sm" data-nav="admin_messages">Kirim Pesan</button>`
+              : `<button class="btn btn-outline btn-sm" data-nav="pesan">Pesan ke Admin</button>`}
           </div>
-          ${state.announcements.length === 0
-            ? `<div class="muted">Belum ada pengumuman atau pesan untuk Anda.</div>`
-            : `<div class="stack" style="gap:8px;">
-                ${state.announcements.slice(0, 4).map((a) => `
-                  <div class="card-soft">
-                    <div class="row-between">
-                      <strong style="font-size:13.5px;">${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
-                      <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
+          ${(() => {
+            const visibleList = u.role_code === "ADMIN"
+              ? state.announcements
+              : state.announcements.filter((a) => !String(a.school_name || "").startsWith("ADMIN_FEEDBACK:"));
+            return visibleList.length === 0
+              ? `<div class="muted">Belum ada pengumuman atau pesan untuk Anda.</div>`
+              : `<div class="stack" style="gap:8px;">
+                  ${visibleList.slice(0, 4).map((a) => `
+                    <div class="card-soft">
+                      <div class="row-between">
+                        <strong style="font-size:13.5px;">${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
+                        <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
+                      </div>
+                      <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
                     </div>
-                    <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
-                  </div>
-                `).join("")}
-              </div>`
-          }
+                  `).join("")}
+                </div>`;
+          })()}
         </div>
       </div>
 
@@ -3466,16 +3472,123 @@ export function renderArsipView(state) {
     return `${d.judul} ${d.mapel} ${d.kelas} ${d.topik} ${d.feature_code}`.toLowerCase().includes(q);
   });
 
+  const totalDocs = state.documents.length;
+  const quota = getDailyQuotaSummary(state);
+  const milestone = totalDocs < 10 ? 10 : totalDocs < 25 ? 25 : totalDocs < 50 ? 50 : (Math.floor(totalDocs / 25) + 1) * 25;
+  const totalRatio = totalDocs > 0 ? Math.min(1, Math.max(0.08, totalDocs / milestone)) : 0;
+  const quotaRatio = quota.isUnlimited ? 1 : (quota.dailyLimit > 0 ? Math.min(1, Math.max(0, quota.remaining / quota.dailyLimit)) : 0);
+  const r = 34;
+  const circ = 2 * Math.PI * r;
+  const totalOffset = circ * (1 - totalRatio);
+  const quotaOffset = circ * (1 - quotaRatio);
+  const quotaGrad = quota.isUnlimited ? "arsipGradEmerald" : quota.isExhausted ? "arsipGradRose" : (quota.remaining <= 2 ? "arsipGradAmber" : "arsipGradCyan");
+
+  const countsByType = {};
+  state.documents.forEach((d) => {
+    const k = d.feature_code || "LAINNYA";
+    countsByType[k] = (countsByType[k] || 0) + 1;
+  });
+  const topTypes = Object.entries(countsByType).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxTypeCount = Math.max(1, ...topTypes.map((x) => x[1]));
+
   return `
     <div class="stack">
       <div class="toolbar">
         <div>
           <h3 style="margin:0;">Arsip Perangkat Ajar (${filtered.length})</h3>
-          <div class="muted">Dokumen RPP, Modul Ajar, ATP, LKPD & Soal yang Anda buat lewat Asisten AI di Web Laptop & HP Android siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
+          <div class="muted">Dokumen yang Anda buat lewat Asisten AI di Web &amp; HP Android siap dibaca, dicetak A4, atau diunduh Word (.doc).</div>
         </div>
         <div class="toolbar-group">
           <input class="input search-input" id="arsip-search" placeholder="Cari judul / mapel / kelas..." value="${esc(state.docSearch || "")}" />
           <button class="btn btn-primary" data-nav="asisten_ai">✨ Buat Baru (AI)</button>
+        </div>
+      </div>
+
+      <div class="card arsip-live-card">
+        <div class="row-between" style="margin-bottom:14px;">
+          <strong style="font-size:14.5px;">Statistik Arsip Realtime</strong>
+          <span class="arsip-live-badge"><span class="arsip-live-dot"></span> LIVE</span>
+        </div>
+        <div class="arsip-gauges-grid">
+          <div class="arsip-gauge-box">
+            <div class="arsip-ring-wrap">
+              <svg viewBox="0 0 86 86" class="arsip-ring-svg">
+                <defs>
+                  <linearGradient id="arsipGradViolet" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#7C3AED" />
+                    <stop offset="55%" stop-color="#4F46E5" />
+                    <stop offset="100%" stop-color="#06B6D4" />
+                  </linearGradient>
+                </defs>
+                <circle cx="43" cy="43" r="${r}" class="arsip-ring-track" />
+                <circle cx="43" cy="43" r="${r}" class="arsip-ring-progress"
+                  stroke="url(#arsipGradViolet)"
+                  stroke-dasharray="${circ.toFixed(1)}"
+                  style="--target-offset:${totalOffset.toFixed(1)};stroke-dashoffset:${totalOffset.toFixed(1)};" />
+              </svg>
+              <div class="arsip-ring-val">${totalDocs}</div>
+            </div>
+            <div class="arsip-gauge-title">Total Perangkat</div>
+            <div class="arsip-gauge-sub">${totalDocs === 0 ? "Belum ada dokumen" : `Dibuat • target ${milestone}`}</div>
+          </div>
+
+          <div class="arsip-gauge-box">
+            <div class="arsip-ring-wrap">
+              <svg viewBox="0 0 86 86" class="arsip-ring-svg">
+                <defs>
+                  <linearGradient id="arsipGradCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#7C3AED" />
+                    <stop offset="100%" stop-color="#06B6D4" />
+                  </linearGradient>
+                  <linearGradient id="arsipGradEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#10B981" />
+                    <stop offset="100%" stop-color="#06B6D4" />
+                  </linearGradient>
+                  <linearGradient id="arsipGradAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#F59E0B" />
+                    <stop offset="100%" stop-color="#EA580C" />
+                  </linearGradient>
+                  <linearGradient id="arsipGradRose" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#EF4444" />
+                    <stop offset="100%" stop-color="#F43F5E" />
+                  </linearGradient>
+                </defs>
+                <circle cx="43" cy="43" r="${r}" class="arsip-ring-track" />
+                <circle cx="43" cy="43" r="${r}" class="arsip-ring-progress"
+                  stroke="url(#${quotaGrad})"
+                  stroke-dasharray="${circ.toFixed(1)}"
+                  style="--target-offset:${quotaOffset.toFixed(1)};stroke-dashoffset:${quotaOffset.toFixed(1)};" />
+              </svg>
+              <div class="arsip-ring-val">${quota.isUnlimited ? "∞" : quota.remaining}</div>
+            </div>
+            <div class="arsip-gauge-title">Sisa Kuota AI</div>
+            <div class="arsip-gauge-sub">${quota.isUnlimited ? "Bebas tanpa batas" : (quota.isExhausted ? "Habis • reset 00.00" : `dari ${quota.dailyLimit} hari ini`)}</div>
+          </div>
+        </div>
+
+        <div class="arsip-bars-section">
+          ${topTypes.length === 0 ? `
+            <div class="muted" style="text-align:center;font-size:12px;padding:8px 0;">
+              Grafik jenis perangkat akan terisi otomatis secara realtime setelah dokumen pertama dibuat.
+            </div>
+          ` : `
+            <div class="muted" style="font-size:11.5px;font-weight:700;margin-bottom:10px;">Distribusi Perangkat Terbanyak</div>
+            <div class="arsip-bars-row">
+              ${topTypes.map(([code, cnt], idx) => {
+                const hPct = Math.max(14, Math.round((cnt / maxTypeCount) * 100));
+                const shortLabel = code.replace(/^(KS_|BK_)/, "").slice(0, 8);
+                return `
+                  <div class="arsip-bar-col" title="${esc(code)}: ${cnt} dokumen">
+                    <span class="arsip-bar-num">${cnt}</span>
+                    <div class="arsip-bar-track">
+                      <div class="arsip-bar-fill arsip-bar-c${idx % 3}" style="--bar-h:${hPct}%;height:${hPct}%;animation-delay:${idx * 65}ms;"></div>
+                    </div>
+                    <span class="arsip-bar-lbl">${esc(shortLabel)}</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `}
         </div>
       </div>
 

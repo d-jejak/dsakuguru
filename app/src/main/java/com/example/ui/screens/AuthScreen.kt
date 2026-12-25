@@ -899,7 +899,7 @@ fun AuthScreen(
                 }
 
                 SoftGlowingPillButton(
-                    text = if (activeTab == AuthTab.LOGIN) "Masuk Pengguna" else "Ajukan Pendaftaran",
+                    text = if (activeTab == AuthTab.LOGIN) "LOGIN" else "Ajukan Pendaftaran",
                     icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
                     onClick = {
                         if (activeTab == AuthTab.LOGIN) {

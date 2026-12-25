@@ -249,10 +249,10 @@ class TeacherSuiteViewModel(
         } else {
             val userSchool = user.schoolName.trim().lowercase()
             list.filter { item ->
-                if (item.isDirectMessage) {
-                    item.recipientUserId == user.id
-                } else {
-                    item.schoolName.isBlank() ||
+                when {
+                    item.isFeedbackToAdmin -> item.authorUserId == user.id
+                    item.isDirectMessage -> item.recipientUserId == user.id
+                    else -> item.schoolName.isBlank() ||
                         userSchool.isBlank() ||
                         item.schoolName.trim().lowercase() == userSchool
                 }
@@ -1048,6 +1048,40 @@ class TeacherSuiteViewModel(
             )
             val res = repository.saveAnnouncement(actor, item)
             _statusMessage.value = res.getOrElse { it.message ?: "Gagal mengirim pesan." }
+        }
+    }
+
+    fun submitFeedbackToAdmin(
+        title: String,
+        message: String,
+        category: AnnouncementCategory
+    ) {
+        val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        val cleanTitle = title.trim()
+        val cleanMsg = message.trim()
+        if (cleanTitle.length < 3 || cleanMsg.length < 5) {
+            _statusMessage.value = "Judul dan isi saran/masukan wajib diisi."
+            return
+        }
+        val safeCategory = if (category.isFeedback) category else AnnouncementCategory.SARAN_FITUR
+        val audienceField = SchoolAnnouncement.encodeFeedbackMeta(
+            roleLabel = actor.role.label,
+            schoolName = actor.schoolName.ifBlank { "-" }
+        )
+        viewModelScope.launch {
+            val item = SchoolAnnouncement(
+                id = UUID.randomUUID().toString(),
+                schoolName = audienceField,
+                authorUserId = actor.id,
+                authorName = actor.fullName,
+                title = cleanTitle.take(120),
+                message = cleanMsg.take(1500),
+                category = safeCategory,
+                pinned = false,
+                createdAt = System.currentTimeMillis()
+            )
+            val res = repository.saveFeedbackToAdmin(actor, item)
+            _statusMessage.value = res.getOrElse { it.message ?: "Gagal mengirim masukan ke Admin." }
         }
     }
 
