@@ -624,21 +624,27 @@ function openNotificationsModal() {
    AUTH SCREEN (1:1 Android AuthScreen.kt — Official Logo + Claymorphic Hero)
    ========================================================================== */
 function renderAuthScreen() {
-  const cfg = getSupabaseConfig();
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const savedAccounts = getSavedLoginAccounts();
+  const androidApkDownloadUrl = "https://drive.google.com/uc?export=download&id=15ZoB56e-MgejO1sKfXZnXYNK5VhyfqVV";
 
   return `
     <div class="auth-page">
       <div class="auth-wrap">
         <div class="auth-topbar">
-          <button type="button" class="panduan-pill-btn" id="auth-panduan-btn">📖 Panduan Aplikasi</button>
+          <a
+            href="${androidApkDownloadUrl}"
+            class="panduan-pill-btn"
+            id="auth-download-android-btn"
+            target="_blank"
+            rel="noopener noreferrer"
+            download="DSakuGuru.apk"
+            title="Unduh Aplikasi Android (APK)"
+            style="text-decoration:none;"
+          >📲 Unduh Versi Android</a>
           <div class="toolbar-group">
-            <span class="pill ${cfg.configured ? "pill-green" : "pill-amber"}">
-              ${cfg.configured ? "● Cloud Siap" : "⚠ Cloud"}
-            </span>
-            <button type="button" class="icon-btn" id="auth-theme-btn" title="Mode Siang/Malam">${isDark ? "☀" : "🌙"}</button>
-            <button type="button" class="icon-btn" id="auth-sb-cfg-btn" title="Pengaturan Supabase">⚙</button>
+            <button type="button" class="icon-btn" id="auth-panduan-btn" aria-label="Panduan Aplikasi" title="Panduan Aplikasi">📖</button>
+            <button type="button" class="icon-btn" id="auth-theme-btn" aria-label="Mode Siang/Malam" title="Mode Siang/Malam">${isDark ? "☀" : "🌙"}</button>
           </div>
         </div>
 
@@ -751,7 +757,6 @@ function renderAuthScreen() {
 function bindAuthEvents() {
   document.getElementById("auth-panduan-btn")?.addEventListener("click", openPanduanModal);
   document.getElementById("auth-theme-btn")?.addEventListener("click", toggleTheme);
-  document.getElementById("auth-sb-cfg-btn")?.addEventListener("click", openSupabaseConfigModal);
   document.getElementById("btn-open-exam-qr")?.addEventListener("click", openExamScannerModal);
 
   document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
