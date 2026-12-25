@@ -527,43 +527,148 @@ export function buildPerangkatPrompt(req) {
       detailKhusus = `- Bidang / Cakupan: ${req.mapel}\n- Pihak Terkait: ${(o.bkPihakTerlibat || []).join(", ") || "Guru BK, Wali Kelas, Kepala Sekolah"}\n- Komponen SOP: ${(o.bkKelengkapanSop || []).join(", ") || "Lengkap"}\n- Privasi: Gunakan placeholder [Nomor Dokumen], [Tanggal Berlaku], [Revisi], [Nama Guru BK], [Nama Kepala Sekolah].`;
       tugasSpesifik = `Buat **STANDAR OPERASIONAL PROSEDUR (SOP) TATA KELOLA PENYELENGGARAAN BIMBINGAN & KONSELING** dengan judul resmi: **"SOP ${req.topik}"** (Cakupan: **${req.mapel}**):\n- Komponen wajib dipilih: **${(o.bkKelengkapanSop || []).join(", ") || "Lengkap"}**.\n1. **Identitas Dokumen SOP**\n2. **Tujuan & Ruang Lingkup** jenjang ${req.jenjang}\n3. **Dasar Hukum, Prinsip Etik & Kerahasiaan BK**\n4. **Peran & Tanggung Jawab** (${(o.bkPihakTerlibat || []).join(", ") || "Guru BK, Wali Kelas, Kepala Sekolah, Orang Tua"})\n5. **Tabel Prosedur Operasional Langkah demi Langkah** (minimal 8–12 langkah konkret)\n6. **Diagram Alur Ringkas** (Langkah 1 -> Langkah 2 -> ...)\n7. **Pengendalian Mutu, Evaluasi & Indikator Keberhasilan**\n8. **Daftar Lampiran Formulir & Perlindungan Data / Arsip Rahasia**.`;
       break;
-    // ===================== KEPALA SEKOLAH =====================
-    case "KS_RKT_RKJM":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Periode: ${req.semester}\n- Privasi: Format kelembagaan resmi.`;
-      tugasSpesifik = `Buat **RENCANA KERJA TAHUNAN / JANGKA MENENGAH (RKT / RKJM) SEKOLAH** jenjang ${req.jenjang} sasaran **${req.mapel}** fokus "${req.topik}":\n1. Pendahuluan, Visi–Misi & Analisis SWOT/Rapor Pendidikan Ringkas\n2. Sasaran Strategis & Indikator Kinerja Utama (IKU)\n3. Tabel Matriks Program Kerja Tahunan (Pilar/SNP, Program, Tujuan, Kegiatan, PJ, Jadwal, Sumber Anggaran/BOS, Indikator)\n4. Strategi Monitoring & Evaluasi Triwulanan\n5. Blok Pengesahan Kepala Sekolah & Komite Sekolah.`;
+    // ===================== KEPALA SEKOLAH (18 DOKUMEN) =====================
+    case "KS_RKT_RKJM": {
+      const jenis = o.ksJenisRkt || "RKT (1 Tahun)";
+      const fokus = (o.ksFokusPrioritasRkt || []).join(", ") || "Literasi & Numerasi";
+      const dana = o.ksSumberDana || "BOS Reguler";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Fokus Prioritas: ${fokus}\n- Sumber Dana Utama: ${dana}\n- Sasaran / Unit: ${req.mapel}`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** jenjang ${req.jenjang} sasaran **${req.mapel}** fokus "${req.topik}":\n- Prioritas Rapor Pendidikan: **${fokus}** | Sumber Dana: **${dana}**.\n1. Pendahuluan, Visi–Misi & Analisis SWOT / Rapor Pendidikan Ringkas\n2. Sasaran Strategis & IKU Berbasis Data\n3. Tabel Matriks Program Kerja (Pilar/SNP, Program, Tujuan, Kegiatan, PJ, Jadwal, Estimasi Anggaran / ${dana}, Indikator)\n4. Strategi Monitoring & Evaluasi Triwulanan\n5. Blok Pengesahan Kepala Sekolah & Komite Sekolah.`;
       break;
-    case "KS_SUPERVISI_AKADEMIK":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Privasi: Gunakan placeholder [Nama Guru], [NIP], [Mapel/Kelas].`;
-      tugasSpesifik = `Buat **PROGRAM & INSTRUMEN SUPERVISI AKADEMIK KEPALA SEKOLAH** jenjang ${req.jenjang} sasaran **${req.mapel}** fokus "${req.topik}":\n1. Rasional, Tujuan & Prinsip Supervisi Coaching\n2. Jadwal Pra-Observasi, Observasi Kelas & Pasca-Observasi\n3. Tabel Rubrik Observasi Pembelajaran (Skala 1–4 + Catatan Bukti)\n4. Template Umpan Balik Coaching (Kekuatan, Area Penguatan, Tindak Lanjut)\n5. Format Rekapitulasi & Tanda Tangan.`;
+    }
+    case "KS_KOSP": {
+      const bagian = o.ksBagianKosp || "Dokumen Utuh (Ringkasan KSP)";
+      const fokus = o.ksFokusKosp || "Kurikulum Merdeka 2026";
+      const komp = (o.ksKomponenKosp || []).join(", ") || "Lengkap";
+      detailKhusus = `- Bagian KOSP: ${bagian}\n- Pendekatan/Ciri Khas: ${fokus}\n- Komponen Wajib: ${komp}\n- Tahun Ajaran: ${req.tahunAjaran}`;
+      tugasSpesifik = `Buat **${bagian.toUpperCase()} (KOSP / KSP)** jenjang ${req.jenjang} fokus "${req.topik}" untuk **${req.mapel}**:\n- Pendekatan: **${fokus}** | Komponen wajib: **${komp}**.\n1. Analisis Karakteristik Satuan Pendidikan\n2. Visi, Misi & Tujuan Satuan Pendidikan\n3. Pengorganisasian Pembelajaran (Intrakurikuler, P5, Ekstrakurikuler & Layanan BK)\n4. Perencanaan Pembelajaran & Prinsip Asesmen\n5. Pendampingan, Evaluasi & Pengembangan Profesional Guru.`;
       break;
-    case "KS_SK_PEMBAGIAN_TUGAS":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Periode: ${req.semester}\n- Privasi: Gunakan placeholder [Nomor SK], [Nama Guru], [NIP], [Jabatan].`;
-      tugasSpesifik = `Buat **DRAFT SURAT KEPUTUSAN (SK) KEPALA SEKOLAH** tentang "${req.topik}" untuk **${req.mapel}** (${req.semester}):\n1. Kop Surat Resmi & Judul Keputusan\n2. Konsideran Lengkap (Menimbang, Mengingat, Memperhatikan)\n3. Diktum MEMUTUSKAN / MENETAPKAN (KESATU, KEDUA, dst.)\n4. Blok Penetapan & Tanda Tangan Kepala Sekolah\n5. Lampiran Tabel Pembagian Tugas / Susunan Tim.`;
+    }
+    case "KS_RKAS_BOS": {
+      const jenis = o.ksJenisRkas || "Draf RKAS Tahunan";
+      const dana = o.ksSumberDana || "BOS Reguler";
+      const snp = (o.ksStandarSnp || []).join(", ") || "Pembelajaran & Asesmen";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Sumber Dana: ${dana}\n- Prioritas BOSP/SNP: ${snp}\n- Catatan: Tandai angka anggaran sebagai contoh estimasi.`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** jenjang ${req.jenjang} sumber dana **${dana}** fokus "${req.topik}":\n- Prioritas SNP/BOSP: **${snp}**.\n1. Identitas Sekolah, Pagu Estimasi & Asumsi \`[Jumlah Siswa]\`\n2. Ringkasan Prioritas Penggunaan Dana Berdasarkan Rapor Pendidikan\n3. Tabel Rincian Anggaran / Realisasi (No, Kode/Komponen, Kegiatan, Volume, Satuan, Harga Contoh, Jumlah, Tahap)\n4. Rekapitulasi Per Komponen & Keseimbangan Anggaran\n5. Catatan Akuntabilitas SPJ & Blok Pengesahan Kepala Sekolah, Bendahara & Komite.`;
       break;
-    case "KS_SURAT_DINAS":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Privasi: Gunakan placeholder [Nomor Surat], [Tanggal], [Waktu], [Tempat].`;
-      tugasSpesifik = `Buat **DRAFT SURAT DINAS / SURAT EDARAN / UNDANGAN RESMI** Kepala Sekolah untuk **${req.mapel}** perihal "${req.topik}":\n1. Kop Surat Sekolah & Metadata Surat (Nomor, Lampiran, Perihal, Kepada Yth.)\n2. Pembuka formal & santun\n3. Isi Pokok / Rincian Jadwal / Himbauan Terstruktur\n4. Penutup & Kontak Tata Usaha\n5. Blok Tanda Tangan Kepala Sekolah & Tembusan.`;
+    }
+    case "KS_SUPERVISI_AKADEMIK": {
+      const tahap = o.ksTahapSupervisi || "Paket Lengkap (Pra–Obs–Pasca)";
+      const fokus = o.ksFokusSupervisi || "Deep Learning & Keterlibatan";
+      const skala = o.ksSkalaPenilaian || "Skala 1–4 (Kurang–Sangat Baik)";
+      detailKhusus = `- Tahapan: ${tahap}\n- Fokus Pengamatan: ${fokus}\n- Format Penilaian: ${skala}\n- Privasi: Gunakan placeholder [Nama Guru], [NIP], [Mapel/Kelas].`;
+      tugasSpesifik = `Buat **${tahap.toUpperCase()} — SUPERVISI AKADEMIK** jenjang ${req.jenjang} sasaran **${req.mapel}** fokus "${req.topik}":\n- Fokus: **${fokus}** | Format: **${skala}**.\n1. Rasional, Tujuan & Prinsip Supervisi Coaching\n2. Jadwal Pra-Observasi, Observasi Kelas & Pasca-Observasi\n3. Tabel Rubrik Observasi Pembelajaran (${skala} + Catatan Bukti)\n4. Template Umpan Balik Coaching (Kekuatan, Area Penguatan, RTL)\n5. Format Rekapitulasi & Tanda Tangan.`;
       break;
-    case "KS_NOTULEN_RAPAT":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Privasi: Gunakan placeholder [Nama Notulis], [Nama PJ].`;
-      tugasSpesifik = `Buat **NOTULEN & TINDAK LANJUT RAPAT SEKOLAH** sasaran **${req.mapel}** agenda "${req.topik}":\n1. Identitas Rapat (Tanggal, Waktu, Tempat, Pimpinan, Notulis, Jumlah Hadir)\n2. Agenda Pembahasan\n3. Ringkasan Diskusi & Masukan Peserta\n4. Keputusan Rapat Resmi\n5. Tabel Action Plan (Tugas, PJ, Target Waktu, Status)\n6. Blok Pengesahan Notulis & Kepala Sekolah.`;
+    }
+    case "KS_SUPERVISI_TENDIK": {
+      const unit = o.ksUnitTendik || "Seluruh Tenaga Kependidikan";
+      const fokus = (o.ksFokusTendik || []).join(", ") || "Pelayanan Prima";
+      const skala = o.ksSkalaPenilaian || "Skala 1–4 (Kurang–Sangat Baik)";
+      detailKhusus = `- Unit Tendik: ${unit}\n- Aspek Evaluasi: ${fokus}\n- Format: ${skala}\n- Privasi: Gunakan placeholder [Nama Tendik], [NIP/NUPTK], [Jabatan].`;
+      tugasSpesifik = `Buat **INSTRUMEN SUPERVISI TENAGA KEPENDIDIKAN** unit **${unit}** fokus "${req.topik}":\n- Aspek: **${fokus}** | Format: **${skala}**.\n1. Tujuan & Ruang Lingkup Evaluasi\n2. Tabel Instrumen Penilaian Kinerja (${skala} + Bukti Dokumen)\n3. Rekap Skor, Predikat & Catatan Pembinaan\n4. Rencana Tindak Lanjut Layanan Sekolah\n5. Blok Pengesahan Kepala Sekolah & Tendik.`;
       break;
-    case "KS_EVALUASI_PKG":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Periode: ${req.semester}\n- Privasi: Gunakan placeholder [Nama Guru], [NIP].`;
-      tugasSpesifik = `Buat **LAPORAN EVALUASI & REKAPITULASI KINERJA GURU / TENDIK (PKG)** sasaran **${req.mapel}** fokus "${req.topik}" (${req.semester}):\n1. Pendahuluan & Kriteria 4 Kompetensi\n2. Tabel Rekapitulasi Capaian & Kelengkapan Perangkat\n3. Analisis Kekuatan & Area Prioritas Pembinaan\n4. Rencana PKB / Workshop / Kombel\n5. Kesimpulan, Rekomendasi & Tanda Tangan Kepala Sekolah.`;
+    }
+    case "KS_EVALUASI_PKG": {
+      const jenis = o.ksJenisPkg || "Rekapitulasi PKG / Kinerja GTK";
+      const periode = o.ksPeriodeEvaluasi || "Semester Berjalan";
+      const komp = (o.ksKomponenPkg || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Periode: ${periode}\n- Komponen: ${komp}\n- Privasi: Gunakan placeholder [Nama Guru/Tendik], [NIP].`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** (${periode}) sasaran **${req.mapel}** fokus "${req.topik}":\n- Komponen wajib: **${komp}**.\n1. Pendahuluan & Kriteria Penilaian Kinerja GTK\n2. Tabel Rekapitulasi Capaian & Kelengkapan Perangkat\n3. Analisis Kekuatan & Area Prioritas Pembinaan\n4. Rencana PKB / Workshop / Kombel\n5. Kesimpulan, Rekomendasi & Tanda Tangan Kepala Sekolah.`;
       break;
-    case "KS_KOSP":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Tahun Ajaran: ${req.tahunAjaran}`;
-      tugasSpesifik = `Buat **DRAFT KURIKULUM OPERASIONAL SATUAN PENDIDIKAN (KOSP)** jenjang ${req.jenjang} fokus "${req.topik}" untuk **${req.mapel}**:\n1. Analisis Karakteristik Satuan Pendidikan\n2. Visi, Misi & Tujuan Sekolah\n3. Pengorganisasian Pembelajaran (Intrakurikuler, P5, Ekstrakurikuler, Layanan BK)\n4. Perencanaan Pembelajaran & Asesmen\n5. Pendampingan, Evaluasi & Pengembangan Profesional.`;
+    }
+    case "KS_SK_PEMBAGIAN_TUGAS": {
+      const jenis = o.ksJenisSk || "SK Pembagian Tugas Mengajar";
+      const komp = (o.ksKelengkapanSk || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis SK: ${jenis}\n- Kelengkapan: ${komp}\n- Periode: ${req.semester}\n- Privasi: Gunakan placeholder [Nomor SK], [Nama Guru], [NIP], [Pangkat/Gol], [Jabatan].`;
+      tugasSpesifik = `Buat **DRAFT ${jenis.toUpperCase()}** tentang "${req.topik}" untuk **${req.mapel}** (${req.semester}):\n- Kelengkapan wajib: **${komp}**.\n1. Kop Surat Resmi & Judul Keputusan\n2. Konsideran Lengkap (Menimbang, Mengingat, Memperhatikan)\n3. Diktum MEMUTUSKAN / MENETAPKAN (KESATU, KEDUA, dst.)\n4. Blok Penetapan & Tanda Tangan Kepala Sekolah\n5. Lampiran Tabel Pembagian Tugas / Susunan Tim.`;
       break;
-    case "KS_PROPOSAL_LPJ":
-      detailKhusus = `- Sasaran / Unit Kerja: ${req.mapel}\n- Privasi: Gunakan placeholder [Nama Guru/Tendik] & tandai estimasi RAB sebagai contoh.`;
-      tugasSpesifik = `Buat **TEMPLATE PROPOSAL & KERANGKA LPJ KEGIATAN SEKOLAH** untuk **${req.mapel}** kegiatan "${req.topik}":\n1. Ringkasan Kegiatan\n2. Latar Belakang, Dasar Hukum & Tujuan\n3. Sasaran, Waktu, Tempat & Susunan Panitia\n4. Tabel Rundown Kegiatan\n5. Tabel Rencana Anggaran Biaya (RAB) contoh realistis\n6. Indikator Keberhasilan, Format Evaluasi LPJ & Pengesahan.`;
+    }
+    case "KS_SURAT_DINAS": {
+      const jenis = o.ksJenisSurat || "Surat Undangan Rapat";
+      const sifat = o.ksSifatSurat || "Biasa";
+      const komp = (o.ksKelengkapanSurat || []).join(", ") || "Kop & Nomor Surat";
+      detailKhusus = `- Jenis Surat: ${jenis}\n- Sifat: ${sifat}\n- Kelengkapan: ${komp}\n- Placeholder: Gunakan [Nomor Surat], [Tanggal], [Waktu], [Tempat], [Penerima].`;
+      tugasSpesifik = `Buat **DRAFT ${jenis.toUpperCase()}** (Sifat: **${sifat}**) untuk **${req.mapel}** perihal "${req.topik}":\n- Kelengkapan: **${komp}**.\n1. Kop Surat Sekolah & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.)\n2. Pembuka formal & santun\n3. Isi Pokok / Rincian Jadwal / Himbauan Terstruktur\n4. Penutup & Kontak Konfirmasi TU\n5. Blok Tanda Tangan Kepala Sekolah & Tembusan.`;
       break;
-    case "KS_PIDATO_SAMBUTAN":
-      detailKhusus = `- Audiens: ${req.mapel}`;
-      tugasSpesifik = `Buat **NASKAH PIDATO / SAMBUTAN RESMI KEPALA SEKOLAH** untuk audiens **${req.mapel}** tema "${req.topik}":\n1. Salam Pembuka Formal & Penghormatan Audiens\n2. Pembuka Hangat & Kontekstual\n3. Tiga Pesan Utama yang Inspiratif\n4. Ajakan Kolaborasi & Motivasi\n5. Penutup Formal, Doa Singkat & Estimasi Durasi (3–5 menit).`;
+    }
+    case "KS_NOTULEN_RAPAT": {
+      const jenis = o.ksJenisRapat || "Rapat Dinas Dewan Guru";
+      const format = o.ksFormatNotulen || "Lengkap (Notulen + RTL + Absensi)";
+      const komp = (o.ksKelengkapanNotulen || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Rapat: ${jenis}\n- Format: ${format}\n- Bagian Wajib: ${komp}\n- Placeholder: Gunakan [Hari/Tanggal], [Nama Notulis], [Nama PJ].`;
+      tugasSpesifik = `Buat **${format.toUpperCase()} — ${jenis.toUpperCase()}** sasaran **${req.mapel}** agenda "${req.topik}":\n- Bagian wajib: **${komp}**.\n1. Identitas Rapat (Tanggal, Waktu, Tempat, Pimpinan, Notulis, Jumlah Hadir)\n2. Agenda Pembahasan\n3. Ringkasan Diskusi & Masukan Peserta\n4. Keputusan Rapat Resmi\n5. Tabel Action Plan (Tugas, PJ, Target Waktu, Status)\n6. Template Daftar Hadir (bila dipilih) & Blok Pengesahan.`;
       break;
+    }
+    case "KS_SOP_SEKOLAH": {
+      const komp = (o.ksKelengkapanSop || []).join(", ") || "Lengkap";
+      detailKhusus = `- Kategori / Unit: ${req.mapel}\n- Komponen Wajib SOP: ${komp}\n- Placeholder: Gunakan [Nomor SOP], [Tanggal Berlaku], [Revisi], [Nama Kepala Sekolah].`;
+      tugasSpesifik = `Buat **STANDAR OPERASIONAL PROSEDUR (SOP) TATA KELOLA SEKOLAH** berjudul **"${req.topik}"** (Cakupan: **${req.mapel}**):\n- Komponen wajib: **${komp}**.\n1. Identitas Dokumen SOP\n2. Tujuan, Ruang Lingkup & Dasar Hukum (jenjang ${req.jenjang})\n3. Peran & Tanggung Jawab Unit Terkait\n4. Tabel Prosedur Langkah demi Langkah (minimal 8–10 langkah)\n5. Diagram Alur Ringkas (Langkah 1 -> Langkah 2 -> ...)\n6. Indikator Mutu, Evaluasi & Arsip.`;
+      break;
+    }
+    case "KS_PERATURAN_SEKOLAH": {
+      const jenis = o.ksJenisPeraturan || "Tata Tertib Peserta Didik";
+      const pendekatan = o.ksPendekatanPeraturan || "Disiplin Positif / Restitusi";
+      const komp = (o.ksKelengkapanPeraturan || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Regulasi: ${jenis}\n- Pendekatan: ${pendekatan}\n- Komponen: ${komp}`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** jenjang ${req.jenjang} pendekatan **${pendekatan}** topik "${req.topik}":\n- Komponen wajib: **${komp}**.\n1. Pendahuluan, Tujuan & Nilai Sekolah Ramah Anak\n2. Ketentuan Umum, Hak & Kewajiban (${req.mapel})\n3. Norma Perilaku, Larangan & Anti-Kekerasan\n4. Mekanisme Pembinaan Bertahap (${pendekatan})\n5. Lembar Pernyataan Kesepakatan / Pakta Integritas & Tanda Tangan.`;
+      break;
+    }
+    case "KS_AKREDITASI_EDS": {
+      const jenis = o.ksJenisAkreditasi || "Evaluasi Diri Sekolah (EDS)";
+      const kompUtama = o.ksKomponenAkreditasi || "Semua Komponen (Utuh)";
+      const komp = (o.ksKelengkapanAkreditasi || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Komponen Mutu: ${kompUtama}\n- Kelengkapan: ${komp}`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** jenjang ${req.jenjang} komponen **${kompUtama}** fokus "${req.topik}":\n- Kelengkapan wajib: **${komp}**.\n1. Ringkasan Profil Mutu & Konteks Rapor Pendidikan\n2. Tabel Evaluasi & Pemetaan Bukti Fisik (Indikator, Kondisi, Bukti Fisik, Status, Skor Estimasi)\n3. Analisis Kekuatan, Kesenjangan & Akar Masalah\n4. Tabel RTL Perbaikan Mutu (Prioritas, Program, PJ, Target)\n5. Blok Pengesahan Kepala Sekolah & Tim Mutu.`;
+      break;
+    }
+    case "KS_KALENDER_AGENDA": {
+      const jenis = o.ksJenisKalender || "Kalender Pendidikan (1 Tahun)";
+      const cakupan = o.ksCakupanKalender || "1 Tahun Ajaran Penuh";
+      const komp = (o.ksKelengkapanKalender || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Jadwal: ${jenis}\n- Cakupan: ${cakupan}\n- Agenda Wajib: ${komp}`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** jenjang ${req.jenjang} cakupan **${cakupan}** fokus "${req.topik}":\n- Agenda wajib: **${komp}**.\n1. Ketentuan Umum & Estimasi Minggu Efektif (${req.tahunAjaran})\n2. Tabel Matriks Per Bulan (Bulan, Minggu Efektif, Libur/Jeda, Asesmen, P5/Ekskul, Rapat/Supervisi)\n3. Ringkasan Jadwal Kegiatan Utama Sekolah\n4. Catatan Penyesuaian Daerah & Blok Pengesahan.`;
+      break;
+    }
+    case "KS_SARPRAS_ASET": {
+      const jenis = o.ksJenisSarpras || "Rencana Pengadaan & Pemeliharaan";
+      const kat = o.ksKategoriAset || "Seluruh Aset Sekolah";
+      const komp = (o.ksKelengkapanSarpras || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Kategori Aset: ${kat}\n- Kelengkapan: ${komp}\n- Placeholder: [Kode Barang], [Tahun Perolehan], [Nama PJ].`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** kategori **${kat}** fokus "${req.topik}":\n- Kelengkapan wajib: **${komp}**.\n1. Identitas & Tujuan Pengelolaan Sarpras / K3\n2. Tabel Inventaris / Pemeliharaan (No, Kode, Nama Aset, Jumlah, Kondisi B/RR/RB, Tindakan, Jadwal/Estimasi)\n3. Prosedur Pengawasan, Peminjaman & Pencegahan Kerusakan\n4. Rekomendasi Prioritas Perbaikan\n5. Blok Pengesahan Kepala Sekolah & Pengurus Barang.`;
+      break;
+    }
+    case "KS_KEPEGAWAIAN_GTK": {
+      const jenis = o.ksJenisGtk || "Program Kombel / IHT Guru";
+      const fokus = o.ksFokusGtk || "Peningkatan Kompetensi Pedagogik";
+      const komp = (o.ksKelengkapanGtk || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Fokus: ${fokus}\n- Kelengkapan: ${komp}\n- Privasi: [Nama Guru/Tendik], [NIP], [Pangkat/Gol].`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** sasaran **${req.mapel}** fokus **${fokus}** topik "${req.topik}":\n- Kelengkapan wajib: **${komp}**.\n1. Latar Belakang & Analisis Keadaan GTK\n2. Tujuan, Sasaran & Strategi (${fokus})\n3. Tabel Matriks Rencana / Rekap GTK\n4. Indikator Keberhasilan & Monitoring\n5. Blok Pengesahan Kepala Sekolah.`;
+      break;
+    }
+    case "KS_PROPOSAL_LPJ": {
+      const jenis = o.ksJenisProposal || "Proposal Kegiatan + Contoh RAB";
+      const skala = o.ksSkalaKegiatan || "Tingkat Sekolah";
+      const rab = o.ksSertakanRab || "Ya, Contoh RAB Realistis";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Skala: ${skala}\n- Pengaturan RAB: ${rab}\n- Privasi: Gunakan placeholder [Nama Panitia].`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** skala **${skala}** untuk **${req.mapel}** kegiatan "${req.topik}":\n1. Ringkasan Kegiatan\n2. Latar Belakang, Dasar Hukum & Tujuan\n3. Sasaran, Waktu, Tempat & Susunan Panitia\n4. Tabel Rundown Kegiatan\n5. ${rab.startsWith("Ya") ? "Tabel RAB proporsional bertanda contoh estimasi" : "Format Tabel RAB Kosong siap diisi bendahara"}\n6. Indikator Keberhasilan, Format Evaluasi LPJ & Pengesahan.`;
+      break;
+    }
+    case "KS_MOU_KEMITRAAN": {
+      const jenis = o.ksJenisMou || "Draf MoU / Nota Kesepahaman";
+      const mitra = o.ksMitra || "Komite Sekolah / Orang Tua";
+      const komp = (o.ksKelengkapanMou || []).join(", ") || "Lengkap";
+      detailKhusus = `- Jenis Dokumen: ${jenis}\n- Pihak Mitra: ${mitra}\n- Klausul Wajib: ${komp}\n- Placeholder: [Nomor MoU], [Nama Pimpinan Mitra], [Alamat Mitra].`;
+      tugasSpesifik = `Buat **${jenis.toUpperCase()}** antara sekolah dan **${mitra}** topik "${req.topik}":\n- Klausul wajib: **${komp}**.\n1. Judul, Nomor & Identitas Para Pihak\n2. Latar Belakang, Maksud & Tujuan\n3. Ruang Lingkup, Hak & Kewajiban\n4. Jangka Waktu, Pembiayaan & Evaluasi\n5. Blok Tanda Tangan Kedua Pihak & Saksi.`;
+      break;
+    }
+    case "KS_PIDATO_SAMBUTAN": {
+      const acara = o.ksJenisPidato || "Upacara / Pembukaan Tahun Ajaran";
+      const gaya = o.ksGayaPidato || "Inspiratif & Hangat";
+      const durasi = o.ksDurasiPidato || "Standar (4–5 Menit)";
+      detailKhusus = `- Acara: ${acara}\n- Gaya Bahasa: ${gaya}\n- Durasi: ${durasi}\n- Audiens: ${req.mapel}`;
+      tugasSpesifik = `Buat **NASKAH PIDATO / SAMBUTAN RESMI KEPALA SEKOLAH** untuk acara **${acara}** (Audiens: **${req.mapel}**, Tema: "${req.topik}"):\n- Gaya: **${gaya}** | Durasi: **${durasi}**.\n1. Salam Pembuka Formal & Penghormatan Audiens\n2. Pembuka sesuai nuansa ${gaya}\n3. Tiga Pesan Utama yang Inspiratif\n4. Ajakan Kolaborasi & Motivasi\n5. Penutup Formal, Doa Singkat & Tips Intonasi.`;
+      break;
+    }
     default: {
       tugasSpesifik = `Buat dokumen perangkat pembelajaran **${req.featureLabel}** Kurikulum Merdeka ${req.jenjang} 2026 yang sangat lengkap, sistematis, dan siap cetak untuk ${req.mapel} ${req.kelasLabel} (${req.fase}) topik "${req.topik}".`;
     }

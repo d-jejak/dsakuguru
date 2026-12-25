@@ -68,7 +68,7 @@ fun HomeScreen(
     }
     val screenSubtitle = when (userRole) {
         UserRole.GURU_BK -> "Pilih layanan BK siap generate (5 baris) atau 18 SOP Tata Kelola BK"
-        UserRole.KEPALA_SEKOLAH -> "Pilih dokumen manajerial, supervisi, SK, dan administrasi sekolah"
+        UserRole.KEPALA_SEKOLAH -> "18 dokumen administrasi sekolah lengkap (6 baris): RKAS, supervisi, SK, SOP, EDS & sarpras"
         else -> "Pilih perangkat pembelajaran yang ingin dibuat dengan Asisten AI"
     }
 
@@ -129,7 +129,7 @@ fun HomeScreen(
                 }
             }
 
-            // Grid 3 kolom (5 baris × 3 tombol = 15 fitur untuk Guru BK & Guru Umum; 3×3 untuk Kepsek)
+            // Grid 3 kolom (5 baris Guru BK/Umum; 6 baris × 3 tombol = 18 fitur lengkap Kepsek)
             items(generators, key = { it.code }) { feature ->
                 SoftFeatureBentoCard(
                     feature = feature,

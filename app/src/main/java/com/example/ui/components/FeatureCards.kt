@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -31,9 +32,13 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Handshake
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Signpost
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -142,6 +147,15 @@ fun featureIcon(type: FeatureType): ImageVector = when (type) {
     FeatureType.KS_KOSP -> Icons.Rounded.MenuBook
     FeatureType.KS_PROPOSAL_LPJ -> Icons.Rounded.Badge
     FeatureType.KS_PIDATO_SAMBUTAN -> Icons.Rounded.Campaign
+    FeatureType.KS_RKAS_BOS -> Icons.Rounded.AccountBalanceWallet
+    FeatureType.KS_SUPERVISI_TENDIK -> Icons.AutoMirrored.Rounded.FactCheck
+    FeatureType.KS_SOP_SEKOLAH -> Icons.Rounded.Policy
+    FeatureType.KS_PERATURAN_SEKOLAH -> Icons.Rounded.Shield
+    FeatureType.KS_AKREDITASI_EDS -> Icons.Rounded.WorkspacePremium
+    FeatureType.KS_KALENDER_AGENDA -> Icons.Rounded.CalendarMonth
+    FeatureType.KS_SARPRAS_ASET -> Icons.Rounded.Inventory2
+    FeatureType.KS_KEPEGAWAIAN_GTK -> Icons.Rounded.Groups
+    FeatureType.KS_MOU_KEMITRAAN -> Icons.Rounded.Handshake
 }
 
 /**

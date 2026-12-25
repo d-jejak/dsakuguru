@@ -40,7 +40,13 @@ fun topikFieldLabelFor(featureType: FeatureType): String = when {
     featureType == FeatureType.BK_PEMINATAN_KARIER -> "Pilih Topik Peminatan & Karier"
     featureType == FeatureType.BK_EVALUASI_UCA -> "Pilih Topik Evaluasi Layanan (UCA)"
     featureType.isBkFeature -> "Pilih Topik / Fokus Layanan BK"
-    featureType.isPrincipalFeature -> "5. Pilih Agenda / Topik Dokumen Sekolah"
+    featureType == FeatureType.KS_SOP_SEKOLAH -> "5. Pilih Dokumen SOP Sekolah (10 Standar)"
+    featureType == FeatureType.KS_SURAT_DINAS -> "5. Pilih Perihal / Keperluan Surat Dinas"
+    featureType == FeatureType.KS_SK_PEMBAGIAN_TUGAS -> "5. Pilih Judul / Lingkup SK Kepala Sekolah"
+    featureType == FeatureType.KS_NOTULEN_RAPAT -> "5. Pilih Agenda Rapat Sekolah"
+    featureType == FeatureType.KS_RKAS_BOS -> "5. Pilih Fokus Anggaran / Laporan BOSP"
+    featureType == FeatureType.KS_PIDATO_SAMBUTAN -> "5. Pilih Tema Pidato / Sambutan Resmi"
+    featureType.isPrincipalFeature -> "5. Pilih Judul / Agenda Dokumen Sekolah"
     featureType == FeatureType.SOAL -> "5. Pilih Materi / Bab Soal (Kurikulum Merdeka)"
     featureType == FeatureType.LKPD -> "5. Pilih Materi / Topik LKPD (Kurikulum Merdeka)"
     featureType == FeatureType.PROTA -> "5. Pilih Cakupan Materi Tahunan (Kurikulum Merdeka)"
@@ -66,6 +72,10 @@ fun catatanPlaceholderFor(featureType: FeatureType): String = when {
     featureType == FeatureType.BK_KONSELING_INDIVIDU -> "Misal: gambaran umum masalah (tanpa nama asli konseli) & pendekatan yang diharapkan..."
     featureType == FeatureType.BK_JURNAL_AGENDA -> "Misal: kegiatan khusus bulan berjalan, agenda MPLS, atau rapat koordinasi..."
     featureType.isBkFeature -> "Misal: kondisi umum kelas tanpa menyebut nama asli siswa, pendekatan konseling yang diinginkan..."
+    featureType == FeatureType.KS_SURAT_DINAS -> "Misal: nomor surat, hari/tanggal, waktu, tempat, atau kontak konfirmasi TU..."
+    featureType == FeatureType.KS_SK_PEMBAGIAN_TUGAS -> "Misal: nomor SK, tanggal berlaku, jumlah rombel/guru, atau daftar tim panitia..."
+    featureType == FeatureType.KS_RKAS_BOS -> "Misal: estimasi jumlah siswa, pagu anggaran BOSP, atau kebutuhan prioritas sekolah..."
+    featureType == FeatureType.KS_PIDATO_SAMBUTAN -> "Misal: pesan khusus yang ingin ditekankan, nama kegiatan, atau nuansa acara..."
     featureType.isPrincipalFeature -> "Misal: poin keputusan rapat, tanggal pelaksanaan, nomor surat/SK, atau prioritas mutu sekolah..."
     featureType == FeatureType.SOAL -> "Misal: sertakan soal cerita kontekstual, tabel data, atau fokus sub-bab tertentu..."
     featureType == FeatureType.LKPD -> "Misal: gunakan bahan ramah lingkungan di sekitar sekolah atau proyek poster..."
@@ -919,8 +929,12 @@ fun GeneratorSpecificFields(
         }
 
         else -> {
-            if (formState.featureType.isBkFeature) {
-                BkGeneratorSpecificFields(
+            when {
+                formState.featureType.isBkFeature -> BkGeneratorSpecificFields(
+                    formState = formState,
+                    onUpdateSpecificOptions = onUpdateSpecificOptions
+                )
+                formState.featureType.isPrincipalFeature -> KsGeneratorSpecificFields(
                     formState = formState,
                     onUpdateSpecificOptions = onUpdateSpecificOptions
                 )

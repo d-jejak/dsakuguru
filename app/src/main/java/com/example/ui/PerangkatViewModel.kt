@@ -818,7 +818,15 @@ class PerangkatViewModel(
                 form.featureType == FeatureType.BK_SOP -> "Standar Mutu BK (${profile.tahunAjaran})"
                 form.featureType == FeatureType.BK_ADMINISTRASI_SURAT -> opts.bkSifatSurat
                 form.featureType == FeatureType.BK_JURNAL_AGENDA || form.featureType == FeatureType.BK_LAPORAN_LAYANAN -> opts.bkPeriodeRekap
-                form.featureType == FeatureType.KS_RKT_RKJM || form.featureType == FeatureType.KS_KOSP -> "Tahun Ajaran ${profile.tahunAjaran}"
+                form.featureType == FeatureType.KS_RKT_RKJM ||
+                    form.featureType == FeatureType.KS_KOSP ||
+                    form.featureType == FeatureType.KS_RKAS_BOS ||
+                    (form.featureType == FeatureType.KS_KALENDER_AGENDA && opts.ksCakupanKalender.contains("1 Tahun")) -> "Tahun Ajaran ${profile.tahunAjaran}"
+                form.featureType == FeatureType.KS_SOP_SEKOLAH -> "SOP Mutu (${profile.tahunAjaran})"
+                form.featureType == FeatureType.KS_PERATURAN_SEKOLAH -> "Regulasi Sekolah (${profile.tahunAjaran})"
+                form.featureType == FeatureType.KS_SURAT_DINAS -> opts.ksSifatSurat
+                form.featureType == FeatureType.KS_MOU_KEMITRAAN -> opts.ksMitra
+                form.featureType == FeatureType.KS_PIDATO_SAMBUTAN -> opts.ksDurasiPidato
                 else -> form.semester
             }
             val effectiveAlokasi = when {
@@ -852,6 +860,24 @@ class PerangkatViewModel(
                 form.featureType == FeatureType.BK_EVALUASI_UCA -> "${opts.bkJenisEvaluasiUca} • ${opts.bkSkalaAsesmen}"
                 form.featureType == FeatureType.BK_LAPORAN_LAYANAN -> "${opts.bkPeriodeRekap} • ${opts.bkFormatLaporan}"
                 form.featureType == FeatureType.BK_SOP -> "SOP BK • ${form.mapel}"
+                form.featureType == FeatureType.KS_RKT_RKJM -> "${opts.ksJenisRkt} • ${opts.ksSumberDana}"
+                form.featureType == FeatureType.KS_KOSP -> "${opts.ksBagianKosp} • ${opts.ksFokusKosp}"
+                form.featureType == FeatureType.KS_RKAS_BOS -> "${opts.ksJenisRkas} • ${opts.ksSumberDana}"
+                form.featureType == FeatureType.KS_SUPERVISI_AKADEMIK -> "${opts.ksTahapSupervisi} • ${opts.ksSkalaPenilaian}"
+                form.featureType == FeatureType.KS_SUPERVISI_TENDIK -> "${opts.ksUnitTendik} • ${opts.ksSkalaPenilaian}"
+                form.featureType == FeatureType.KS_EVALUASI_PKG -> "${opts.ksJenisPkg} • ${opts.ksPeriodeEvaluasi}"
+                form.featureType == FeatureType.KS_SK_PEMBAGIAN_TUGAS -> opts.ksJenisSk
+                form.featureType == FeatureType.KS_SURAT_DINAS -> "${opts.ksJenisSurat} • ${opts.ksSifatSurat}"
+                form.featureType == FeatureType.KS_NOTULEN_RAPAT -> "${opts.ksJenisRapat} • ${opts.ksFormatNotulen}"
+                form.featureType == FeatureType.KS_SOP_SEKOLAH -> "SOP Sekolah • ${form.mapel}"
+                form.featureType == FeatureType.KS_PERATURAN_SEKOLAH -> "${opts.ksJenisPeraturan} • ${opts.ksPendekatanPeraturan}"
+                form.featureType == FeatureType.KS_AKREDITASI_EDS -> "${opts.ksJenisAkreditasi} • ${opts.ksKomponenAkreditasi}"
+                form.featureType == FeatureType.KS_KALENDER_AGENDA -> "${opts.ksJenisKalender} • ${opts.ksCakupanKalender}"
+                form.featureType == FeatureType.KS_SARPRAS_ASET -> "${opts.ksJenisSarpras} • ${opts.ksKategoriAset}"
+                form.featureType == FeatureType.KS_KEPEGAWAIAN_GTK -> "${opts.ksJenisGtk} • ${opts.ksFokusGtk}"
+                form.featureType == FeatureType.KS_PROPOSAL_LPJ -> "${opts.ksJenisProposal} • ${opts.ksSkalaKegiatan}"
+                form.featureType == FeatureType.KS_MOU_KEMITRAAN -> "${opts.ksJenisMou} • ${opts.ksMitra}"
+                form.featureType == FeatureType.KS_PIDATO_SAMBUTAN -> "${opts.ksJenisPidato} • ${opts.ksDurasiPidato}"
                 form.featureType.isPrincipalFeature -> "Dokumen Kepsek • ${form.mapel}"
                 else -> form.alokasiWaktu
             }

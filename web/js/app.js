@@ -1030,7 +1030,7 @@ function getPageMeta(page, roleCode) {
   if (roleCode === "KEPALA_SEKOLAH") {
     const ksMap = {
       dashboard: { title: "Beranda Kepala Sekolah", sub: "Monitoring operasional sekolah NPSN" },
-      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "Susun RKT/RKJM, SK, Surat Dinas, Notulen, Evaluasi & KOSP" },
+      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "18 Dokumen: RKT, RKAS/BOS, Supervisi, SK, SOP Sekolah, EDS, Sarpras, GTK & MoU" },
       kelas: { title: "Data Kelas & Rombel", sub: "Daftar rombongan belajar satuan pendidikan" },
       jadwal: { title: "Kalender & Agenda Sekolah", sub: "Kalender pendidikan, hari libur & agenda kegiatan" },
       arsip: { title: "Arsip Dokumen Kepsek", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen manajerial sekolah" },

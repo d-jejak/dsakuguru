@@ -581,19 +581,113 @@ class PerangkatAiService {
                 appendLine("- Komponen SOP Wajib: ${opts.bkKelengkapanSop.joinToString(", ").ifBlank { "Lengkap" }}")
                 append("- Privasi & Dokumen Mutu: Gunakan placeholder [Nomor Dokumen], [Tanggal Berlaku], [Revisi], [Nama Guru BK], [Nama Kepala Sekolah].")
             }
-            // Kepala Sekolah
-            FeatureType.KS_RKT_RKJM,
-            FeatureType.KS_SUPERVISI_AKADEMIK,
-            FeatureType.KS_SK_PEMBAGIAN_TUGAS,
-            FeatureType.KS_SURAT_DINAS,
-            FeatureType.KS_NOTULEN_RAPAT,
-            FeatureType.KS_EVALUASI_PKG,
-            FeatureType.KS_KOSP,
-            FeatureType.KS_PROPOSAL_LPJ,
-            FeatureType.KS_PIDATO_SAMBUTAN -> buildString {
-                appendLine("- Sasaran / Unit Kerja: ${req.mapel}")
+            // Kepala Sekolah (18 Dokumen Administrasi Lengkap)
+            FeatureType.KS_RKT_RKJM -> buildString {
+                appendLine("- Jenis Dokumen: ${opts.ksJenisRkt}")
+                appendLine("- Fokus Prioritas: ${opts.ksFokusPrioritasRkt.joinToString(", ").ifBlank { "Literasi & Numerasi" }}")
+                appendLine("- Sumber Anggaran Utama: ${opts.ksSumberDana}")
+                append("- Sasaran / Unit: ${req.mapel} | Format resmi kelembagaan.")
+            }
+            FeatureType.KS_KOSP -> buildString {
+                appendLine("- Bagian KOSP / KSP: ${opts.ksBagianKosp}")
+                appendLine("- Fokus Kurikulum: ${opts.ksFokusKosp}")
+                appendLine("- Komponen Wajib: ${opts.ksKomponenKosp.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Sasaran / Unit: ${req.mapel}")
+            }
+            FeatureType.KS_RKAS_BOS -> buildString {
+                appendLine("- Jenis Dokumen Keuangan: ${opts.ksJenisRkas}")
+                appendLine("- Sumber Dana: ${opts.ksSumberDana}")
+                appendLine("- Prioritas Komponen BOSP: ${opts.ksStandarSnp.joinToString(", ").ifBlank { "Pembelajaran & Asesmen" }}")
+                append("- Catatan: Tandai angka anggaran sebagai estimasi contoh yang siap disesuaikan dengan ARKAS/pagu sekolah.")
+            }
+            FeatureType.KS_SUPERVISI_AKADEMIK -> buildString {
+                appendLine("- Tahapan Supervisi: ${opts.ksTahapSupervisi}")
+                appendLine("- Fokus Pengamatan: ${opts.ksFokusSupervisi}")
+                appendLine("- Skala Penilaian: ${opts.ksSkalaPenilaian}")
+                append("- Privasi: Gunakan placeholder [Nama Guru], [NIP], [Mata Pelajaran/Kelas].")
+            }
+            FeatureType.KS_SUPERVISI_TENDIK -> buildString {
+                appendLine("- Unit Tendik: ${opts.ksUnitTendik}")
+                appendLine("- Aspek Evaluasi: ${opts.ksFokusTendik.joinToString(", ").ifBlank { "Pelayanan Prima" }}")
+                appendLine("- Skala Penilaian: ${opts.ksSkalaPenilaian}")
+                append("- Privasi: Gunakan placeholder [Nama Tendik], [NIP/NUPTK], [Jabatan].")
+            }
+            FeatureType.KS_EVALUASI_PKG -> buildString {
+                appendLine("- Jenis Dokumen: ${opts.ksJenisPkg}")
+                appendLine("- Periode Penilaian: ${opts.ksPeriodeEvaluasi}")
+                appendLine("- Komponen Evaluasi: ${opts.ksKomponenPkg.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Privasi: Gunakan placeholder [Nama Guru/Tendik], [NIP].")
+            }
+            FeatureType.KS_SK_PEMBAGIAN_TUGAS -> buildString {
+                appendLine("- Jenis SK: ${opts.ksJenisSk}")
+                appendLine("- Kelengkapan Format: ${opts.ksKelengkapanSk.joinToString(", ").ifBlank { "Lengkap" }}")
                 appendLine("- Periode / Semester: ${req.semester}")
-                append("- Privasi & Kelembagaan: Gunakan placeholder [Nama Guru] / [NIP Guru] / [Nama Siswa] bila memuat nama orang, format resmi dinas pendidikan.")
+                append("- Privasi: Gunakan placeholder [Nomor SK], [Nama Guru], [NIP], [Pangkat/Gol].")
+            }
+            FeatureType.KS_SURAT_DINAS -> buildString {
+                appendLine("- Jenis Surat: ${opts.ksJenisSurat}")
+                appendLine("- Sifat Surat: ${opts.ksSifatSurat}")
+                appendLine("- Kelengkapan: ${opts.ksKelengkapanSurat.joinToString(", ").ifBlank { "Kop & Nomor Surat" }}")
+                append("- Placeholder: Gunakan [Nomor Surat], [Tanggal], [Waktu], [Tempat], [Penerima].")
+            }
+            FeatureType.KS_NOTULEN_RAPAT -> buildString {
+                appendLine("- Jenis Rapat: ${opts.ksJenisRapat}")
+                appendLine("- Format Dokumen: ${opts.ksFormatNotulen}")
+                appendLine("- Bagian Wajib: ${opts.ksKelengkapanNotulen.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Placeholder: Gunakan [Hari/Tanggal], [Nama Notulis], [Nama PJ].")
+            }
+            FeatureType.KS_SOP_SEKOLAH -> buildString {
+                appendLine("- Kategori / Unit: ${req.mapel}")
+                appendLine("- Komponen Wajib SOP: ${opts.ksKelengkapanSop.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Placeholder: Gunakan [Nomor Dokumen], [Tanggal Berlaku], [Revisi], [Nama Kepala Sekolah].")
+            }
+            FeatureType.KS_PERATURAN_SEKOLAH -> buildString {
+                appendLine("- Jenis Regulasi: ${opts.ksJenisPeraturan}")
+                appendLine("- Pendekatan Pembinaan: ${opts.ksPendekatanPeraturan}")
+                appendLine("- Komponen Wajib: ${opts.ksKelengkapanPeraturan.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Sasaran: ${req.mapel}")
+            }
+            FeatureType.KS_AKREDITASI_EDS -> buildString {
+                appendLine("- Jenis Dokumen Mutu: ${opts.ksJenisAkreditasi}")
+                appendLine("- Komponen Utama: ${opts.ksKomponenAkreditasi}")
+                appendLine("- Kelengkapan: ${opts.ksKelengkapanAkreditasi.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Periode: ${req.semester}")
+            }
+            FeatureType.KS_KALENDER_AGENDA -> buildString {
+                appendLine("- Jenis Jadwal: ${opts.ksJenisKalender}")
+                appendLine("- Cakupan Periode: ${opts.ksCakupanKalender}")
+                appendLine("- Agenda Wajib: ${opts.ksKelengkapanKalender.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Tahun Ajaran: ${p.tahunAjaran}")
+            }
+            FeatureType.KS_SARPRAS_ASET -> buildString {
+                appendLine("- Jenis Dokumen: ${opts.ksJenisSarpras}")
+                appendLine("- Kategori Aset: ${opts.ksKategoriAset}")
+                appendLine("- Kelengkapan: ${opts.ksKelengkapanSarpras.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Placeholder: Gunakan [Kode Barang], [Jumlah], [Penanggung Jawab].")
+            }
+            FeatureType.KS_KEPEGAWAIAN_GTK -> buildString {
+                appendLine("- Jenis Dokumen GTK: ${opts.ksJenisGtk}")
+                appendLine("- Fokus Utama: ${opts.ksFokusGtk}")
+                appendLine("- Kelengkapan: ${opts.ksKelengkapanGtk.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Privasi: Gunakan placeholder [Nama Guru/Tendik], [NIP], [Pangkat/Gol].")
+            }
+            FeatureType.KS_PROPOSAL_LPJ -> buildString {
+                appendLine("- Jenis Dokumen: ${opts.ksJenisProposal}")
+                appendLine("- Skala Kegiatan: ${opts.ksSkalaKegiatan}")
+                appendLine("- Pengaturan RAB: ${opts.ksSertakanRab}")
+                append("- Privasi: Gunakan placeholder [Nama Panitia] & tandai angka RAB sebagai contoh estimasi.")
+            }
+            FeatureType.KS_MOU_KEMITRAAN -> buildString {
+                appendLine("- Jenis Dokumen: ${opts.ksJenisMou}")
+                appendLine("- Pihak Mitra: ${opts.ksMitra}")
+                appendLine("- Klausul Wajib: ${opts.ksKelengkapanMou.joinToString(", ").ifBlank { "Lengkap" }}")
+                append("- Placeholder: Gunakan [Nomor MoU], [Nama Pimpinan Mitra], [Alamat Mitra].")
+            }
+            FeatureType.KS_PIDATO_SAMBUTAN -> buildString {
+                appendLine("- Jenis Acara: ${opts.ksJenisPidato}")
+                appendLine("- Gaya Bahasa: ${opts.ksGayaPidato}")
+                appendLine("- Estimasi Durasi: ${opts.ksDurasiPidato}")
+                append("- Audiens: ${req.mapel}")
             }
         }
 
@@ -1025,92 +1119,196 @@ class PerangkatAiService {
                 8. **Daftar Lampiran Formulir & Ketentuan Perlindungan Data / Arsip Rahasia**.
             """.trimIndent()
 
-            // ===================== KEPALA SEKOLAH =====================
+            // ===================== KEPALA SEKOLAH (18 DOKUMEN) =====================
             FeatureType.KS_RKT_RKJM -> """
-                Buat **RENCANA KERJA TAHUNAN / JANGKA MENENGAH (RKT / RKJM) SEKOLAH** untuk satuan pendidikan jenjang $jenjangCode sasaran **${req.mapel}** fokus "${req.topik}":
+                Buat **${opts.ksJenisRkt.uppercase()}** untuk satuan pendidikan jenjang $jenjangCode sasaran **${req.mapel}** fokus "${req.topik}":
+                - Prioritas Rapor Pendidikan: **${opts.ksFokusPrioritasRkt.joinToString(", ").ifBlank { "Literasi & Numerasi" }}** | Sumber Dana: **${opts.ksSumberDana}**.
                 1. Pendahuluan, Visi–Misi Sekolah & Analisis SWOT / Rapor Pendidikan Ringkas
                 2. Sasaran Strategis & Indikator Kinerja Utama (IKU) Berbasis Data
-                3. Tabel Matriks Program Kerja Tahunan (Standar SNP/Pilar, Nama Program, Tujuan, Kegiatan Utama, Penanggung Jawab, Jadwal Pelaksanaan, Sumber Anggaran/BOS, Indikator Keberhasilan)
+                3. Tabel Matriks Program Kerja (Standar SNP/Pilar, Nama Program, Tujuan, Kegiatan Utama, PJ, Jadwal Pelaksanaan, Estimasi Anggaran / ${opts.ksSumberDana}, Indikator Keberhasilan)
                 4. Strategi Pemantauan, Evaluasi & Tindak Lanjut Triwulanan
                 5. Penutup & Blok Pengesahan Kepala Sekolah serta Komite Sekolah.
             """.trimIndent()
 
+            FeatureType.KS_KOSP -> """
+                Buat **${opts.ksBagianKosp.uppercase()} (KOSP / KSP)** jenjang $jenjangCode fokus "${req.topik}" untuk **${req.mapel}**:
+                - Pendekatan/Ciri Khas: **${opts.ksFokusKosp}** | Komponen wajib: **${opts.ksKomponenKosp.joinToString(", ").ifBlank { "Lengkap" }}**.
+                1. Analisis Karakteristik Satuan Pendidikan (murid, GTK, lingkungan & kemitraan)
+                2. Visi, Misi & Tujuan Satuan Pendidikan yang terukur (pendek, menengah, panjang)
+                3. Pengorganisasian Pembelajaran (Intrakurikuler, Kokurikuler/P5, Ekstrakurikuler & Layanan BK)
+                4. Perencanaan Pembelajaran & Prinsip Asesmen Sekolah
+                5. Pendampingan, Evaluasi & Pengembangan Profesional Guru (Supervisi & Kombel).
+            """.trimIndent()
+
+            FeatureType.KS_RKAS_BOS -> """
+                Buat **${opts.ksJenisRkas.uppercase()}** jenjang $jenjangCode dengan sumber dana **${opts.ksSumberDana}** fokus "${req.topik}":
+                - Prioritas Komponen BOSP/SNP: **${opts.ksStandarSnp.joinToString(", ").ifBlank { "Pembelajaran & Asesmen" }}**.
+                - Tandai seluruh nominal sebagai **contoh estimasi** yang siap disesuaikan dengan pagu sekolah & aplikasi ARKAS.
+                1. Identitas Satuan Pendidikan, Pagu Estimasi & Asumsi Jumlah Siswa `[Jumlah Siswa]`
+                2. Ringkasan Prioritas Penggunaan Dana Berdasarkan Rapor Pendidikan
+                3. Tabel Rincian Anggaran / Realisasi (No, Kode/Komponen SNP, Uraian Kegiatan, Volume, Satuan, Harga Satuan Contoh, Jumlah, Triwulan/Tahap)
+                4. Rekapitulasi Per Komponen & Analisis Keseimbangan Anggaran
+                5. Catatan Akuntabilitas, Bukti Pajak/SPJ & Blok Pengesahan Kepala Sekolah, Bendahara & Komite.
+            """.trimIndent()
+
             FeatureType.KS_SUPERVISI_AKADEMIK -> """
-                Buat **PROGRAM & INSTRUMEN SUPERVISI AKADEMIK KEPALA SEKOLAH** untuk jenjang $jenjangCode sasaran **${req.mapel}** fokus "${req.topik}":
+                Buat **${opts.ksTahapSupervisi.uppercase()} — SUPERVISI AKADEMIK** jenjang $jenjangCode sasaran **${req.mapel}** fokus "${req.topik}":
+                - Fokus Pengamatan: **${opts.ksFokusSupervisi}** | Format Penilaian: **${opts.ksSkalaPenilaian}**.
                 - Gunakan placeholder `[Nama Guru]`, `[NIP]`, `[Mata Pelajaran/Kelas]`.
-                1. Rasional, Tujuan & Prinsip Supervisi Akademik yang Konstruktif/Coaching
-                2. Jadwal Pelaksanaan Supervisi (Pra-Observasi, Observasi Kelas, Pasca-Observasi/Umpan Balik)
-                3. Tabel Rubrik Instrumen Observasi Pembelajaran (Aspek Perencanaan, Pelaksanaan/Diferensiasi, Asesmen, Interaksi Kelas; Skala 1–4 + Catatan Bukti)
-                4. Template Catatan Umpan Balik Coaching (Hal yang Sudah Baik, Area Penguatan, Rencana Tindak Lanjut)
+                1. Rasional, Tujuan & Prinsip Supervisi Coaching
+                2. Jadwal Pelaksanaan (Pra-Observasi, Observasi Kelas, Pasca-Observasi)
+                3. Tabel Rubrik Instrumen Observasi Pembelajaran (${opts.ksSkalaPenilaian} + Catatan Bukti Nyata)
+                4. Template Catatan Umpan Balik Coaching (Kekuatan, Area Penguatan, RTL Guru)
                 5. Format Rekapitulasi Hasil Supervisi & Tanda Tangan.
             """.trimIndent()
 
+            FeatureType.KS_SUPERVISI_TENDIK -> """
+                Buat **INSTRUMEN SUPERVISI TENAGA KEPENDIDIKAN** untuk unit **${opts.ksUnitTendik}** fokus "${req.topik}":
+                - Aspek Evaluasi: **${opts.ksFokusTendik.joinToString(", ").ifBlank { "Pelayanan Prima" }}** | Format: **${opts.ksSkalaPenilaian}**.
+                - Gunakan placeholder `[Nama Tendik]`, `[NIP/NUPTK]`, `[Jabatan]`.
+                1. Tujuan, Sasaran & Ruang Lingkup Evaluasi Unit ${opts.ksUnitTendik}
+                2. Tabel Instrumen Penilaian Kinerja (${opts.ksSkalaPenilaian} + Bukti Dokumen/Observasi)
+                3. Rekap Skor, Predikat Kinerja & Catatan Pembinaan
+                4. Rencana Tindak Lanjut & Rekomendasi Peningkatan Layanan Sekolah
+                5. Blok Pengesahan Kepala Sekolah & Tendik.
+            """.trimIndent()
+
+            FeatureType.KS_EVALUASI_PKG -> """
+                Buat **${opts.ksJenisPkg.uppercase()}** (${opts.ksPeriodeEvaluasi}) sasaran **${req.mapel}** fokus "${req.topik}":
+                - Komponen Wajib: **${opts.ksKomponenPkg.joinToString(", ").ifBlank { "Lengkap" }}**.
+                - Gunakan placeholder `[Nama Guru/Tendik]`, `[NIP]`.
+                1. Pendahuluan & Kriteria Penilaian Kinerja GTK
+                2. Tabel Rekapitulasi Capaian Kinerja & Kelengkapan Perangkat
+                3. Analisis Kekuatan Sekolah & Area Prioritas Pembinaan
+                4. Rencana Pengembangan Keprofesian Berkelanjutan (PKB / Workshop / Kombel)
+                5. Kesimpulan, Rekomendasi & Blok Tanda Tangan Kepala Sekolah.
+            """.trimIndent()
+
             FeatureType.KS_SK_PEMBAGIAN_TUGAS -> """
-                Buat **DRAFT SURAT KEPUTUSAN (SK) KEPALA SEKOLAH** tentang "${req.topik}" untuk sasaran **${req.mapel}** (${req.semester}):
-                - Gunakan placeholder `[Nomor SK]`, `[Nama Guru]`, `[NIP]`, `[Jabatan]` agar tinggal dilengkapi tata usaha.
+                Buat **DRAFT ${opts.ksJenisSk.uppercase()}** tentang "${req.topik}" untuk sasaran **${req.mapel}** (${req.semester}):
+                - Kelengkapan Wajib: **${opts.ksKelengkapanSk.joinToString(", ").ifBlank { "Lengkap" }}**.
+                - Gunakan placeholder `[Nomor SK]`, `[Nama Guru]`, `[NIP]`, `[Pangkat/Gol]`, `[Jabatan]`.
                 1. Kop Surat Resmi Sekolah & Judul Keputusan
-                2. Bagian Konsideran Lengkap (**Menimbang**, **Mengingat** regulasi pendidikan terkini secara akurat/umum, **Memperhatikan**)
-                3. Bagian **MEMUTUSKAN / MENETAPKAN** (Diktum KESATU, KEDUA, KETIGA, dst. secara jelas dan tegas)
+                2. Konsideran Lengkap (**Menimbang**, **Mengingat** regulasi pendidikan terkini secara akurat/umum, **Memperhatikan**)
+                3. Diktum **MEMUTUSKAN / MENETAPKAN** (KESATU, KEDUA, KETIGA, dst.)
                 4. Blok Penetapan Tanggal & Tanda Tangan Kepala Sekolah
-                5. Lampiran Tabel Pembagian Tugas / Susunan Tim (No, Nama/Placeholder, NIP, Pangkat/Gol, Tugas Utama, Tugas Tambahan, Beban Jam/JP).
+                5. Lampiran Tabel Pembagian Tugas / Susunan Tim (No, Nama/Placeholder, NIP, Jabatan, Uraian Tugas, Beban Jam/JP).
             """.trimIndent()
 
             FeatureType.KS_SURAT_DINAS -> """
-                Buat **DRAFT SURAT DINAS / SURAT EDARAN / UNDANGAN RESMI** Kepala Sekolah untuk sasaran **${req.mapel}** perihal "${req.topik}":
-                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]` yang siap diedit.
-                1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Lampiran, Perihal, Kepada Yth.)
-                2. Paragraf Pembuka yang formal, santun, dan jelas
+                Buat **DRAFT ${opts.ksJenisSurat.uppercase()}** (Sifat: **${opts.ksSifatSurat}**) untuk sasaran **${req.mapel}** perihal "${req.topik}":
+                - Kelengkapan: **${opts.ksKelengkapanSurat.joinToString(", ").ifBlank { "Kop & Nomor Surat" }}**.
+                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]`, `[Penerima]`.
+                1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.)
+                2. Paragraf Pembuka formal, santun, dan jelas
                 3. Isi Pokok / Rincian Jadwal / Himbauan Poin-Poin Terstruktur
                 4. Paragraf Penutup & Kontak Konfirmasi Tata Usaha
                 5. Blok Tanda Tangan Kepala Sekolah & Tembusan.
             """.trimIndent()
 
             FeatureType.KS_NOTULEN_RAPAT -> """
-                Buat **NOTULEN & DAFTAR TINDAK LANJUT RAPAT SEKOLAH** sasaran **${req.mapel}** agenda "${req.topik}":
-                1. Identitas Rapat (Hari/Tanggal `[...]`, Waktu, Tempat, Pimpinan Rapat, Notulis, Jumlah Peserta Hadir)
+                Buat **${opts.ksFormatNotulen.uppercase()} — ${opts.ksJenisRapat.uppercase()}** sasaran **${req.mapel}** agenda "${req.topik}":
+                - Bagian Wajib: **${opts.ksKelengkapanNotulen.joinToString(", ").ifBlank { "Lengkap" }}**.
+                1. Identitas Rapat (Hari/Tanggal `[...]`, Waktu, Tempat, Pimpinan, Notulis, Jumlah Hadir)
                 2. Agenda Pembahasan Terstruktur
                 3. Ringkasan Poin Diskusi, Masukan Peserta & Pertimbangan Utama
-                4. Keputusan Rapat yang Disepakati Secara Resmi
-                5. Tabel Rencana Tindak Lanjut / Action Plan (No, Tugas/Keputusan, Penanggung Jawab `[Nama]`, Target Waktu, Status)
-                6. Blok Pengesahan Notulis & Kepala Sekolah.
+                4. Keputusan Rapat Resmi yang Disepakati
+                5. Tabel Action Plan (No, Tugas/Keputusan, PJ `[Nama]`, Target Waktu, Status)
+                6. Template Daftar Hadir Singkat (bila dipilih) & Blok Pengesahan Notulis & Kepala Sekolah.
             """.trimIndent()
 
-            FeatureType.KS_EVALUASI_PKG -> """
-                Buat **LAPORAN EVALUASI & REKAPITULASI KINERJA GURU / TENDIK (PKG)** sasaran **${req.mapel}** fokus "${req.topik}" (${req.semester}):
-                - Gunakan placeholder `[Nama Guru]`, `[NIP]` (jaga privasi kepegawaian).
-                1. Pendahuluan & Kriteria Penilaian Kinerja (Pedagogik, Kepribadian, Sosial, Profesional)
-                2. Tabel Rekapitulasi Capaian Kinerja & Kelengkapan Perangkat Ajar
-                3. Analisis Kekuatan Sekolah & Area Prioritas Pembinaan
-                4. Rencana Pengembangan Keprofesian Berkelanjutan (PKB / Workshop / Komunitas Belajar)
-                5. Kesimpulan, Rekomendasi & Blok Tanda Tangan Kepala Sekolah.
+            FeatureType.KS_SOP_SEKOLAH -> """
+                Buat **STANDAR OPERASIONAL PROSEDUR (SOP) TATA KELOLA SEKOLAH** dengan judul: **"${req.topik}"** (Cakupan: **${req.mapel}**):
+                - Komponen Wajib: **${opts.ksKelengkapanSop.joinToString(", ").ifBlank { "Lengkap" }}**.
+                1. Identitas Dokumen SOP (Kode `[Nomor SOP]`, Tanggal Berlaku, Revisi, Disahkan oleh Kepala Sekolah)
+                2. Tujuan, Ruang Lingkup & Dasar Hukum (jenjang $jenjangCode)
+                3. Definisi Istilah, Peran & Tanggung Jawab Unit Terkait
+                4. Tabel Prosedur Operasional Langkah demi Langkah (No, Tahapan, Pelaksana, Uraian Prosedur, Formulir/Bukti, Waktu Layanan, Output) minimal 8–10 langkah
+                5. Diagram Alur Ringkas (`Langkah 1 -> Langkah 2 -> ...`)
+                6. Indikator Mutu, Evaluasi & Ketentuan Arsip.
             """.trimIndent()
 
-            FeatureType.KS_KOSP -> """
-                Buat **DRAFT BAGIAN KURIKULUM OPERASIONAL SATUAN PENDIDIKAN (KOSP)** jenjang $jenjangCode fokus "${req.topik}" untuk **${req.mapel}**:
-                1. Analisis Karakteristik Satuan Pendidikan (peserta didik, guru/tendik, lingkungan & kemitraan)
-                2. Visi, Misi & Tujuan Satuan Pendidikan yang terukur (jangka pendek, menengah, panjang)
-                3. Pengorganisasian Pembelajaran (Intrakurikuler, Kokurikuler/P5, Ekstrakurikuler, serta Layanan BK)
-                4. Perencanaan Pembelajaran & Prinsip Asesmen Sekolah
-                5. Pendampingan, Evaluasi & Pengembangan Profesional Guru (Supervisi & Kombel).
+            FeatureType.KS_PERATURAN_SEKOLAH -> """
+                Buat **${opts.ksJenisPeraturan.uppercase()}** jenjang $jenjangCode dengan pendekatan **${opts.ksPendekatanPeraturan}** topik "${req.topik}":
+                - Komponen Wajib: **${opts.ksKelengkapanPeraturan.joinToString(", ").ifBlank { "Lengkap" }}**.
+                1. Pendahuluan, Tujuan & Landasan Nilai Sekolah Ramah Anak
+                2. Ketentuan Umum, Hak & Kewajiban Warga Sekolah (${req.mapel})
+                3. Norma Perilaku, Larangan & Pencegahan Kekerasan / Perundungan
+                4. Mekanisme Pembinaan Bertahap Berbasis ${opts.ksPendekatanPeraturan}
+                5. Lembar Pernyataan Kesepakatan / Pakta Integritas & Blok Tanda Tangan.
+            """.trimIndent()
+
+            FeatureType.KS_AKREDITASI_EDS -> """
+                Buat **${opts.ksJenisAkreditasi.uppercase()}** jenjang $jenjangCode komponen **${opts.ksKomponenAkreditasi}** fokus "${req.topik}":
+                - Kelengkapan Wajib: **${opts.ksKelengkapanAkreditasi.joinToString(", ").ifBlank { "Lengkap" }}**.
+                1. Ringkasan Profil Mutu Sekolah & Konteks Rapor Pendidikan
+                2. Tabel Evaluasi & Pemetaan Bukti Fisik (No, Indikator Mutu, Kondisi Saat Ini, Bukti Fisik Wajib, Status Ada/Belum, Skor Estimasi Mandiri)
+                3. Analisis Kekuatan, Kesenjangan Prioritas & Akar Masalah
+                4. Tabel Rencana Tindak Lanjut Perbaikan Mutu (Prioritas, Program, PJ, Jadwal Target)
+                5. Penutup & Blok Pengesahan Kepala Sekolah & Tim Penjaminan Mutu Sekolah.
+            """.trimIndent()
+
+            FeatureType.KS_KALENDER_AGENDA -> """
+                Buat **${opts.ksJenisKalender.uppercase()}** jenjang $jenjangCode cakupan **${opts.ksCakupanKalender}** fokus "${req.topik}":
+                - Agenda Wajib Masuk: **${opts.ksKelengkapanKalender.joinToString(", ").ifBlank { "Lengkap" }}**.
+                1. Ketentuan Umum & Estimasi Minggu Efektif (${p.tahunAjaran})
+                2. Tabel Matriks Kalender / Agenda Per Bulan (Bulan, Minggu Efektif, Hari Libur/Jeda `[sesuaikan SK Dinas]`, Agenda Akademik/Asesmen, P5/Ekskul, Rapat/Supervisi)
+                3. Ringkasan Jadwal Kegiatan Utama Sekolah (STS, SAS, Pembagian Rapor, MPLS, Ujian)
+                4. Catatan Penyesuaian Daerah & Blok Pengesahan Kepala Sekolah.
+            """.trimIndent()
+
+            FeatureType.KS_SARPRAS_ASET -> """
+                Buat **${opts.ksJenisSarpras.uppercase()}** untuk kategori **${opts.ksKategoriAset}** fokus "${req.topik}":
+                - Kelengkapan Wajib: **${opts.ksKelengkapanSarpras.joinToString(", ").ifBlank { "Lengkap" }}**.
+                - Gunakan placeholder `[Kode Barang]`, `[Tahun Perolehan]`, `[Nama PJ]`.
+                1. Identitas Dokumen & Tujuan Pengelolaan Sarpras / K3
+                2. Tabel Inventaris / Rencana Pemeliharaan (No, Kode, Nama Aset, Jumlah, Kondisi B/RR/RB, Kebutuhan Tindakan, Estimasi/Jadwal)
+                3. Prosedur Pengawasan, Peminjaman & Pencegahan Kerusakan
+                4. Rekomendasi Prioritas Pengadaan / Perbaikan Tahun Berjalan
+                5. Blok Pengesahan Kepala Sekolah & Waka/Pengurus Barang.
+            """.trimIndent()
+
+            FeatureType.KS_KEPEGAWAIAN_GTK -> """
+                Buat **${opts.ksJenisGtk.uppercase()}** sasaran **${req.mapel}** fokus **${opts.ksFokusGtk}** topik "${req.topik}":
+                - Kelengkapan Wajib: **${opts.ksKelengkapanGtk.joinToString(", ").ifBlank { "Lengkap" }}**.
+                - Gunakan placeholder `[Nama Guru/Tendik]`, `[NIP]`, `[Pangkat/Gol]`.
+                1. Latar Belakang & Analisis Keadaan GTK Saat Ini
+                2. Tujuan, Sasaran & Strategi Pengelolaan (${opts.ksFokusGtk})
+                3. Tabel Matriks Rencana / Rekapitulasi GTK (No, Nama/Placeholder, Jabatan/Mapel, Beban Jam / Usulan, Jadwal / Target, Keterangan)
+                4. Indikator Keberhasilan & Mekanisme Monitoring Kepala Sekolah
+                5. Blok Pengesahan Kepala Sekolah.
             """.trimIndent()
 
             FeatureType.KS_PROPOSAL_LPJ -> """
-                Buat **TEMPLATE PROPOSAL & KERANGKA LPJ KEGIATAN SEKOLAH** untuk sasaran **${req.mapel}** kegiatan "${req.topik}":
+                Buat **${opts.ksJenisProposal.uppercase()}** skala **${opts.ksSkalaKegiatan}** sasaran **${req.mapel}** kegiatan "${req.topik}":
+                - Pengaturan RAB: **${opts.ksSertakanRab}**.
                 1. Halaman Judul / Ringkasan Kegiatan
                 2. Latar Belakang, Dasar Hukum & Tujuan Kegiatan
                 3. Sasaran Peserta, Waktu, Tempat & Susunan Panitia (`[Nama Guru/Tendik]`)
                 4. Tabel Jadwal / Rundown Kegiatan
-                5. Tabel Rencana Anggaran Biaya (RAB) Proporsional (gunakan estimasi realistis bertanda contoh)
-                6. Indikator Keberhasilan, Format Dokumentasi/Evaluasi LPJ & Blok Pengesahan.
+                5. ${if (opts.ksSertakanRab.startsWith("Ya")) "Tabel Rencana Anggaran Biaya (RAB) proporsional bertanda **contoh estimasi**" else "Format Tabel RAB Kosong siap diisi bendahara"}
+                6. Indikator Keberhasilan, Format Evaluasi LPJ & Blok Pengesahan.
+            """.trimIndent()
+
+            FeatureType.KS_MOU_KEMITRAAN -> """
+                Buat **${opts.ksJenisMou.uppercase()}** antara sekolah dan **${opts.ksMitra}** topik "${req.topik}":
+                - Klausul Wajib: **${opts.ksKelengkapanMou.joinToString(", ").ifBlank { "Lengkap" }}**.
+                - Gunakan placeholder `[Nomor MoU]`, `[Nama Pimpinan Mitra]`, `[Jabatan]`, `[Alamat Mitra]`.
+                1. Judul Dokumen, Nomor & Identitas Para Pihak (PIHAK PERTAMA & PIHAK KEDUA)
+                2. Latar Belakang, Maksud & Tujuan Kerja Sama
+                3. Ruang Lingkup Program & Hak/Kewajiban Masing-Masing Pihak
+                4. Jangka Waktu, Pembiayaan, Evaluasi & Ketentuan Penyelesaian Masalah
+                5. Penutup & Blok Tanda Tangan Kedua Pihak beserta Saksi.
             """.trimIndent()
 
             FeatureType.KS_PIDATO_SAMBUTAN -> """
-                Buat **NASKAH PIDATO / SAMBUTAN RESMI KEPALA SEKOLAH** untuk audiens **${req.mapel}** tema "${req.topik}":
+                Buat **NASKAH PIDATO / SAMBUTAN RESMI KEPALA SEKOLAH** untuk acara **${opts.ksJenisPidato}** (Audiens: **${req.mapel}**, Tema: "${req.topik}"):
+                - Gaya Bahasa: **${opts.ksGayaPidato}** | Estimasi Durasi: **${opts.ksDurasiPidato}**.
                 1. Salam Pembuka Formal & Penghormatan Audiens yang tepat
-                2. Paragraf Pembuka yang hangat, menggugah, dan kontekstual
-                3. Poin Pesan Utama (3 gagasan inti yang inspiratif, jelas, dan mudah diikuti)
+                2. Paragraf Pembuka yang sesuai nuansa ${opts.ksGayaPidato}
+                3. Tiga Pesan Utama yang terstruktur, kuat, dan mudah diingat
                 4. Ajakan Kolaborasi / Pesan Motivasi bagi ${req.mapel}
-                5. Penutup Formal, Doa Singkat & Salam Penutup (estimasi durasi baca 3–5 menit, cantumkan tips intonasi singkat).
+                5. Penutup Formal, Doa Singkat & Salam Penutup (sertakan petunjuk jeda/intonasi singkat).
             """.trimIndent()
         }
 

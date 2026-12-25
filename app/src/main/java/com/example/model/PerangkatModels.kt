@@ -488,6 +488,87 @@ enum class FeatureType(
         category = FeatureCategory.PELAKSANAAN,
         gradientStart = Color(0xFFE11D48),
         gradientEnd = Color(0xFFFB7185)
+    ),
+    KS_RKAS_BOS(
+        code = "KS_RKAS_BOS",
+        cardTitle = "RKAS & ANGGARAN BOS",
+        shortLabel = "RKAS & BOS",
+        subtitle = "Perencanaan anggaran, prioritas BOSP & rekap kas.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF0F766E),
+        gradientEnd = Color(0xFF14B8A6)
+    ),
+    KS_SUPERVISI_TENDIK(
+        code = "KS_SUPERVISI_TENDIK",
+        cardTitle = "SUPERVISI TENAGA KEPENDIDIKAN",
+        shortLabel = "Supervisi Tendik",
+        subtitle = "Instrumen penilaian TU, perpus, lab & layanan.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFF0369A1),
+        gradientEnd = Color(0xFF38BDF8)
+    ),
+    KS_SOP_SEKOLAH(
+        code = "KS_SOP_SEKOLAH",
+        cardTitle = "SOP TATA KELOLA SEKOLAH",
+        shortLabel = "SOP Sekolah",
+        subtitle = "Prosedur standar PPDB, izin GTK, K3, aset & BOS.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF334155),
+        gradientEnd = Color(0xFF64748B)
+    ),
+    KS_PERATURAN_SEKOLAH(
+        code = "KS_PERATURAN_SEKOLAH",
+        cardTitle = "TATA TERTIB & PAKTA INTEGRITAS",
+        shortLabel = "Tata Tertib",
+        subtitle = "Tata tertib, kode etik GTK & pakta integritas.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF9F1239),
+        gradientEnd = Color(0xFFF43F5E)
+    ),
+    KS_AKREDITASI_EDS(
+        code = "KS_AKREDITASI_EDS",
+        cardTitle = "EDS & KESIAPAN AKREDITASI",
+        shortLabel = "EDS & Akreditasi",
+        subtitle = "Evaluasi diri sekolah, bukti fisik & RTL mutu.",
+        category = FeatureCategory.ASESMEN,
+        gradientStart = Color(0xFF6D28D9),
+        gradientEnd = Color(0xFFA78BFA)
+    ),
+    KS_KALENDER_AGENDA(
+        code = "KS_KALENDER_AGENDA",
+        cardTitle = "KALENDER PENDIDIKAN & AGENDA",
+        shortLabel = "Kalender Agenda",
+        subtitle = "Kalender sekolah, agenda bulanan & jadwal ujian.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF4338CA),
+        gradientEnd = Color(0xFF6366F1)
+    ),
+    KS_SARPRAS_ASET(
+        code = "KS_SARPRAS_ASET",
+        cardTitle = "SARPRAS & INVENTARIS ASET",
+        shortLabel = "Sarpras & Aset",
+        subtitle = "Inventaris, pemeliharaan, BA aset & K3 sekolah.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFFB45309),
+        gradientEnd = Color(0xFFF59E0B)
+    ),
+    KS_KEPEGAWAIAN_GTK(
+        code = "KS_KEPEGAWAIAN_GTK",
+        cardTitle = "PENGELOLAAN & PEMBINAAN GTK",
+        shortLabel = "Kelola GTK",
+        subtitle = "Kombel/IHT, beban kerja, pengantar pangkat & disiplin.",
+        category = FeatureCategory.PERENCANAAN,
+        gradientStart = Color(0xFF1D4ED8),
+        gradientEnd = Color(0xFF60A5FA)
+    ),
+    KS_MOU_KEMITRAAN(
+        code = "KS_MOU_KEMITRAAN",
+        cardTitle = "KEMITRAAN, MOU & KOMITE",
+        shortLabel = "MoU & Komite",
+        subtitle = "Draf MoU mitra, program komite & BA kerja sama.",
+        category = FeatureCategory.PELAKSANAAN,
+        gradientStart = Color(0xFF047857),
+        gradientEnd = Color(0xFF34D399)
     );
 
     val isBkFeature: Boolean
@@ -525,10 +606,22 @@ enum class FeatureType(
             BK_ADMINISTRASI_SURAT, BK_EVALUASI_UCA, BK_LAPORAN_LAYANAN
         )
 
+        /**
+         * 18 fitur administrasi Kepala Sekolah tersusun rapi dalam grid 3 kolom × 6 baris.
+         */
         val principalGridFeatures: List<FeatureType> = listOf(
-            KS_RKT_RKJM, KS_SUPERVISI_AKADEMIK, KS_SK_PEMBAGIAN_TUGAS,
-            KS_SURAT_DINAS, KS_NOTULEN_RAPAT, KS_EVALUASI_PKG,
-            KS_KOSP, KS_PROPOSAL_LPJ, KS_PIDATO_SAMBUTAN
+            // Baris 1: Perencanaan Strategis & Kurikulum
+            KS_RKT_RKJM, KS_KOSP, KS_RKAS_BOS,
+            // Baris 2: Supervisi & Evaluasi Mutu
+            KS_SUPERVISI_AKADEMIK, KS_SUPERVISI_TENDIK, KS_EVALUASI_PKG,
+            // Baris 3: Tata Usaha, SK & Persuratan
+            KS_SK_PEMBAGIAN_TUGAS, KS_SURAT_DINAS, KS_NOTULEN_RAPAT,
+            // Baris 4: Regulasi, SOP & Akreditasi
+            KS_SOP_SEKOLAH, KS_PERATURAN_SEKOLAH, KS_AKREDITASI_EDS,
+            // Baris 5: Kesiswaan, GTK & Sarpras
+            KS_KALENDER_AGENDA, KS_SARPRAS_ASET, KS_KEPEGAWAIAN_GTK,
+            // Baris 6: Program Kegiatan, Kemitraan & Komunikasi
+            KS_PROPOSAL_LPJ, KS_MOU_KEMITRAAN, KS_PIDATO_SAMBUTAN
         )
 
         fun gridFeaturesFor(role: UserRole): List<FeatureType> = when (role) {
@@ -1263,8 +1356,318 @@ object CurriculumData {
         "Dewan Guru & Tendik",
         "Wali Murid & Komite",
         "Tim Kurikulum / P5",
-        "Peserta Didik"
+        "Peserta Didik",
+        "Dinas Pendidikan / Mitra"
     )
+
+    // --- Opsi Dropdown & Chip Khusus Kepala Sekolah ---
+    val ksJenisRktList = listOf("RKT (1 Tahun)", "RKJM (4 Tahun)", "Analisis Rapor Pendidikan & PBD")
+    val ksFokusPrioritasRktList = listOf(
+        "Literasi & Numerasi",
+        "Kualitas Pembelajaran",
+        "Karakter & Iklim Aman",
+        "Digitalisasi & Kompetensi GTK",
+        "Sarana & Prasarana"
+    )
+    val ksSumberDanaList = listOf("BOS Reguler", "BOS Kinerja / BOSP", "Komite / Swadaya", "APBD / Dana Hibah")
+
+    val ksBagianKospList = listOf(
+        "Dokumen Utuh (Ringkasan KSP)",
+        "Bab I Karakteristik & Visi-Misi",
+        "Pengorganisasian Intrakurikuler & P5",
+        "Perencanaan & Prinsip Asesmen",
+        "Kalender & Pendampingan GTK"
+    )
+    val ksFokusKospList = listOf(
+        "Kurikulum Merdeka 2026",
+        "Integrasi Deep Learning",
+        "Sekolah Ramah Anak / Adiwiyata",
+        "Penguatan Literasi-Numerasi"
+    )
+    val ksKomponenKospList = listOf(
+        "Analisis Konteks",
+        "Visi, Misi & Tujuan",
+        "Struktur Kurikulum / JP",
+        "Projek P5 / Kokurikuler",
+        "Mekanisme Evaluasi & Review"
+    )
+
+    val ksJenisRkasList = listOf(
+        "Draf RKAS Tahunan",
+        "Alokasi & Prioritas BOSP",
+        "Laporan Realisasi / Rekap BOS",
+        "Berita Acara Pemeriksaan Kas"
+    )
+    val ksStandarSnpList = listOf(
+        "Pengembangan Perpustakaan",
+        "Pembelajaran & Asesmen",
+        "Pengembangan Profesi GTK",
+        "Sarana & Prasarana",
+        "Administrasi & Daya Jasa"
+    )
+
+    val ksTahapSupervisiList = listOf(
+        "Paket Lengkap (Pra–Obs–Pasca)",
+        "Instrumen Pra-Observasi",
+        "Rubrik Observasi Kelas",
+        "Panduan Coaching Pasca-Observasi",
+        "Jadwal Supervisi Semester"
+    )
+    val ksFokusSupervisiList = listOf(
+        "Deep Learning & Keterlibatan",
+        "Pembelajaran Berdiferensiasi",
+        "Asesmen Formatif & Umpan Balik",
+        "Pengelolaan Kelas & Disiplin Positif",
+        "Integrasi Media / TIK"
+    )
+    val ksSkalaPenilaianList = listOf(
+        "Skala 1–4 (Kurang–Sangat Baik)",
+        "Ceklis Ya / Tidak + Catatan",
+        "Rubrik Kualitatif Deskriptif"
+    )
+
+    val ksUnitTendikList = listOf(
+        "Seluruh Tenaga Kependidikan",
+        "Tata Usaha & Administrasi",
+        "Perpustakaan Sekolah",
+        "Laboratorium / Teknis",
+        "Keamanan & Kebersihan"
+    )
+    val ksFokusTendikList = listOf(
+        "Pelayanan Prima",
+        "Ketertiban Arsip & Dapodik",
+        "Kebersihan & K3 Sekolah",
+        "Disiplin & Kehadiran",
+        "Pengelolaan Aset / Sarpras"
+    )
+
+    val ksJenisPkgList = listOf(
+        "Rekapitulasi PKG / Kinerja GTK",
+        "SKP & Ekspektasi Kinerja Guru",
+        "Rencana Tindak Lanjut & PKB",
+        "Laporan Capaian Kinerja Sekolah"
+    )
+    val ksPeriodeEvaluasiList = listOf("Semester Berjalan", "Triwulanan", "Tahunan")
+    val ksKomponenPkgList = listOf(
+        "Pedagogik & Praktik Kinerja",
+        "Perilaku Kerja (BerAKHLAK)",
+        "Kelengkapan Perangkat Ajar",
+        "Pengembangan Kompetensi / PMM",
+        "Rekomendasi Pembinaan"
+    )
+
+    val ksJenisSkList = listOf(
+        "SK Pembagian Tugas Mengajar",
+        "SK Tim Pengembang Kurikulum (KSP)",
+        "SK Panitia Asesmen / Ujian",
+        "SK Tim TPPK (Anti-Kekerasan)",
+        "SK Panitia MPLS / SPMB",
+        "SK Tim Manajemen BOS",
+        "SK Pembina Ekstrakurikuler"
+    )
+    val ksKelengkapanSkList = listOf(
+        "Konsideran Lengkap",
+        "Diktum Penetapan",
+        "Tabel Lampiran Tugas / JP",
+        "Matriks Uraian Tugas",
+        "Tembusan Dinas Pendidikan"
+    )
+
+    val ksJenisSuratList = listOf(
+        "Surat Undangan Rapat",
+        "Surat Edaran Orang Tua / Wali",
+        "Surat Tugas Guru / Tendik",
+        "Surat Pemberitahuan Resmi",
+        "Surat Keterangan Aktif / Baik",
+        "Surat Rekomendasi / Pengantar Dinas",
+        "Surat Teguran / Pembinaan GTK"
+    )
+    val ksSifatSuratList = listOf("Biasa", "Penting / Segera", "Rahasia / Terbatas")
+    val ksKelengkapanSuratList = listOf(
+        "Kop & Nomor Surat",
+        "Lampiran Rundown / Daftar",
+        "Kontak Konfirmasi TU",
+        "Blok Tembusan"
+    )
+
+    val ksJenisRapatList = listOf(
+        "Rapat Dinas Dewan Guru",
+        "Rapat Kenaikan / Kelulusan",
+        "Rapat Kerja Awal Tahun / KSP",
+        "Rapat Komite & Wali Murid",
+        "Rapat Evaluasi Bulanan / P5",
+        "Rapat Koordinasi Kasus / TPPK"
+    )
+    val ksFormatNotulenList = listOf(
+        "Lengkap (Notulen + RTL + Absensi)",
+        "Notulen Resmi & Keputusan",
+        "Ringkasan Eksekutif & RTL"
+    )
+    val ksKelengkapanNotulenList = listOf(
+        "Identitas & Agenda",
+        "Ringkasan Diskusi",
+        "Keputusan Resmi",
+        "Tabel Action Plan & PJ",
+        "Template Daftar Hadir"
+    )
+
+    val ksSopList = listOf(
+        "SOP Penerimaan Murid Baru (SPMB / PPDB)",
+        "SOP Izin, Sakit & Cuti Guru/Tendik",
+        "SOP Pengelolaan Surat Masuk & Keluar",
+        "SOP Penggunaan Perpustakaan & Laboratorium",
+        "SOP Peminjaman & Inventarisasi Aset Sekolah",
+        "SOP Tanggap Bencana, Keselamatan & K3",
+        "SOP Pelayanan Tamu & Informasi Publik",
+        "SOP Pencegahan & Penanganan Kekerasan (TPPK)",
+        "SOP Pelaksanaan Asesmen / Ujian Sekolah",
+        "SOP Pengelolaan & Pertanggungjawaban BOS"
+    )
+    val ksKelengkapanSopList = listOf(
+        "Identitas & Nomor Dokumen",
+        "Dasar Hukum & Tujuan",
+        "Peran & Tanggung Jawab",
+        "Tabel Langkah Prosedur",
+        "Diagram Alur Ringkas",
+        "Indikator Mutu & Evaluasi"
+    )
+
+    val ksJenisPeraturanList = listOf(
+        "Tata Tertib Peserta Didik",
+        "Kode Etik & Disiplin Guru/Tendik",
+        "Pakta Integritas GTK / Ujian",
+        "Kesepakatan Sekolah Ramah Anak",
+        "Pedoman Disiplin Positif"
+    )
+    val ksPendekatanPeraturanList = listOf(
+        "Disiplin Positif / Restitusi",
+        "Regulatif & Persuasif",
+        "Poin Penghargaan & Pembinaan"
+    )
+    val ksKelengkapanPeraturanList = listOf(
+        "Hak & Kewajiban",
+        "Larangan & Anti-Kekerasan",
+        "Alur Pembinaan Bertahap",
+        "Lembar Pernyataan / TTD"
+    )
+
+    val ksJenisAkreditasiList = listOf(
+        "Evaluasi Diri Sekolah (EDS)",
+        "Pemetaan Bukti Fisik Akreditasi",
+        "Rencana Tindak Lanjut Mutu",
+        "Profil Mutu & Capaian SNP"
+    )
+    val ksKomponenAkreditasiList = listOf(
+        "Semua Komponen (Utuh)",
+        "Mutu Lulusan & Karakter",
+        "Proses Pembelajaran",
+        "Mutu Guru & Kepemimpinan",
+        "Manajemen & Tata Kelola"
+    )
+    val ksKelengkapanAkreditasiList = listOf(
+        "Analisis Kekuatan & Kelemahan",
+        "Matriks Bukti Fisik",
+        "Skor Estimasi Mandiri",
+        "Jadwal Pembenahan"
+    )
+
+    val ksJenisKalenderList = listOf(
+        "Kalender Pendidikan (1 Tahun)",
+        "Agenda Bulanan & Program Semester",
+        "Jadwal Asesmen & Kegiatan Besar",
+        "Agenda Kerja Kepsek Mingguan"
+    )
+    val ksCakupanKalenderList = listOf("1 Tahun Ajaran Penuh", "Semester 1 (Ganjil)", "Semester 2 (Genap)")
+    val ksKelengkapanKalenderList = listOf(
+        "Hari Efektif & Libur",
+        "Jadwal STS / SAS / Ujian",
+        "Agenda P5 & Ekskul",
+        "Rapat Dinas & Supervisi",
+        "Pembagian Rapor"
+    )
+
+    val ksJenisSarprasList = listOf(
+        "Rencana Pengadaan & Pemeliharaan",
+        "Berita Acara Inventarisasi Aset",
+        "Berita Acara Serah Terima / Hapus",
+        "Program Kebersihan, K3 & Perawatan",
+        "Buku Peminjaman Lab / Perpus"
+    )
+    val ksKategoriAsetList = listOf(
+        "Seluruh Aset Sekolah",
+        "Ruang Kelas & Mebel",
+        "Perangkat TIK & Chromebook",
+        "Laboratorium & Alat Peraga",
+        "Perpustakaan & Buku"
+    )
+    val ksKelengkapanSarprasList = listOf(
+        "Tabel Daftar Inventaris",
+        "Status Kondisi (B/RR/RB)",
+        "Estimasi Kebutuhan Perbaikan",
+        "Jadwal Perawatan Berkala",
+        "Blok Pengesahan"
+    )
+
+    val ksJenisGtkList = listOf(
+        "Program Kombel / IHT Guru",
+        "Analisis Kebutuhan & Beban Jam",
+        "Pengantar Kenaikan Pangkat / Berkala",
+        "Laporan Pembinaan Disiplin GTK",
+        "Panduan Orientasi Guru Baru"
+    )
+    val ksFokusGtkList = listOf(
+        "Peningkatan Kompetensi Pedagogik",
+        "Optimalisasi Kombel / PMM",
+        "Keseimbangan Beban Kerja (24 JP)",
+        "Disiplin & Budaya Kerja Positif"
+    )
+    val ksKelengkapanGtkList = listOf(
+        "Analisis Keadaan GTK",
+        "Matriks Kebutuhan / Jadwal",
+        "Indikator Keberhasilan",
+        "Blok Pengesahan"
+    )
+
+    val ksJenisProposalList = listOf(
+        "Proposal Kegiatan + Contoh RAB",
+        "Laporan Pertanggungjawaban (LPJ)",
+        "Paket Proposal + Format LPJ",
+        "Kerangka Acuan Kerja (KAK / TOR)"
+    )
+    val ksSkalaKegiatanList = listOf("Tingkat Sekolah", "Tingkat Kelas / Angkatan", "Antar-Sekolah / Kecamatan / Kab")
+    val ksSertakanRabList = listOf("Ya, Contoh RAB Realistis", "Tanpa RAB (Format Kosong)")
+
+    val ksJenisMouList = listOf(
+        "Draf MoU / Nota Kesepahaman",
+        "Program Kerja Komite Sekolah",
+        "Berita Acara Serah Terima Mitra",
+        "Laporan Koordinasi Masyarakat"
+    )
+    val ksMitraList = listOf(
+        "Komite Sekolah / Orang Tua",
+        "Puskesmas / Layanan Kesehatan",
+        "Kepolisian / Babinsa / TPPK",
+        "Perguruan Tinggi / Dunia Usaha",
+        "Lembaga Sosial / Perpus Daerah"
+    )
+    val ksKelengkapanMouList = listOf(
+        "Identitas Para Pihak",
+        "Ruang Lingkup Kerja Sama",
+        "Hak & Kewajiban",
+        "Jangka Waktu & Evaluasi",
+        "Tanda Tangan Kedua Pihak"
+    )
+
+    val ksJenisPidatoList = listOf(
+        "Upacara / Pembukaan Tahun Ajaran",
+        "Rapat Komite & Wali Murid",
+        "Pembukaan MPLS / Orientasi",
+        "Pelepasan / Wisuda Kelas Akhir",
+        "Rapat Dinas / Workshop GTK",
+        "Sambutan Tamu / Monitoring Dinas"
+    )
+    val ksGayaPidatoList = listOf("Inspiratif & Hangat", "Formal & Berwibawa", "Ringkas & Energik", "Edukatif & Santai")
+    val ksDurasiPidatoList = listOf("Ringkas (2–3 Menit)", "Standar (4–5 Menit)", "Mendalam (6–8 Menit)")
 
     val bkSopList: List<String> = listOf(
         "Penyusunan Program Bimbingan Konseling",
@@ -1420,9 +1823,59 @@ object CurriculumData {
             "Proposal & RAB Gelar Karya Projek P5 Sekolah",
             "Laporan Pertanggungjawaban (LPJ) Kegiatan Sekolah"
         )
+        FeatureType.KS_RKAS_BOS -> listOf(
+            "Draf RKAS Tahunan Berbasis Prioritas Rapor Pendidikan",
+            "Alokasi Anggaran BOSP untuk Pembelajaran & Literasi",
+            "Laporan Realisasi & Rekap Penggunaan Dana BOS Semester",
+            "Berita Acara Pemeriksaan Kas & Rekonsiliasi Bendahara"
+        )
+        FeatureType.KS_SUPERVISI_TENDIK -> listOf(
+            "Instrumen Supervisi Kinerja Tenaga Tata Usaha & Arsip",
+            "Evaluasi Layanan Perpustakaan & Literasi Sekolah",
+            "Supervisi Pengelolaan Laboratorium & Keselamatan Kerja",
+            "Penilaian Kebersihan, Keamanan & Pelayanan Prima Sekolah"
+        )
+        FeatureType.KS_SOP_SEKOLAH -> ksSopList
+        FeatureType.KS_PERATURAN_SEKOLAH -> listOf(
+            "Tata Tertib Peserta Didik Berbasis Disiplin Positif",
+            "Kode Etik & Disiplin Kerja Guru dan Tendik",
+            "Pakta Integritas GTK & Panitia Asesmen Sekolah",
+            "Kesepakatan Bersama Sekolah Ramah Anak & Anti-Bullying"
+        )
+        FeatureType.KS_AKREDITASI_EDS -> listOf(
+            "Evaluasi Diri Sekolah (EDS) Berbasis Rapor Pendidikan",
+            "Pemetaan Bukti Fisik & Kesiapan Visitasi Akreditasi",
+            "Rencana Tindak Lanjut Perbaikan Mutu Sekolah",
+            "Profil Mutu & Ringkasan Capaian 8 Standar Nasional"
+        )
+        FeatureType.KS_KALENDER_AGENDA -> listOf(
+            "Kalender Pendidikan Internal Sekolah 1 Tahun Ajaran",
+            "Program Kerja Bulanan Kepala Sekolah & Agenda Rapat",
+            "Jadwal Asesmen Sekolah, P5 & Pembagian Rapor",
+            "Rencana Kegiatan Semester & Hari Efektif Belajar"
+        )
+        FeatureType.KS_SARPRAS_ASET -> listOf(
+            "Rencana Pengadaan & Pemeliharaan Sarana Prasarana",
+            "Berita Acara Inventarisasi Aset & Perangkat TIK",
+            "Program Kebersihan, Perawatan Gedung & K3 Sekolah",
+            "Buku Pengawasan & Peminjaman Ruang Lab / Perpustakaan"
+        )
+        FeatureType.KS_KEPEGAWAIAN_GTK -> listOf(
+            "Program Komunitas Belajar (Kombel) & IHT Guru",
+            "Analisis Kebutuhan Guru & Pemetaan Beban Mengajar",
+            "Surat Pengantar Usulan Kenaikan Pangkat / Berkala GTK",
+            "Laporan Pembinaan Disiplin & Kehadiran Bulanan GTK"
+        )
+        FeatureType.KS_MOU_KEMITRAAN -> listOf(
+            "Draf MoU Kerja Sama Sekolah dengan Puskesmas",
+            "Program Kerja Tahunan Komite Sekolah & Orang Tua",
+            "Draf Nota Kesepahaman Kemitraan Dunia Usaha / Kampus",
+            "Berita Acara Koordinasi Sekolah Aman Bersama Babinsa/Polsek"
+        )
         FeatureType.KS_PIDATO_SAMBUTAN -> listOf(
             "Sambutan Upacara Hari Pendidikan Nasional / Pembukaan TA Baru",
             "Sambutan Rapat Wali Murid & Penguatan Kolaborasi Sekolah",
+            "Sambutan Pembukaan MPLS & Motivasi Peserta Didik",
             "Sambutan Pelepasan & Wisuda Kelas Akhir"
         )
         else -> listOf("Program Kerja Prioritas Sekolah ($sasaran)")
@@ -1613,7 +2066,58 @@ data class PerangkatSpecificOptions(
     val bkJenisEvaluasiUca: String = CurriculumData.bkJenisEvaluasiUcaList.first(),
     val bkKelengkapanEvaluasiUca: Set<String> = CurriculumData.bkKelengkapanEvaluasiUcaList.toSet(),
     val bkFormatLaporan: String = CurriculumData.bkFormatLaporanList.first(),
-    val bkKelengkapanSop: Set<String> = CurriculumData.bkKelengkapanSopList.toSet()
+    val bkKelengkapanSop: Set<String> = CurriculumData.bkKelengkapanSopList.toSet(),
+
+    // --- Opsi Khusus Administrasi Kepala Sekolah ---
+    val ksJenisRkt: String = CurriculumData.ksJenisRktList.first(),
+    val ksFokusPrioritasRkt: Set<String> = setOf("Literasi & Numerasi", "Kualitas Pembelajaran", "Karakter & Iklim Aman"),
+    val ksSumberDana: String = CurriculumData.ksSumberDanaList.first(),
+    val ksBagianKosp: String = CurriculumData.ksBagianKospList.first(),
+    val ksFokusKosp: String = CurriculumData.ksFokusKospList.first(),
+    val ksKomponenKosp: Set<String> = CurriculumData.ksKomponenKospList.toSet(),
+    val ksJenisRkas: String = CurriculumData.ksJenisRkasList.first(),
+    val ksStandarSnp: Set<String> = setOf("Pembelajaran & Asesmen", "Pengembangan Profesi GTK", "Sarana & Prasarana"),
+    val ksTahapSupervisi: String = CurriculumData.ksTahapSupervisiList.first(),
+    val ksFokusSupervisi: String = CurriculumData.ksFokusSupervisiList.first(),
+    val ksSkalaPenilaian: String = CurriculumData.ksSkalaPenilaianList.first(),
+    val ksUnitTendik: String = CurriculumData.ksUnitTendikList.first(),
+    val ksFokusTendik: Set<String> = setOf("Pelayanan Prima", "Ketertiban Arsip & Dapodik", "Disiplin & Kehadiran"),
+    val ksJenisPkg: String = CurriculumData.ksJenisPkgList.first(),
+    val ksPeriodeEvaluasi: String = CurriculumData.ksPeriodeEvaluasiList.first(),
+    val ksKomponenPkg: Set<String> = CurriculumData.ksKomponenPkgList.toSet(),
+    val ksJenisSk: String = CurriculumData.ksJenisSkList.first(),
+    val ksKelengkapanSk: Set<String> = CurriculumData.ksKelengkapanSkList.toSet(),
+    val ksJenisSurat: String = CurriculumData.ksJenisSuratList.first(),
+    val ksSifatSurat: String = CurriculumData.ksSifatSuratList.first(),
+    val ksKelengkapanSurat: Set<String> = CurriculumData.ksKelengkapanSuratList.toSet(),
+    val ksJenisRapat: String = CurriculumData.ksJenisRapatList.first(),
+    val ksFormatNotulen: String = CurriculumData.ksFormatNotulenList.first(),
+    val ksKelengkapanNotulen: Set<String> = CurriculumData.ksKelengkapanNotulenList.toSet(),
+    val ksKelengkapanSop: Set<String> = CurriculumData.ksKelengkapanSopList.toSet(),
+    val ksJenisPeraturan: String = CurriculumData.ksJenisPeraturanList.first(),
+    val ksPendekatanPeraturan: String = CurriculumData.ksPendekatanPeraturanList.first(),
+    val ksKelengkapanPeraturan: Set<String> = CurriculumData.ksKelengkapanPeraturanList.toSet(),
+    val ksJenisAkreditasi: String = CurriculumData.ksJenisAkreditasiList.first(),
+    val ksKomponenAkreditasi: String = CurriculumData.ksKomponenAkreditasiList.first(),
+    val ksKelengkapanAkreditasi: Set<String> = CurriculumData.ksKelengkapanAkreditasiList.toSet(),
+    val ksJenisKalender: String = CurriculumData.ksJenisKalenderList.first(),
+    val ksCakupanKalender: String = CurriculumData.ksCakupanKalenderList.first(),
+    val ksKelengkapanKalender: Set<String> = CurriculumData.ksKelengkapanKalenderList.toSet(),
+    val ksJenisSarpras: String = CurriculumData.ksJenisSarprasList.first(),
+    val ksKategoriAset: String = CurriculumData.ksKategoriAsetList.first(),
+    val ksKelengkapanSarpras: Set<String> = CurriculumData.ksKelengkapanSarprasList.toSet(),
+    val ksJenisGtk: String = CurriculumData.ksJenisGtkList.first(),
+    val ksFokusGtk: String = CurriculumData.ksFokusGtkList.first(),
+    val ksKelengkapanGtk: Set<String> = CurriculumData.ksKelengkapanGtkList.toSet(),
+    val ksJenisProposal: String = CurriculumData.ksJenisProposalList.first(),
+    val ksSkalaKegiatan: String = CurriculumData.ksSkalaKegiatanList.first(),
+    val ksSertakanRab: String = CurriculumData.ksSertakanRabList.first(),
+    val ksJenisMou: String = CurriculumData.ksJenisMouList.first(),
+    val ksMitra: String = CurriculumData.ksMitraList.first(),
+    val ksKelengkapanMou: Set<String> = CurriculumData.ksKelengkapanMouList.toSet(),
+    val ksJenisPidato: String = CurriculumData.ksJenisPidatoList.first(),
+    val ksGayaPidato: String = CurriculumData.ksGayaPidatoList.first(),
+    val ksDurasiPidato: String = CurriculumData.ksDurasiPidatoList[1]
 )
 
 data class TeacherProfile(

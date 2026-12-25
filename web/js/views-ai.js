@@ -95,14 +95,29 @@ export const BK_AI_FEATURES = [
 ];
 
 export const PRINCIPAL_AI_FEATURES = [
+  // Baris 1: Perencanaan Strategis & Kurikulum
   { code: "KS_RKT_RKJM", label: "RKT / RKJM", icon: "🗺", cat: "PERENCANAAN", sub: "Rencana kerja tahunan & jangka menengah", grad: "linear-gradient(135deg,#7C3AED,#4C1D95)" },
-  { code: "KS_SUPERVISI_AKADEMIK", label: "Supervisi Akademik", icon: "🎯", cat: "SUPERVISI", sub: "Jadwal, rubrik observasi & umpan balik coaching", grad: "linear-gradient(135deg,#0EA5E9,#0369A1)" },
-  { code: "KS_SK_PEMBAGIAN_TUGAS", label: "SK Pembagian Tugas", icon: "📜", cat: "ADMINISTRASI", sub: "Draft SK Kepala Sekolah & lampiran tabel", grad: "linear-gradient(135deg,#6366F1,#4338CA)" },
-  { code: "KS_SURAT_DINAS", label: "Surat Dinas / Edaran", icon: "✉", cat: "ADMINISTRASI", sub: "Surat edaran, undangan & pemberitahuan resmi", grad: "linear-gradient(135deg,#14B8A6,#0F766E)" },
+  { code: "KS_KOSP", label: "Draf KOSP / KSP", icon: "📘", cat: "PERENCANAAN", sub: "Kerangka kurikulum operasional satuan pendidikan", grad: "linear-gradient(135deg,#8B5CF6,#6D28D9)" },
+  { code: "KS_RKAS_BOS", label: "RKAS & BOS", icon: "💰", cat: "PERENCANAAN", sub: "Perencanaan anggaran, prioritas BOSP & rekap kas", grad: "linear-gradient(135deg,#0F766E,#14B8A6)" },
+  // Baris 2: Supervisi & Evaluasi Mutu
+  { code: "KS_SUPERVISI_AKADEMIK", label: "Supervisi Guru", icon: "🎯", cat: "SUPERVISI", sub: "Jadwal, rubrik observasi & umpan balik coaching", grad: "linear-gradient(135deg,#0EA5E9,#0369A1)" },
+  { code: "KS_SUPERVISI_TENDIK", label: "Supervisi Tendik", icon: "🧑‍💼", cat: "SUPERVISI", sub: "Instrumen penilaian TU, perpus, lab & layanan", grad: "linear-gradient(135deg,#0369A1,#38BDF8)" },
+  { code: "KS_EVALUASI_PKG", label: "Evaluasi PKG", icon: "⭐", cat: "SUPERVISI", sub: "Rekap kinerja guru & rencana pembinaan PKB", grad: "linear-gradient(135deg,#F59E0B,#B45309)" },
+  // Baris 3: Tata Usaha, SK & Persuratan
+  { code: "KS_SK_PEMBAGIAN_TUGAS", label: "SK Tugas & Tim", icon: "📜", cat: "ADMINISTRASI", sub: "Draft SK Kepala Sekolah & lampiran tabel", grad: "linear-gradient(135deg,#6366F1,#4338CA)" },
+  { code: "KS_SURAT_DINAS", label: "Surat Dinas", icon: "✉", cat: "ADMINISTRASI", sub: "Surat edaran, undangan & pemberitahuan resmi", grad: "linear-gradient(135deg,#14B8A6,#0F766E)" },
   { code: "KS_NOTULEN_RAPAT", label: "Notulen Rapat", icon: "🗒", cat: "ADMINISTRASI", sub: "Notulen, keputusan & action plan rapat", grad: "linear-gradient(135deg,#10B981,#047857)" },
-  { code: "KS_EVALUASI_PKG", label: "Evaluasi & PKG", icon: "⭐", cat: "SUPERVISI", sub: "Rekap kinerja guru & rencana pembinaan PKB", grad: "linear-gradient(135deg,#F59E0B,#B45309)" },
-  { code: "KS_KOSP", label: "Draf KOSP", icon: "📘", cat: "PERENCANAAN", sub: "Kerangka kurikulum operasional satuan pendidikan", grad: "linear-gradient(135deg,#8B5CF6,#6D28D9)" },
-  { code: "KS_PROPOSAL_LPJ", label: "Proposal & LPJ", icon: "💼", cat: "PERENCANAAN", sub: "Proposal kegiatan, contoh RAB & format LPJ", grad: "linear-gradient(135deg,#EC4899,#BE185D)" },
+  // Baris 4: Regulasi, SOP & Akreditasi
+  { code: "KS_SOP_SEKOLAH", label: "SOP Sekolah", icon: "📋", cat: "MUTU", sub: "Prosedur standar PPDB, izin GTK, K3, aset & BOS", grad: "linear-gradient(135deg,#334155,#64748B)" },
+  { code: "KS_PERATURAN_SEKOLAH", label: "Tata Tertib & Pakta", icon: "🛡", cat: "MUTU", sub: "Tata tertib, kode etik GTK & pakta integritas", grad: "linear-gradient(135deg,#9F1239,#F43F5E)" },
+  { code: "KS_AKREDITASI_EDS", label: "EDS & Akreditasi", icon: "🏆", cat: "MUTU", sub: "Evaluasi diri sekolah, bukti fisik & RTL mutu", grad: "linear-gradient(135deg,#6D28D9,#A78BFA)" },
+  // Baris 5: Kesiswaan, GTK & Sarpras
+  { code: "KS_KALENDER_AGENDA", label: "Kalender Agenda", icon: "📅", cat: "OPERASIONAL", sub: "Kalender sekolah, agenda bulanan & jadwal ujian", grad: "linear-gradient(135deg,#4338CA,#6366F1)" },
+  { code: "KS_SARPRAS_ASET", label: "Sarpras & Aset", icon: "🏫", cat: "OPERASIONAL", sub: "Inventaris, pemeliharaan, BA aset & K3 sekolah", grad: "linear-gradient(135deg,#B45309,#F59E0B)" },
+  { code: "KS_KEPEGAWAIAN_GTK", label: "Kelola GTK", icon: "👥", cat: "OPERASIONAL", sub: "Kombel/IHT, beban kerja, pangkat & disiplin", grad: "linear-gradient(135deg,#1D4ED8,#60A5FA)" },
+  // Baris 6: Program Kegiatan, Kemitraan & Komunikasi
+  { code: "KS_PROPOSAL_LPJ", label: "Proposal & LPJ", icon: "💼", cat: "KOMUNIKASI", sub: "Proposal kegiatan, contoh RAB & format LPJ", grad: "linear-gradient(135deg,#EC4899,#BE185D)" },
+  { code: "KS_MOU_KEMITRAAN", label: "MoU & Komite", icon: "🤝", cat: "KOMUNIKASI", sub: "Draf MoU mitra, program komite & BA kerja sama", grad: "linear-gradient(135deg,#047857,#34D399)" },
   { code: "KS_PIDATO_SAMBUTAN", label: "Pidato & Sambutan", icon: "🎤", cat: "KOMUNIKASI", sub: "Naskah sambutan upacara, rapat & wali murid", grad: "linear-gradient(135deg,#F97316,#C2410C)" }
 ];
 
@@ -114,7 +129,7 @@ function getBidangBkFor(code) {
     ? BIDANG_BK_UMUM
     : BIDANG_BK;
 }
-const SASARAN_KEPSEK = ["Seluruh Sekolah", "Dewan Guru & Tendik", "Wali Murid & Komite", "Tim Kurikulum / P5", "Peserta Didik"];
+const SASARAN_KEPSEK = ["Seluruh Sekolah", "Dewan Guru & Tendik", "Wali Murid & Komite", "Tim Kurikulum / P5", "Peserta Didik", "Dinas Pendidikan / Mitra"];
 
 const BK_QUICK_TOPICS = {
   Pribadi: ["Mengelola Emosi & Kepercayaan Diri", "Disiplin Positif & Tanggung Jawab", "Mengenal Potensi & Minat Diri"],
@@ -163,7 +178,42 @@ const KS_QUICK_TOPICS = {
   "Dewan Guru & Tendik": ["Supervisi Akademik & Coaching Pembelajaran", "Pembagian Tugas Mengajar & Tim Kurikulum", "Rapat Evaluasi Tengah Semester"],
   "Wali Murid & Komite": ["Sosialisasi Program Sekolah & Kalender Akademik", "Kolaborasi Pendampingan Belajar Anak", "Undangan Pertemuan Komite Sekolah"],
   "Tim Kurikulum / P5": ["Review & Penyempurnaan Dokumen KOSP", "Koordinasi Projek Kokurikuler P5", "Penyusunan Jadwal Asesmen Sekolah"],
-  "Peserta Didik": ["Amanat Upacara Awal Semester & Disiplin", "Sambutan Pembukaan MPLS / Masa Pengenalan", "Apresiasi Prestasi & Karakter Siswa"]
+  "Peserta Didik": ["Amanat Upacara Awal Semester & Disiplin", "Sambutan Pembukaan MPLS / Masa Pengenalan", "Apresiasi Prestasi & Karakter Siswa"],
+  "Dinas Pendidikan / Mitra": ["Laporan Capaian Mutu & Rapor Pendidikan", "Nota Kesepahaman (MoU) Kemitraan Sekolah", "Undangan Monitoring & Evaluasi Program"]
+};
+
+const KS_SOP_LIST = [
+  "SOP Penerimaan Murid Baru (SPMB / PPDB)",
+  "SOP Izin, Sakit & Cuti Guru/Tendik",
+  "SOP Pengelolaan Surat Masuk & Keluar",
+  "SOP Penggunaan Perpustakaan & Laboratorium",
+  "SOP Peminjaman & Inventarisasi Aset Sekolah",
+  "SOP Tanggap Bencana, Keselamatan & K3",
+  "SOP Pelayanan Tamu & Informasi Publik",
+  "SOP Pencegahan & Penanganan Kekerasan (TPPK)",
+  "SOP Pelaksanaan Asesmen / Ujian Sekolah",
+  "SOP Pengelolaan & Pertanggungjawaban BOS"
+];
+
+const KS_FEATURE_QUICK_TOPICS = {
+  KS_RKT_RKJM: ["Rencana Kerja Tahunan (RKT) Berbasis Rapor Pendidikan", "Program Peningkatan Literasi & Numerasi Sekolah", "Rencana Kerja Jangka Menengah (RKJM) 4 Tahunan"],
+  KS_KOSP: ["Bab I Karakteristik Satuan Pendidikan, Visi, Misi & Tujuan", "Pengorganisasian Pembelajaran Intrakurikuler & P5", "Kalender Pendidikan & Rencana Pendampingan Guru"],
+  KS_RKAS_BOS: ["Draf RKAS Tahunan Berbasis Prioritas Rapor Pendidikan", "Alokasi Anggaran BOSP untuk Pembelajaran & Literasi", "Laporan Realisasi & Rekap Penggunaan Dana BOS Semester", "Berita Acara Pemeriksaan Kas & Rekonsiliasi Bendahara"],
+  KS_SUPERVISI_AKADEMIK: ["Supervisi Akademik Pembelajaran Mendalam (Deep Learning)", "Observasi Kelas & Pembelajaran Berdiferensiasi", "Supervisi Klinis & Coaching Pasca-Observasi Guru"],
+  KS_SUPERVISI_TENDIK: ["Instrumen Supervisi Tenaga Tata Usaha & Arsip", "Evaluasi Layanan Perpustakaan & Literasi Sekolah", "Supervisi Pengelolaan Laboratorium & Keselamatan Kerja"],
+  KS_EVALUASI_PKG: ["Laporan Evaluasi Kinerja Guru (PKG) Semester Berjalan", "Rekap Hasil Supervisi Akademik & Rencana Pembinaan", "SKP & Ekspektasi Kinerja GTK Tahun Berjalan"],
+  KS_SK_PEMBAGIAN_TUGAS: ["SK Pembagian Tugas Mengajar & Tugas Tambahan Guru", "SK Tim Pengembang Kurikulum Satuan Pendidikan (KSP)", "SK Tim Pencegahan & Penanganan Kekerasan (TPPK)"],
+  KS_SURAT_DINAS: ["Undangan Rapat Dinas Dewan Guru & Evaluasi Semester", "Surat Edaran Orang Tua: Libur & Agenda Akhir Semester", "Surat Tugas Guru Mengikuti Pelatihan / KKG / MGMP"],
+  KS_NOTULEN_RAPAT: ["Notulen Rapat Kenaikan Kelas / Kelulusan Peserta Didik", "Notulen Rapat Persiapan Tahun Ajaran Baru & KSP", "Notulen Rapat Koordinasi Komite & Orang Tua"],
+  KS_SOP_SEKOLAH: KS_SOP_LIST,
+  KS_PERATURAN_SEKOLAH: ["Tata Tertib Peserta Didik Berbasis Disiplin Positif", "Kode Etik & Disiplin Kerja Guru dan Tendik", "Pakta Integritas GTK & Panitia Asesmen Sekolah"],
+  KS_AKREDITASI_EDS: ["Evaluasi Diri Sekolah (EDS) Berbasis Rapor Pendidikan", "Pemetaan Bukti Fisik & Kesiapan Visitasi Akreditasi", "Rencana Tindak Lanjut Perbaikan Mutu Sekolah"],
+  KS_KALENDER_AGENDA: ["Kalender Pendidikan Internal Sekolah 1 Tahun Ajaran", "Program Kerja Bulanan Kepala Sekolah & Agenda Rapat", "Jadwal Asesmen Sekolah, P5 & Pembagian Rapor"],
+  KS_SARPRAS_ASET: ["Rencana Pengadaan & Pemeliharaan Sarana Prasarana", "Berita Acara Inventarisasi Aset & Perangkat TIK", "Program Kebersihan, Perawatan Gedung & K3 Sekolah"],
+  KS_KEPEGAWAIAN_GTK: ["Program Komunitas Belajar (Kombel) & IHT Guru", "Analisis Kebutuhan Guru & Pemetaan Beban Mengajar", "Surat Pengantar Usulan Kenaikan Pangkat / Berkala GTK"],
+  KS_PROPOSAL_LPJ: ["Proposal Kegiatan MPLS & Masa Orientasi Peserta Didik", "Proposal & RAB Gelar Karya Projek P5 Sekolah", "Laporan Pertanggungjawaban (LPJ) Kegiatan Sekolah"],
+  KS_MOU_KEMITRAAN: ["Draf MoU Kerja Sama Sekolah dengan Puskesmas", "Program Kerja Tahunan Komite Sekolah & Orang Tua", "Berita Acara Koordinasi Sekolah Aman Bersama Babinsa/Polsek"],
+  KS_PIDATO_SAMBUTAN: ["Sambutan Upacara Hari Pendidikan Nasional / Pembukaan TA Baru", "Sambutan Rapat Wali Murid & Penguatan Kolaborasi Sekolah", "Sambutan Pelepasan & Wisuda Kelas Akhir"]
 };
 
 export function getAiCatalogForRole(roleCode) {
@@ -284,8 +334,8 @@ function stopAiTimers() {
 
 function expectedCharsForFeature(code) {
   const c = String(code || "");
-  if (["PAKET_LENGKAP", "MODUL_AJAR", "SOAL", "KS_KOSP", "KS_RKT_RKJM"].includes(c)) return 5200;
-  if (["PROTA", "PROSEM", "SILABUS", "ATP", "BK_PROTA_PROSEM"].includes(c)) return 4200;
+  if (["PAKET_LENGKAP", "MODUL_AJAR", "SOAL", "KS_KOSP", "KS_RKT_RKJM", "KS_RKAS_BOS", "KS_AKREDITASI_EDS"].includes(c)) return 5200;
+  if (["PROTA", "PROSEM", "SILABUS", "ATP", "BK_PROTA_PROSEM", "KS_KALENDER_AGENDA", "KS_SOP_SEKOLAH"].includes(c)) return 4200;
   return 3200;
 }
 
@@ -601,7 +651,57 @@ function ensureAiState(state) {
         bkJenisEvaluasiUca: "Evaluasi Proses + Hasil (UCA)",
         bkKelengkapanEvaluasiUca: ["Skala & Kisi Penskoran", "Pertanyaan Refleksi Siswa", "Tabel Rekapitulasi Kelas"],
         bkFormatLaporan: "Naratif + Tabel Statistik Layanan",
-        bkKelengkapanSop: ["Dasar Hukum & Asas Etik BK", "Tabel Prosedur Langkah demi Langkah", "Diagram Alur Ringkas", "Indikator Mutu & Pengendalian", "Daftar Lampiran Formulir & Privasi"]
+        bkKelengkapanSop: ["Dasar Hukum & Asas Etik BK", "Tabel Prosedur Langkah demi Langkah", "Diagram Alur Ringkas", "Indikator Mutu & Pengendalian", "Daftar Lampiran Formulir & Privasi"],
+        // Opsi Khusus Administrasi Kepala Sekolah (18 fitur)
+        ksJenisRkt: "RKT (1 Tahun)",
+        ksFokusPrioritasRkt: ["Literasi & Numerasi", "Kualitas Pembelajaran", "Karakter & Iklim Aman"],
+        ksSumberDana: "BOS Reguler",
+        ksBagianKosp: "Dokumen Utuh (Ringkasan KSP)",
+        ksFokusKosp: "Kurikulum Merdeka 2026",
+        ksKomponenKosp: ["Analisis Konteks", "Visi, Misi & Tujuan", "Struktur Kurikulum / JP", "Projek P5 / Kokurikuler", "Mekanisme Evaluasi & Review"],
+        ksJenisRkas: "Draf RKAS Tahunan",
+        ksStandarSnp: ["Pembelajaran & Asesmen", "Pengembangan Profesi GTK", "Sarana & Prasarana"],
+        ksTahapSupervisi: "Paket Lengkap (Pra–Obs–Pasca)",
+        ksFokusSupervisi: "Deep Learning & Keterlibatan",
+        ksSkalaPenilaian: "Skala 1–4 (Kurang–Sangat Baik)",
+        ksUnitTendik: "Seluruh Tenaga Kependidikan",
+        ksFokusTendik: ["Pelayanan Prima", "Ketertiban Arsip & Dapodik", "Disiplin & Kehadiran"],
+        ksJenisPkg: "Rekapitulasi PKG / Kinerja GTK",
+        ksPeriodeEvaluasi: "Semester Berjalan",
+        ksKomponenPkg: ["Pedagogik & Praktik Kinerja", "Perilaku Kerja (BerAKHLAK)", "Kelengkapan Perangkat Ajar", "Pengembangan Kompetensi / PMM", "Rekomendasi Pembinaan"],
+        ksJenisSk: "SK Pembagian Tugas Mengajar",
+        ksKelengkapanSk: ["Konsideran Lengkap", "Diktum Penetapan", "Tabel Lampiran Tugas / JP", "Matriks Uraian Tugas", "Tembusan Dinas Pendidikan"],
+        ksJenisSurat: "Surat Undangan Rapat",
+        ksSifatSurat: "Biasa",
+        ksKelengkapanSurat: ["Kop & Nomor Surat", "Lampiran Rundown / Daftar", "Kontak Konfirmasi TU", "Blok Tembusan"],
+        ksJenisRapat: "Rapat Dinas Dewan Guru",
+        ksFormatNotulen: "Lengkap (Notulen + RTL + Absensi)",
+        ksKelengkapanNotulen: ["Identitas & Agenda", "Ringkasan Diskusi", "Keputusan Resmi", "Tabel Action Plan & PJ", "Template Daftar Hadir"],
+        ksKelengkapanSop: ["Identitas & Nomor Dokumen", "Dasar Hukum & Tujuan", "Peran & Tanggung Jawab", "Tabel Langkah Prosedur", "Diagram Alur Ringkas", "Indikator Mutu & Evaluasi"],
+        ksJenisPeraturan: "Tata Tertib Peserta Didik",
+        ksPendekatanPeraturan: "Disiplin Positif / Restitusi",
+        ksKelengkapanPeraturan: ["Hak & Kewajiban", "Larangan & Anti-Kekerasan", "Alur Pembinaan Bertahap", "Lembar Pernyataan / TTD"],
+        ksJenisAkreditasi: "Evaluasi Diri Sekolah (EDS)",
+        ksKomponenAkreditasi: "Semua Komponen (Utuh)",
+        ksKelengkapanAkreditasi: ["Analisis Kekuatan & Kelemahan", "Matriks Bukti Fisik", "Skor Estimasi Mandiri", "Jadwal Pembenahan"],
+        ksJenisKalender: "Kalender Pendidikan (1 Tahun)",
+        ksCakupanKalender: "1 Tahun Ajaran Penuh",
+        ksKelengkapanKalender: ["Hari Efektif & Libur", "Jadwal STS / SAS / Ujian", "Agenda P5 & Ekskul", "Rapat Dinas & Supervisi", "Pembagian Rapor"],
+        ksJenisSarpras: "Rencana Pengadaan & Pemeliharaan",
+        ksKategoriAset: "Seluruh Aset Sekolah",
+        ksKelengkapanSarpras: ["Tabel Daftar Inventaris", "Status Kondisi (B/RR/RB)", "Estimasi Kebutuhan Perbaikan", "Jadwal Perawatan Berkala", "Blok Pengesahan"],
+        ksJenisGtk: "Program Kombel / IHT Guru",
+        ksFokusGtk: "Peningkatan Kompetensi Pedagogik",
+        ksKelengkapanGtk: ["Analisis Keadaan GTK", "Matriks Kebutuhan / Jadwal", "Indikator Keberhasilan", "Blok Pengesahan"],
+        ksJenisProposal: "Proposal Kegiatan + Contoh RAB",
+        ksSkalaKegiatan: "Tingkat Sekolah",
+        ksSertakanRab: "Ya, Contoh RAB Realistis",
+        ksJenisMou: "Draf MoU / Nota Kesepahaman",
+        ksMitra: "Komite Sekolah / Orang Tua",
+        ksKelengkapanMou: ["Identitas Para Pihak", "Ruang Lingkup Kerja Sama", "Hak & Kewajiban", "Jangka Waktu & Evaluasi", "Tanda Tangan Kedua Pihak"],
+        ksJenisPidato: "Upacara / Pembukaan Tahun Ajaran",
+        ksGayaPidato: "Inspiratif & Hangat",
+        ksDurasiPidato: "Standar (4–5 Menit)"
       },
       generating: false,
       celebrating: false,
@@ -1137,6 +1237,200 @@ function renderBkSpecificFieldsHtml(ai) {
   }
 }
 
+// --- Opsi & Form Khusus 18 Fitur Kepala Sekolah ---
+const KS_JENIS_RKT_LIST = ["RKT (1 Tahun)", "RKJM (4 Tahun)", "Analisis Rapor Pendidikan & PBD"];
+const KS_FOKUS_RKT_LIST = ["Literasi & Numerasi", "Kualitas Pembelajaran", "Karakter & Iklim Aman", "Digitalisasi & Kompetensi GTK", "Sarana & Prasarana"];
+const KS_SUMBER_DANA_LIST = ["BOS Reguler", "BOS Kinerja / BOSP", "Komite / Swadaya", "APBD / Dana Hibah"];
+const KS_BAGIAN_KOSP_LIST = ["Dokumen Utuh (Ringkasan KSP)", "Bab I Karakteristik & Visi-Misi", "Pengorganisasian Intrakurikuler & P5", "Perencanaan & Prinsip Asesmen", "Kalender & Pendampingan GTK"];
+const KS_FOKUS_KOSP_LIST = ["Kurikulum Merdeka 2026", "Integrasi Deep Learning", "Sekolah Ramah Anak / Adiwiyata", "Penguatan Literasi-Numerasi"];
+const KS_KOMP_KOSP_LIST = ["Analisis Konteks", "Visi, Misi & Tujuan", "Struktur Kurikulum / JP", "Projek P5 / Kokurikuler", "Mekanisme Evaluasi & Review"];
+const KS_JENIS_RKAS_LIST = ["Draf RKAS Tahunan", "Alokasi & Prioritas BOSP", "Laporan Realisasi / Rekap BOS", "Berita Acara Pemeriksaan Kas"];
+const KS_STANDAR_SNP_LIST = ["Pengembangan Perpustakaan", "Pembelajaran & Asesmen", "Pengembangan Profesi GTK", "Sarana & Prasarana", "Administrasi & Daya Jasa"];
+const KS_TAHAP_SUP_LIST = ["Paket Lengkap (Pra–Obs–Pasca)", "Instrumen Pra-Observasi", "Rubrik Observasi Kelas", "Panduan Coaching Pasca-Observasi", "Jadwal Supervisi Semester"];
+const KS_FOKUS_SUP_LIST = ["Deep Learning & Keterlibatan", "Pembelajaran Berdiferensiasi", "Asesmen Formatif & Umpan Balik", "Pengelolaan Kelas & Disiplin Positif", "Integrasi Media / TIK"];
+const KS_SKALA_LIST = ["Skala 1–4 (Kurang–Sangat Baik)", "Ceklis Ya / Tidak + Catatan", "Rubrik Kualitatif Deskriptif"];
+const KS_UNIT_TENDIK_LIST = ["Seluruh Tenaga Kependidikan", "Tata Usaha & Administrasi", "Perpustakaan Sekolah", "Laboratorium / Teknis", "Keamanan & Kebersihan"];
+const KS_FOKUS_TENDIK_LIST = ["Pelayanan Prima", "Ketertiban Arsip & Dapodik", "Kebersihan & K3 Sekolah", "Disiplin & Kehadiran", "Pengelolaan Aset / Sarpras"];
+const KS_JENIS_PKG_LIST = ["Rekapitulasi PKG / Kinerja GTK", "SKP & Ekspektasi Kinerja Guru", "Rencana Tindak Lanjut & PKB", "Laporan Capaian Kinerja Sekolah"];
+const KS_PERIODE_EVAL_LIST = ["Semester Berjalan", "Triwulanan", "Tahunan"];
+const KS_KOMP_PKG_LIST = ["Pedagogik & Praktik Kinerja", "Perilaku Kerja (BerAKHLAK)", "Kelengkapan Perangkat Ajar", "Pengembangan Kompetensi / PMM", "Rekomendasi Pembinaan"];
+const KS_JENIS_SK_LIST = ["SK Pembagian Tugas Mengajar", "SK Tim Pengembang Kurikulum (KSP)", "SK Panitia Asesmen / Ujian", "SK Tim TPPK (Anti-Kekerasan)", "SK Panitia MPLS / SPMB", "SK Tim Manajemen BOS", "SK Pembina Ekstrakurikuler"];
+const KS_KOMP_SK_LIST = ["Konsideran Lengkap", "Diktum Penetapan", "Tabel Lampiran Tugas / JP", "Matriks Uraian Tugas", "Tembusan Dinas Pendidikan"];
+const KS_JENIS_SURAT_LIST = ["Surat Undangan Rapat", "Surat Edaran Orang Tua / Wali", "Surat Tugas Guru / Tendik", "Surat Pemberitahuan Resmi", "Surat Keterangan Aktif / Baik", "Surat Rekomendasi / Pengantar Dinas", "Surat Teguran / Pembinaan GTK"];
+const KS_SIFAT_SURAT_LIST = ["Biasa", "Penting / Segera", "Rahasia / Terbatas"];
+const KS_KOMP_SURAT_LIST = ["Kop & Nomor Surat", "Lampiran Rundown / Daftar", "Kontak Konfirmasi TU", "Blok Tembusan"];
+const KS_JENIS_RAPAT_LIST = ["Rapat Dinas Dewan Guru", "Rapat Kenaikan / Kelulusan", "Rapat Kerja Awal Tahun / KSP", "Rapat Komite & Wali Murid", "Rapat Evaluasi Bulanan / P5", "Rapat Koordinasi Kasus / TPPK"];
+const KS_FORMAT_NOTULEN_LIST = ["Lengkap (Notulen + RTL + Absensi)", "Notulen Resmi & Keputusan", "Ringkasan Eksekutif & RTL"];
+const KS_KOMP_NOTULEN_LIST = ["Identitas & Agenda", "Ringkasan Diskusi", "Keputusan Resmi", "Tabel Action Plan & PJ", "Template Daftar Hadir"];
+const KS_KOMP_SOP_LIST = ["Identitas & Nomor Dokumen", "Dasar Hukum & Tujuan", "Peran & Tanggung Jawab", "Tabel Langkah Prosedur", "Diagram Alur Ringkas", "Indikator Mutu & Evaluasi"];
+const KS_JENIS_PERATURAN_LIST = ["Tata Tertib Peserta Didik", "Kode Etik & Disiplin Guru/Tendik", "Pakta Integritas GTK / Ujian", "Kesepakatan Sekolah Ramah Anak", "Pedoman Disiplin Positif"];
+const KS_PENDEKATAN_PER_LIST = ["Disiplin Positif / Restitusi", "Regulatif & Persuasif", "Poin Penghargaan & Pembinaan"];
+const KS_KOMP_PER_LIST = ["Hak & Kewajiban", "Larangan & Anti-Kekerasan", "Alur Pembinaan Bertahap", "Lembar Pernyataan / TTD"];
+const KS_JENIS_AKR_LIST = ["Evaluasi Diri Sekolah (EDS)", "Pemetaan Bukti Fisik Akreditasi", "Rencana Tindak Lanjut Mutu", "Profil Mutu & Capaian SNP"];
+const KS_KOMP_AKR_UTAMA_LIST = ["Semua Komponen (Utuh)", "Mutu Lulusan & Karakter", "Proses Pembelajaran", "Mutu Guru & Kepemimpinan", "Manajemen & Tata Kelola"];
+const KS_KOMP_AKR_LIST = ["Analisis Kekuatan & Kelemahan", "Matriks Bukti Fisik", "Skor Estimasi Mandiri", "Jadwal Pembenahan"];
+const KS_JENIS_KAL_LIST = ["Kalender Pendidikan (1 Tahun)", "Agenda Bulanan & Program Semester", "Jadwal Asesmen & Kegiatan Besar", "Agenda Kerja Kepsek Mingguan"];
+const KS_CAKUPAN_KAL_LIST = ["1 Tahun Ajaran Penuh", "Semester 1 (Ganjil)", "Semester 2 (Genap)"];
+const KS_KOMP_KAL_LIST = ["Hari Efektif & Libur", "Jadwal STS / SAS / Ujian", "Agenda P5 & Ekskul", "Rapat Dinas & Supervisi", "Pembagian Rapor"];
+const KS_JENIS_SARPRAS_LIST = ["Rencana Pengadaan & Pemeliharaan", "Berita Acara Inventarisasi Aset", "Berita Acara Serah Terima / Hapus", "Program Kebersihan, K3 & Perawatan", "Buku Peminjaman Lab / Perpus"];
+const KS_KAT_ASET_LIST = ["Seluruh Aset Sekolah", "Ruang Kelas & Mebel", "Perangkat TIK & Chromebook", "Laboratorium & Alat Peraga", "Perpustakaan & Buku"];
+const KS_KOMP_SARPRAS_LIST = ["Tabel Daftar Inventaris", "Status Kondisi (B/RR/RB)", "Estimasi Kebutuhan Perbaikan", "Jadwal Perawatan Berkala", "Blok Pengesahan"];
+const KS_JENIS_GTK_LIST = ["Program Kombel / IHT Guru", "Analisis Kebutuhan & Beban Jam", "Pengantar Kenaikan Pangkat / Berkala", "Laporan Pembinaan Disiplin GTK", "Panduan Orientasi Guru Baru"];
+const KS_FOKUS_GTK_LIST = ["Peningkatan Kompetensi Pedagogik", "Optimalisasi Kombel / PMM", "Keseimbangan Beban Kerja (24 JP)", "Disiplin & Budaya Kerja Positif"];
+const KS_KOMP_GTK_LIST = ["Analisis Keadaan GTK", "Matriks Kebutuhan / Jadwal", "Indikator Keberhasilan", "Blok Pengesahan"];
+const KS_JENIS_PROP_LIST = ["Proposal Kegiatan + Contoh RAB", "Laporan Pertanggungjawaban (LPJ)", "Paket Proposal + Format LPJ", "Kerangka Acuan Kerja (KAK / TOR)"];
+const KS_SKALA_KEG_LIST = ["Tingkat Sekolah", "Tingkat Kelas / Angkatan", "Antar-Sekolah / Kecamatan / Kab"];
+const KS_RAB_LIST = ["Ya, Contoh RAB Realistis", "Tanpa RAB (Format Kosong)"];
+const KS_JENIS_MOU_LIST = ["Draf MoU / Nota Kesepahaman", "Program Kerja Komite Sekolah", "Berita Acara Serah Terima Mitra", "Laporan Koordinasi Masyarakat"];
+const KS_MITRA_LIST = ["Komite Sekolah / Orang Tua", "Puskesmas / Layanan Kesehatan", "Kepolisian / Babinsa / TPPK", "Perguruan Tinggi / Dunia Usaha", "Lembaga Sosial / Perpus Daerah"];
+const KS_KOMP_MOU_LIST = ["Identitas Para Pihak", "Ruang Lingkup Kerja Sama", "Hak & Kewajiban", "Jangka Waktu & Evaluasi", "Tanda Tangan Kedua Pihak"];
+const KS_JENIS_PIDATO_LIST = ["Upacara / Pembukaan Tahun Ajaran", "Rapat Komite & Wali Murid", "Pembukaan MPLS / Orientasi", "Pelepasan / Wisuda Kelas Akhir", "Rapat Dinas / Workshop GTK", "Sambutan Tamu / Monitoring Dinas"];
+const KS_GAYA_PIDATO_LIST = ["Inspiratif & Hangat", "Formal & Berwibawa", "Ringkas & Energik", "Edukatif & Santai"];
+const KS_DURASI_PIDATO_LIST = ["Ringkas (2–3 Menit)", "Standar (4–5 Menit)", "Mendalam (6–8 Menit)"];
+
+function renderKsSpecificFieldsHtml(ai) {
+  const o = ai.options;
+  switch (ai.selectedFeature) {
+    case "KS_RKT_RKJM":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Perencanaan", "ksJenisRkt", KS_JENIS_RKT_LIST, o.ksJenisRkt)}
+          ${renderBkSelectField("Sumber Anggaran Utama", "ksSumberDana", KS_SUMBER_DANA_LIST, o.ksSumberDana)}
+        </div>
+        ${renderBkMultiChips("Fokus Prioritas Rapor Pendidikan", "ksFokusPrioritasRkt", KS_FOKUS_RKT_LIST, o.ksFokusPrioritasRkt)}
+      `;
+    case "KS_KOSP":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Bagian Dokumen KOSP / KSP", "ksBagianKosp", KS_BAGIAN_KOSP_LIST, o.ksBagianKosp)}
+          ${renderBkSelectField("Pendekatan / Ciri Khas Sekolah", "ksFokusKosp", KS_FOKUS_KOSP_LIST, o.ksFokusKosp)}
+        </div>
+        ${renderBkMultiChips("Komponen Wajib KOSP", "ksKomponenKosp", KS_KOMP_KOSP_LIST, o.ksKomponenKosp)}
+      `;
+    case "KS_RKAS_BOS":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Keuangan / BOSP", "ksJenisRkas", KS_JENIS_RKAS_LIST, o.ksJenisRkas)}
+          ${renderBkSelectField("Sumber Dana", "ksSumberDana", KS_SUMBER_DANA_LIST, o.ksSumberDana)}
+        </div>
+        ${renderBkMultiChips("Prioritas Komponen BOSP / SNP", "ksStandarSnp", KS_STANDAR_SNP_LIST, o.ksStandarSnp)}
+      `;
+    case "KS_SUPERVISI_AKADEMIK":
+      return `
+        <div class="grid-3">
+          ${renderBkSelectField("Tahapan Supervisi", "ksTahapSupervisi", KS_TAHAP_SUP_LIST, o.ksTahapSupervisi)}
+          ${renderBkSelectField("Fokus Pengamatan Kelas", "ksFokusSupervisi", KS_FOKUS_SUP_LIST, o.ksFokusSupervisi)}
+          ${renderBkSelectField("Format / Skala Penilaian", "ksSkalaPenilaian", KS_SKALA_LIST, o.ksSkalaPenilaian)}
+        </div>
+      `;
+    case "KS_SUPERVISI_TENDIK":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Unit Tenaga Kependidikan", "ksUnitTendik", KS_UNIT_TENDIK_LIST, o.ksUnitTendik)}
+          ${renderBkSelectField("Format / Skala Penilaian", "ksSkalaPenilaian", KS_SKALA_LIST, o.ksSkalaPenilaian)}
+        </div>
+        ${renderBkMultiChips("Aspek Evaluasi Utama", "ksFokusTendik", KS_FOKUS_TENDIK_LIST, o.ksFokusTendik)}
+      `;
+    case "KS_EVALUASI_PKG":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Kinerja", "ksJenisPkg", KS_JENIS_PKG_LIST, o.ksJenisPkg)}
+          ${renderBkSelectField("Periode Penilaian", "ksPeriodeEvaluasi", KS_PERIODE_EVAL_LIST, o.ksPeriodeEvaluasi)}
+        </div>
+        ${renderBkMultiChips("Komponen Evaluasi", "ksKomponenPkg", KS_KOMP_PKG_LIST, o.ksKomponenPkg)}
+      `;
+    case "KS_SK_PEMBAGIAN_TUGAS":
+      return `
+        ${renderBkSelectField("Jenis Surat Keputusan (SK)", "ksJenisSk", KS_JENIS_SK_LIST, o.ksJenisSk)}
+        ${renderBkMultiChips("Kelengkapan Format SK", "ksKelengkapanSk", KS_KOMP_SK_LIST, o.ksKelengkapanSk)}
+      `;
+    case "KS_SURAT_DINAS":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Surat Resmi", "ksJenisSurat", KS_JENIS_SURAT_LIST, o.ksJenisSurat)}
+          ${renderBkSelectField("Sifat Surat", "ksSifatSurat", KS_SIFAT_SURAT_LIST, o.ksSifatSurat)}
+        </div>
+        ${renderBkMultiChips("Kelengkapan Surat", "ksKelengkapanSurat", KS_KOMP_SURAT_LIST, o.ksKelengkapanSurat)}
+      `;
+    case "KS_NOTULEN_RAPAT":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Rapat", "ksJenisRapat", KS_JENIS_RAPAT_LIST, o.ksJenisRapat)}
+          ${renderBkSelectField("Format Dokumen", "ksFormatNotulen", KS_FORMAT_NOTULEN_LIST, o.ksFormatNotulen)}
+        </div>
+        ${renderBkMultiChips("Bagian yang Disertakan", "ksKelengkapanNotulen", KS_KOMP_NOTULEN_LIST, o.ksKelengkapanNotulen)}
+      `;
+    case "KS_SOP_SEKOLAH":
+      return renderBkMultiChips("Komponen Kelengkapan Dokumen SOP", "ksKelengkapanSop", KS_KOMP_SOP_LIST, o.ksKelengkapanSop);
+    case "KS_PERATURAN_SEKOLAH":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Regulasi", "ksJenisPeraturan", KS_JENIS_PERATURAN_LIST, o.ksJenisPeraturan)}
+          ${renderBkSelectField("Pendekatan Pembinaan", "ksPendekatanPeraturan", KS_PENDEKATAN_PER_LIST, o.ksPendekatanPeraturan)}
+        </div>
+        ${renderBkMultiChips("Kelengkapan Isi", "ksKelengkapanPeraturan", KS_KOMP_PER_LIST, o.ksKelengkapanPeraturan)}
+      `;
+    case "KS_AKREDITASI_EDS":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Mutu / Akreditasi", "ksJenisAkreditasi", KS_JENIS_AKR_LIST, o.ksJenisAkreditasi)}
+          ${renderBkSelectField("Komponen Mutu Utama", "ksKomponenAkreditasi", KS_KOMP_AKR_UTAMA_LIST, o.ksKomponenAkreditasi)}
+        </div>
+        ${renderBkMultiChips("Kelengkapan Analisis", "ksKelengkapanAkreditasi", KS_KOMP_AKR_LIST, o.ksKelengkapanAkreditasi)}
+      `;
+    case "KS_KALENDER_AGENDA":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Jadwal", "ksJenisKalender", KS_JENIS_KAL_LIST, o.ksJenisKalender)}
+          ${renderBkSelectField("Cakupan Periode", "ksCakupanKalender", KS_CAKUPAN_KAL_LIST, o.ksCakupanKalender)}
+        </div>
+        ${renderBkMultiChips("Agenda yang Wajib Masuk", "ksKelengkapanKalender", KS_KOMP_KAL_LIST, o.ksKelengkapanKalender)}
+      `;
+    case "KS_SARPRAS_ASET":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Sarpras / Aset", "ksJenisSarpras", KS_JENIS_SARPRAS_LIST, o.ksJenisSarpras)}
+          ${renderBkSelectField("Kategori Aset", "ksKategoriAset", KS_KAT_ASET_LIST, o.ksKategoriAset)}
+        </div>
+        ${renderBkMultiChips("Kelengkapan Tabel & Format", "ksKelengkapanSarpras", KS_KOMP_SARPRAS_LIST, o.ksKelengkapanSarpras)}
+      `;
+    case "KS_KEPEGAWAIAN_GTK":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen GTK", "ksJenisGtk", KS_JENIS_GTK_LIST, o.ksJenisGtk)}
+          ${renderBkSelectField("Fokus Tata Kelola", "ksFokusGtk", KS_FOKUS_GTK_LIST, o.ksFokusGtk)}
+        </div>
+        ${renderBkMultiChips("Komponen Dokumen", "ksKelengkapanGtk", KS_KOMP_GTK_LIST, o.ksKelengkapanGtk)}
+      `;
+    case "KS_PROPOSAL_LPJ":
+      return `
+        <div class="grid-3">
+          ${renderBkSelectField("Jenis Dokumen Kegiatan", "ksJenisProposal", KS_JENIS_PROP_LIST, o.ksJenisProposal)}
+          ${renderBkSelectField("Skala Kegiatan", "ksSkalaKegiatan", KS_SKALA_KEG_LIST, o.ksSkalaKegiatan)}
+          ${renderBkSelectField("Pengaturan RAB", "ksSertakanRab", KS_RAB_LIST, o.ksSertakanRab)}
+        </div>
+      `;
+    case "KS_MOU_KEMITRAAN":
+      return `
+        <div class="grid-2">
+          ${renderBkSelectField("Jenis Dokumen Kemitraan", "ksJenisMou", KS_JENIS_MOU_LIST, o.ksJenisMou)}
+          ${renderBkSelectField("Pihak Mitra", "ksMitra", KS_MITRA_LIST, o.ksMitra)}
+        </div>
+        ${renderBkMultiChips("Klausul / Kelengkapan", "ksKelengkapanMou", KS_KOMP_MOU_LIST, o.ksKelengkapanMou)}
+      `;
+    case "KS_PIDATO_SAMBUTAN":
+      return `
+        <div class="grid-3">
+          ${renderBkSelectField("Jenis Acara", "ksJenisPidato", KS_JENIS_PIDATO_LIST, o.ksJenisPidato)}
+          ${renderBkSelectField("Gaya Bahasa", "ksGayaPidato", KS_GAYA_PIDATO_LIST, o.ksGayaPidato)}
+          ${renderBkSelectField("Estimasi Durasi Baca", "ksDurasiPidato", KS_DURASI_PIDATO_LIST, o.ksDurasiPidato)}
+        </div>
+      `;
+    default:
+      return "";
+  }
+}
+
 export function renderAsistenAiView(state) {
   const ai = ensureAiState(state);
   const cfg = getAiConfig();
@@ -1167,16 +1461,18 @@ export function renderAsistenAiView(state) {
       }
     : isPrincipalRole
     ? {
-        badge: "🏫 Manajerial & Supervisi Sekolah",
+        badge: "🏫 Manajerial & Administrasi Sekolah Lengkap",
         title: "Asisten AI Kepala Sekolah",
-        desc: "Susun RKT/RKJM, Supervisi Akademik, SK Pembagian Tugas, Surat Dinas, Notulen Rapat, Evaluasi PKG, KOSP, Proposal/LPJ & Sambutan Resmi.",
+        desc: "18 dokumen administrasi sekolah (6 baris): RKT/RKJM, KOSP, RKAS/BOS, Supervisi Guru & Tendik, PKG, SK, Surat Dinas, Notulen, SOP, Tata Tertib, EDS/Akreditasi, Kalender, Sarpras, GTK, Proposal/LPJ, MoU & Pidato.",
         heroGrad: "linear-gradient(135deg,#4338CA 0%,#6D28D9 55%,#1E1B4B 100%)",
         cats: [
           { id: "SEMUA", label: `Semua Dokumen (${catalog.length})` },
-          { id: "PERENCANAAN", label: "RKT, KOSP & LPJ" },
+          { id: "PERENCANAAN", label: "RKT, KOSP & RKAS" },
           { id: "SUPERVISI", label: "Supervisi & PKG" },
           { id: "ADMINISTRASI", label: "SK, Surat & Notulen" },
-          { id: "KOMUNIKASI", label: "Sambutan" }
+          { id: "MUTU", label: "SOP, Aturan & EDS" },
+          { id: "OPERASIONAL", label: "Kalender, Sarpras & GTK" },
+          { id: "KOMUNIKASI", label: "Proposal, MoU & Pidato" }
         ]
       }
     : {
@@ -1312,10 +1608,13 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
   if (!mapelList.includes(ai.mapel)) ai.mapel = mapelList[0];
   const alokasiList = ALOKASI_BY_JENJANG[ai.jenjang] || ALOKASI_BY_JENJANG.SD;
   const hideSemesterForBk = ["BK_ADMINISTRASI_SURAT", "BK_HOME_VISIT", "BK_SOP"].includes(feat.code);
+  const hideSemesterForKs = ["KS_SOP_SEKOLAH", "KS_PERATURAN_SEKOLAH", "KS_SURAT_DINAS", "KS_MOU_KEMITRAAN", "KS_PIDATO_SAMBUTAN"].includes(feat.code);
+  const isFullYearKs = ["KS_RKT_RKJM", "KS_KOSP", "KS_RKAS_BOS"].includes(feat.code) ||
+    (feat.code === "KS_KALENDER_AGENDA" && String(ai.options.ksCakupanKalender || "").includes("1 Tahun"));
   const suggestions = isBk
     ? (BK_FEATURE_QUICK_TOPICS[feat.code] || BK_QUICK_TOPICS[ai.mapel] || BK_QUICK_TOPICS.Pribadi)
     : isKs
-    ? (KS_QUICK_TOPICS[ai.mapel] || KS_QUICK_TOPICS["Seluruh Sekolah"])
+    ? (KS_FEATURE_QUICK_TOPICS[feat.code] || KS_QUICK_TOPICS[ai.mapel] || KS_QUICK_TOPICS["Seluruh Sekolah"])
     : (QUICK_TOPICS[ai.mapel] || ["Materi Inti Semester Berjalan", "Penerapan Konsep dalam Kehidupan Sehari-hari", "Evaluasi & Refleksi Bab"]);
 
   return `
@@ -1377,13 +1676,15 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
                   ${kelasList.map((k) => `<option value="${esc(k.label)}" ${k.label === currentKelas.label ? "selected" : ""}>${esc(k.label)} (${esc(k.fase)})</option>`).join("")}
                 </select>
               </div>
-            ` : isKs ? `
+            ` : (isKs && !hideSemesterForKs) ? `
               <div class="field" style="margin:0;">
                 <label>Periode / Semester</label>
-                <select class="select" id="ai-semester">
-                  <option value="Semester 1 (Ganjil)" ${ai.semester.includes("1") ? "selected" : ""}>Semester 1 (Ganjil)</option>
-                  <option value="Semester 2 (Genap)" ${ai.semester.includes("2") ? "selected" : ""}>Semester 2 (Genap)</option>
-                </select>
+                ${isFullYearKs
+                  ? `<div class="card-soft" style="padding:10px 12px;font-size:12.5px;">📆 Otomatis mencakup <strong>1 Tahun Ajaran Penuh</strong></div>`
+                  : `<select class="select" id="ai-semester">
+                      <option value="Semester 1 (Ganjil)" ${ai.semester.includes("1") ? "selected" : ""}>Semester 1 (Ganjil)</option>
+                      <option value="Semester 2 (Genap)" ${ai.semester.includes("2") ? "selected" : ""}>Semester 2 (Genap)</option>
+                    </select>`}
               </div>
             ` : ""}
             <div class="field" style="margin:0;">
@@ -1429,10 +1730,14 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
           ` : ""}
 
           <div class="field" style="margin:0;">
-            <label>${feat.code === "BK_SOP" ? "Pilih Dokumen SOP BK (18 Standar — Wajib)" : feat.code === "BK_ADMINISTRASI_SURAT" ? "Keperluan / Perihal Surat BK (Wajib diisi)" : feat.code === "BK_HOME_VISIT" ? "Fokus Kunjungan Rumah (Wajib diisi)" : isBk ? "Topik / Fokus Layanan BK (Wajib diisi)" : isKs ? "Judul / Agenda Dokumen Sekolah (Wajib diisi)" : "Topik / Materi Pokok (Wajib diisi)"}</label>
+            <label>${feat.code === "BK_SOP" ? "Pilih Dokumen SOP BK (18 Standar — Wajib)" : feat.code === "KS_SOP_SEKOLAH" ? "Pilih Dokumen SOP Sekolah (10 Standar — Wajib)" : feat.code === "BK_ADMINISTRASI_SURAT" ? "Keperluan / Perihal Surat BK (Wajib diisi)" : feat.code === "BK_HOME_VISIT" ? "Fokus Kunjungan Rumah (Wajib diisi)" : isBk ? "Topik / Fokus Layanan BK (Wajib diisi)" : isKs ? "Judul / Agenda Dokumen Sekolah (Wajib diisi)" : "Topik / Materi Pokok (Wajib diisi)"}</label>
             ${feat.code === "BK_SOP" ? `
               <select class="select" id="ai-topik" required>
                 ${BK_SOP_LIST.map((sopTitle, idx) => `<option value="${esc(sopTitle)}" ${(ai.topik || BK_SOP_LIST[0]) === sopTitle ? "selected" : ""}>${idx + 1}. ${esc(sopTitle)}</option>`).join("")}
+              </select>
+            ` : feat.code === "KS_SOP_SEKOLAH" ? `
+              <select class="select" id="ai-topik" required>
+                ${KS_SOP_LIST.map((sopTitle, idx) => `<option value="${esc(sopTitle)}" ${(ai.topik || KS_SOP_LIST[0]) === sopTitle ? "selected" : ""}>${idx + 1}. ${esc(sopTitle)}</option>`).join("")}
               </select>
             ` : `
               <input class="input" id="ai-topik" required placeholder="${isBk ? "Contoh: Pencegahan Perundungan (Anti-Bullying)" : isKs ? "Contoh: Rapat Evaluasi & Supervisi Semester Ganjil" : "Contoh: Operasi Hitung Pecahan Campuran"}" value="${esc(ai.topik)}" />
@@ -1442,7 +1747,7 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
             `}
           </div>
 
-          ${isBk ? renderBkSpecificFieldsHtml(ai) : (!isKs ? renderSpecificFieldsHtml(ai) : "")}
+          ${isBk ? renderBkSpecificFieldsHtml(ai) : (isKs ? renderKsSpecificFieldsHtml(ai) : renderSpecificFieldsHtml(ai))}
 
           <div class="field" style="margin:0;">
             <label>${isBk ? "Catatan Khusus Guru BK (Opsional — tanpa nama asli siswa)" : isKs ? "Catatan Khusus Kepala Sekolah (Opsional)" : "Catatan Khusus Guru (Opsional)"}</label>
@@ -1651,7 +1956,7 @@ export function bindAsistenAiEvents(state, actions) {
       const k = el.dataset.aiOpt;
       const isNum = k === "jumlahSoal" || k === "bkJumlahButirAsesmen" || k === "bkJumlahIceBreaking";
       ai.options[k] = isNum ? Number(e.target.value) : e.target.value;
-      if (k === "bkCakupanProgram") actions.render();
+      if (k === "bkCakupanProgram" || k === "ksCakupanKalender") actions.render();
     });
   });
 

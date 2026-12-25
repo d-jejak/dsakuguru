@@ -1969,7 +1969,7 @@ fun WelcomeDashboardScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isBkTeacher) "Asisten AI Guru BK (15 Layanan & 18 SOP)" else "Asisten AI Kepala Sekolah (9 Dokumen)",
+                                text = if (isBkTeacher) "Asisten AI Guru BK (15 Layanan & 18 SOP)" else "Asisten AI Kepala Sekolah (18 Dokumen)",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -1977,7 +1977,7 @@ fun WelcomeDashboardScreen(
                                 text = if (isBkTeacher) {
                                     "Asesmen & Peminatan, PROTA, RPL, Bimbingan Kelompok, Surat BK, Evaluasi UCA & 18 SOP BK"
                                 } else {
-                                    "Buat RKT/RKJM, SK Tugas, Surat Dinas, Notulen, Evaluasi & KOSP"
+                                    "RKT/RKJM, KOSP, RKAS/BOS, Supervisi, SK, SOP Sekolah, EDS, Sarpras, GTK & MoU"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

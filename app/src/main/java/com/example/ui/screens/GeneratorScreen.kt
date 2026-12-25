@@ -162,8 +162,8 @@ fun GeneratorScreen(
     }
     val expectedCharsForFeature = remember(feature) {
         when (feature) {
-            FeatureType.MODUL_AJAR, FeatureType.SOAL, FeatureType.KS_KOSP, FeatureType.KS_RKT_RKJM -> 5200
-            FeatureType.PROTA, FeatureType.PROSEM, FeatureType.SILABUS, FeatureType.ATP -> 4200
+            FeatureType.MODUL_AJAR, FeatureType.SOAL, FeatureType.KS_KOSP, FeatureType.KS_RKT_RKJM, FeatureType.KS_RKAS_BOS, FeatureType.KS_AKREDITASI_EDS -> 5200
+            FeatureType.PROTA, FeatureType.PROSEM, FeatureType.SILABUS, FeatureType.ATP, FeatureType.KS_KALENDER_AGENDA, FeatureType.KS_SOP_SEKOLAH -> 4200
             else -> 3200
         }
     }
@@ -208,7 +208,7 @@ fun GeneratorScreen(
     }
 
     val isCatalogSelection = formState.topik in availableTopics
-    val maxCollapsedTopics = if (feature == FeatureType.BK_SOP) 20 else 5
+    val maxCollapsedTopics = if (feature == FeatureType.BK_SOP || feature == FeatureType.KS_SOP_SEKOLAH) 20 else 5
     val displayedTopics = if (showAllTopics || availableTopics.size <= maxCollapsedTopics) {
         availableTopics
     } else {
@@ -436,11 +436,16 @@ fun GeneratorScreen(
                             }
                         }
 
-                        // 4. Semester (disembunyikan pada dokumen BK yang tidak terikat semester)
-                        val hideSemesterForBk = feature == FeatureType.BK_ADMINISTRASI_SURAT ||
+                        // 4. Semester (disembunyikan pada dokumen BK/Kepsek yang tidak terikat semester)
+                        val hideSemesterForSpecial = feature == FeatureType.BK_ADMINISTRASI_SURAT ||
                             feature == FeatureType.BK_HOME_VISIT ||
-                            feature == FeatureType.BK_SOP
-                        if (!hideSemesterForBk) {
+                            feature == FeatureType.BK_SOP ||
+                            feature == FeatureType.KS_SOP_SEKOLAH ||
+                            feature == FeatureType.KS_PERATURAN_SEKOLAH ||
+                            feature == FeatureType.KS_SURAT_DINAS ||
+                            feature == FeatureType.KS_MOU_KEMITRAAN ||
+                            feature == FeatureType.KS_PIDATO_SAMBUTAN
+                        if (!hideSemesterForSpecial) {
                             Text(
                                 text = when {
                                     feature.isBkFeature -> "Semester / Periode"
@@ -452,7 +457,12 @@ fun GeneratorScreen(
                             )
                             val isFullYearProgram = feature == FeatureType.PROTA ||
                                 (feature == FeatureType.BK_PROTA_PROSEM &&
-                                    formState.specificOptions.bkCakupanProgram.contains("1 Tahun"))
+                                    formState.specificOptions.bkCakupanProgram.contains("1 Tahun")) ||
+                                feature == FeatureType.KS_RKT_RKJM ||
+                                feature == FeatureType.KS_KOSP ||
+                                feature == FeatureType.KS_RKAS_BOS ||
+                                (feature == FeatureType.KS_KALENDER_AGENDA &&
+                                    formState.specificOptions.ksCakupanKalender.contains("1 Tahun"))
                             if (isFullYearProgram) {
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
