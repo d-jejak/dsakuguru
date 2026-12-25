@@ -626,7 +626,7 @@ function openNotificationsModal() {
 function renderAuthScreen() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const savedAccounts = getSavedLoginAccounts();
-  const androidApkDownloadUrl = "https://drive.google.com/uc?export=download&id=15ZoB56e-MgejO1sKfXZnXYNK5VhyfqVV";
+  const androidApkDownloadUrl = "https://drive.usercontent.google.com/download?id=15ZoB56e-MgejO1sKfXZnXYNK5VhyfqVV&export=download&confirm=t";
 
   return `
     <div class="auth-page">
@@ -636,9 +636,7 @@ function renderAuthScreen() {
             href="${androidApkDownloadUrl}"
             class="panduan-pill-btn"
             id="auth-download-android-btn"
-            target="_blank"
-            rel="noopener noreferrer"
-            download="DSakuGuru.apk"
+            download="DSakuGuru-v1.0.74.apk"
             title="Unduh Aplikasi Android (APK)"
             style="text-decoration:none;"
           >📲 Unduh Versi Android</a>
@@ -745,9 +743,6 @@ function renderAuthScreen() {
             </form>
           `}
 
-          <p class="muted" style="text-align:center;margin:14px 0 0;font-size:12px;">
-            Akun & data tersinkron langsung dengan aplikasi Android D'SAKU GURU.
-          </p>
         </div>
       </div>
     </div>
@@ -755,6 +750,9 @@ function renderAuthScreen() {
 }
 
 function bindAuthEvents() {
+  document.getElementById("auth-download-android-btn")?.addEventListener("click", () => {
+    showToast("Memulai unduhan aplikasi Android...", "success");
+  });
   document.getElementById("auth-panduan-btn")?.addEventListener("click", openPanduanModal);
   document.getElementById("auth-theme-btn")?.addEventListener("click", toggleTheme);
   document.getElementById("btn-open-exam-qr")?.addEventListener("click", openExamScannerModal);
