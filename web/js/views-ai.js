@@ -1447,7 +1447,9 @@ export function renderAsistenAiView(state) {
   const catalog = getAiCatalogForRole(roleCode);
   const heroFeat = catalog[0];
   const gridBase = (isBkRole || isPrincipalRole) ? catalog : catalog.slice(1);
-  const gridFeats = gridBase.filter((f) => ai.category === "SEMUA" || f.cat === ai.category);
+  const gridFeats = (isBkRole || isPrincipalRole)
+    ? gridBase
+    : gridBase.filter((f) => ai.category === "SEMUA" || f.cat === ai.category);
 
   const bkGridFeats = isBkRole ? catalog.filter((f) => f.code !== "BK_SOP") : [];
 
@@ -1465,15 +1467,7 @@ export function renderAsistenAiView(state) {
         title: "Asisten AI Kepala Sekolah",
         desc: "18 dokumen administrasi sekolah (6 baris): RKT/RKJM, KOSP, RKAS/BOS, Supervisi Guru & Tendik, PKG, SK, Surat Dinas, Notulen, SOP, Tata Tertib, EDS/Akreditasi, Kalender, Sarpras, GTK, Proposal/LPJ, MoU & Pidato.",
         heroGrad: "linear-gradient(135deg,#4338CA 0%,#6D28D9 55%,#1E1B4B 100%)",
-        cats: [
-          { id: "SEMUA", label: `Semua Dokumen (${catalog.length})` },
-          { id: "PERENCANAAN", label: "RKT, KOSP & RKAS" },
-          { id: "SUPERVISI", label: "Supervisi & PKG" },
-          { id: "ADMINISTRASI", label: "SK, Surat & Notulen" },
-          { id: "MUTU", label: "SOP, Aturan & EDS" },
-          { id: "OPERASIONAL", label: "Kalender, Sarpras & GTK" },
-          { id: "KOMUNIKASI", label: "Proposal, MoU & Pidato" }
-        ]
+        cats: []
       }
     : {
         badge: "✨ Kurikulum Merdeka SD, SMP & SMA • Standar 2026",
@@ -1545,6 +1539,8 @@ export function renderAsistenAiView(state) {
       <div class="toolbar">
         ${isBkRole ? `
           <div class="muted" style="font-size:13px;font-weight:700;">15 Tombol Generate Layanan BK (5 Baris)</div>
+        ` : isPrincipalRole ? `
+          <div class="muted" style="font-size:13px;font-weight:700;">18 Tombol Generate Dokumen Kepsek (6 Baris)</div>
         ` : `
           <div class="chip-bar">
             ${heroMeta.cats.map((c) => `
