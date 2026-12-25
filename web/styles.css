@@ -3787,3 +3787,76 @@ tr:last-child td {
 
 
 
+
+/* Compact Multi-Select Dropdown (Kepala Sekolah AI Generator) */
+.ks-multi-dropdown {
+  position: relative;
+  width: 100%;
+}
+.ks-multi-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  min-height: 44px;
+}
+.ks-multi-summary::-webkit-details-marker {
+  display: none;
+}
+.ks-multi-summary-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  font-size: 13.5px;
+}
+.ks-multi-caret {
+  color: var(--text-muted);
+  font-size: 12px;
+  transition: transform 0.18s ease;
+}
+.ks-multi-dropdown[open] .ks-multi-caret {
+  transform: rotate(180deg);
+}
+.ks-multi-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
+  padding: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ks-multi-option {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--text) !important;
+  margin: 0 !important;
+}
+.ks-multi-option:hover {
+  background: var(--surface-2);
+}
+.ks-multi-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #7C3AED;
+  flex-shrink: 0;
+  margin: 0;
+}

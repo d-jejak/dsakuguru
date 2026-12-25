@@ -1,24 +1,18 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.CurriculumData
@@ -38,6 +31,7 @@ import com.example.ui.theme.VioletPrimary
 
 /**
  * Tailored generator form fields specifically crafted for each of the 18 Kepala Sekolah features.
+ * All single-select and multi-select choices use compact Material 3 dropdowns so the form stays spacious.
  */
 @Composable
 fun KsGeneratorSpecificFields(
@@ -48,490 +42,475 @@ fun KsGeneratorSpecificFields(
 
     when (formState.featureType) {
         FeatureType.KS_RKT_RKJM -> {
-            KsSectionLabel("Jenis Dokumen Perencanaan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Perencanaan",
                 items = CurriculumData.ksJenisRktList,
                 selected = opts.ksJenisRkt,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisRkt = v) } },
-                tagPrefix = "ks_rkt_jenis"
+                testTag = "ks_rkt_jenis_dropdown"
             )
-            KsSectionLabel("Sumber Anggaran Utama")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Sumber Anggaran Utama",
                 items = CurriculumData.ksSumberDanaList,
                 selected = opts.ksSumberDana,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSumberDana = v) } },
-                tagPrefix = "ks_rkt_dana"
+                testTag = "ks_rkt_dana_dropdown"
             )
-            KsSectionLabel("Fokus Prioritas Rapor Pendidikan")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Fokus Prioritas Rapor Pendidikan",
                 items = CurriculumData.ksFokusPrioritasRktList,
                 selected = opts.ksFokusPrioritasRkt,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksFokusPrioritasRkt = ksToggle(cur.ksFokusPrioritasRkt, item, 1))
                     }
                 },
-                tagPrefix = "ks_rkt_fokus"
+                testTag = "ks_rkt_fokus_dropdown"
             )
         }
 
         FeatureType.KS_KOSP -> {
-            KsSectionLabel("Bagian Dokumen KOSP / KSP")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Bagian Dokumen KOSP / KSP",
                 items = CurriculumData.ksBagianKospList,
                 selected = opts.ksBagianKosp,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksBagianKosp = v) } },
-                tagPrefix = "ks_kosp_bagian"
+                testTag = "ks_kosp_bagian_dropdown"
             )
-            KsSectionLabel("Pendekatan / Ciri Khas Satuan Pendidikan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Pendekatan / Ciri Khas Satuan Pendidikan",
                 items = CurriculumData.ksFokusKospList,
                 selected = opts.ksFokusKosp,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksFokusKosp = v) } },
-                tagPrefix = "ks_kosp_fokus"
+                testTag = "ks_kosp_fokus_dropdown"
             )
-            KsSectionLabel("Komponen yang Disertakan")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Komponen yang Disertakan",
                 items = CurriculumData.ksKomponenKospList,
                 selected = opts.ksKomponenKosp,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKomponenKosp = ksToggle(cur.ksKomponenKosp, item, 1))
                     }
                 },
-                tagPrefix = "ks_kosp_komp"
+                testTag = "ks_kosp_komp_dropdown"
             )
         }
 
         FeatureType.KS_RKAS_BOS -> {
-            KsSectionLabel("Jenis Dokumen Keuangan / BOSP")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Keuangan / BOSP",
                 items = CurriculumData.ksJenisRkasList,
                 selected = opts.ksJenisRkas,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisRkas = v) } },
-                tagPrefix = "ks_rkas_jenis"
+                testTag = "ks_rkas_jenis_dropdown"
             )
-            KsSectionLabel("Sumber Dana")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Sumber Dana",
                 items = CurriculumData.ksSumberDanaList,
                 selected = opts.ksSumberDana,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSumberDana = v) } },
-                tagPrefix = "ks_rkas_dana"
+                testTag = "ks_rkas_dana_dropdown"
             )
-            KsSectionLabel("Prioritas Standar / Komponen BOSP")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Prioritas Standar / Komponen BOSP",
                 items = CurriculumData.ksStandarSnpList,
                 selected = opts.ksStandarSnp,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksStandarSnp = ksToggle(cur.ksStandarSnp, item, 1))
                     }
                 },
-                tagPrefix = "ks_rkas_snp"
+                testTag = "ks_rkas_snp_dropdown"
             )
         }
 
         FeatureType.KS_SUPERVISI_AKADEMIK -> {
-            KsSectionLabel("Tahapan Dokumen Supervisi")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Tahapan Dokumen Supervisi",
                 items = CurriculumData.ksTahapSupervisiList,
                 selected = opts.ksTahapSupervisi,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksTahapSupervisi = v) } },
-                tagPrefix = "ks_sup_tahap"
+                testTag = "ks_sup_tahap_dropdown"
             )
-            KsSectionLabel("Fokus Pengamatan Kelas")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Fokus Pengamatan Kelas",
                 items = CurriculumData.ksFokusSupervisiList,
                 selected = opts.ksFokusSupervisi,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksFokusSupervisi = v) } },
-                tagPrefix = "ks_sup_fokus"
+                testTag = "ks_sup_fokus_dropdown"
             )
-            KsSectionLabel("Format / Skala Penilaian")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Format / Skala Penilaian",
                 items = CurriculumData.ksSkalaPenilaianList,
                 selected = opts.ksSkalaPenilaian,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSkalaPenilaian = v) } },
-                tagPrefix = "ks_sup_skala"
+                testTag = "ks_sup_skala_dropdown"
             )
         }
 
         FeatureType.KS_SUPERVISI_TENDIK -> {
-            KsSectionLabel("Unit Tenaga Kependidikan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Unit Tenaga Kependidikan",
                 items = CurriculumData.ksUnitTendikList,
                 selected = opts.ksUnitTendik,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksUnitTendik = v) } },
-                tagPrefix = "ks_tendik_unit"
+                testTag = "ks_tendik_unit_dropdown"
             )
-            KsSectionLabel("Format / Skala Penilaian")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Format / Skala Penilaian",
                 items = CurriculumData.ksSkalaPenilaianList,
                 selected = opts.ksSkalaPenilaian,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSkalaPenilaian = v) } },
-                tagPrefix = "ks_tendik_skala"
+                testTag = "ks_tendik_skala_dropdown"
             )
-            KsSectionLabel("Aspek Evaluasi Utama")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Aspek Evaluasi Utama",
                 items = CurriculumData.ksFokusTendikList,
                 selected = opts.ksFokusTendik,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksFokusTendik = ksToggle(cur.ksFokusTendik, item, 1))
                     }
                 },
-                tagPrefix = "ks_tendik_fokus"
+                testTag = "ks_tendik_fokus_dropdown"
             )
         }
 
         FeatureType.KS_EVALUASI_PKG -> {
-            KsSectionLabel("Jenis Dokumen Kinerja")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Kinerja",
                 items = CurriculumData.ksJenisPkgList,
                 selected = opts.ksJenisPkg,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisPkg = v) } },
-                tagPrefix = "ks_pkg_jenis"
+                testTag = "ks_pkg_jenis_dropdown"
             )
-            KsSectionLabel("Periode Penilaian")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Periode Penilaian",
                 items = CurriculumData.ksPeriodeEvaluasiList,
                 selected = opts.ksPeriodeEvaluasi,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksPeriodeEvaluasi = v) } },
-                tagPrefix = "ks_pkg_periode"
+                testTag = "ks_pkg_periode_dropdown"
             )
-            KsSectionLabel("Komponen Evaluasi")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Komponen Evaluasi",
                 items = CurriculumData.ksKomponenPkgList,
                 selected = opts.ksKomponenPkg,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKomponenPkg = ksToggle(cur.ksKomponenPkg, item, 1))
                     }
                 },
-                tagPrefix = "ks_pkg_komp"
+                testTag = "ks_pkg_komp_dropdown"
             )
         }
 
         FeatureType.KS_SK_PEMBAGIAN_TUGAS -> {
-            KsSectionLabel("Pilih Jenis SK Administrasi Sekolah (22 Jenis SK)")
             KsDropdownSelector(
-                label = "Jenis Surat Keputusan (SK)",
+                label = "Jenis SK Administrasi Sekolah (22 SK)",
                 items = CurriculumData.ksJenisSkList,
                 selected = opts.ksJenisSk,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisSk = v) } },
-                testTag = "ks_sk_jenis_dropdown"
+                testTag = "ks_sk_jenis_dropdown",
+                numbered = true
             )
-            KsSectionLabel("Kelengkapan Format SK")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Kelengkapan Format SK",
                 items = CurriculumData.ksKelengkapanSkList,
                 selected = opts.ksKelengkapanSk,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanSk = ksToggle(cur.ksKelengkapanSk, item, 1))
                     }
                 },
-                tagPrefix = "ks_sk_komp"
+                testTag = "ks_sk_komp_dropdown"
             )
         }
 
         FeatureType.KS_SURAT_DINAS -> {
-            KsSectionLabel("Pilih Jenis Surat Dinas Sekolah (22 Jenis Surat)")
             KsDropdownSelector(
-                label = "Jenis Surat Resmi",
+                label = "Jenis Surat Dinas Sekolah (22 Surat)",
                 items = CurriculumData.ksJenisSuratList,
                 selected = opts.ksJenisSurat,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisSurat = v) } },
-                testTag = "ks_surat_jenis_dropdown"
+                testTag = "ks_surat_jenis_dropdown",
+                numbered = true
             )
-            KsSectionLabel("Sifat Surat")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Sifat Surat",
                 items = CurriculumData.ksSifatSuratList,
                 selected = opts.ksSifatSurat,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSifatSurat = v) } },
-                tagPrefix = "ks_surat_sifat"
+                testTag = "ks_surat_sifat_dropdown"
             )
-            KsSectionLabel("Kelengkapan Surat")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Kelengkapan Surat",
                 items = CurriculumData.ksKelengkapanSuratList,
                 selected = opts.ksKelengkapanSurat,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanSurat = ksToggle(cur.ksKelengkapanSurat, item, 1))
                     }
                 },
-                tagPrefix = "ks_surat_komp"
+                testTag = "ks_surat_komp_dropdown"
             )
         }
 
         FeatureType.KS_NOTULEN_RAPAT -> {
-            KsSectionLabel("Jenis Rapat")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Rapat",
                 items = CurriculumData.ksJenisRapatList,
                 selected = opts.ksJenisRapat,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisRapat = v) } },
-                tagPrefix = "ks_not_jenis"
+                testTag = "ks_not_jenis_dropdown"
             )
-            KsSectionLabel("Format Dokumen")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Format Dokumen",
                 items = CurriculumData.ksFormatNotulenList,
                 selected = opts.ksFormatNotulen,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksFormatNotulen = v) } },
-                tagPrefix = "ks_not_format"
+                testTag = "ks_not_format_dropdown"
             )
-            KsSectionLabel("Bagian yang Disertakan")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Bagian yang Disertakan",
                 items = CurriculumData.ksKelengkapanNotulenList,
                 selected = opts.ksKelengkapanNotulen,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanNotulen = ksToggle(cur.ksKelengkapanNotulen, item, 1))
                     }
                 },
-                tagPrefix = "ks_not_komp"
+                testTag = "ks_not_komp_dropdown"
             )
         }
 
         FeatureType.KS_SOP_SEKOLAH -> {
-            KsSectionLabel("Komponen Kelengkapan Dokumen SOP")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Komponen Kelengkapan Dokumen SOP",
                 items = CurriculumData.ksKelengkapanSopList,
                 selected = opts.ksKelengkapanSop,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanSop = ksToggle(cur.ksKelengkapanSop, item, 1))
                     }
                 },
-                tagPrefix = "ks_sop_komp"
+                testTag = "ks_sop_komp_dropdown"
             )
         }
 
         FeatureType.KS_PERATURAN_SEKOLAH -> {
-            KsSectionLabel("Jenis Dokumen Regulasi")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Regulasi",
                 items = CurriculumData.ksJenisPeraturanList,
                 selected = opts.ksJenisPeraturan,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisPeraturan = v) } },
-                tagPrefix = "ks_per_jenis"
+                testTag = "ks_per_jenis_dropdown"
             )
-            KsSectionLabel("Pendekatan Pembinaan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Pendekatan Pembinaan",
                 items = CurriculumData.ksPendekatanPeraturanList,
                 selected = opts.ksPendekatanPeraturan,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksPendekatanPeraturan = v) } },
-                tagPrefix = "ks_per_pendekatan"
+                testTag = "ks_per_pendekatan_dropdown"
             )
-            KsSectionLabel("Kelengkapan Isi")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Kelengkapan Isi",
                 items = CurriculumData.ksKelengkapanPeraturanList,
                 selected = opts.ksKelengkapanPeraturan,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanPeraturan = ksToggle(cur.ksKelengkapanPeraturan, item, 1))
                     }
                 },
-                tagPrefix = "ks_per_komp"
+                testTag = "ks_per_komp_dropdown"
             )
         }
 
         FeatureType.KS_AKREDITASI_EDS -> {
-            KsSectionLabel("Jenis Dokumen Mutu / Akreditasi")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Mutu / Akreditasi",
                 items = CurriculumData.ksJenisAkreditasiList,
                 selected = opts.ksJenisAkreditasi,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisAkreditasi = v) } },
-                tagPrefix = "ks_akr_jenis"
+                testTag = "ks_akr_jenis_dropdown"
             )
-            KsSectionLabel("Komponen Mutu")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Komponen Mutu Utama",
                 items = CurriculumData.ksKomponenAkreditasiList,
                 selected = opts.ksKomponenAkreditasi,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksKomponenAkreditasi = v) } },
-                tagPrefix = "ks_akr_komp_utama"
+                testTag = "ks_akr_komp_utama_dropdown"
             )
-            KsSectionLabel("Kelengkapan Analisis")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Kelengkapan Analisis",
                 items = CurriculumData.ksKelengkapanAkreditasiList,
                 selected = opts.ksKelengkapanAkreditasi,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanAkreditasi = ksToggle(cur.ksKelengkapanAkreditasi, item, 1))
                     }
                 },
-                tagPrefix = "ks_akr_komp"
+                testTag = "ks_akr_komp_dropdown"
             )
         }
 
         FeatureType.KS_KALENDER_AGENDA -> {
-            KsSectionLabel("Jenis Dokumen Jadwal")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Jadwal",
                 items = CurriculumData.ksJenisKalenderList,
                 selected = opts.ksJenisKalender,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisKalender = v) } },
-                tagPrefix = "ks_kal_jenis"
+                testTag = "ks_kal_jenis_dropdown"
             )
-            KsSectionLabel("Cakupan Periode")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Cakupan Periode",
                 items = CurriculumData.ksCakupanKalenderList,
                 selected = opts.ksCakupanKalender,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksCakupanKalender = v) } },
-                tagPrefix = "ks_kal_cakupan"
+                testTag = "ks_kal_cakupan_dropdown"
             )
-            KsSectionLabel("Agenda yang Wajib Masuk")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Agenda yang Wajib Masuk",
                 items = CurriculumData.ksKelengkapanKalenderList,
                 selected = opts.ksKelengkapanKalender,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanKalender = ksToggle(cur.ksKelengkapanKalender, item, 1))
                     }
                 },
-                tagPrefix = "ks_kal_komp"
+                testTag = "ks_kal_komp_dropdown"
             )
         }
 
         FeatureType.KS_SARPRAS_ASET -> {
-            KsSectionLabel("Jenis Dokumen Sarpras / Aset")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Sarpras / Aset",
                 items = CurriculumData.ksJenisSarprasList,
                 selected = opts.ksJenisSarpras,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisSarpras = v) } },
-                tagPrefix = "ks_sar_jenis"
+                testTag = "ks_sar_jenis_dropdown"
             )
-            KsSectionLabel("Kategori Aset")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Kategori Aset",
                 items = CurriculumData.ksKategoriAsetList,
                 selected = opts.ksKategoriAset,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksKategoriAset = v) } },
-                tagPrefix = "ks_sar_kat"
+                testTag = "ks_sar_kat_dropdown"
             )
-            KsSectionLabel("Kelengkapan Tabel & Format")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Kelengkapan Tabel & Format",
                 items = CurriculumData.ksKelengkapanSarprasList,
                 selected = opts.ksKelengkapanSarpras,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanSarpras = ksToggle(cur.ksKelengkapanSarpras, item, 1))
                     }
                 },
-                tagPrefix = "ks_sar_komp"
+                testTag = "ks_sar_komp_dropdown"
             )
         }
 
         FeatureType.KS_KEPEGAWAIAN_GTK -> {
-            KsSectionLabel("Jenis Dokumen Pengelolaan GTK")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Pengelolaan GTK",
                 items = CurriculumData.ksJenisGtkList,
                 selected = opts.ksJenisGtk,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisGtk = v) } },
-                tagPrefix = "ks_gtk_jenis"
+                testTag = "ks_gtk_jenis_dropdown"
             )
-            KsSectionLabel("Fokus Pembinaan / Tata Kelola")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Fokus Pembinaan / Tata Kelola",
                 items = CurriculumData.ksFokusGtkList,
                 selected = opts.ksFokusGtk,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksFokusGtk = v) } },
-                tagPrefix = "ks_gtk_fokus"
+                testTag = "ks_gtk_fokus_dropdown"
             )
-            KsSectionLabel("Komponen Dokumen")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Komponen Dokumen",
                 items = CurriculumData.ksKelengkapanGtkList,
                 selected = opts.ksKelengkapanGtk,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanGtk = ksToggle(cur.ksKelengkapanGtk, item, 1))
                     }
                 },
-                tagPrefix = "ks_gtk_komp"
+                testTag = "ks_gtk_komp_dropdown"
             )
         }
 
         FeatureType.KS_PROPOSAL_LPJ -> {
-            KsSectionLabel("Jenis Dokumen Kegiatan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Kegiatan",
                 items = CurriculumData.ksJenisProposalList,
                 selected = opts.ksJenisProposal,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisProposal = v) } },
-                tagPrefix = "ks_prop_jenis"
+                testTag = "ks_prop_jenis_dropdown"
             )
-            KsSectionLabel("Skala Kegiatan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Skala Kegiatan",
                 items = CurriculumData.ksSkalaKegiatanList,
                 selected = opts.ksSkalaKegiatan,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSkalaKegiatan = v) } },
-                tagPrefix = "ks_prop_skala"
+                testTag = "ks_prop_skala_dropdown"
             )
-            KsSectionLabel("Pengaturan Tabel RAB")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Pengaturan Tabel RAB",
                 items = CurriculumData.ksSertakanRabList,
                 selected = opts.ksSertakanRab,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksSertakanRab = v) } },
-                tagPrefix = "ks_prop_rab"
+                testTag = "ks_prop_rab_dropdown"
             )
         }
 
         FeatureType.KS_MOU_KEMITRAAN -> {
-            KsSectionLabel("Jenis Dokumen Kemitraan")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Dokumen Kemitraan",
                 items = CurriculumData.ksJenisMouList,
                 selected = opts.ksJenisMou,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisMou = v) } },
-                tagPrefix = "ks_mou_jenis"
+                testTag = "ks_mou_jenis_dropdown"
             )
-            KsSectionLabel("Pihak Mitra")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Pihak Mitra",
                 items = CurriculumData.ksMitraList,
                 selected = opts.ksMitra,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksMitra = v) } },
-                tagPrefix = "ks_mou_mitra"
+                testTag = "ks_mou_mitra_dropdown"
             )
-            KsSectionLabel("Klausul / Kelengkapan")
-            KsMultiFlowChips(
+            KsMultiSelectDropdown(
+                label = "Klausul / Kelengkapan",
                 items = CurriculumData.ksKelengkapanMouList,
                 selected = opts.ksKelengkapanMou,
-                minSelected = 1,
                 onToggle = { item ->
                     onUpdateSpecificOptions { cur ->
                         cur.copy(ksKelengkapanMou = ksToggle(cur.ksKelengkapanMou, item, 1))
                     }
                 },
-                tagPrefix = "ks_mou_komp"
+                testTag = "ks_mou_komp_dropdown"
             )
         }
 
         FeatureType.KS_PIDATO_SAMBUTAN -> {
-            KsSectionLabel("Jenis Acara")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Jenis Acara",
                 items = CurriculumData.ksJenisPidatoList,
                 selected = opts.ksJenisPidato,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksJenisPidato = v) } },
-                tagPrefix = "ks_pid_jenis"
+                testTag = "ks_pid_jenis_dropdown"
             )
-            KsSectionLabel("Gaya Bahasa")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Gaya Bahasa",
                 items = CurriculumData.ksGayaPidatoList,
                 selected = opts.ksGayaPidato,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksGayaPidato = v) } },
-                tagPrefix = "ks_pid_gaya"
+                testTag = "ks_pid_gaya_dropdown"
             )
-            KsSectionLabel("Estimasi Durasi Baca")
-            KsSingleChipRow(
+            KsDropdownSelector(
+                label = "Estimasi Durasi Baca",
                 items = CurriculumData.ksDurasiPidatoList,
                 selected = opts.ksDurasiPidato,
                 onSelect = { v -> onUpdateSpecificOptions { it.copy(ksDurasiPidato = v) } },
-                tagPrefix = "ks_pid_durasi"
+                testTag = "ks_pid_durasi_dropdown"
             )
         }
 
@@ -539,86 +518,15 @@ fun KsGeneratorSpecificFields(
     }
 }
 
-@Composable
-private fun KsSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurface
-    )
-}
-
-@Composable
-private fun KsSingleChipRow(
-    items: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit,
-    tagPrefix: String
-) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(items) { item ->
-            FilterChip(
-                selected = item == selected,
-                onClick = { onSelect(item) },
-                label = { Text(item) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = VioletPrimary,
-                    selectedLabelColor = Color.White
-                ),
-                modifier = Modifier.testTag("${tagPrefix}_${item.hashCode()}")
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun KsMultiFlowChips(
-    items: List<String>,
-    selected: Set<String>,
-    minSelected: Int,
-    onToggle: (String) -> Unit,
-    tagPrefix: String
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        items.forEach { item ->
-            val isSelected = item in selected
-            FilterChip(
-                selected = isSelected,
-                onClick = { onToggle(item) },
-                label = { Text(item) },
-                leadingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                } else null,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = VioletPrimary,
-                    selectedLabelColor = Color.White,
-                    selectedLeadingIconColor = Color.White
-                ),
-                modifier = Modifier.testTag("${tagPrefix}_${item.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KsDropdownSelector(
+internal fun KsDropdownSelector(
     label: String,
     items: List<String>,
     selected: String,
     onSelect: (String) -> Unit,
-    testTag: String
+    testTag: String,
+    numbered: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
     val displayValue = if (selected in items) selected else items.firstOrNull().orEmpty()
@@ -647,11 +555,74 @@ private fun KsDropdownSelector(
         ) {
             items.forEachIndexed { idx, option ->
                 DropdownMenuItem(
-                    text = { Text("${idx + 1}. $option") },
+                    text = { Text(if (numbered) "${idx + 1}. $option" else option) },
                     onClick = {
                         onSelect(option)
                         expanded = false
                     }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun KsMultiSelectDropdown(
+    label: String,
+    items: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    testTag: String
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val chosenList = items.filter { it in selected }
+    val summaryText = when {
+        chosenList.isEmpty() -> "Pilih minimal 1 opsi"
+        chosenList.size == items.size -> "Semua dipilih (${chosenList.size})"
+        chosenList.size <= 2 -> chosenList.joinToString(", ")
+        else -> "${chosenList.size} dipilih • ${chosenList.take(2).joinToString(", ")}, ..."
+    }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = summaryText,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .testTag(testTag)
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            items.forEach { option ->
+                val isChecked = option in selected
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isChecked) {
+                                Icons.Rounded.CheckBox
+                            } else {
+                                Icons.Rounded.CheckBoxOutlineBlank
+                            },
+                            contentDescription = if (isChecked) "Dipilih" else "Tidak dipilih",
+                            tint = if (isChecked) VioletPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    onClick = { onToggle(option) }
                 )
             }
         }

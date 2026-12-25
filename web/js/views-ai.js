@@ -1348,6 +1348,40 @@ const KS_JENIS_PIDATO_LIST = ["Upacara / Pembukaan Tahun Ajaran", "Rapat Komite 
 const KS_GAYA_PIDATO_LIST = ["Inspiratif & Hangat", "Formal & Berwibawa", "Ringkas & Energik", "Edukatif & Santai"];
 const KS_DURASI_PIDATO_LIST = ["Ringkas (2–3 Menit)", "Standar (4–5 Menit)", "Mendalam (6–8 Menit)"];
 
+function renderKsMultiDropdown(label, optKey, items, selected) {
+  const active = Array.isArray(selected) ? selected : [];
+  const chosen = items.filter((item) => active.includes(item));
+  const summary = chosen.length === 0
+    ? "Pilih minimal 1 opsi"
+    : chosen.length === items.length
+    ? `Semua dipilih (${chosen.length})`
+    : chosen.length <= 2
+    ? chosen.join(", ")
+    : `${chosen.length} dipilih • ${chosen.slice(0, 2).join(", ")}, ...`;
+  return `
+    <div class="field">
+      <label>${esc(label)}</label>
+      <details class="ks-multi-dropdown" data-ks-dd="${esc(optKey)}">
+        <summary class="input ks-multi-summary">
+          <span class="ks-multi-summary-text">${esc(summary)}</span>
+          <span class="ks-multi-caret">▾</span>
+        </summary>
+        <div class="ks-multi-panel">
+          ${items.map((item) => {
+            const checked = active.includes(item);
+            return `
+              <label class="ks-multi-option">
+                <input type="checkbox" data-ai-ks-multi="${esc(optKey)}" value="${esc(item)}" ${checked ? "checked" : ""} />
+                <span>${esc(item)}</span>
+              </label>
+            `;
+          }).join("")}
+        </div>
+      </details>
+    </div>
+  `;
+}
+
 function renderKsSpecificFieldsHtml(ai) {
   const o = ai.options;
   switch (ai.selectedFeature) {
@@ -1357,7 +1391,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Perencanaan", "ksJenisRkt", KS_JENIS_RKT_LIST, o.ksJenisRkt)}
           ${renderBkSelectField("Sumber Anggaran Utama", "ksSumberDana", KS_SUMBER_DANA_LIST, o.ksSumberDana)}
         </div>
-        ${renderBkMultiChips("Fokus Prioritas Rapor Pendidikan", "ksFokusPrioritasRkt", KS_FOKUS_RKT_LIST, o.ksFokusPrioritasRkt)}
+        ${renderKsMultiDropdown("Fokus Prioritas Rapor Pendidikan", "ksFokusPrioritasRkt", KS_FOKUS_RKT_LIST, o.ksFokusPrioritasRkt)}
       `;
     case "KS_KOSP":
       return `
@@ -1365,7 +1399,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Bagian Dokumen KOSP / KSP", "ksBagianKosp", KS_BAGIAN_KOSP_LIST, o.ksBagianKosp)}
           ${renderBkSelectField("Pendekatan / Ciri Khas Sekolah", "ksFokusKosp", KS_FOKUS_KOSP_LIST, o.ksFokusKosp)}
         </div>
-        ${renderBkMultiChips("Komponen Wajib KOSP", "ksKomponenKosp", KS_KOMP_KOSP_LIST, o.ksKomponenKosp)}
+        ${renderKsMultiDropdown("Komponen Wajib KOSP", "ksKomponenKosp", KS_KOMP_KOSP_LIST, o.ksKomponenKosp)}
       `;
     case "KS_RKAS_BOS":
       return `
@@ -1373,7 +1407,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Keuangan / BOSP", "ksJenisRkas", KS_JENIS_RKAS_LIST, o.ksJenisRkas)}
           ${renderBkSelectField("Sumber Dana", "ksSumberDana", KS_SUMBER_DANA_LIST, o.ksSumberDana)}
         </div>
-        ${renderBkMultiChips("Prioritas Komponen BOSP / SNP", "ksStandarSnp", KS_STANDAR_SNP_LIST, o.ksStandarSnp)}
+        ${renderKsMultiDropdown("Prioritas Komponen BOSP / SNP", "ksStandarSnp", KS_STANDAR_SNP_LIST, o.ksStandarSnp)}
       `;
     case "KS_SUPERVISI_AKADEMIK":
       return `
@@ -1389,7 +1423,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Unit Tenaga Kependidikan", "ksUnitTendik", KS_UNIT_TENDIK_LIST, o.ksUnitTendik)}
           ${renderBkSelectField("Format / Skala Penilaian", "ksSkalaPenilaian", KS_SKALA_LIST, o.ksSkalaPenilaian)}
         </div>
-        ${renderBkMultiChips("Aspek Evaluasi Utama", "ksFokusTendik", KS_FOKUS_TENDIK_LIST, o.ksFokusTendik)}
+        ${renderKsMultiDropdown("Aspek Evaluasi Utama", "ksFokusTendik", KS_FOKUS_TENDIK_LIST, o.ksFokusTendik)}
       `;
     case "KS_EVALUASI_PKG":
       return `
@@ -1397,20 +1431,22 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Kinerja", "ksJenisPkg", KS_JENIS_PKG_LIST, o.ksJenisPkg)}
           ${renderBkSelectField("Periode Penilaian", "ksPeriodeEvaluasi", KS_PERIODE_EVAL_LIST, o.ksPeriodeEvaluasi)}
         </div>
-        ${renderBkMultiChips("Komponen Evaluasi", "ksKomponenPkg", KS_KOMP_PKG_LIST, o.ksKomponenPkg)}
+        ${renderKsMultiDropdown("Komponen Evaluasi", "ksKomponenPkg", KS_KOMP_PKG_LIST, o.ksKomponenPkg)}
       `;
     case "KS_SK_PEMBAGIAN_TUGAS":
       return `
-        ${renderBkSelectField("Pilih Jenis SK Administrasi Sekolah (22 Jenis SK)", "ksJenisSk", KS_JENIS_SK_LIST, o.ksJenisSk)}
-        ${renderBkMultiChips("Kelengkapan Format SK", "ksKelengkapanSk", KS_KOMP_SK_LIST, o.ksKelengkapanSk)}
+        <div class="grid-2">
+          ${renderBkSelectField("Pilih Jenis SK Administrasi Sekolah (22 SK)", "ksJenisSk", KS_JENIS_SK_LIST, o.ksJenisSk)}
+          ${renderKsMultiDropdown("Kelengkapan Format SK", "ksKelengkapanSk", KS_KOMP_SK_LIST, o.ksKelengkapanSk)}
+        </div>
       `;
     case "KS_SURAT_DINAS":
       return `
-        <div class="grid-2">
-          ${renderBkSelectField("Pilih Jenis Surat Dinas Sekolah (22 Jenis Surat)", "ksJenisSurat", KS_JENIS_SURAT_LIST, o.ksJenisSurat)}
+        <div class="grid-3">
+          ${renderBkSelectField("Pilih Jenis Surat Dinas (22 Surat)", "ksJenisSurat", KS_JENIS_SURAT_LIST, o.ksJenisSurat)}
           ${renderBkSelectField("Sifat Surat", "ksSifatSurat", KS_SIFAT_SURAT_LIST, o.ksSifatSurat)}
+          ${renderKsMultiDropdown("Kelengkapan Surat", "ksKelengkapanSurat", KS_KOMP_SURAT_LIST, o.ksKelengkapanSurat)}
         </div>
-        ${renderBkMultiChips("Kelengkapan Surat", "ksKelengkapanSurat", KS_KOMP_SURAT_LIST, o.ksKelengkapanSurat)}
       `;
     case "KS_NOTULEN_RAPAT":
       return `
@@ -1418,17 +1454,17 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Rapat", "ksJenisRapat", KS_JENIS_RAPAT_LIST, o.ksJenisRapat)}
           ${renderBkSelectField("Format Dokumen", "ksFormatNotulen", KS_FORMAT_NOTULEN_LIST, o.ksFormatNotulen)}
         </div>
-        ${renderBkMultiChips("Bagian yang Disertakan", "ksKelengkapanNotulen", KS_KOMP_NOTULEN_LIST, o.ksKelengkapanNotulen)}
+        ${renderKsMultiDropdown("Bagian yang Disertakan", "ksKelengkapanNotulen", KS_KOMP_NOTULEN_LIST, o.ksKelengkapanNotulen)}
       `;
     case "KS_SOP_SEKOLAH":
-      return renderBkMultiChips("Komponen Kelengkapan Dokumen SOP", "ksKelengkapanSop", KS_KOMP_SOP_LIST, o.ksKelengkapanSop);
+      return renderKsMultiDropdown("Komponen Kelengkapan Dokumen SOP", "ksKelengkapanSop", KS_KOMP_SOP_LIST, o.ksKelengkapanSop);
     case "KS_PERATURAN_SEKOLAH":
       return `
         <div class="grid-2">
           ${renderBkSelectField("Jenis Dokumen Regulasi", "ksJenisPeraturan", KS_JENIS_PERATURAN_LIST, o.ksJenisPeraturan)}
           ${renderBkSelectField("Pendekatan Pembinaan", "ksPendekatanPeraturan", KS_PENDEKATAN_PER_LIST, o.ksPendekatanPeraturan)}
         </div>
-        ${renderBkMultiChips("Kelengkapan Isi", "ksKelengkapanPeraturan", KS_KOMP_PER_LIST, o.ksKelengkapanPeraturan)}
+        ${renderKsMultiDropdown("Kelengkapan Isi", "ksKelengkapanPeraturan", KS_KOMP_PER_LIST, o.ksKelengkapanPeraturan)}
       `;
     case "KS_AKREDITASI_EDS":
       return `
@@ -1436,7 +1472,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Mutu / Akreditasi", "ksJenisAkreditasi", KS_JENIS_AKR_LIST, o.ksJenisAkreditasi)}
           ${renderBkSelectField("Komponen Mutu Utama", "ksKomponenAkreditasi", KS_KOMP_AKR_UTAMA_LIST, o.ksKomponenAkreditasi)}
         </div>
-        ${renderBkMultiChips("Kelengkapan Analisis", "ksKelengkapanAkreditasi", KS_KOMP_AKR_LIST, o.ksKelengkapanAkreditasi)}
+        ${renderKsMultiDropdown("Kelengkapan Analisis", "ksKelengkapanAkreditasi", KS_KOMP_AKR_LIST, o.ksKelengkapanAkreditasi)}
       `;
     case "KS_KALENDER_AGENDA":
       return `
@@ -1444,7 +1480,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Jadwal", "ksJenisKalender", KS_JENIS_KAL_LIST, o.ksJenisKalender)}
           ${renderBkSelectField("Cakupan Periode", "ksCakupanKalender", KS_CAKUPAN_KAL_LIST, o.ksCakupanKalender)}
         </div>
-        ${renderBkMultiChips("Agenda yang Wajib Masuk", "ksKelengkapanKalender", KS_KOMP_KAL_LIST, o.ksKelengkapanKalender)}
+        ${renderKsMultiDropdown("Agenda yang Wajib Masuk", "ksKelengkapanKalender", KS_KOMP_KAL_LIST, o.ksKelengkapanKalender)}
       `;
     case "KS_SARPRAS_ASET":
       return `
@@ -1452,7 +1488,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Sarpras / Aset", "ksJenisSarpras", KS_JENIS_SARPRAS_LIST, o.ksJenisSarpras)}
           ${renderBkSelectField("Kategori Aset", "ksKategoriAset", KS_KAT_ASET_LIST, o.ksKategoriAset)}
         </div>
-        ${renderBkMultiChips("Kelengkapan Tabel & Format", "ksKelengkapanSarpras", KS_KOMP_SARPRAS_LIST, o.ksKelengkapanSarpras)}
+        ${renderKsMultiDropdown("Kelengkapan Tabel & Format", "ksKelengkapanSarpras", KS_KOMP_SARPRAS_LIST, o.ksKelengkapanSarpras)}
       `;
     case "KS_KEPEGAWAIAN_GTK":
       return `
@@ -1460,7 +1496,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen GTK", "ksJenisGtk", KS_JENIS_GTK_LIST, o.ksJenisGtk)}
           ${renderBkSelectField("Fokus Tata Kelola", "ksFokusGtk", KS_FOKUS_GTK_LIST, o.ksFokusGtk)}
         </div>
-        ${renderBkMultiChips("Komponen Dokumen", "ksKelengkapanGtk", KS_KOMP_GTK_LIST, o.ksKelengkapanGtk)}
+        ${renderKsMultiDropdown("Komponen Dokumen", "ksKelengkapanGtk", KS_KOMP_GTK_LIST, o.ksKelengkapanGtk)}
       `;
     case "KS_PROPOSAL_LPJ":
       return `
@@ -1476,7 +1512,7 @@ function renderKsSpecificFieldsHtml(ai) {
           ${renderBkSelectField("Jenis Dokumen Kemitraan", "ksJenisMou", KS_JENIS_MOU_LIST, o.ksJenisMou)}
           ${renderBkSelectField("Pihak Mitra", "ksMitra", KS_MITRA_LIST, o.ksMitra)}
         </div>
-        ${renderBkMultiChips("Klausul / Kelengkapan", "ksKelengkapanMou", KS_KOMP_MOU_LIST, o.ksKelengkapanMou)}
+        ${renderKsMultiDropdown("Klausul / Kelengkapan", "ksKelengkapanMou", KS_KOMP_MOU_LIST, o.ksKelengkapanMou)}
       `;
     case "KS_PIDATO_SAMBUTAN":
       return `
@@ -2029,6 +2065,38 @@ export function bindAsistenAiEvents(state, actions) {
       else curr.add(val);
       ai.options[k] = Array.from(curr);
       actions.render();
+    });
+  });
+
+  document.querySelectorAll("[data-ai-ks-multi]").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      const k = chk.dataset.aiKsMulti;
+      const val = chk.value;
+      const curr = new Set(Array.isArray(ai.options[k]) ? ai.options[k] : []);
+      if (chk.checked) {
+        curr.add(val);
+      } else if (curr.size > 1) {
+        curr.delete(val);
+      } else {
+        chk.checked = true;
+        return;
+      }
+      ai.options[k] = Array.from(curr);
+      const dd = chk.closest("details.ks-multi-dropdown");
+      if (dd) {
+        const allBoxes = Array.from(dd.querySelectorAll("input[type='checkbox'][data-ai-ks-multi]"));
+        const chosen = allBoxes.filter((b) => b.checked).map((b) => b.value);
+        const textEl = dd.querySelector(".ks-multi-summary-text");
+        if (textEl) {
+          textEl.textContent = chosen.length === 0
+            ? "Pilih minimal 1 opsi"
+            : chosen.length === allBoxes.length
+            ? `Semua dipilih (${chosen.length})`
+            : chosen.length <= 2
+            ? chosen.join(", ")
+            : `${chosen.length} dipilih • ${chosen.slice(0, 2).join(", ")}, ...`;
+        }
+      }
     });
   });
 

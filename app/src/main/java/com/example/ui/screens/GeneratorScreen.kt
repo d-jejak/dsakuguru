@@ -91,6 +91,7 @@ import com.example.ui.components.AiLiquidGenerationCard
 import com.example.ui.components.AiQuotaStatusBanner
 import com.example.ui.components.FormattedDocumentContent
 import com.example.ui.components.GeneratorSpecificFields
+import com.example.ui.components.KsDropdownSelector
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -420,19 +421,29 @@ fun GeneratorScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(mapelOptions) { mapel ->
-                                val selected = mapel == formState.mapel
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onSelectMapel(mapel) },
-                                    label = { Text(mapel) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = VioletPrimary,
-                                        selectedLabelColor = Color.White
-                                    ),
-                                    modifier = Modifier.testTag("mapel_chip_${mapel.lowercase().replace(" ", "_")}")
-                                )
+                        if (feature.isPrincipalFeature) {
+                            KsDropdownSelector(
+                                label = "Sasaran / Unit Sekolah",
+                                items = mapelOptions,
+                                selected = formState.mapel,
+                                onSelect = onSelectMapel,
+                                testTag = "ks_mapel_dropdown"
+                            )
+                        } else {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(mapelOptions) { mapel ->
+                                    val selected = mapel == formState.mapel
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onSelectMapel(mapel) },
+                                        label = { Text(mapel) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = VioletPrimary,
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("mapel_chip_${mapel.lowercase().replace(" ", "_")}")
+                                    )
+                                }
                             }
                         }
 
@@ -568,44 +579,60 @@ fun GeneratorScreen(
                                 }
                             }
 
-                            // Automatic selectable Kurikulum Merdeka Bab / Topik cards
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                displayedTopics.forEachIndexed { index, topicOption ->
-                                    val isSelected = !useCustomTopic && formState.topik == topicOption
-                                    KurikulumTopicOptionCard(
-                                        title = topicOption,
-                                        selected = isSelected,
-                                        onClick = {
+                            if (feature.isPrincipalFeature) {
+                                if (!useCustomTopic && availableTopics.isNotEmpty()) {
+                                    KsDropdownSelector(
+                                        label = if (feature == FeatureType.KS_SOP_SEKOLAH) "Pilih SOP Sekolah (10 Standar)" else "Pilih Judul / Agenda Rekomendasi",
+                                        items = availableTopics,
+                                        selected = formState.topik,
+                                        onSelect = { topicOption ->
                                             useCustomTopic = false
                                             onTopikChange(topicOption)
                                         },
-                                        modifier = Modifier.testTag("topik_option_$index")
+                                        testTag = "ks_topik_dropdown",
+                                        numbered = feature == FeatureType.KS_SOP_SEKOLAH
                                     )
                                 }
-                            }
+                            } else {
+                                // Automatic selectable Kurikulum Merdeka Bab / Topik cards
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    displayedTopics.forEachIndexed { index, topicOption ->
+                                        val isSelected = !useCustomTopic && formState.topik == topicOption
+                                        KurikulumTopicOptionCard(
+                                            title = topicOption,
+                                            selected = isSelected,
+                                            onClick = {
+                                                useCustomTopic = false
+                                                onTopikChange(topicOption)
+                                            },
+                                            modifier = Modifier.testTag("topik_option_$index")
+                                        )
+                                    }
+                                }
 
-                            // Expand/Collapse when there are more than 5 topics (e.g. PROTA 1 Tahun)
-                            if (availableTopics.size > maxCollapsedTopics) {
-                                TextButton(
-                                    onClick = { showAllTopics = !showAllTopics },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("toggle_all_topics_button")
-                                ) {
-                                    Icon(
-                                        imageVector = if (showAllTopics) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (showAllTopics) {
-                                            "Tampilkan lebih ringkas"
-                                        } else {
-                                            "Lihat semua ${availableTopics.size} materi kurikulum"
-                                        },
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                                    )
+                                // Expand/Collapse when there are more than 5 topics (e.g. PROTA 1 Tahun)
+                                if (availableTopics.size > maxCollapsedTopics) {
+                                    TextButton(
+                                        onClick = { showAllTopics = !showAllTopics },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("toggle_all_topics_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (showAllTopics) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (showAllTopics) {
+                                                "Tampilkan lebih ringkas"
+                                            } else {
+                                                "Lihat semua ${availableTopics.size} materi kurikulum"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        )
+                                    }
                                 }
                             }
 
