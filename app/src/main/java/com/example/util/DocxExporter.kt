@@ -89,9 +89,17 @@ object DocxExporter {
 
     private fun buildDocumentXml(doc: PerangkatDocument, profile: TeacherProfile): String {
         val body = StringBuilder()
-        val isSmp = doc.kelas.contains("SMP", ignoreCase = true) || doc.fase.contains("D", ignoreCase = true)
-        val jenjangHeader = if (isSmp) "SEKOLAH MENENGAH PERTAMA" else "SEKOLAH DASAR"
-        val peranGuru = if (isSmp) "Guru Mata Pelajaran" else "Guru Kelas"
+        val isSma = doc.kelas.contains("SMA", ignoreCase = true) ||
+            doc.kelas.contains("SMK", ignoreCase = true) ||
+            doc.fase.contains("E", ignoreCase = true) ||
+            doc.fase.contains("F", ignoreCase = true)
+        val isSmp = !isSma && (doc.kelas.contains("SMP", ignoreCase = true) || doc.fase.contains("D", ignoreCase = true))
+        val jenjangHeader = when {
+            isSma -> "SEKOLAH MENENGAH ATAS"
+            isSmp -> "SEKOLAH MENENGAH PERTAMA"
+            else -> "SEKOLAH DASAR"
+        }
+        val peranGuru = if (isSma || isSmp) "Guru Mata Pelajaran" else "Guru Kelas"
         val tanggal = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
             .format(Date(doc.createdAt))
 

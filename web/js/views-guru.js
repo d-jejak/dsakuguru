@@ -600,10 +600,125 @@ const SMART_JOURNAL_TOPICS_SMP = {
   ]
 };
 
+const SMART_JOURNAL_TOPICS_SMA = {
+  matematika: [
+    "Eksponen, Logaritma & Barisan Deret (Fase E)",
+    "Vektor, Trigonometri & SPLTV",
+    "Komposisi Fungsi, Fungsi Invers & Lingkaran",
+    "Transformasi Geometri, Matriks & Polinomial",
+    "Limit, Turunan & Integral Dasar / Statistika"
+  ],
+  "bahasa indonesia": [
+    "Teks Laporan Hasil Observasi & Anekdot",
+    "Hikayat, Negosiasi & Teks Biografi",
+    "Teks Argumentasi, Berita & Karya Ilmiah",
+    "Cerpen, Drama & Puisi Kontemporer",
+    "Artikel Opini, Esai & Surat Lamaran Kerja"
+  ],
+  "bahasa inggris": [
+    "Descriptive, Recount & Procedure Text",
+    "Analytical & Hortatory Exposition Text",
+    "Narrative Text & Figurative Language",
+    "Discussion Text & Academic Reading",
+    "Job Application Letter, CV & Presentation"
+  ],
+  fisika: [
+    "Pengukuran dalam Kerja Ilmiah & Angka Penting",
+    "Energi Terbarukan & Pemanasan Global",
+    "Kinematika, Dinamika Gerak & Fluida",
+    "Gelombang, Bunyi, Cahaya & Termodinamika",
+    "Listrik Statis, Rangkaian DC & Induksi Magnet"
+  ],
+  kimia: [
+    "Kimia Hijau, Struktur Atom & Sistem Periodik",
+    "Ikatan Kimia, Bentuk Molekul & Stoikiometri",
+    "Hidrokarbon, Termokimia & Laju Reaksi",
+    "Kesetimbangan Kimia, Asam-Basa & Buffer",
+    "Sifat Koligatif, Elektrokimia & Senyawa Karbon"
+  ],
+  biologi: [
+    "Keanekaragaman Hayati, Virus & Bioteknologi Dasar",
+    "Struktur Sel, Organel & Transpor Membran",
+    "Sistem Transpor, Imunitas & Koordinasi Manusia",
+    "Enzim, Metabolisme & Sintesis Protein",
+    "Pola Hereditas, Mutasi & Evolusi"
+  ],
+  ekonomi: [
+    "Kelangkaan, Biaya Peluang & Harga Keseimbangan",
+    "Lembaga Keuangan, Bank Sentral & OJK",
+    "Pendapatan Nasional, Ketenagakerjaan & Inflasi",
+    "Kebijakan Moneter, Fiskal & APBN/APBD",
+    "Perdagangan Internasional & Siklus Akuntansi"
+  ],
+  sosiologi: [
+    "Fungsi Sosiologi, Individu & Hubungan Sosial",
+    "Gejala Sosial, Lembaga Sosial & Penelitian Sosial",
+    "Kelompok Sosial, Konflik & Harmoni Sosial",
+    "Perubahan Sosial & Masyarakat Digital",
+    "Ketimpangan Sosial & Pemberdayaan Komunitas"
+  ],
+  geografi: [
+    "Konsep Geografi, Peta, Penginderaan Jauh & SIG",
+    "Fenomena Geosfer: Litosfer, Atmosfer & Hidrosfer",
+    "Posisi Strategis & Potensi SDA Indonesia",
+    "Kependudukan & Mitigasi Bencana Alam",
+    "Pengembangan Wilayah & Kerja Sama Antarnegara"
+  ],
+  sejarah: [
+    "Pengantar Ilmu Sejarah & Jalur Rempah Nusantara",
+    "Kerajaan Hindu-Buddha & Kerajaan Islam",
+    "Kolonialisme, Pergerakan Kebangsaan & Jepang",
+    "Proklamasi & Perjuangan Mempertahankan Kemerdekaan",
+    "Demokrasi Liberal hingga Era Reformasi"
+  ],
+  "pendidikan pancasila": [
+    "Pancasila sebagai Pemersatu Bangsa",
+    "Budaya Taat Hukum & UUD NRI 1945",
+    "Demokrasi Pancasila & Kebinekaan",
+    "Menjaga Keutuhan NKRI & Hak Warga Negara",
+    "Ber-Pancasila dalam Kehidupan Global"
+  ],
+  informatika: [
+    "Berpikir Komputasional (Searching, Sorting, Graf)",
+    "Analisis Data dengan Python & Spreadsheet",
+    "Algoritma & Pemrograman Terstruktur",
+    "Jaringan Komputer, Cloud & Keamanan Siber",
+    "Dampak Sosial Informatika & Etika AI"
+  ],
+  "seni budaya": [
+    "Apresiasi & Kritik Karya Seni Kontemporer",
+    "Eksplorasi Konsep, Medium & Teknik Berkarya",
+    "Kolaborasi Seni Lintas Disiplin & Digital",
+    "Manajemen Produksi Pameran / Pertunjukan Seni"
+  ],
+  pjok: [
+    "Strategi & Taktik Permainan Invasi / Net",
+    "Atletik, Senam Lantai & Gerak Berirama",
+    "Perancangan Program Kebugaran Jasmani",
+    "Kesehatan Reproduksi, Pencegahan NAPZA & P3K"
+  ],
+  "prakarya dan kewirausahaan": [
+    "Wirausaha Kerajinan Pasar Lokal & Global",
+    "Rekayasa Teknologi Terapan & Energi Terbarukan",
+    "Budi Daya Hidroponik / Unggas & Perencanaan Bisnis",
+    "Pengolahan Makanan Khas & Digital Marketing"
+  ],
+  "pendidikan agama": [
+    "Kompetisi dalam Kebaikan, Berpikir Kritis & Etos Kerja",
+    "Ketauhidan, Syu'abul Iman & Akhlak Mulia",
+    "Fikih Muamalah, Ekonomi Syariah & Mawaris",
+    "Peradaban Islam, Moderasi Beragama & Etika Digital"
+  ]
+};
+
 function getSmartJournalTopicsWeb(subject, savedDocuments = [], jenjang = "SD") {
   const clean = String(subject || "").trim().toLowerCase();
-  const isSmp = String(jenjang || "SD").toUpperCase() === "SMP";
-  const dict = isSmp ? SMART_JOURNAL_TOPICS_SMP : SMART_JOURNAL_TOPICS_SD;
+  const jCode = String(jenjang || "SD").toUpperCase();
+  const dict = jCode === "SMA"
+    ? SMART_JOURNAL_TOPICS_SMA
+    : jCode === "SMP"
+    ? SMART_JOURNAL_TOPICS_SMP
+    : SMART_JOURNAL_TOPICS_SD;
   const fromDocs = (savedDocuments || [])
     .filter((d) => !clean || String(d.mapel || "").toLowerCase().includes(clean) || clean.includes(String(d.mapel || "").toLowerCase()))
     .map((d) => String(d.topik || "").trim())
@@ -1008,7 +1123,7 @@ export function renderDashboardView(state) {
       <div class="grid-2">
         <div class="card row-between" style="background:linear-gradient(135deg,rgba(159,91,255,0.12),rgba(124,58,237,0.06));border-color:rgba(124,58,237,0.28);">
           <div>
-            <strong>✨ ${isBkRole ? "Asisten AI Guru BK (6 Sub-Menu &amp; 18 SOP)" : "Asisten AI &amp; Bank Soal (UH/STS/SAS)"}</strong>
+            <strong>✨ ${isBkRole ? "Asisten AI Guru BK (15 Layanan &amp; 18 SOP)" : "Asisten AI &amp; Bank Soal (UH/STS/SAS)"}</strong>
             <div class="muted">${isBkRole ? "Susun Asesmen &amp; Peminatan, PROTA, RPL, Bimbingan Kelompok, Jurnal, Surat BK, Evaluasi UCA &amp; 18 SOP BK dengan placeholder privasi." : "Buat RPP, Modul Ajar, LKPD, serta paket ujian lengkap kisi-kisi &amp; kunci terpisah siap fotokopi."}</div>
           </div>
           <div class="toolbar-group no-print">
@@ -1093,11 +1208,12 @@ export function bindKelasEvents(state, actions) {
       bodyHtml: `
         <form id="kelas-form">
           <div class="grid-2">
-            <div class="field"><label>Nama Kelas (cth: 4A / 7B)</label><input class="input" name="name" required value="${esc(existing?.name || "")}" /></div>
+            <div class="field"><label>Nama Kelas (cth: 4A / 7B / 10 IPA 1)</label><input class="input" name="name" required value="${esc(existing?.name || "")}" /></div>
             <div class="field"><label>Jenjang</label>
               <select class="select" name="jenjang_code">
                 <option value="SD" ${(existing?.jenjang_code || state.user.jenjang_code) === "SD" ? "selected" : ""}>SD / MI</option>
                 <option value="SMP" ${(existing?.jenjang_code || state.user.jenjang_code) === "SMP" ? "selected" : ""}>SMP / MTs</option>
+                <option value="SMA" ${(existing?.jenjang_code || state.user.jenjang_code) === "SMA" ? "selected" : ""}>SMA / MA</option>
               </select>
             </div>
           </div>
@@ -1133,7 +1249,7 @@ export function bindKelasEvents(state, actions) {
             owner_user_id: state.user.id,
             name: String(fd.get("name") || "").trim(),
             jenjang_code: String(fd.get("jenjang_code") || "SD"),
-            grade_level: String(fd.get("grade_level") || "Kelas 4").trim(),
+            grade_level: String(fd.get("grade_level") || (String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMA" ? "Kelas 10" : String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMP" ? "Kelas 7" : "Kelas 4")).trim(),
             subject_focus: String(fd.get("subject_focus") || "Guru Kelas").trim(),
             academic_year: String(fd.get("academic_year") || extras.academicYear).trim(),
             homeroom_teacher: String(fd.get("homeroom_teacher") || state.user.full_name).trim(),

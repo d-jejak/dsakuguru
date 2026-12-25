@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,13 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ai.AiQuotaStatus
 import com.example.ai.TeacherDailyQuotaSummary
-import com.example.model.CurriculumData
 import com.example.model.FeatureType
 import com.example.model.UserRole
 import com.example.ui.components.AiQuotaStatusBanner
@@ -65,7 +67,7 @@ fun HomeScreen(
         else -> "Generator Perangkat Ajar"
     }
     val screenSubtitle = when (userRole) {
-        UserRole.GURU_BK -> "Pilih sub-menu administrasi, layanan & 18 SOP Tata Kelola BK"
+        UserRole.GURU_BK -> "Pilih layanan BK siap generate (5 baris) atau 18 SOP Tata Kelola BK"
         UserRole.KEPALA_SEKOLAH -> "Pilih dokumen manajerial, supervisi, SK, dan administrasi sekolah"
         else -> "Pilih perangkat pembelajaran yang ingin dibuat dengan Asisten AI"
     }
@@ -127,99 +129,88 @@ fun HomeScreen(
                 }
             }
 
-            if (userRole == UserRole.GURU_BK) {
-                FeatureType.bkFeatureGroups.forEach { (groupTitle, groupFeatures) ->
-                    item(span = { GridItemSpan(columns) }, key = "bk_header_$groupTitle") {
-                        BkSectionHeader(title = groupTitle)
-                    }
+            // Grid 3 kolom (5 baris × 3 tombol = 15 fitur untuk Guru BK & Guru Umum; 3×3 untuk Kepsek)
+            items(generators, key = { it.code }) { feature ->
+                SoftFeatureBentoCard(
+                    feature = feature,
+                    onClick = { onFeatureClick(feature) }
+                )
+            }
 
-                    if (groupTitle.startsWith("6.")) {
-                        item(span = { GridItemSpan(columns) }, key = "bk_sop_grid") {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Pilih dokumen SOP Tata Kelola Penyelenggaraan Bimbingan & Konseling:",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                CurriculumData.bkSopList.forEachIndexed { index, sopTitle ->
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .clickable {
-                                                if (onBkSopClick != null) {
-                                                    onBkSopClick(sopTitle)
-                                                } else {
-                                                    onFeatureClick(FeatureType.BK_SOP)
-                                                }
-                                            }
-                                            .testTag("bk_sop_item_${index + 1}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .clip(RoundedCornerShape(9.dp))
-                                                    .background(VioletPrimary.copy(alpha = 0.14f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "${index + 1}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = FontWeight.ExtraBold
-                                                    ),
-                                                    color = VioletPrimary
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Text(
-                                                text = sopTitle,
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                contentDescription = "Buat SOP $sopTitle",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
+            // Tombol ringkas SOP Tata Kelola BK (18 standar) tepat di bawah grid 5 baris tanpa memecah baris grid
+            if (userRole == UserRole.GURU_BK) {
+                item(span = { GridItemSpan(columns) }, key = "bk_sop_shortcut_card") {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            VioletPrimary.copy(alpha = 0.28f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .heightIn(min = 60.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable {
+                                if (onBkSopClick != null) {
+                                    onBkSopClick("Penyusunan Program Bimbingan Konseling")
+                                } else {
+                                    onFeatureClick(FeatureType.BK_SOP)
                                 }
                             }
-                        }
-                    } else {
-                        items(groupFeatures, key = { it.code }) { feature ->
-                            SoftFeatureBentoCard(
-                                feature = feature,
-                                onClick = { onFeatureClick(feature) }
+                            .testTag("bk_sop_shortcut_button")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(Color(0xFF334155), Color(0xFF64748B))
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Policy,
+                                    contentDescription = "SOP Tata Kelola BK",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "SOP Tata Kelola BK (18 Dokumen)",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Pilih 1 dari 18 standar SOP penyelenggaraan layanan BK di form generate",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Buka Generator SOP BK",
+                                tint = VioletPrimary,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
-                }
-            } else {
-                items(generators, key = { it.code }) { feature ->
-                    SoftFeatureBentoCard(
-                        feature = feature,
-                        onClick = { onFeatureClick(feature) }
-                    )
                 }
             }
 
@@ -227,29 +218,5 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun BkSectionHeader(title: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(18.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(VioletPrimary)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }

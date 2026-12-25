@@ -2,6 +2,7 @@ import { markdownToHtml } from "./ai-service.js";
 import { generateUuid, sha256Hex } from "./crypto.js";
 import {
   MAPEL_SD_ALL,
+  MAPEL_SMA_ALL,
   MAPEL_SMP_ALL,
   copyText,
   downloadWordDoc,
@@ -9,6 +10,7 @@ import {
   formatShortDate,
   getInitials,
   getLocalProfileExtras,
+  jenjangDisplayLabel,
   normalizePhoneId,
   openModal,
   printOfficialDocA4,
@@ -861,7 +863,10 @@ export function renderPortofolioManagerView(state) {
   const { fullUrl, shareUrl } = resolvePortfolioUrlsWeb(draft);
   const tab = draft.tab || "link";
   const allSubjectChoices = Array.from(
-    new Set([...(draft.jenjangCode === "SMP" ? MAPEL_SMP_ALL : MAPEL_SD_ALL), ...(draft.subjectsTaught || [])])
+    new Set([
+      ...(draft.jenjangCode === "SMA" ? MAPEL_SMA_ALL : draft.jenjangCode === "SMP" ? MAPEL_SMP_ALL : MAPEL_SD_ALL),
+      ...(draft.subjectsTaught || [])
+    ])
   );
 
   return `
@@ -990,6 +995,7 @@ export function renderPortofolioManagerView(state) {
                 <select class="select" id="pf-jenjang">
                   <option value="SD" ${draft.jenjangCode === "SD" ? "selected" : ""}>SD / MI</option>
                   <option value="SMP" ${draft.jenjangCode === "SMP" ? "selected" : ""}>SMP / MTs</option>
+                  <option value="SMA" ${draft.jenjangCode === "SMA" ? "selected" : ""}>SMA / MA</option>
                 </select>
               </div>
               <div class="field" style="margin:0;">
@@ -1713,7 +1719,7 @@ function renderPublicHtml() {
   const categories = ["ALL", ...Array.from(new Set(docs.map((d) => d.feature_code).filter(Boolean)))];
   const visibleDocs = docs.filter((d) => publicViewState.docFilter === "ALL" || d.feature_code === publicViewState.docFilter);
   const waPhone = normalizePhoneId(pf.contactWhatsapp);
-  const jenjangShort = String(pf.jenjangCode || "SD").toUpperCase() === "SMP" ? "SMP / MTs" : "SD / MI";
+  const jenjangShort = jenjangDisplayLabel(pf.jenjangCode);
   const subjectsList = Array.isArray(pf.subjectsTaught) ? pf.subjectsTaught.filter(Boolean) : [];
 
   return `
@@ -1933,7 +1939,7 @@ function printPortfolioCvA4(draft, activeDocs, shareUrl) {
   const org = (draft.organizations || []).filter((it) => it.isPublished !== false);
   const works = (draft.worksAndInnovations || []).filter((it) => it.isPublished !== false);
   const awards = (draft.awardsAndAchievements || []).filter((it) => it.isPublished !== false);
-  const jenjang = String(draft.jenjangCode || "SD").toUpperCase() === "SMP" ? "SMP / MTs" : "SD / MI";
+  const jenjang = jenjangDisplayLabel(draft.jenjangCode);
   const subjects = Array.isArray(draft.subjectsTaught) ? draft.subjectsTaught.filter(Boolean) : [];
 
   const renderSec = (title, bg, list) => {

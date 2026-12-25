@@ -565,7 +565,11 @@ class PerangkatViewModel(
 
     private fun applyJenjangSelection(jenjang: JenjangPendidikan, persist: Boolean) {
         _selectedJenjang.value = jenjang
-        val defaultKelas = if (jenjang == JenjangPendidikan.SD) KelasJenjang.KELAS_4 else KelasJenjang.KELAS_7
+        val defaultKelas = when (jenjang) {
+            JenjangPendidikan.SD -> KelasJenjang.KELAS_4
+            JenjangPendidikan.SMP -> KelasJenjang.KELAS_7
+            JenjangPendidikan.SMA -> KelasJenjang.KELAS_10
+        }
         val mapelList = teacherProfile.value.resolvedSubjects(jenjang)
             .ifEmpty { CurriculumData.mataPelajaranFor(jenjang) }
         val defaultMapel = mapelList.first()
@@ -607,10 +611,14 @@ class PerangkatViewModel(
             val alignedKelas = if (current.kelas.jenjang == activeJenjang) {
                 current.kelas
             } else {
-                if (activeJenjang == JenjangPendidikan.SD) KelasJenjang.KELAS_4 else KelasJenjang.KELAS_7
+                when (activeJenjang) {
+                    JenjangPendidikan.SD -> KelasJenjang.KELAS_4
+                    JenjangPendidikan.SMP -> KelasJenjang.KELAS_7
+                    JenjangPendidikan.SMA -> KelasJenjang.KELAS_10
+                }
             }
             val mapels = when {
-                featureType.isBkFeature -> CurriculumData.bidangBkList
+                featureType.isBkFeature -> CurriculumData.bidangBkFor(featureType)
                 featureType.isPrincipalFeature -> CurriculumData.sasaranKepsekList
                 else -> teacherProfile.value.resolvedSubjects(activeJenjang)
                     .ifEmpty { CurriculumData.mataPelajaranFor(activeJenjang) }
@@ -618,7 +626,7 @@ class PerangkatViewModel(
             val alignedMapel = if (current.mapel in mapels) current.mapel else mapels.first()
             val alokasiOptions = CurriculumData.alokasiWaktuFor(activeJenjang)
             val alignedAlokasi = when {
-                featureType.isBkFeature -> "1 JP / 40–45 Menit"
+                featureType.isBkFeature -> current.specificOptions.bkAlokasiLayanan
                 featureType.isPrincipalFeature -> "Tahun Ajaran Aktif"
                 current.alokasiWaktu in alokasiOptions -> current.alokasiWaktu
                 else -> alokasiOptions.first()
@@ -677,6 +685,7 @@ class PerangkatViewModel(
             )
             val suggestedOpsiPg = when (kelas) {
                 KelasJenjang.KELAS_1, KelasJenjang.KELAS_2, KelasJenjang.KELAS_3 -> "3 Opsi (A–C)"
+                KelasJenjang.KELAS_10, KelasJenjang.KELAS_11, KelasJenjang.KELAS_12 -> "5 Opsi (A–E)"
                 else -> "4 Opsi (A–D)"
             }
             current.copy(
@@ -805,7 +814,10 @@ class PerangkatViewModel(
                 form.featureType == FeatureType.PROTA -> "Semester 1 & 2 (1 Tahun Ajaran)"
                 form.featureType == FeatureType.SILABUS -> opts.cakupanSilabus
                 form.featureType == FeatureType.ATP || form.featureType == FeatureType.CP_TP_ATP -> opts.cakupanAtp
-                form.featureType == FeatureType.BK_PROTA_PROSEM -> "Semester 1 & 2 (Program Tahunan BK)"
+                form.featureType == FeatureType.BK_PROTA_PROSEM -> opts.bkCakupanProgram
+                form.featureType == FeatureType.BK_SOP -> "Standar Mutu BK (${profile.tahunAjaran})"
+                form.featureType == FeatureType.BK_ADMINISTRASI_SURAT -> opts.bkSifatSurat
+                form.featureType == FeatureType.BK_JURNAL_AGENDA || form.featureType == FeatureType.BK_LAPORAN_LAYANAN -> opts.bkPeriodeRekap
                 form.featureType == FeatureType.KS_RKT_RKJM || form.featureType == FeatureType.KS_KOSP -> "Tahun Ajaran ${profile.tahunAjaran}"
                 else -> form.semester
             }
@@ -824,7 +836,22 @@ class PerangkatViewModel(
                 form.featureType == FeatureType.RUBRIK_ASESMEN -> "${opts.jenisRubrik} • ${opts.skalaRubrik}"
                 form.featureType == FeatureType.REMEDIAL_PENGAYAAN -> opts.fokusRemedial
                 form.featureType == FeatureType.DESKRIPSI_RAPOR -> "${opts.gayaBahasaRapor} • ${opts.variasiRapor}"
-                form.featureType.isBkFeature -> "Layanan BK • ${form.mapel}"
+                form.featureType == FeatureType.BK_RPL_KLASIKAL -> "${opts.bkAlokasiLayanan} • ${opts.bkFungsiLayanan}"
+                form.featureType == FeatureType.BK_BIMBINGAN_KELOMPOK -> "${opts.bkFormatKelompok} • ${opts.bkAlokasiLayanan}"
+                form.featureType == FeatureType.BK_KONSELING_INDIVIDU -> "${opts.bkPendekatanKonseling} • ${opts.bkUrgensiKasus}"
+                form.featureType == FeatureType.BK_KONSELING_KELOMPOK -> "${opts.bkJumlahAnggotaKelompok} • ${opts.bkPendekatanKonseling}"
+                form.featureType == FeatureType.BK_AKPD_ASESMEN -> "${opts.bkJumlahButirAsesmen} Butir • ${opts.bkSkalaAsesmen}"
+                form.featureType == FeatureType.BK_PEMINATAN_KARIER -> opts.bkFokusPeminatan
+                form.featureType == FeatureType.BK_PROTA_PROSEM -> opts.bkCakupanProgram
+                form.featureType == FeatureType.BK_MATERI_LAYANAN -> "${opts.bkFormatMateri} • ${opts.bkGayaMateri}"
+                form.featureType == FeatureType.BK_LKPD_ICE_BREAKING -> opts.bkFokusLkpdIce
+                form.featureType == FeatureType.BK_JURNAL_AGENDA -> "${opts.bkJenisJurnal} • ${opts.bkPeriodeRekap}"
+                form.featureType == FeatureType.BK_HOME_VISIT -> opts.bkAlasanHomeVisit
+                form.featureType == FeatureType.BK_CATATAN_ANEKDOT -> "${opts.bkLokasiAnekdot} • ${opts.bkPeriodeRekap}"
+                form.featureType == FeatureType.BK_ADMINISTRASI_SURAT -> "${opts.bkJenisSurat} • ${opts.bkSifatSurat}"
+                form.featureType == FeatureType.BK_EVALUASI_UCA -> "${opts.bkJenisEvaluasiUca} • ${opts.bkSkalaAsesmen}"
+                form.featureType == FeatureType.BK_LAPORAN_LAYANAN -> "${opts.bkPeriodeRekap} • ${opts.bkFormatLaporan}"
+                form.featureType == FeatureType.BK_SOP -> "SOP BK • ${form.mapel}"
                 form.featureType.isPrincipalFeature -> "Dokumen Kepsek • ${form.mapel}"
                 else -> form.alokasiWaktu
             }

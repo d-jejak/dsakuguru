@@ -762,7 +762,13 @@ class TeacherSuiteViewModel(
                 ownerUserId = userId,
                 name = cleanName,
                 jenjang = jenjang,
-                gradeLevel = gradeLevel.trim().ifBlank { if (jenjang == JenjangPendidikan.SD) "Kelas 4" else "Kelas 7" },
+                gradeLevel = gradeLevel.trim().ifBlank {
+                    when (jenjang) {
+                        JenjangPendidikan.SD -> "Kelas 4"
+                        JenjangPendidikan.SMP -> "Kelas 7"
+                        JenjangPendidikan.SMA -> "Kelas 10"
+                    }
+                },
                 subjectFocus = subjectFocus.trim().ifBlank { "Guru Kelas / Umum" },
                 academicYear = academicYear.trim().ifBlank { "2026/2027" },
                 homeroomTeacher = homeroomTeacher.trim().ifBlank { "-" },

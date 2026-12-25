@@ -1,7 +1,7 @@
 package com.example.model
 
 /**
- * Facade katalog topik materi Kurikulum Merdeka (SD Fase A–C & SMP Fase D)
+ * Facade katalog topik materi Kurikulum Merdeka (SD Fase A–C, SMP Fase D & SMA Fase E–F)
  * yang otomatis menyesuaikan Jenjang, Kelas, Mata Pelajaran, Semester, dan Jenis Perangkat.
  */
 object KurikulumMerdekaCatalog {
@@ -14,10 +14,10 @@ object KurikulumMerdekaCatalog {
      */
     fun topicsFor(kelas: KelasJenjang, mapel: String, semester: String): List<String> {
         val sem1 = isSemester1(semester)
-        return if (kelas.jenjang == JenjangPendidikan.SD) {
-            KurikulumMerdekaSdCatalog.topicsFor(kelas, mapel, sem1)
-        } else {
-            KurikulumMerdekaSmpCatalog.topicsFor(kelas, mapel, sem1)
+        return when (kelas.jenjang) {
+            JenjangPendidikan.SD -> KurikulumMerdekaSdCatalog.topicsFor(kelas, mapel, sem1)
+            JenjangPendidikan.SMP -> KurikulumMerdekaSmpCatalog.topicsFor(kelas, mapel, sem1)
+            JenjangPendidikan.SMA -> KurikulumMerdekaSmaCatalog.topicsFor(kelas, mapel, sem1)
         }
     }
 
@@ -39,81 +39,138 @@ object KurikulumMerdekaCatalog {
      * Daftar judul projek kokurikuler P5 / 7 Kebiasaan Hebat sesuai Tema P5 & Jenjang.
      */
     fun p5TopicsFor(temaP5: String, jenjang: JenjangPendidikan): List<String> {
-        val isSd = jenjang == JenjangPendidikan.SD
         return when {
-            temaP5.contains("Berkelanjutan", ignoreCase = true) -> if (isSd) listOf(
-                "Sampahku Tanggung Jawabku: Pilah Sampah & Kompos Mini",
-                "Kebun Sayur Organik & Apotek Hidup di Kelas",
-                "Hemat Air dan Listrik: Pahlawan Energi Cilik",
-                "Kreasi Ecobrick & Daur Ulang Botol Plastik"
-            ) else listOf(
-                "Zero Waste School: Bank Sampah Digital & Komposting",
-                "Aksi Mitigasi Perubahan Iklim & Jejak Karbon Remaja",
-                "Hidroponik & Kebun Pangan Berkelanjutan Sekolah",
-                "Kampanye Pengurangan Plastik Sekali Pakai"
-            )
+            temaP5.contains("Berkelanjutan", ignoreCase = true) -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Sampahku Tanggung Jawabku: Pilah Sampah & Kompos Mini",
+                    "Kebun Sayur Organik & Apotek Hidup di Kelas",
+                    "Hemat Air dan Listrik: Pahlawan Energi Cilik",
+                    "Kreasi Ecobrick & Daur Ulang Botol Plastik"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Zero Waste School: Bank Sampah Digital & Komposting",
+                    "Aksi Mitigasi Perubahan Iklim & Jejak Karbon Remaja",
+                    "Hidroponik & Kebun Pangan Berkelanjutan Sekolah",
+                    "Kampanye Pengurangan Plastik Sekali Pakai"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Audit Jejak Karbon Sekolah & Peta Jalan Net-Zero Emission",
+                    "Inovasi Bioenergi, Kompos Cerdas & Ekonomi Sirkular SMA",
+                    "Kampanye Advokasi Perubahan Iklim & Krisis Air Berbasis Riset",
+                    "Smart Vertical Farming & Ketahanan Pangan Kampus Sekolah"
+                )
+            }
 
-            temaP5.contains("Kearifan Lokal", ignoreCase = true) -> if (isSd) listOf(
-                "Eksplorasi Permainan Tradisional Nusantara",
-                "Kuliner Sehat & Jajanan Tradisional Daerahku",
-                "Cerita Rakyat & Dongeng Warisan Leluhur",
-                "Batik Jumputan & Motif Khas Daerah"
-            ) else listOf(
-                "Dokumentasi Warisan Budaya & Sejarah Lokal Daerah",
-                "Revitalisasi Kuliner & Jamu Tradisional Bernilai Ekonomi",
-                "Festival Seni, Bahasa Daerah & Aksara Nusantara",
-                "Arsitektur & Kearifan Ekologi Masyarakat Lokal"
-            )
+            temaP5.contains("Kearifan Lokal", ignoreCase = true) -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Eksplorasi Permainan Tradisional Nusantara",
+                    "Kuliner Sehat & Jajanan Tradisional Daerahku",
+                    "Cerita Rakyat & Dongeng Warisan Leluhur",
+                    "Batik Jumputan & Motif Khas Daerah"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Dokumentasi Warisan Budaya & Sejarah Lokal Daerah",
+                    "Revitalisasi Kuliner & Jamu Tradisional Bernilai Ekonomi",
+                    "Festival Seni, Bahasa Daerah & Aksara Nusantara",
+                    "Arsitektur & Kearifan Ekologi Masyarakat Lokal"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Riset Etnografi & Arsip Digital Warisan Budaya Daerah",
+                    "Branding Modern Produk Kearifan Lokal untuk Pasar Global",
+                    "Film Dokumenter Pendek Sejarah & Tradisi Masyarakat Lokal",
+                    "Kajian Kearifan Ekologis Tradisional & Pelestarian Lingkungan"
+                )
+            }
 
-            temaP5.contains("Bhinneka", ignoreCase = true) -> if (isSd) listOf(
-                "Indahnya Berteman dalam Keberagaman Budaya",
-                "Festival Pakaian, Lagu & Tari Nusantara di Sekolah",
-                "Pohon Toleransi & Anti Perundungan Kelas"
-            ) else listOf(
-                "Dialog Lintas Budaya & Moderasi Beragama Pelajar",
-                "Membangun Sekolah Ramah Keberagaman & Anti-Intoleransi",
-                "Kampanye Digital: Bersatu dalam Perbedaan"
-            )
+            temaP5.contains("Bhinneka", ignoreCase = true) -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Indahnya Berteman dalam Keberagaman Budaya",
+                    "Festival Pakaian, Lagu & Tari Nusantara di Sekolah",
+                    "Pohon Toleransi & Anti Perundungan Kelas"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Dialog Lintas Budaya & Moderasi Beragama Pelajar",
+                    "Membangun Sekolah Ramah Keberagaman & Anti-Intoleransi",
+                    "Kampanye Digital: Bersatu dalam Perbedaan"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Forum Debat & Moderasi Beragama Generasi Muda di Era Digital",
+                    "Riset Harmoni Sosial & Pencegahan Ujaran Kebencian di Media Sosial",
+                    "Kolaborasi Lintas Sekolah: Festival Inklusi & Kebinekaan"
+                )
+            }
 
-            temaP5.contains("Jiwa dan Raganya", ignoreCase = true) -> if (isSd) listOf(
-                "Sekolahku Ramah Anak: Stop Bullying Sejak Dini",
-                "Bekal Sehat Bergizi & Senam Ceria Bersama",
-                "Mengelola Emosi & Kebiasaan Hidup Bersih Sehat"
-            ) else listOf(
-                "Duta Anti-Perundungan (Anti-Bullying) & Kesehatan Mental",
-                "Gaya Hidup Sehat Remaja: Gizi Seimbang & Anti-Rokok",
-                "Detoks Digital & Keseimbangan Waktu Layar"
-            )
+            temaP5.contains("Jiwa dan Raganya", ignoreCase = true) -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Sekolahku Ramah Anak: Stop Bullying Sejak Dini",
+                    "Bekal Sehat Bergizi & Senam Ceria Bersama",
+                    "Mengelola Emosi & Kebiasaan Hidup Bersih Sehat"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Duta Anti-Perundungan (Anti-Bullying) & Kesehatan Mental",
+                    "Gaya Hidup Sehat Remaja: Gizi Seimbang & Anti-Rokok",
+                    "Detoks Digital & Keseimbangan Waktu Layar"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Peer Counselor SMA: Kesehatan Mental, Resiliensi & Anti-Stigma",
+                    "Riset Gaya Hidup Sehat, Nutrisi & Manajemen Stres Akademik",
+                    "Kampanye Keselamatan Digital, Anti-Bullying & Pencegahan NAPZA"
+                )
+            }
 
-            temaP5.contains("Kewirausahaan", ignoreCase = true) -> if (isSd) listOf(
-                "Market Day Cilik: Olahan Pangan Sehat Buatan Sendiri",
-                "Kreasi Suvenir & Kerajinan Ramah Lingkungan",
-                "Belajar Menabung, Berhitung & Berwirausaha Jujur"
-            ) else listOf(
-                "Startup Pelajar: Produk Kreatif Berbasis Potensi Lokal",
-                "Pemasaran Digital & Kemasan Kreatif Produk UMKM Sekolah",
-                "Wirausaha Sosial: Produk Daur Ulang Bernilai Jual"
-            )
+            temaP5.contains("Kewirausahaan", ignoreCase = true) -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Market Day Cilik: Olahan Pangan Sehat Buatan Sendiri",
+                    "Kreasi Suvenir & Kerajinan Ramah Lingkungan",
+                    "Belajar Menabung, Berhitung & Berwirausaha Jujur"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Startup Pelajar: Produk Kreatif Berbasis Potensi Lokal",
+                    "Pemasaran Digital & Kemasan Kreatif Produk UMKM Sekolah",
+                    "Wirausaha Sosial: Produk Daur Ulang Bernilai Jual"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Inkubasi Startup SMA: Business Model Canvas & Pitch Deck",
+                    "Digital Marketing & E-Commerce untuk UMKM Lokal",
+                    "Sociopreneurship: Solusi Ekonomi Berkelanjutan Berbasis Riset"
+                )
+            }
 
-            temaP5.contains("Rekayasa", ignoreCase = true) -> if (isSd) listOf(
-                "Merancang Filter Air Sederhana dari Bahan Sekitar",
-                "Prototipe Mainan Edukatif Berbasis Sains Sederhana",
-                "Poster & Video Edukasi Digital Ramah Anak"
-            ) else listOf(
-                "Inovasi Teknologi Tepat Guna: Penyiram Tanaman Otomatis",
-                "Aplikasi / Media Edukasi Digital untuk Masalah Sekolah",
-                "Rekayasa Pengolahan Air Hujan & Energi Surya Mini"
-            )
+            temaP5.contains("Rekayasa", ignoreCase = true) -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Merancang Filter Air Sederhana dari Bahan Sekitar",
+                    "Prototipe Mainan Edukatif Berbasis Sains Sederhana",
+                    "Poster & Video Edukasi Digital Ramah Anak"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Inovasi Teknologi Tepat Guna: Penyiram Tanaman Otomatis",
+                    "Aplikasi / Media Edukasi Digital untuk Masalah Sekolah",
+                    "Rekayasa Pengolahan Air Hujan & Energi Surya Mini"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Prototipe IoT & Energi Terbarukan untuk Efisiensi Sekolah",
+                    "Pengembangan Aplikasi / Solusi AI Sederhana Berdampak Sosial",
+                    "Riset Rekayasa Material Ramah Lingkungan & Teknologi Tepat Guna"
+                )
+            }
 
-            else -> if (isSd) listOf(
-                "Gerakan 7 Kebiasaan Anak Indonesia Hebat di Rumah & Sekolah",
-                "Jurnal Harian: Bangun Pagi, Beribadah, Gemar Belajar & Olahraga",
-                "Aksi Bermasyarakat & Tidur Cepat Anak Hebat"
-            ) else listOf(
-                "Implementasi 7 Kebiasaan Anak Indonesia Hebat bagi Remaja",
-                "Tantangan 21 Hari Kebiasaan Positif, Literasi & Olahraga",
-                "Konten Kampanye Pelajar Hebat Berkarakter"
-            )
+            else -> when (jenjang) {
+                JenjangPendidikan.SD -> listOf(
+                    "Gerakan 7 Kebiasaan Anak Indonesia Hebat di Rumah & Sekolah",
+                    "Jurnal Harian: Bangun Pagi, Beribadah, Gemar Belajar & Olahraga",
+                    "Aksi Bermasyarakat & Tidur Cepat Anak Hebat"
+                )
+                JenjangPendidikan.SMP -> listOf(
+                    "Implementasi 7 Kebiasaan Anak Indonesia Hebat bagi Remaja",
+                    "Tantangan 21 Hari Kebiasaan Positif, Literasi & Olahraga",
+                    "Konten Kampanye Pelajar Hebat Berkarakter"
+                )
+                JenjangPendidikan.SMA -> listOf(
+                    "Kepemimpinan & 7 Kebiasaan Pelajar Indonesia Hebat di SMA",
+                    "Aksi Sosial & Pengabdian Masyarakat Berbasis Kebiasaan Positif",
+                    "Refleksi Karakter & Manajemen Diri Menuju Perguruan Tinggi"
+                )
+            }
         }
     }
 

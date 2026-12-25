@@ -99,10 +99,10 @@ fun PortfolioIdentityProfileCard(
         ProfilePhotoHelper.decodeDataUrlToBitmap(config.photoDataUrl)?.asImageBitmap()
     }
     val suggestedSubjects = remember(config.jenjangCode) {
-        if (config.jenjangCode.equals("SMP", ignoreCase = true)) {
-            CurriculumData.mapelSmp
-        } else {
-            CurriculumData.mapelSd
+        when (config.jenjangCode.uppercase()) {
+            "SMA" -> CurriculumData.mapelSma
+            "SMP" -> CurriculumData.mapelSmp
+            else -> CurriculumData.mapelSd
         }
     }
 
@@ -281,7 +281,7 @@ fun PortfolioIdentityProfileCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 5. Jenjang Pendidikan SD / SMP
+        // 5. Jenjang Pendidikan SD / SMP / SMA
         Text(
             text = "5. Jenjang Pendidikan",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -290,14 +290,14 @@ fun PortfolioIdentityProfileCard(
         Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("SD" to "SD / MI", "SMP" to "SMP / MTs").forEach { (code, label) ->
+            listOf("SD" to "SD / MI", "SMP" to "SMP / MTs", "SMA" to "SMA / MA").forEach { (code, label) ->
                 val selected = config.jenjangCode.equals(code, ignoreCase = true)
                 FilterChip(
                     selected = selected,
                     onClick = { onUpdateConfig(config.copy(jenjangCode = code)) },
-                    label = { Text(label, fontWeight = FontWeight.Bold) },
+                    label = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) },
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)

@@ -39,7 +39,7 @@ object SmartJournalAutofill {
     ): KelasJenjang {
         val jenjang = classroom?.jenjang ?: fallbackJenjang
         val raw = "${classroom?.gradeLevel.orEmpty()} ${classroom?.name.orEmpty()}"
-        val digit = Regex("[1-9]").find(raw)?.value?.toIntOrNull()
+        val digit = Regex("1[0-2]|[1-9]").find(raw)?.value?.toIntOrNull()
         return when (jenjang) {
             JenjangPendidikan.SD -> when (digit) {
                 1 -> KelasJenjang.KELAS_1
@@ -55,6 +55,12 @@ object SmartJournalAutofill {
                 8 -> KelasJenjang.KELAS_8
                 9 -> KelasJenjang.KELAS_9
                 else -> KelasJenjang.KELAS_7
+            }
+            JenjangPendidikan.SMA -> when (digit) {
+                10 -> KelasJenjang.KELAS_10
+                11 -> KelasJenjang.KELAS_11
+                12 -> KelasJenjang.KELAS_12
+                else -> KelasJenjang.KELAS_10
             }
         }
     }

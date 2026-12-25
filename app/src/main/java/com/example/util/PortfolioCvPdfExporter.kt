@@ -119,7 +119,11 @@ object PortfolioCvPdfExporter {
         y += drawWrapped(canvas, config.fullName.ifBlank { "Guru D'SAKU GURU" }, namePaint, MARGIN_X, y, CONTENT_W, Layout.Alignment.ALIGN_CENTER) + 4f
 
         // 3. Nama Sekolah + Jenjang
-        val jenjangLabel = if (config.jenjangCode.equals("SMP", ignoreCase = true)) "SMP / MTs" else "SD / MI"
+        val jenjangLabel = when (config.jenjangCode.uppercase()) {
+            "SMA" -> "SMA / MA"
+            "SMP" -> "SMP / MTs"
+            else -> "SD / MI"
+        }
         val schoolLine = listOf(config.schoolName.ifBlank { "Satuan Pendidikan" }, jenjangLabel)
             .joinToString("  •  ")
         val schoolPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {

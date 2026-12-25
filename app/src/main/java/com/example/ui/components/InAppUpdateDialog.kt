@@ -832,7 +832,7 @@ private val latestAppChangelogHighlights = listOf(
     ),
     AppChangelogItem(
         title = "Jurnal Mengajar Dropdown & Isi Manual",
-        detail = "Pilih kelas, materi pokok sesuai mapel SD/SMP yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual sesuai kebutuhan kelas."
+        detail = "Pilih kelas, materi pokok sesuai mapel SD/SMP/SMA yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual sesuai kebutuhan kelas."
     ),
     AppChangelogItem(
         title = "Motivasi Hari Libur & Menu Kinerja Guru Responsif",

@@ -8,6 +8,7 @@ import {
   getInitials,
   getLocalProfileExtras,
   getSavedLoginAccounts,
+  normalizeJenjangCode,
   normalizePhoneId,
   openModal,
   rememberLoginAccount,
@@ -18,7 +19,13 @@ import {
   showToast,
   todayIso
 } from "./helpers.js";
-import { getSupabaseConfig, saveSupabaseConfigOverride, sb } from "./supabase.js";
+import { flushOfflineQueue, getSupabaseConfig, saveSupabaseConfigOverride, sb } from "./supabase.js";
+import {
+  getPendingQueue,
+  isNetworkError,
+  loadOfflineSnapshot,
+  saveOfflineSnapshot
+} from "./offline-store.js";
 import {
   bindArsipEvents,
   bindJadwalEvents,
@@ -77,6 +84,12 @@ const state = {
   authTab: "login",
   activePage: "dashboard",
   loading: false,
+  online: typeof navigator !== "undefined" ? navigator.onLine !== false : true,
+  pendingSyncCount: 0,
+  syncingQueue: false,
+  lastOfflineSnapshotMs: 0,
+  installPromptEvent: null,
+  isStandalone: false,
   menuOpen: false,
   sidebarOpen: false,
   selectedClassId: null,
@@ -180,6 +193,85 @@ function clearLoadedData() {
   state.appSettings = [];
   state.ai = null;
   state.portfolioDraft = null;
+  state.pendingSyncCount = 0;
+  state.lastOfflineSnapshotMs = 0;
+}
+
+function applyOfflineSnapshot(uid) {
+  const snap = loadOfflineSnapshot(uid);
+  if (!snap) return false;
+  state.classrooms = Array.isArray(snap.classrooms) ? snap.classrooms : [];
+  state.students = Array.isArray(snap.students) ? snap.students : [];
+  state.schedules = Array.isArray(snap.schedules) ? snap.schedules : [];
+  state.attendance = Array.isArray(snap.attendance) ? snap.attendance : [];
+  state.journals = Array.isArray(snap.journals) ? snap.journals : [];
+  state.formativeAssessments = Array.isArray(snap.formativeAssessments) ? snap.formativeAssessments : [];
+  state.formativeEntries = Array.isArray(snap.formativeEntries) ? snap.formativeEntries : [];
+  state.summativeAssessments = Array.isArray(snap.summativeAssessments) ? snap.summativeAssessments : [];
+  state.summativeEntries = Array.isArray(snap.summativeEntries) ? snap.summativeEntries : [];
+  state.studentNotes = Array.isArray(snap.studentNotes) ? snap.studentNotes : [];
+  state.calendarEvents = Array.isArray(snap.calendarEvents) ? snap.calendarEvents : [];
+  state.documents = Array.isArray(snap.documents) ? snap.documents : [];
+  state.announcements = Array.isArray(snap.announcements) ? snap.announcements : [];
+  state.allUsers = Array.isArray(snap.allUsers) ? snap.allUsers : [];
+  state.appSettings = Array.isArray(snap.appSettings) ? snap.appSettings : [];
+  state.activityLogs = Array.isArray(snap.activityLogs) ? snap.activityLogs : [];
+  state.lastOfflineSnapshotMs = Number(snap.savedAtMs) || 0;
+  if (!state.selectedClassId || !state.classrooms.some((c) => c.id === state.selectedClassId)) {
+    state.selectedClassId = snap.selectedClassId || state.classrooms[0]?.id || null;
+  }
+  return true;
+}
+
+function updatePendingSyncCount() {
+  state.pendingSyncCount = state.user ? getPendingQueue(state.user.id).length : 0;
+}
+
+async function syncOfflineQueueNow({ silent = false } = {}) {
+  if (!state.user || state.syncingQueue || !navigator.onLine) return { synced: 0, remaining: state.pendingSyncCount, failed: 0 };
+  const uid = state.user.id;
+  if (getPendingQueue(uid).length === 0) {
+    state.pendingSyncCount = 0;
+    return { synced: 0, remaining: 0, failed: 0 };
+  }
+  state.syncingQueue = true;
+  render();
+  try {
+    const result = await flushOfflineQueue(uid);
+    state.pendingSyncCount = result.remaining;
+    if (!silent) {
+      if (result.synced > 0 && result.remaining === 0) {
+        showToast(`${result.synced} perubahan offline berhasil disinkronkan ke Cloud.`, "success");
+      } else if (result.remaining > 0) {
+        showToast(`Sebagian perubahan belum terkirim (${result.remaining} tersisa).`, "error");
+      } else if (result.failed > 0) {
+        showToast(`${result.failed} perubahan gagal dikirim: ${result.lastError}`, "error");
+      }
+    }
+    return result;
+  } finally {
+    state.syncingQueue = false;
+    render();
+  }
+}
+
+async function promptInstallPwa() {
+  const evt = state.installPromptEvent;
+  if (!evt) {
+    showToast("Buka menu titik tiga Chrome/Edge → Instal D'SAKU GURU untuk memasang di laptop.", "info");
+    return;
+  }
+  try {
+    evt.prompt();
+    const choice = await evt.userChoice;
+    state.installPromptEvent = null;
+    if (choice?.outcome === "accepted") {
+      showToast("D'SAKU GURU sedang dipasang di laptop Anda.", "success");
+    }
+  } catch {
+    state.installPromptEvent = null;
+  }
+  render();
 }
 
 function sanitizePostgrestLike(raw) {
@@ -209,10 +301,27 @@ async function safeSelect(table, params) {
 
 async function refreshAll() {
   if (!state.user) return;
+  const uid = state.user.id;
+  state.online = navigator.onLine !== false;
+  updatePendingSyncCount();
+  if (!state.online) {
+    const loaded = applyOfflineSnapshot(uid);
+    state.loading = false;
+    render();
+    showToast(
+      loaded
+        ? "Mode Offline — Menampilkan data tersimpan di laptop."
+        : "Mode Offline — Sambungkan internet sekali untuk menyimpan data ke laptop.",
+      "info"
+    );
+    return;
+  }
+  if (state.pendingSyncCount > 0) {
+    await syncOfflineQueueNow({ silent: true });
+  }
   state.loading = true;
   render();
   try {
-    const uid = state.user.id;
     const isAdmin = state.user.role_code === "ADMIN";
     // Isolasi ketat per akun: SEMUA user (termasuk Admin) hanya menarik kelas/siswa/presensi/penilaian miliknya sendiri
     const ownerFilter = { owner_user_id: `eq.${uid}` };
@@ -334,7 +443,7 @@ async function refreshAll() {
             ...(np.whatsappNumber ? { whatsappNumber: String(np.whatsappNumber).replace(/\D/g, "").slice(0, 15) } : {}),
             ...(Array.isArray(np.selectedSubjects) ? { mataPelajaranDiampu: np.selectedSubjects } : {})
           };
-          if ((np.jenjangCode === "SD" || np.jenjangCode === "SMP") && state.user) {
+          if ((np.jenjangCode === "SD" || np.jenjangCode === "SMP" || np.jenjangCode === "SMA") && state.user) {
             state.user.jenjang_code = np.jenjangCode;
           }
         }
@@ -434,18 +543,35 @@ async function refreshAll() {
         updated_at_ms: Date.now()
       }, "key").catch(() => {});
     }
+    const savedAt = saveOfflineSnapshot(uid, state);
+    if (savedAt) state.lastOfflineSnapshotMs = savedAt;
   } catch (err) {
-    showToast(err.message || "Gagal menyinkronkan data dari Supabase.", "error");
+    if (isNetworkError(err)) {
+      state.online = navigator.onLine !== false;
+      const loaded = applyOfflineSnapshot(state.user?.id);
+      showToast(
+        loaded
+          ? "Koneksi terputus — Menampilkan data tersimpan di laptop."
+          : "Koneksi internet terputus. Coba sinkronkan lagi saat online.",
+        "info"
+      );
+    } else {
+      showToast(err.message || "Gagal menyinkronkan data dari Supabase.", "error");
+    }
   } finally {
+    updatePendingSyncCount();
     state.loading = false;
     render();
   }
 }
 
 function logout() {
+  const unsyncedWarning = state.pendingSyncCount > 0
+    ? `<p style="margin:10px 0 0;color:var(--amber-fg);font-weight:700;font-size:12.5px;">⚠ Masih ada ${state.pendingSyncCount} perubahan offline yang belum terkirim ke Cloud. Sambungkan internet sebelum keluar agar perubahan tersebut tersinkron.</p>`
+    : "";
   openModal({
     title: "Keluar dari Aplikasi?",
-    bodyHtml: `<p class="muted" style="margin:0;">Anda akan keluar dari sesi D'SAKU GURU Web dan kembali ke halaman masuk. Semua data tetap aman di Supabase.</p>`,
+    bodyHtml: `<p class="muted" style="margin:0;">Anda akan keluar dari sesi D'SAKU GURU Web dan kembali ke halaman masuk. Semua data tersinkron tetap aman di Supabase.</p>${unsyncedWarning}`,
     footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="button" class="btn btn-danger" id="m-logout">Keluar</button>`,
     onMount: ({ close }) => {
       document.getElementById("m-cancel")?.addEventListener("click", close);
@@ -573,6 +699,7 @@ function renderAuthScreen() {
                   <select class="select" name="jenjang_code" id="reg-jenjang-select" required>
                     <option value="SD" selected>SD / MI</option>
                     <option value="SMP">SMP / MTs</option>
+                    <option value="SMA">SMA / MA</option>
                   </select>
                 </div>
               </div>
@@ -698,7 +825,7 @@ function bindAuthEvents() {
   const renderRegMapelSection = () => {
     if (!regRoleSelect || !regJenjangSelect || !regMapelSection || !regMapelHint || !regMapelChips) return;
     const roleType = String(regRoleSelect.value || "GURU_KELAS").toUpperCase();
-    const jenjang = String(regJenjangSelect.value || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+    const jenjang = normalizeJenjangCode(regJenjangSelect.value || "SD");
 
     if (roleType === "KEPALA_SEKOLAH") {
       regMapelSection.style.display = "none";
@@ -730,7 +857,7 @@ function bindAuthEvents() {
     regSelectedSubjects = sanitizeSubjectsForRoleWeb(roleType, jenjang, regSelectedSubjects);
     regMapelHint.textContent = jenjang === "SD"
       ? "Pilih mata pelajaran Guru Mapel SD yang Anda ampu (Pendidikan Agama / PJOK):"
-      : "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu:";
+      : `Pilih 1 atau lebih mata pelajaran ${jenjang} yang Anda ampu:`;
     regMapelChips.innerHTML = pool
       .map((m) => {
         const active = regSelectedSubjects.some((s) => s.toLowerCase() === m.toLowerCase());
@@ -765,7 +892,7 @@ function bindAuthEvents() {
     const fullName = String(fd.get("full_name") || "").trim();
     const schoolName = String(fd.get("school_name") || "").trim();
     const nip = String(fd.get("nip") || "-").trim() || "-";
-    const jenjangCode = String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+    const jenjangCode = normalizeJenjangCode(fd.get("jenjang_code") || "SD");
     const email = String(fd.get("email") || "").trim().toLowerCase();
     const password = String(fd.get("password") || "");
     const cleanNpsn = String(fd.get("npsn") || "").replace(/\D/g, "").slice(0, 8);
@@ -797,7 +924,7 @@ function bindAuthEvents() {
       showToast(
         jenjangCode === "SD"
           ? "Pilih minimal 1 mata pelajaran Guru Mapel SD (Pendidikan Agama / PJOK)."
-          : "Pilih minimal 1 mata pelajaran SMP yang Anda ampu.",
+          : `Pilih minimal 1 mata pelajaran ${jenjangCode} yang Anda ampu.`,
         "error"
       );
       return;
@@ -1028,6 +1155,9 @@ function renderAppShell() {
         <div class="nav-group-label">Pengaturan & Bantuan</div>
         <button class="nav-item ${state.activePage === "profil" ? "active" : ""}" data-nav="profil"><span class="nav-icon-dot">⚙</span> Profil & Pengaturan</button>
         <button class="nav-item ${state.activePage === "panduan" ? "active" : ""}" data-nav="panduan"><span class="nav-icon-dot">📖</span> Panduan Aplikasi</button>
+        ${state.installPromptEvent && !state.isStandalone ? `
+          <button type="button" class="pwa-install-btn" id="btn-install-pwa">💻 Instal di Laptop</button>
+        ` : ""}
 
         <div class="sidebar-footer-card" data-nav="profil" title="Buka Profil & Pengaturan">
           <div class="avatar-circle">${esc(getInitials(state.user.full_name))}</div>
@@ -1049,7 +1179,8 @@ function renderAppShell() {
           </div>
 
           <div class="topbar-actions">
-            ${state.loading ? `<div class="spinner" style="width:20px;height:20px;border-width:2px;"></div>` : ""}
+            ${!state.online ? `<span class="offline-status-pill" title="Tidak ada koneksi internet">📡 Offline</span>` : ""}
+            ${state.loading || state.syncingQueue ? `<div class="spinner" style="width:20px;height:20px;border-width:2px;"></div>` : ""}
             <button class="icon-btn" id="btn-overflow-menu" aria-label="Menu Cepat" title="Menu Cepat">
               ${state.menuOpen ? "✕" : "⋮"}
               ${state.announcements.length > 0 ? `<span class="dot-badge">${Math.min(state.announcements.length, 99)}</span>` : ""}
@@ -1057,6 +1188,10 @@ function renderAppShell() {
             ${state.menuOpen ? `
               <div class="dropdown-menu" id="overflow-dropdown">
                 <button class="dropdown-item" data-action="sync"><span>↻ Sinkron Cloud</span></button>
+                ${state.installPromptEvent && !state.isStandalone ? `
+                  <div class="dropdown-sep"></div>
+                  <button class="dropdown-item" data-action="install-pwa"><span>💻 Instal di Laptop</span></button>
+                ` : ""}
                 <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="theme"><span>${isDark ? "☀ Mode Siang" : "🌙 Mode Malam"}</span></button>
                 <div class="dropdown-sep"></div>
@@ -1080,6 +1215,26 @@ function renderAppShell() {
         </header>
 
         <main class="content">
+          ${!state.online ? `
+            <div class="offline-banner no-print" role="status">
+              <div class="offline-banner-main">
+                <span>📡</span>
+                <span>
+                  Mode Offline — Data yang sudah dimuat tetap bisa dibuka & perubahan seperti presensi/jurnal disimpan di laptop${state.pendingSyncCount > 0 ? ` (${state.pendingSyncCount} antrean sinkron)` : ""}. Fitur Generate Asisten AI butuh internet.
+                </span>
+              </div>
+            </div>
+          ` : state.pendingSyncCount > 0 ? `
+            <div class="offline-banner sync-ready no-print" role="status">
+              <div class="offline-banner-main">
+                <span>☁</span>
+                <span>Ada <strong>${state.pendingSyncCount}</strong> perubahan offline siap dikirim ke Cloud Supabase.</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-flush-sync" ${state.syncingQueue ? "disabled" : ""}>
+                ${state.syncingQueue ? "Menyinkronkan..." : "Sinkronkan Sekarang"}
+              </button>
+            </div>
+          ` : ""}
           ${pageHtml}
         </main>
       </div>
@@ -1153,6 +1308,7 @@ function bindShellEvents() {
       const act = el.dataset.action;
       state.menuOpen = false;
       if (act === "sync") refreshAll();
+      else if (act === "install-pwa") promptInstallPwa();
       else if (act === "theme") toggleTheme();
       else if (act === "notifs") openNotificationsModal();
       else if (act === "profil") actions.navigate("profil");
@@ -1160,6 +1316,11 @@ function bindShellEvents() {
       else if (act === "ai-cfg" && state.user?.role_code === "ADMIN") openAiConfigModal(state, () => render());
       else if (act === "logout") logout();
     });
+  });
+  document.getElementById("btn-install-pwa")?.addEventListener("click", promptInstallPwa);
+  document.getElementById("btn-flush-sync")?.addEventListener("click", async () => {
+    await syncOfflineQueueNow();
+    await refreshAll();
   });
 
   document.getElementById("btn-open-monthly-bundle")?.addEventListener("click", () => {
@@ -1256,6 +1417,11 @@ window.addEventListener("hashchange", () => {
 
 // Boot
 (function init() {
+  state.isStandalone =
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    window.navigator.standalone === true;
+  state.online = navigator.onLine !== false;
+
   const savedTheme = localStorage.getItem(LS_THEME_KEY) || "light";
   applyTheme(savedTheme);
   try {
@@ -1264,6 +1430,57 @@ window.addEventListener("hashchange", () => {
   } catch {
     state.user = null;
   }
+
+  if (state.user) {
+    applyOfflineSnapshot(state.user.id);
+    updatePendingSyncCount();
+  }
+
+  window.addEventListener("online", async () => {
+    state.online = true;
+    render();
+    if (state.user) {
+      showToast("Kembali online — Menyinkronkan data...", "success");
+      await syncOfflineQueueNow({ silent: false });
+      await refreshAll();
+    }
+  });
+
+  window.addEventListener("offline", () => {
+    state.online = false;
+    render();
+    showToast("Mode Offline — Perubahan disimpan sementara di laptop.", "info");
+  });
+
+  window.addEventListener("dsaku-queue-changed", (e) => {
+    if (!state.user || (e?.detail?.uid && e.detail.uid !== state.user.id)) return;
+    state.pendingSyncCount = Number(e.detail?.count) || 0;
+    saveOfflineSnapshot(state.user.id, state);
+    if (!document.querySelector(".modal-backdrop")) {
+      render();
+    }
+  });
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.installPromptEvent = e;
+    render();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    state.installPromptEvent = null;
+    state.isStandalone = true;
+    showToast("D'SAKU GURU berhasil dipasang di laptop Anda.", "success");
+    render();
+  });
+
+  if (
+    "serviceWorker" in navigator &&
+    (window.location.protocol === "https:" || window.location.protocol === "http:")
+  ) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
   render();
   if (state.user && !extractPublicPortfolioSlugFromUrl()) {
     refreshAll();

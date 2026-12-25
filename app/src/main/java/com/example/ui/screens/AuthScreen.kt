@@ -398,7 +398,7 @@ fun AuthScreen(
                     )
                     if (activeTab == AuthTab.REGISTER) {
                         Text(
-                            text = "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP, nomor WA & NPSN 8 digit.",
+                            text = "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP/SMA, nomor WA & NPSN 8 digit.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.9f),
                             textAlign = TextAlign.Center
@@ -713,7 +713,7 @@ fun AuthScreen(
                                             text = if (selectedJenjang == JenjangPendidikan.SD) {
                                                 "Pilih mata pelajaran Guru Mapel SD yang Anda ampu (Pendidikan Agama / PJOK):"
                                             } else {
-                                                "Pilih 1 atau lebih mata pelajaran SMP yang Anda ampu:"
+                                                "Pilih 1 atau lebih mata pelajaran ${selectedJenjang.code} yang Anda ampu:"
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -5,6 +5,13 @@
  * - Modern publishable key (sb_publishable_...) sends apikey only
  */
 
+import {
+  enqueueWrite,
+  flushPendingQueue,
+  getActiveUserIdFromSession,
+  isNetworkError
+} from "./offline-store.js";
+
 const LS_CFG_KEY = "dsaku_web_supabase_cfg";
 
 function cleanUrl(raw) {
@@ -121,37 +128,86 @@ export async function sbRequest(path, { method = "GET", params = null, body = nu
   }
 }
 
+function sendQueuedOpRaw(op) {
+  switch (op.kind) {
+    case "upsert":
+      return sbRequest(op.table, {
+        method: "POST",
+        params: { on_conflict: op.onConflict || "id" },
+        body: op.rows,
+        prefer: "resolution=merge-duplicates,return=representation"
+      });
+    case "deleteEq":
+      return sbRequest(op.table, {
+        method: "DELETE",
+        params: { [op.column]: `eq.${op.value}` }
+      });
+    case "deleteWhere":
+      return sbRequest(op.table, {
+        method: "DELETE",
+        params: op.params
+      });
+    case "patchEq":
+      return sbRequest(op.table, {
+        method: "PATCH",
+        params: { [op.column]: `eq.${op.value}` },
+        body: op.patchObj,
+        prefer: "return=representation"
+      });
+    default:
+      return Promise.resolve(null);
+  }
+}
+
+async function runWriteOrQueue(op, optimisticValue) {
+  const uid = getActiveUserIdFromSession();
+  const canQueue = Boolean(uid) && op.table !== "dsaku_activity_logs" && op.table !== "dsaku_users";
+  if (canQueue && typeof navigator !== "undefined" && navigator.onLine === false) {
+    enqueueWrite(uid, op);
+    return optimisticValue;
+  }
+  try {
+    return await sendQueuedOpRaw(op);
+  } catch (err) {
+    if (canQueue && isNetworkError(err)) {
+      enqueueWrite(uid, op);
+      return optimisticValue;
+    }
+    throw err;
+  }
+}
+
+export function flushOfflineQueue(uid) {
+  return flushPendingQueue(uid || getActiveUserIdFromSession(), sendQueuedOpRaw);
+}
+
 export const sb = {
   select(table, params = {}) {
     return sbRequest(table, { method: "GET", params: { select: "*", ...params } });
   },
   upsert(table, rows, onConflict = "id") {
     const payload = Array.isArray(rows) ? rows : [rows];
-    return sbRequest(table, {
-      method: "POST",
-      params: { on_conflict: onConflict },
-      body: payload,
-      prefer: "resolution=merge-duplicates,return=representation"
-    });
+    return runWriteOrQueue(
+      { kind: "upsert", table, rows: payload, onConflict },
+      payload
+    );
   },
   deleteEq(table, column, value) {
-    return sbRequest(table, {
-      method: "DELETE",
-      params: { [column]: `eq.${value}` }
-    });
+    return runWriteOrQueue(
+      { kind: "deleteEq", table, column, value },
+      null
+    );
   },
   deleteWhere(table, params) {
-    return sbRequest(table, {
-      method: "DELETE",
-      params
-    });
+    return runWriteOrQueue(
+      { kind: "deleteWhere", table, params },
+      null
+    );
   },
   patchEq(table, column, value, patchObj) {
-    return sbRequest(table, {
-      method: "PATCH",
-      params: { [column]: `eq.${value}` },
-      body: patchObj,
-      prefer: "return=representation"
-    });
+    return runWriteOrQueue(
+      { kind: "patchEq", table, column, value, patchObj },
+      [{ [column]: value, ...patchObj }]
+    );
   }
 };

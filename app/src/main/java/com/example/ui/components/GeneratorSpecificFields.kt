@@ -30,7 +30,16 @@ import com.example.ui.theme.VioletPrimary
  * Tailored label for Section 5 (Topik / Materi Kurikulum Merdeka Otomatis) according to each FeatureType.
  */
 fun topikFieldLabelFor(featureType: FeatureType): String = when {
-    featureType.isBkFeature -> "5. Pilih Topik / Fokus Layanan BK"
+    featureType == FeatureType.BK_SOP -> "Pilih Dokumen SOP BK (18 Standar)"
+    featureType == FeatureType.BK_ADMINISTRASI_SURAT -> "Pilih Keperluan / Jenis Surat BK"
+    featureType == FeatureType.BK_HOME_VISIT -> "Pilih Fokus Kunjungan Rumah"
+    featureType == FeatureType.BK_JURNAL_AGENDA -> "Pilih Fokus Jurnal & Agenda Kerja"
+    featureType == FeatureType.BK_LAPORAN_LAYANAN -> "Pilih Judul / Fokus Laporan Layanan"
+    featureType == FeatureType.BK_PROTA_PROSEM -> "Pilih Fokus Program Tahunan / Semester"
+    featureType == FeatureType.BK_AKPD_ASESMEN -> "Pilih Fokus Asesmen / Angket Kebutuhan"
+    featureType == FeatureType.BK_PEMINATAN_KARIER -> "Pilih Topik Peminatan & Karier"
+    featureType == FeatureType.BK_EVALUASI_UCA -> "Pilih Topik Evaluasi Layanan (UCA)"
+    featureType.isBkFeature -> "Pilih Topik / Fokus Layanan BK"
     featureType.isPrincipalFeature -> "5. Pilih Agenda / Topik Dokumen Sekolah"
     featureType == FeatureType.SOAL -> "5. Pilih Materi / Bab Soal (Kurikulum Merdeka)"
     featureType == FeatureType.LKPD -> "5. Pilih Materi / Topik LKPD (Kurikulum Merdeka)"
@@ -51,6 +60,11 @@ fun topikFieldLabelFor(featureType: FeatureType): String = when {
 }
 
 fun catatanPlaceholderFor(featureType: FeatureType): String = when {
+    featureType == FeatureType.BK_ADMINISTRASI_SURAT -> "Misal: jadwal pertemuan, nomor surat, atau konteks umum tanpa nama asli siswa..."
+    featureType == FeatureType.BK_HOME_VISIT -> "Misal: tujuan kolaborasi dengan orang tua, hari/waktu rencana kunjungan..."
+    featureType == FeatureType.BK_SOP -> "Misal: penyesuaian alur koordinasi TPPK/wali kelas atau kode arsip mutu sekolah..."
+    featureType == FeatureType.BK_KONSELING_INDIVIDU -> "Misal: gambaran umum masalah (tanpa nama asli konseli) & pendekatan yang diharapkan..."
+    featureType == FeatureType.BK_JURNAL_AGENDA -> "Misal: kegiatan khusus bulan berjalan, agenda MPLS, atau rapat koordinasi..."
     featureType.isBkFeature -> "Misal: kondisi umum kelas tanpa menyebut nama asli siswa, pendekatan konseling yang diinginkan..."
     featureType.isPrincipalFeature -> "Misal: poin keputusan rapat, tanggal pelaksanaan, nomor surat/SK, atau prioritas mutu sekolah..."
     featureType == FeatureType.SOAL -> "Misal: sertakan soal cerita kontekstual, tabel data, atau fokus sub-bab tertentu..."
@@ -904,8 +918,14 @@ fun GeneratorSpecificFields(
             }
         }
 
-        // BK_* and KS_* features use the streamlined role-aware header/topic form above without teacher-only fields
-        else -> Unit
+        else -> {
+            if (formState.featureType.isBkFeature) {
+                BkGeneratorSpecificFields(
+                    formState = formState,
+                    onUpdateSpecificOptions = onUpdateSpecificOptions
+                )
+            }
+        }
     }
 }
 

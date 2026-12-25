@@ -67,6 +67,13 @@ enum class JenjangPendidikan(
         fullLabel = "Sekolah Menengah Pertama (SMP/MTs)",
         faseSummary = "Fase D • Kelas 7–9",
         jpMinutes = 40
+    ),
+    SMA(
+        code = "SMA",
+        label = "SMA / MA",
+        fullLabel = "Sekolah Menengah Atas (SMA/MA)",
+        faseSummary = "Fase E–F • Kelas 10–12",
+        jpMinutes = 45
     );
 
     companion object {
@@ -501,38 +508,22 @@ enum class FeatureType(
             RUBRIK_ASESMEN, REMEDIAL_PENGAYAAN, DESKRIPSI_RAPOR
         )
 
-        val bkFeatureGroups: List<Pair<String, List<FeatureType>>> = listOf(
-            "1. ASESMEN (Pemetaan Kebutuhan)" to listOf(
-                BK_AKPD_ASESMEN,
-                BK_PEMINATAN_KARIER
-            ),
-            "2. PERENCANAAN PROGRAM" to listOf(
-                BK_PROTA_PROSEM
-            ),
-            "3. PELAKSANAAN LAYANAN" to listOf(
-                BK_RPL_KLASIKAL,
-                BK_BIMBINGAN_KELOMPOK,
-                BK_KONSELING_INDIVIDU,
-                BK_KONSELING_KELOMPOK,
-                BK_MATERI_LAYANAN,
-                BK_LKPD_ICE_BREAKING
-            ),
-            "4. PENCATATAN & ADMINISTRASI RESPONSIF" to listOf(
-                BK_JURNAL_AGENDA,
-                BK_HOME_VISIT,
-                BK_CATATAN_ANEKDOT,
-                BK_ADMINISTRASI_SURAT
-            ),
-            "5. EVALUASI, PELAPORAN & TINDAK LANJUT" to listOf(
-                BK_EVALUASI_UCA,
-                BK_LAPORAN_LAYANAN
-            ),
-            "6. SOP BK" to listOf(
-                BK_SOP
-            )
+        /**
+         * 15 tombol layanan BK tersusun rapi dalam grid 3 kolom × 5 baris (tanpa sub-menu).
+         * Dokumen SOP Tata Kelola BK (18 standar) ditampilkan sebagai kartu aksi terpisah di bawah grid.
+         */
+        val bkGridFeatures: List<FeatureType> = listOf(
+            // Baris 1: Asesmen & Perencanaan
+            BK_AKPD_ASESMEN, BK_PEMINATAN_KARIER, BK_PROTA_PROSEM,
+            // Baris 2: Klasikal, Kelompok & Konseling Individu
+            BK_RPL_KLASIKAL, BK_BIMBINGAN_KELOMPOK, BK_KONSELING_INDIVIDU,
+            // Baris 3: Konseling Kelompok, Materi & LKPD/Ice Breaking
+            BK_KONSELING_KELOMPOK, BK_MATERI_LAYANAN, BK_LKPD_ICE_BREAKING,
+            // Baris 4: Pencatatan, Kunjungan Rumah & Anekdot
+            BK_JURNAL_AGENDA, BK_HOME_VISIT, BK_CATATAN_ANEKDOT,
+            // Baris 5: Administrasi Surat, Evaluasi UCA & Laporan
+            BK_ADMINISTRASI_SURAT, BK_EVALUASI_UCA, BK_LAPORAN_LAYANAN
         )
-
-        val bkGridFeatures: List<FeatureType> = bkFeatureGroups.flatMap { it.second }
 
         val principalGridFeatures: List<FeatureType> = listOf(
             KS_RKT_RKJM, KS_SUPERVISI_AKADEMIK, KS_SK_PEMBAGIAN_TUGAS,
@@ -567,7 +558,12 @@ enum class KelasJenjang(
     // SMP (Fase D)
     KELAS_7(JenjangPendidikan.SMP, "Kelas 7 SMP", "Fase D"),
     KELAS_8(JenjangPendidikan.SMP, "Kelas 8 SMP", "Fase D"),
-    KELAS_9(JenjangPendidikan.SMP, "Kelas 9 SMP", "Fase D");
+    KELAS_9(JenjangPendidikan.SMP, "Kelas 9 SMP", "Fase D"),
+
+    // SMA (Fase E - F)
+    KELAS_10(JenjangPendidikan.SMA, "Kelas 10 SMA", "Fase E"),
+    KELAS_11(JenjangPendidikan.SMA, "Kelas 11 SMA", "Fase F"),
+    KELAS_12(JenjangPendidikan.SMA, "Kelas 12 SMA", "Fase F");
 
     companion object {
         fun forJenjang(jenjang: JenjangPendidikan): List<KelasJenjang> =
@@ -601,6 +597,25 @@ object CurriculumData {
         "Pendidikan Agama"
     )
 
+    val mapelSma: List<String> = listOf(
+        "Matematika",
+        "Bahasa Indonesia",
+        "Bahasa Inggris",
+        "Fisika",
+        "Kimia",
+        "Biologi",
+        "Ekonomi",
+        "Sosiologi",
+        "Geografi",
+        "Sejarah",
+        "Pendidikan Pancasila",
+        "Informatika",
+        "Seni Budaya",
+        "PJOK",
+        "Prakarya dan Kewirausahaan",
+        "Pendidikan Agama"
+    )
+
     /** Mapel default untuk Guru Kelas SD (semua mapel kelas kecuali Pendidikan Agama & PJOK). */
     val mapelGuruKelasSd: List<String> = listOf(
         "Matematika",
@@ -611,29 +626,36 @@ object CurriculumData {
         "Bahasa Inggris"
     )
 
-    fun mataPelajaranFor(jenjang: JenjangPendidikan): List<String> =
-        if (jenjang == JenjangPendidikan.SD) mapelSd else mapelSmp
+    fun mataPelajaranFor(jenjang: JenjangPendidikan): List<String> = when (jenjang) {
+        JenjangPendidikan.SD -> mapelSd
+        JenjangPendidikan.SMP -> mapelSmp
+        JenjangPendidikan.SMA -> mapelSma
+    }
 
     val semesterList: List<String> = listOf(
         "Semester 1 (Ganjil)",
         "Semester 2 (Genap)"
     )
 
-    fun alokasiWaktuFor(jenjang: JenjangPendidikan): List<String> =
-        if (jenjang == JenjangPendidikan.SD) {
-            listOf(
-                "2 x 35 Menit (1 Pertemuan)",
-                "4 x 35 Menit (2 Pertemuan)",
-                "6 x 35 Menit (3 Pertemuan)"
-            )
-        } else {
-            listOf(
-                "2 x 40 Menit (1 Pertemuan)",
-                "3 x 40 Menit (1 Pertemuan)",
-                "4 x 40 Menit (2 Pertemuan)",
-                "6 x 40 Menit (3 Pertemuan)"
-            )
-        }
+    fun alokasiWaktuFor(jenjang: JenjangPendidikan): List<String> = when (jenjang) {
+        JenjangPendidikan.SD -> listOf(
+            "2 x 35 Menit (1 Pertemuan)",
+            "4 x 35 Menit (2 Pertemuan)",
+            "6 x 35 Menit (3 Pertemuan)"
+        )
+        JenjangPendidikan.SMP -> listOf(
+            "2 x 40 Menit (1 Pertemuan)",
+            "3 x 40 Menit (1 Pertemuan)",
+            "4 x 40 Menit (2 Pertemuan)",
+            "6 x 40 Menit (3 Pertemuan)"
+        )
+        JenjangPendidikan.SMA -> listOf(
+            "2 x 45 Menit (1 Pertemuan)",
+            "3 x 45 Menit (1 Pertemuan)",
+            "4 x 45 Menit (2 Pertemuan)",
+            "5 x 45 Menit (2 Pertemuan)"
+        )
+    }
 
     val modelPembelajaranList: List<String> = listOf(
         "Problem Based Learning (PBL)",
@@ -983,6 +1005,259 @@ object CurriculumData {
         "Karir"
     )
 
+    val bidangBkUmumList: List<String> = listOf(
+        "Semua Bidang",
+        "Pribadi",
+        "Sosial",
+        "Belajar",
+        "Karir"
+    )
+
+    fun bidangBkFor(featureType: FeatureType): List<String> = when (featureType) {
+        FeatureType.BK_PROTA_PROSEM,
+        FeatureType.BK_JURNAL_AGENDA,
+        FeatureType.BK_LAPORAN_LAYANAN,
+        FeatureType.BK_ADMINISTRASI_SURAT,
+        FeatureType.BK_SOP -> bidangBkUmumList
+        else -> bidangBkList
+    }
+
+    // --- Opsi Khusus Form Layanan Guru BK ---
+    val bkAlokasiLayananList: List<String> = listOf(
+        "1 JP (40–45 Menit)",
+        "2 JP (80–90 Menit)",
+        "1 Sesi (30–45 Menit)",
+        "1 Pertemuan (60 Menit)"
+    )
+
+    val bkFungsiLayananList: List<String> = listOf(
+        "Pemahaman & Pencegahan",
+        "Pengembangan & Pemeliharaan",
+        "Pengentasan / Pemecahan Masalah",
+        "Advokasi & Penyaluran"
+    )
+
+    val bkMetodeLayananList: List<String> = listOf(
+        "Diskusi Kelompok & Curah Pendapat",
+        "Ceramah Interaktif & Studi Kasus",
+        "Role Playing / Sosiodrama",
+        "Permainan Edukatif & Refleksi"
+    )
+
+    val bkFormatKelompokList: List<String> = listOf(
+        "Bimbingan Kelompok (8–12 Siswa)",
+        "Layanan Kelas Besar (2+ Kelas)",
+        "Lintas Kelas / Angkatan"
+    )
+
+    val bkPendekatanKonselingList: List<String> = listOf(
+        "SFBC (Solusi Singkat)",
+        "CBT (Kognitif Perilaku)",
+        "Person-Centered (Empatik)",
+        "Konseling Realitas (WDEP)",
+        "Behavior (Kontrak Perilaku)"
+    )
+
+    val bkUrgensiKasusList: List<String> = listOf(
+        "Ringan (Preventif)",
+        "Sedang (Perlu Pendampingan)",
+        "Prioritas / Perlu Rujukan"
+    )
+
+    val bkSumberRujukanList: List<String> = listOf(
+        "Inisiatif Siswa Sendiri",
+        "Rujukan Wali Kelas",
+        "Rujukan Guru Mapel",
+        "Laporan Orang Tua / Wali",
+        "Temuan / Observasi Guru BK"
+    )
+
+    val bkJumlahAnggotaKelompokList: List<String> = listOf(
+        "4–6 Siswa",
+        "6–8 Siswa",
+        "8–10 Siswa"
+    )
+
+    val bkTargetDokumenKonselingList: List<String> = listOf(
+        "RPL & Catatan Konseling",
+        "Lembar Kontrak Perilaku",
+        "Panduan Pertanyaan Empatik",
+        "Jadwal Tindak Lanjut"
+    )
+
+    val bkJenisInstrumenAsesmenList: List<String> = listOf(
+        "AKPD (Angket Kebutuhan Peserta Didik)",
+        "DCM (Daftar Cek Masalah)",
+        "Sosiometri Teman Sebaya",
+        "Skala Sikap / Psikologis"
+    )
+
+    val bkJumlahButirAsesmenList: List<Int> = listOf(15, 20, 25, 30, 40)
+
+    val bkSkalaAsesmenList: List<String> = listOf(
+        "Ya / Tidak",
+        "Skala Likert 1–4",
+        "Skala Likert 1–5"
+    )
+
+    val bkKelengkapanAsesmenList: List<String> = listOf(
+        "Petunjuk Siswa & Kerahasiaan",
+        "Tabel Rekap Persentase",
+        "Prioritas Topik RPL Klasikal"
+    )
+
+    val bkFokusPeminatanList: List<String> = listOf(
+        "Mapel Pilihan SMA",
+        "Studi Lanjut PTN (SNBP/SNBT) & Karier",
+        "Perbandingan SMA vs SMK",
+        "Minat Bakat (Holland / RIASEC)",
+        "Studi Lanjut & Karier Masa Depan"
+    )
+
+    val bkPihakTerlibatList: List<String> = listOf(
+        "Peserta Didik",
+        "Orang Tua / Wali",
+        "Wali Kelas",
+        "Guru Mapel Terkait"
+    )
+
+    val bkOutputPeminatanList: List<String> = listOf(
+        "Panduan Pemetaan Rumpun",
+        "Angket Minat Singkat",
+        "Peta Jalan Karier Siswa"
+    )
+
+    val bkCakupanProgramList: List<String> = listOf(
+        "PROTA & PROSEM (1 Tahun)",
+        "PROTA Saja (Tahunan)",
+        "PROSEM Ganjil",
+        "PROSEM Genap"
+    )
+
+    val bkKomponenLayananList: List<String> = listOf(
+        "Layanan Dasar",
+        "Layanan Responsif",
+        "Perencanaan Individual",
+        "Dukungan Sistem"
+    )
+
+    val bkFormatMateriList: List<String> = listOf(
+        "Handout & Ringkasan Siswa",
+        "Kerangka Slide Presentasi",
+        "Cerita & Studi Kasus Diskusi",
+        "Poin Poster / Infografis"
+    )
+
+    val bkGayaMateriList: List<String> = listOf(
+        "Ramah & Santai",
+        "Inspiratif & Memotivasi",
+        "Formal & Edukatif"
+    )
+
+    val bkFokusLkpdIceList: List<String> = listOf(
+        "Lengkap (LKPD + Ice Breaking)",
+        "Khusus LKPD Layanan BK",
+        "Khusus Kumpulan Ice Breaking"
+    )
+
+    val bkJumlahIceBreakingList: List<Int> = listOf(3, 5, 7)
+
+    val bkTujuanDinamikaList: List<String> = listOf(
+        "Pencair Suasana / Energizer",
+        "Kerja Sama & Kekompakan Tim",
+        "Refleksi Emosi & Empati",
+        "Fokus & Konsentrasi Belajar"
+    )
+
+    val bkJenisJurnalList: List<String> = listOf(
+        "Lengkap (Jurnal + Agenda Kerja)",
+        "Jurnal Harian Layanan BK",
+        "Agenda Kerja Mingguan / Bulanan",
+        "Buku Log Layanan Responsif"
+    )
+
+    val bkPeriodeRekapList: List<String> = listOf(
+        "Mingguan",
+        "Bulanan",
+        "Triwulanan",
+        "1 Semester Penuh"
+    )
+
+    val bkAlasanHomeVisitList: List<String> = listOf(
+        "Kehadiran Rendah / Membolos",
+        "Penurunan Prestasi Belajar",
+        "Permasalahan Perilaku / Sosial",
+        "Pendampingan Keluarga & Khusus"
+    )
+
+    val bkPaketHomeVisitList: List<String> = listOf(
+        "Surat Pemberitahuan Kunjungan",
+        "Panduan Wawancara Ortu",
+        "Laporan Hasil Home Visit",
+        "Surat Kesepakatan Bersama"
+    )
+
+    val bkLokasiAnekdotList: List<String> = listOf(
+        "Dalam Kelas",
+        "Lingkungan Sekolah / Kantin",
+        "Ruang BK",
+        "Kegiatan Ekskul / Upacara"
+    )
+
+    val bkFokusPerilakuAnekdotList: List<String> = listOf(
+        "Disiplin & Tata Tertib",
+        "Interaksi Sosial / Teman Sebaya",
+        "Emosi & Pengelolaan Diri",
+        "Motivasi & Tugas Belajar"
+    )
+
+    val bkJenisSuratList: List<String> = listOf(
+        "Paket Lengkap (3 Jenis Surat)",
+        "Surat Panggilan Orang Tua / Wali",
+        "Surat Alih Tangan Kasus (Referral)",
+        "Undangan & BA Konferensi Kasus",
+        "Surat Kesepakatan Pendampingan"
+    )
+
+    val bkSifatSuratList: List<String> = listOf(
+        "Biasa / Undangan Kolaborasi",
+        "Penting / Segera",
+        "Rahasia / Terbatas"
+    )
+
+    val bkSasaranEvaluasiUcaList: List<String> = listOf(
+        "Bimbingan Klasikal",
+        "Bimbingan Kelompok / Kelas Besar",
+        "Konseling Individu",
+        "Konseling Kelompok"
+    )
+
+    val bkJenisEvaluasiUcaList: List<String> = listOf(
+        "Evaluasi Proses + Hasil (UCA)",
+        "Khusus Evaluasi Hasil (UCA)",
+        "Khusus Evaluasi Proses (Observasi)"
+    )
+
+    val bkKelengkapanEvaluasiUcaList: List<String> = listOf(
+        "Skala & Kisi Penskoran",
+        "Pertanyaan Refleksi Siswa",
+        "Tabel Rekapitulasi Kelas"
+    )
+
+    val bkFormatLaporanList: List<String> = listOf(
+        "Naratif + Tabel Statistik Layanan",
+        "Ringkasan Eksekutif Kepala Sekolah",
+        "Evaluasi Capaian & RTL Berikutnya"
+    )
+
+    val bkKelengkapanSopList: List<String> = listOf(
+        "Dasar Hukum & Asas Etik BK",
+        "Tabel Prosedur Langkah demi Langkah",
+        "Diagram Alur Ringkas",
+        "Indikator Mutu & Pengendalian",
+        "Daftar Lampiran Formulir & Privasi"
+    )
+
     val sasaranKepsekList: List<String> = listOf(
         "Seluruh Sekolah",
         "Dewan Guru & Tendik",
@@ -1030,10 +1305,10 @@ object CurriculumData {
             )
             "Karir" -> listOf(
                 "Mengenali Minat, Bakat & Cita-Cita Masa Depan",
-                "Perencanaan Studi Lanjut Pasca SD / SMP",
+                "Perencanaan Studi Lanjut Pasca SD / SMP / SMA",
                 "Eksplorasi Profesi Abad 21 & Literasi Karir",
                 "Menyusun Target & Peta Jalan Diri (Life Plan)",
-                "Pengambilan Keputusan Pilihan Sekolah / Jurusan"
+                "Pengambilan Keputusan Pilihan Sekolah / Jurusan / PTN"
             )
             else -> listOf(
                 "Mengenali Emosi & Mengelola Stres Secara Sehat",
@@ -1047,6 +1322,7 @@ object CurriculumData {
             FeatureType.BK_SOP -> bkSopList
             FeatureType.BK_PEMINATAN_KARIER -> listOf(
                 "Panduan Pemilihan Mata Pelajaran Pilihan SMA",
+                "Persiapan Studi Lanjut PTN (SNBP / SNBT) & Beasiswa",
                 "Eksplorasi Peminatan SMA vs SMK & Studi Lanjut",
                 "Pemetaan Minat Bakat (Holland / RIASEC) & Karier",
                 "Peta Rencana Studi & Karier Pasca Lulus"
@@ -1295,13 +1571,55 @@ data class PerangkatSpecificOptions(
         "Perlu Bimbingan (< 70)"
     ),
     val gayaBahasaRapor: String = CurriculumData.gayaBahasaRaporList.first(),
-    val variasiRapor: String = "3 Variasi per Kategori"
+    val variasiRapor: String = "3 Variasi per Kategori",
+
+    // --- Opsi Khusus Layanan Guru BK ---
+    val bkAlokasiLayanan: String = CurriculumData.bkAlokasiLayananList.first(),
+    val bkFungsiLayanan: String = CurriculumData.bkFungsiLayananList.first(),
+    val bkMetodeLayanan: String = CurriculumData.bkMetodeLayananList.first(),
+    val bkFormatKelompok: String = CurriculumData.bkFormatKelompokList.first(),
+    val bkPendekatanKonseling: String = CurriculumData.bkPendekatanKonselingList.first(),
+    val bkUrgensiKasus: String = CurriculumData.bkUrgensiKasusList.first(),
+    val bkSumberRujukan: String = CurriculumData.bkSumberRujukanList.first(),
+    val bkJumlahAnggotaKelompok: String = CurriculumData.bkJumlahAnggotaKelompokList[1],
+    val bkTargetDokumenKonseling: Set<String> = setOf(
+        "RPL & Catatan Konseling",
+        "Lembar Kontrak Perilaku",
+        "Jadwal Tindak Lanjut"
+    ),
+    val bkJenisInstrumenAsesmen: String = CurriculumData.bkJenisInstrumenAsesmenList.first(),
+    val bkJumlahButirAsesmen: Int = 25,
+    val bkSkalaAsesmen: String = CurriculumData.bkSkalaAsesmenList.first(),
+    val bkKelengkapanAsesmen: Set<String> = CurriculumData.bkKelengkapanAsesmenList.toSet(),
+    val bkFokusPeminatan: String = CurriculumData.bkFokusPeminatanList.first(),
+    val bkPihakTerlibat: Set<String> = setOf("Peserta Didik", "Orang Tua / Wali", "Wali Kelas"),
+    val bkOutputPeminatan: Set<String> = CurriculumData.bkOutputPeminatanList.toSet(),
+    val bkCakupanProgram: String = CurriculumData.bkCakupanProgramList.first(),
+    val bkKomponenLayanan: Set<String> = CurriculumData.bkKomponenLayananList.toSet(),
+    val bkFormatMateri: String = CurriculumData.bkFormatMateriList.first(),
+    val bkGayaMateri: String = CurriculumData.bkGayaMateriList.first(),
+    val bkFokusLkpdIce: String = CurriculumData.bkFokusLkpdIceList.first(),
+    val bkJumlahIceBreaking: Int = 5,
+    val bkTujuanDinamika: String = CurriculumData.bkTujuanDinamikaList.first(),
+    val bkJenisJurnal: String = CurriculumData.bkJenisJurnalList.first(),
+    val bkPeriodeRekap: String = CurriculumData.bkPeriodeRekapList[1],
+    val bkAlasanHomeVisit: String = CurriculumData.bkAlasanHomeVisitList.first(),
+    val bkPaketHomeVisit: Set<String> = CurriculumData.bkPaketHomeVisitList.toSet(),
+    val bkLokasiAnekdot: String = CurriculumData.bkLokasiAnekdotList.first(),
+    val bkFokusPerilakuAnekdot: String = CurriculumData.bkFokusPerilakuAnekdotList.first(),
+    val bkJenisSurat: String = CurriculumData.bkJenisSuratList[1],
+    val bkSifatSurat: String = CurriculumData.bkSifatSuratList.first(),
+    val bkSasaranEvaluasiUca: String = CurriculumData.bkSasaranEvaluasiUcaList.first(),
+    val bkJenisEvaluasiUca: String = CurriculumData.bkJenisEvaluasiUcaList.first(),
+    val bkKelengkapanEvaluasiUca: Set<String> = CurriculumData.bkKelengkapanEvaluasiUcaList.toSet(),
+    val bkFormatLaporan: String = CurriculumData.bkFormatLaporanList.first(),
+    val bkKelengkapanSop: Set<String> = CurriculumData.bkKelengkapanSopList.toSet()
 )
 
 data class TeacherProfile(
     val namaGuru: String = "Ibu Siti Rahmawati, S.Pd.",
     val nipGuru: String = "19880512 201503 2 004",
-    val namaSekolah: String = "SDN / SMPN 01 Nusantara",
+    val namaSekolah: String = "SDN / SMPN / SMAN 01 Nusantara",
     val kepalaSekolah: String = "Bapak Ahmad Fauzi, M.Pd.",
     val nipKepalaSekolah: String = "19750418 200012 1 002",
     val kota: String = "Bandung",

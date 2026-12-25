@@ -135,7 +135,7 @@ fun GeneratorScreen(
     val feature = formState.featureType
     val kelasOptions = KelasJenjang.forJenjang(formState.jenjang)
     val mapelOptions = when {
-        feature.isBkFeature -> CurriculumData.bidangBkList
+        feature.isBkFeature -> CurriculumData.bidangBkFor(feature)
         feature.isPrincipalFeature -> CurriculumData.sasaranKepsekList
         else -> teacherProfile.resolvedSubjects(formState.jenjang)
             .ifEmpty { CurriculumData.mataPelajaranFor(formState.jenjang) }
@@ -208,7 +208,7 @@ fun GeneratorScreen(
     }
 
     val isCatalogSelection = formState.topik in availableTopics
-    val maxCollapsedTopics = 5
+    val maxCollapsedTopics = if (feature == FeatureType.BK_SOP) 20 else 5
     val displayedTopics = if (showAllTopics || availableTopics.size <= maxCollapsedTopics) {
         availableTopics
     } else {
@@ -347,9 +347,29 @@ fun GeneratorScreen(
                 // Plush Soft-UI Form Card
                 SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Privasi & Kode Etik Khusus Guru BK
+                        if (feature.isBkFeature) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "🔒 Kode Etik BK aktif: gunakan placeholder [Nama/Inisial Siswa], jangan masukkan identitas pribadi asli konseli.",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                )
+                            }
+                        }
+
                         // 1. Jenjang
                         Text(
-                            text = if (feature.isPrincipalFeature) "1. Jenjang Satuan Pendidikan (SD / SMP)" else "1. Jenjang Pendidikan (SD / SMP)",
+                            text = when {
+                                feature.isBkFeature -> "Jenjang Satuan Pendidikan (SD / SMP / SMA)"
+                                feature.isPrincipalFeature -> "1. Jenjang Satuan Pendidikan (SD / SMP / SMA)"
+                                else -> "1. Jenjang Pendidikan (SD / SMP / SMA)"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -360,11 +380,11 @@ fun GeneratorScreen(
                             onSelect = onSelectJenjang
                         )
 
-                        // 2. Kelas & Fase (hidden for Principal documents)
-                        if (!feature.isPrincipalFeature) {
+                        // 2. Kelas & Fase (hidden for Principal documents and SOP BK)
+                        if (!feature.isPrincipalFeature && feature != FeatureType.BK_SOP) {
                             Text(
                                 text = if (feature.isBkFeature) {
-                                    "2. Sasaran Kelas & Fase (${formState.jenjang.code})"
+                                    "Sasaran Kelas & Fase (${formState.jenjang.code})"
                                 } else {
                                     "2. Pilih Kelas & Fase (${formState.jenjang.code})"
                                 },
@@ -391,7 +411,8 @@ fun GeneratorScreen(
                         // 3. Mata Pelajaran / Bidang BK / Sasaran Unit Kepsek
                         Text(
                             text = when {
-                                feature.isBkFeature -> "3. Bidang Layanan Bimbingan & Konseling"
+                                feature == FeatureType.BK_SOP -> "Bidang / Cakupan SOP BK"
+                                feature.isBkFeature -> "Bidang Layanan Bimbingan & Konseling"
                                 feature.isPrincipalFeature -> "2. Sasaran / Unit Sekolah"
                                 feature == FeatureType.MODUL_P5 -> "3. Mata Pelajaran Pengampu / Kolaborasi (${formState.jenjang.code})"
                                 else -> "3. Mata Pelajaran ${formState.jenjang.code}"
@@ -415,43 +436,55 @@ fun GeneratorScreen(
                             }
                         }
 
-                        // 4. Semester (right before Topik so selecting Semester immediately updates Bab Kurikulum Merdeka)
-                        Text(
-                            text = if (feature.isPrincipalFeature) "3. Periode / Semester" else "4. Semester",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (feature == FeatureType.PROTA) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CalendarMonth,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Otomatis mencakup Semester 1 & 2 (1 Tahun Ajaran Penuh)",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        } else {
-                            SoftSegmentedControl(
-                                items = CurriculumData.semesterList,
-                                selectedItem = formState.semester,
-                                labelProvider = { it },
-                                onSelect = onSelectSemester
+                        // 4. Semester (disembunyikan pada dokumen BK yang tidak terikat semester)
+                        val hideSemesterForBk = feature == FeatureType.BK_ADMINISTRASI_SURAT ||
+                            feature == FeatureType.BK_HOME_VISIT ||
+                            feature == FeatureType.BK_SOP
+                        if (!hideSemesterForBk) {
+                            Text(
+                                text = when {
+                                    feature.isBkFeature -> "Semester / Periode"
+                                    feature.isPrincipalFeature -> "3. Periode / Semester"
+                                    else -> "4. Semester"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            val isFullYearProgram = feature == FeatureType.PROTA ||
+                                (feature == FeatureType.BK_PROTA_PROSEM &&
+                                    formState.specificOptions.bkCakupanProgram.contains("1 Tahun"))
+                            if (isFullYearProgram) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CalendarMonth,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Otomatis mencakup Semester 1 & 2 (1 Tahun Ajaran Penuh)",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            } else {
+                                SoftSegmentedControl(
+                                    items = CurriculumData.semesterList,
+                                    selectedItem = formState.semester,
+                                    labelProvider = { it },
+                                    onSelect = onSelectSemester
+                                )
+                            }
                         }
 
                         // 5. Auto-Populated Kurikulum Merdeka Topic Selector

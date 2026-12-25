@@ -20,7 +20,7 @@ export const LATEST_CHANGELOG_HIGHLIGHTS = [
   {
     icon: "📘",
     title: "Jurnal Mengajar Dropdown & Isi Manual",
-    detail: "Pilih kelas, materi pokok sesuai mapel SD/SMP yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual."
+    detail: "Pilih kelas, materi pokok sesuai mapel SD/SMP/SMA yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual."
   },
   {
     icon: "🗓",
@@ -237,8 +237,41 @@ export const MAPEL_SMP_ALL = [
   "Pendidikan Agama"
 ];
 
+export const MAPEL_SMA_ALL = [
+  "Matematika",
+  "Bahasa Indonesia",
+  "Bahasa Inggris",
+  "Fisika",
+  "Kimia",
+  "Biologi",
+  "Ekonomi",
+  "Sosiologi",
+  "Geografi",
+  "Sejarah",
+  "Pendidikan Pancasila",
+  "Informatika",
+  "Seni Budaya",
+  "PJOK",
+  "Prakarya dan Kewirausahaan",
+  "Pendidikan Agama"
+];
+
 export const MAPEL_GURU_MAPEL_SD = ["Pendidikan Agama", "PJOK"];
 export const SUBJECT_BK = "Bimbingan & Konseling";
+
+export function normalizeJenjangCode(raw) {
+  const code = String(raw || "SD").trim().toUpperCase();
+  if (code === "SMA" || code === "SMK" || code === "MA") return "SMA";
+  if (code === "SMP" || code === "MTS") return "SMP";
+  return "SD";
+}
+
+export function jenjangDisplayLabel(raw) {
+  const code = normalizeJenjangCode(raw);
+  if (code === "SMA") return "SMA / MA";
+  if (code === "SMP") return "SMP / MTs";
+  return "SD / MI";
+}
 
 export const REGISTRATION_ROLE_OPTIONS = [
   { code: "GURU_KELAS", label: "Guru Kelas", roleCode: "GURU" },
@@ -262,11 +295,15 @@ export function registrationRoleLabel(roleType) {
 }
 
 export function allowedSubjectsForRoleWeb(roleType, jenjang = "SD") {
-  const j = String(jenjang || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+  const j = normalizeJenjangCode(jenjang);
   if (roleType === "KEPALA_SEKOLAH") return [];
   if (roleType === "GURU_BK") return [SUBJECT_BK];
-  if (roleType === "GURU_MAPEL") return j === "SD" ? [...MAPEL_GURU_MAPEL_SD] : [...MAPEL_SMP_ALL];
-  return j === "SD" ? [...MAPEL_GURU_KELAS_SD] : [...MAPEL_SMP_ALL];
+  if (roleType === "GURU_MAPEL") {
+    if (j === "SD") return [...MAPEL_GURU_MAPEL_SD];
+    return j === "SMA" ? [...MAPEL_SMA_ALL] : [...MAPEL_SMP_ALL];
+  }
+  if (j === "SD") return [...MAPEL_GURU_KELAS_SD];
+  return j === "SMA" ? [...MAPEL_SMA_ALL] : [...MAPEL_SMP_ALL];
 }
 
 export function sanitizeSubjectsForRoleWeb(roleType, jenjang, selected) {
@@ -282,16 +319,19 @@ export function sanitizeSubjectsForRoleWeb(roleType, jenjang, selected) {
   return [...new Set(mapped)];
 }
 
+const SMA_NAME_REGEX = /\b(sma|sman|smas|smait|smai|smak|smam|ma|man|mas|mam|smk|smkn|smks)\d*\b|\bsekolah\s+menengah\s+atas\b|\bmadrasah\s+aliyah\b|\bsekolah\s+menengah\s+kejuruan\b/i;
 const SMP_NAME_REGEX = /\b(smp|smpn|smps|smpit|smpi|smpk|smpm|mts|mtsn|mtss|mtsm)\d*\b|\bsekolah\s+menengah\s+pertama\b|\bmadrasah\s+tsanawiyah\b/i;
 const SD_NAME_REGEX = /\b(sd|sdn|sds|sdit|sdi|sdk|sdm|mi|min|mis|mit)\d*\b|\bsekolah\s+dasar\b|\bmadrasah\s+ibtidaiyah\b/i;
 
 export function inferJenjangFromSchoolName(schoolName) {
   const text = String(schoolName || "").trim();
   if (!text) return null;
+  const isSma = SMA_NAME_REGEX.test(text);
   const isSmp = SMP_NAME_REGEX.test(text);
   const isSd = SD_NAME_REGEX.test(text);
-  if (isSmp && !isSd) return "SMP";
-  if (isSd && !isSmp) return "SD";
+  if (isSma && !isSmp && !isSd) return "SMA";
+  if (isSmp && !isSd && !isSma) return "SMP";
+  if (isSd && !isSmp && !isSma) return "SD";
   return null;
 }
 
@@ -299,12 +339,12 @@ export function resolveEffectiveJenjangWeb(user, overrideSchoolName = "") {
   const schoolName = overrideSchoolName || user?.school_name || "";
   const inferred = inferJenjangFromSchoolName(schoolName);
   if (inferred) return inferred;
-  return String(user?.jenjang_code || "SD").toUpperCase() === "SMP" ? "SMP" : "SD";
+  return normalizeJenjangCode(user?.jenjang_code || "SD");
 }
 
 export function resolveTeacherSubjectsWeb(user, extras, overrideJenjang = "") {
   const jenjang = overrideJenjang
-    ? (String(overrideJenjang).toUpperCase() === "SMP" ? "SMP" : "SD")
+    ? normalizeJenjangCode(overrideJenjang)
     : resolveEffectiveJenjangWeb(user);
   const roleType = resolveRegistrationRoleType(user, extras);
   if (roleType === "KEPALA_SEKOLAH") return [];

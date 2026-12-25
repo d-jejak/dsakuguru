@@ -121,15 +121,23 @@ fun QuickAddClassroomDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     JenjangPendidikan.entries.forEach { item ->
                         FilterChip(
                             selected = jenjang == item,
                             onClick = {
                                 jenjang = item
-                                gradeLevel = if (item == JenjangPendidikan.SD) "Kelas 4" else "Kelas 7"
+                                gradeLevel = when (item) {
+                                    JenjangPendidikan.SD -> "Kelas 4"
+                                    JenjangPendidikan.SMP -> "Kelas 7"
+                                    JenjangPendidikan.SMA -> "Kelas 10"
+                                }
                             },
-                            label = { Text(item.label) }
+                            label = { Text(item.code, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -137,7 +145,7 @@ fun QuickAddClassroomDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Kelas *") },
-                    placeholder = { Text("Contoh: 4A atau 7B") },
+                    placeholder = { Text("Contoh: 4A, 7B, atau 10 IPA 1") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()

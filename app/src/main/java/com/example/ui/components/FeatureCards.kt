@@ -145,7 +145,7 @@ fun featureIcon(type: FeatureType): ImageVector = when (type) {
 }
 
 /**
- * Signature Purple Bento Hero Card supporting both SD & SMP dynamically.
+ * Signature Purple Bento Hero Card supporting SD, SMP & SMA dynamically.
  */
 @Composable
 fun OneClickHeroCard(

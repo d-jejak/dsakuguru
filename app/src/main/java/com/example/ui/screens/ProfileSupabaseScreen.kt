@@ -973,7 +973,7 @@ private fun EditTeacherIdentityDialog(
                                         text = if (fixedJenjang == JenjangPendidikan.SD) {
                                             "Mata pelajaran khusus Guru Mapel SD (Pendidikan Agama / PJOK):"
                                         } else {
-                                            "Mata pelajaran SMP yang Anda ampu:"
+                                            "Mata pelajaran ${fixedJenjang.code} yang Anda ampu:"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1120,9 +1120,9 @@ private fun EditTeacherIdentityDialog(
                     )
                     onSave(
                         TeacherProfile(
-                            namaGuru = namaGuru.ifBlank { "Guru SD/SMP" },
+                            namaGuru = namaGuru.ifBlank { "Guru SD/SMP/SMA" },
                             nipGuru = nipGuru.ifBlank { "-" },
-                            namaSekolah = namaSekolah.ifBlank { "SDN / SMPN 01 Nusantara" },
+                            namaSekolah = namaSekolah.ifBlank { "SDN / SMPN / SMAN 01 Nusantara" },
                             kepalaSekolah = kepalaSekolah.ifBlank { "Kepala Sekolah" },
                             nipKepalaSekolah = nipKepalaSekolah.ifBlank { "-" },
                             kota = kota.ifBlank { "Indonesia" },

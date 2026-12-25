@@ -10,6 +10,7 @@ import {
   formatShortDate,
   getInitials,
   getLocalProfileExtras,
+  jenjangDisplayLabel,
   normalizePhoneId,
   openModal,
   registrationRoleLabel,
@@ -67,7 +68,7 @@ export function renderProfilView(state) {
             <div class="card-soft row-between" style="margin-bottom:12px;padding:10px 14px;">
               <div>
                 <div class="muted" style="font-size:11.5px;">Peran &amp; Jenjang Terdaftar</div>
-                <strong id="profil-jenjang-summary-text" style="font-size:14px;color:var(--primary);">${esc(u.role_code === "ADMIN" ? "Admin" : roleLabel)} • ${jenjangCode === "SMP" ? "SMP / MTs" : "SD / MI"}</strong>
+                <strong id="profil-jenjang-summary-text" style="font-size:14px;color:var(--primary);">${esc(u.role_code === "ADMIN" ? "Admin" : roleLabel)} • ${jenjangDisplayLabel(jenjangCode)}</strong>
               </div>
               <span class="pill pill-primary" id="profil-jenjang-badge">${esc(jenjangCode)}</span>
             </div>
@@ -281,7 +282,7 @@ export function bindProfilEvents(state, actions) {
     if (nextJenjang !== fixedJenjang) {
       fixedJenjang = nextJenjang;
       if (jenjangSummaryEl) {
-        jenjangSummaryEl.textContent = `${roleLabel} • ${fixedJenjang === "SMP" ? "SMP / MTs" : "SD / MI"}`;
+        jenjangSummaryEl.textContent = `${roleLabel} • ${jenjangDisplayLabel(fixedJenjang)}`;
       }
       if (jenjangBadgeEl) {
         jenjangBadgeEl.textContent = fixedJenjang;
@@ -319,7 +320,7 @@ export function bindProfilEvents(state, actions) {
     // GURU_MAPEL
     mapelHintEl.textContent = fixedJenjang === "SD"
       ? "Mata pelajaran khusus Guru Mapel SD (Pendidikan Agama / PJOK):"
-      : "Mata pelajaran SMP yang Anda ampu. Rekomendasi materi pokok Jurnal & Asisten AI menyesuaikan otomatis.";
+      : `Mata pelajaran ${fixedJenjang} yang Anda ampu. Rekomendasi materi pokok Jurnal & Asisten AI menyesuaikan otomatis.`;
     mapelChipsEl.innerHTML = pool
       .map((m) => {
         const active = formSelectedSubjects.some((s) => s.toLowerCase() === m.toLowerCase());
