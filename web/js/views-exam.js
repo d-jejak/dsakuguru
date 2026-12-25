@@ -335,7 +335,7 @@ export function openExamScannerModal() {
   };
 
   openModal({
-    title: "EXAM GO — D'SAKU GURU",
+    title: "EXAM GO",
     bodyHtml: renderContent(),
     footerHtml: `
       <button type="button" class="btn btn-outline" id="exam-modal-cancel">Tutup</button>

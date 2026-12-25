@@ -27,6 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,7 +109,7 @@ fun TeacherDailyQuotaCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(accentFg.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
@@ -116,39 +118,55 @@ fun TeacherDailyQuotaCard(
                         imageVector = iconVector,
                         contentDescription = null,
                         tint = accentFg,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = when {
-                            summary.isAdminExempt -> "Kuota AI Harian (Admin)"
-                            summary.isUnlimited -> "Kuota AI Harian (Khusus)"
-                            summary.isExhausted -> "Kuota Harian Anda Habis"
-                            else -> "Kuota Generate AI Hari Ini"
-                        },
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = if (summary.isExhausted || isLow) accentFg else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = when {
-                            summary.isUnlimited ->
-                                "Akses tanpa batas harian • Hari ini sudah membuat ${summary.usedToday} dokumen."
-                            summary.isExhausted ->
-                                "Tercapai ${summary.usedToday}/${summary.dailyLimit} dokumen. Reset besok pukul 00.00 atau upgrade kuota via BRI/QRIS."
-                            else ->
-                                "Sisa ${summary.remaining} dari ${summary.dailyLimit} dokumen hari ini (reset pukul 00.00)."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (summary.isExhausted || isLow) {
-                            accentFg.copy(alpha = 0.9f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                    text = when {
+                        summary.isAdminExempt -> "Kuota AI Harian (Admin)"
+                        summary.isUnlimited -> "Kuota AI Harian (Khusus)"
+                        summary.isExhausted -> "Kuota Harian Anda Habis"
+                        else -> "Kuota Generate AI Hari Ini"
+                    },
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = if (summary.isExhausted || isLow) accentFg else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!summary.isUnlimited && onUpgradeClick != null && !summary.isAdminExempt) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        onClick = onUpgradeClick,
+                        shape = RoundedCornerShape(50),
+                        color = if (summary.isExhausted) StatusErrorFg else VioletPrimary,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("quota_upgrade_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.RocketLaunch,
+                                contentDescription = "Upgrade Kuota AI",
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Upgrade",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
-                    )
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = when {
@@ -166,10 +184,29 @@ fun TeacherDailyQuotaCard(
                         },
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = if (summary.isUnlimited) StatusSuccessFg else accentFg,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
+
+            Text(
+                text = when {
+                    summary.isUnlimited ->
+                        "Akses tanpa batas harian • Hari ini sudah membuat ${summary.usedToday} dokumen."
+                    summary.isExhausted ->
+                        "Tercapai ${summary.usedToday}/${summary.dailyLimit} dokumen. Reset besok pukul 00.00 atau upgrade kuota via BRI/QRIS."
+                    else ->
+                        "Sisa ${summary.remaining} dari ${summary.dailyLimit} dokumen hari ini (reset pukul 00.00)."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (summary.isExhausted || isLow) {
+                    accentFg.copy(alpha = 0.9f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
 
             if (!summary.isUnlimited) {
                 Box(
@@ -191,27 +228,6 @@ fun TeacherDailyQuotaCard(
                             .clip(RoundedCornerShape(50))
                             .background(barBrush)
                     )
-                }
-                if (onUpgradeClick != null && !summary.isAdminExempt) {
-                    Button(
-                        onClick = onUpgradeClick,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (summary.isExhausted) StatusErrorFg else VioletPrimary,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("quota_upgrade_button")
-                    ) {
-                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (summary.isExhausted) "Upgrade Kuota Sekarang (BRI / QRIS)" else "Upgrade Kuota AI (BRI / QRIS)",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
                 }
             }
         }

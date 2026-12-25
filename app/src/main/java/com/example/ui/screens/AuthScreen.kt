@@ -933,28 +933,14 @@ fun AuthScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
+                    SoftGlowingPillButton(
+                        text = "EXAM GO",
+                        icon = Icons.Rounded.QrCodeScanner,
                         onClick = onOpenExamQr,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 50.dp)
                             .testTag("auth_exam_qr_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.QrCodeScanner,
-                            contentDescription = "Scan QR Ujian Online",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "EXAM GO — D'SAKU GURU",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Ujian online anti-nyontek (QR Code & semua link soal) tanpa login guru.",

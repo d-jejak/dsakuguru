@@ -806,12 +806,18 @@ export function openAiConfigModal(state, onSaved = null) {
 
 function renderQuotaCard(quota) {
   const pct = quota.isUnlimited ? 100 : Math.min(100, Math.round((quota.usedToday / Math.max(1, quota.dailyLimit)) * 100));
+  const upgradeBtnHtml = (!quota.isUnlimited && !quota.isAdminExempt)
+    ? `<button type="button" class="btn btn-primary btn-sm" data-ai-upgrade-btn="1" style="padding:4px 10px;font-size:11.5px;border-radius:999px;line-height:1.2;white-space:nowrap;${quota.isExhausted ? "background:#DC2626;" : ""}">🚀 Upgrade</button>`
+    : "";
   return `
-    <div class="card-soft" style="padding:14px 16px;">
-      <div class="row-between" style="gap:10px;">
-        <div>
-          <strong style="font-size:13.5px;">⚡ Kuota Harian Asisten AI</strong>
-          <div class="muted" style="font-size:12px;">
+    <div class="card-soft" style="padding:12px 16px;">
+      <div class="row-between" style="gap:10px;align-items:center;">
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;line-height:1.25;">⚡ Kuota Generate AI Hari Ini</strong>
+            ${upgradeBtnHtml}
+          </div>
+          <div class="muted" style="font-size:12px;margin-top:3px;">
             ${quota.isUnlimited
               ? "Akun Anda mendapatkan akses Tanpa Batas harian (kebijakan Admin)."
               : quota.isExhausted
@@ -819,19 +825,14 @@ function renderQuotaCard(quota) {
                 : `Terpakai ${quota.usedToday} dari ${quota.dailyLimit} dokumen hari ini (sisa ${quota.remaining} dokumen).`}
           </div>
         </div>
-        <span class="pill ${quota.isUnlimited ? "pill-green" : quota.isExhausted ? "pill-rose" : "pill-primary"}">
+        <span class="pill ${quota.isUnlimited ? "pill-green" : quota.isExhausted ? "pill-rose" : "pill-primary"}" style="flex-shrink:0;">
           ${quota.isUnlimited ? "∞ Tanpa Batas" : `${quota.usedToday}/${quota.dailyLimit} Dok`}
         </span>
       </div>
       ${!quota.isUnlimited ? `
-        <div class="ai-quota-track" style="margin-top:10px;">
+        <div class="ai-quota-track" style="margin-top:9px;">
           <div class="ai-quota-fill ${quota.isExhausted ? "exhausted" : ""}" style="width:${pct}%;"></div>
         </div>
-        ${!quota.isAdminExempt ? `
-          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-            <button type="button" class="btn btn-primary btn-sm" data-ai-upgrade-btn="1">🚀 Upgrade Kuota (BRI / QRIS)</button>
-          </div>
-        ` : ""}
       ` : ""}
     </div>
   `;
