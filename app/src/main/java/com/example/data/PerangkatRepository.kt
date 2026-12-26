@@ -132,31 +132,43 @@ class PerangkatRepository(
         var firstPushError: String? = null
 
         try {
+            val unsyncedIdsStillLocal = mutableSetOf<String>()
             val unsynced = dao.getUnsynced()
             for (entity in unsynced) {
                 val res = api.upsertPerangkat(payload = SupabasePerangkatDto.fromDomain(entity.toDomain()))
                 if (res.isSuccessful) {
                     dao.markSynced(entity.id, true)
                     pushed++
-                } else if (firstPushError == null) {
-                    firstPushError = formatSupabaseError(res.code(), res.errorBody()?.string())
+                } else {
+                    unsyncedIdsStillLocal.add(entity.id)
+                    if (firstPushError == null) {
+                        firstPushError = formatSupabaseError(res.code(), res.errorBody()?.string())
+                    }
                 }
             }
 
-            val normalizedAuthors = authorNames
-                .map { sanitizePostgrestFilterValue(it) }
-                .filter { it.isNotBlank() }
+            // Build wildcard patterns from base names (before comma/degree) so names like
+            // "Budi Santoso, S.Pd." reliably match Supabase rows instead of failing on stripped commas.
+            val searchPatterns = authorNames
+                .flatMap { raw ->
+                    val base = extractBaseAuthorName(raw)
+                    val fullSanitized = sanitizePostgrestFilterValue(raw)
+                    listOfNotNull(
+                        base.takeIf { it.length >= 3 }?.let { "*$it*" },
+                        fullSanitized.takeIf { it.length >= 3 && !it.equals(base, ignoreCase = true) }?.let { "*$it*" }
+                    )
+                }
                 .distinctBy { it.lowercase() }
 
             val collectedById = LinkedHashMap<String, PerangkatEntity>()
             var pullError: String? = null
 
-            if (normalizedAuthors.isEmpty()) {
-                val remoteResponse = api.getAllPerangkat()
+            if (searchPatterns.isEmpty()) {
+                val remoteResponse = api.getAllPerangkat(limit = 500)
                 if (remoteResponse.isSuccessful) {
                     remoteResponse.body().orEmpty().forEach { dto ->
                         val doc = dto.toDomain()
-                        if (doc.id.isNotBlank()) {
+                        if (doc.id.isNotBlank() && doc.id !in unsyncedIdsStillLocal) {
                             collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
                         }
                     }
@@ -167,12 +179,15 @@ class PerangkatRepository(
                     )
                 }
             } else {
-                for (author in normalizedAuthors) {
-                    val remoteResponse = api.getAllPerangkat(namaGuruFilter = "ilike.$author")
+                for (pattern in searchPatterns) {
+                    val remoteResponse = api.getAllPerangkat(
+                        namaGuruFilter = "ilike.$pattern",
+                        limit = 500
+                    )
                     if (remoteResponse.isSuccessful) {
                         remoteResponse.body().orEmpty().forEach { dto ->
                             val doc = dto.toDomain()
-                            if (doc.id.isNotBlank()) {
+                            if (doc.id.isNotBlank() && doc.id !in unsyncedIdsStillLocal) {
                                 collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
                             }
                         }
@@ -235,8 +250,13 @@ class PerangkatRepository(
         }
     }
 
+    private fun extractBaseAuthorName(raw: String): String {
+        val beforeComma = raw.substringBefore(',')
+        return sanitizePostgrestFilterValue(beforeComma)
+    }
+
     private fun sanitizePostgrestFilterValue(raw: String): String =
-        raw.trim().replace(Regex("[,()*%]"), " ").replace(Regex("\\s+"), " ").trim()
+        raw.trim().replace(Regex("[,()*%\"']"), " ").replace(Regex("\\s+"), " ").trim()
 
     private fun formatSupabaseError(code: Int, rawErrorBody: String?): String {
         val serverDetail = extractSupabaseDetail(rawErrorBody)

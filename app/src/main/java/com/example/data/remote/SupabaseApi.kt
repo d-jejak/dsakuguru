@@ -71,7 +71,7 @@ interface SupabasePostgrestApi {
         @Query("nama_guru") namaGuruFilter: String? = null,
         @Query("created_at_ms") createdAtFilter: String? = null,
         @Query("order") order: String = "created_at_ms.desc",
-        @Query("limit") limit: Int = 200
+        @Query("limit") limit: Int = 500
     ): Response<List<SupabasePerangkatDto>>
 
     @GET("rest/v1/perangkat_ajar")

@@ -436,7 +436,8 @@ class PerangkatViewModel(
             initialValue = TeacherProfile()
         )
 
-    // Scoped to the currently signed-in teacher so each account has its own archive
+    // Scoped to the currently signed-in teacher with punctuation/title-tolerant matching
+    // so documents remain visible after updates even if degree punctuation or spacing changes.
     val allDocuments: StateFlow<List<PerangkatDocument>> = combine(
         repository.documentsFlow,
         _activeUser,
@@ -445,12 +446,26 @@ class PerangkatViewModel(
         if (user == null) {
             emptyList()
         } else {
-            val userFullName = user.fullName.trim()
-            val profileName = profile.namaGuru.trim()
+            val userFullKey = normalizeAuthorKey(user.fullName)
+            val profileKey = normalizeAuthorKey(profile.namaGuru)
+            val userBaseKey = normalizeAuthorKey(user.fullName.substringBefore(','))
+            val profileBaseKey = normalizeAuthorKey(profile.namaGuru.substringBefore(','))
+            val userSchoolKey = user.schoolName.trim().lowercase()
+
             docs.filter { doc ->
-                val author = doc.namaGuru.trim()
-                author.equals(userFullName, ignoreCase = true) ||
-                    (profileName.isNotBlank() && author.equals(profileName, ignoreCase = true))
+                val docKey = normalizeAuthorKey(doc.namaGuru)
+                val docBaseKey = normalizeAuthorKey(doc.namaGuru.substringBefore(','))
+                val docSchoolKey = doc.namaSekolah.trim().lowercase()
+                val sameSchoolOrBlank = docSchoolKey.isBlank() || userSchoolKey.isBlank() || docSchoolKey == userSchoolKey
+
+                when {
+                    docKey.isBlank() -> sameSchoolOrBlank
+                    userFullKey.isNotBlank() && docKey == userFullKey -> true
+                    profileKey.isNotBlank() && docKey == profileKey -> true
+                    userBaseKey.length >= 4 && docBaseKey == userBaseKey && sameSchoolOrBlank -> true
+                    profileBaseKey.length >= 4 && docBaseKey == profileBaseKey && sameSchoolOrBlank -> true
+                    else -> false
+                }
             }
         }
     }.stateIn(
@@ -458,6 +473,12 @@ class PerangkatViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = emptyList()
     )
+
+    private fun normalizeAuthorKey(raw: String): String =
+        raw.lowercase()
+            .replace(Regex("[,.;:()\"']"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     val teacherDailyQuota: StateFlow<TeacherDailyQuotaSummary> = combine(
         _activeUser,
@@ -930,8 +951,8 @@ class PerangkatViewModel(
                     topik = cleanTopik,
                     alokasiWaktu = effectiveAlokasi,
                     konten = fullContent,
-                    namaGuru = profile.namaGuru,
-                    namaSekolah = profile.namaSekolah,
+                    namaGuru = _activeUser.value?.fullName?.trim()?.ifBlank { null } ?: profile.namaGuru.trim(),
+                    namaSekolah = _activeUser.value?.schoolName?.trim()?.ifBlank { null } ?: profile.namaSekolah.trim(),
                     createdAt = System.currentTimeMillis(),
                     syncedToSupabase = false
                 )

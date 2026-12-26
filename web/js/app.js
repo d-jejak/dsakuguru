@@ -280,7 +280,35 @@ async function promptInstallPwa() {
 }
 
 function sanitizePostgrestLike(raw) {
-  return String(raw || "").trim().replace(/[*%,()]/g, "");
+  return String(raw || "").trim().replace(/[*%,()"']/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function extractBaseAuthorName(raw) {
+  return sanitizePostgrestLike(String(raw || "").split(",")[0]);
+}
+
+function normalizeAuthorKey(raw) {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[,.;:()"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isDocumentOwnedByUserWeb(doc, user) {
+  if (!user) return false;
+  const userFullKey = normalizeAuthorKey(user.full_name);
+  const userBaseKey = normalizeAuthorKey(String(user.full_name || "").split(",")[0]);
+  const docKey = normalizeAuthorKey(doc?.nama_guru);
+  const docBaseKey = normalizeAuthorKey(String(doc?.nama_guru || "").split(",")[0]);
+  const userSchool = String(user.school_name || "").trim().toLowerCase();
+  const docSchool = String(doc?.nama_sekolah || "").trim().toLowerCase();
+  const sameSchoolOrBlank = !docSchool || !userSchool || docSchool === userSchool;
+
+  if (!docKey) return false;
+  if (userFullKey && docKey === userFullKey) return true;
+  if (userBaseKey.length >= 4 && docBaseKey === userBaseKey && sameSchoolOrBlank) return true;
+  return false;
 }
 
 function isAnnouncementVisibleToUser(item, user) {
@@ -333,7 +361,7 @@ async function refreshAll() {
     const isAdmin = state.user.role_code === "ADMIN";
     // Isolasi ketat per akun: SEMUA user (termasuk Admin) hanya menarik kelas/siswa/presensi/penilaian miliknya sendiri
     const ownerFilter = { owner_user_id: `eq.${uid}` };
-    const safeAuthorName = sanitizePostgrestLike(state.user.full_name);
+    const baseAuthorName = extractBaseAuthorName(state.user.full_name);
 
     const [
       classrooms,
@@ -357,8 +385,8 @@ async function refreshAll() {
       sb.select("dsaku_summative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
       safeSelect("dsaku_student_notes", { ...ownerFilter, order: "date_iso.desc,created_at_ms.desc", limit: 500 }),
       safeSelect("dsaku_calendar_events", { ...ownerFilter, order: "date_iso.asc,created_at_ms.asc", limit: 500 }),
-      safeAuthorName
-        ? sb.select("perangkat_ajar", { nama_guru: `ilike.${safeAuthorName}`, order: "created_at_ms.desc", limit: 150 })
+      baseAuthorName.length >= 3
+        ? sb.select("perangkat_ajar", { nama_guru: `ilike.*${baseAuthorName}*`, order: "created_at_ms.desc", limit: 500 })
         : Promise.resolve([]),
       sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 100 }),
       isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
@@ -379,8 +407,6 @@ async function refreshAll() {
       localStorage.setItem(LS_SESSION_KEY, JSON.stringify(state.user));
     }
 
-    const normalizedName = String(state.user.full_name || "").trim().toLowerCase();
-
     state.classrooms = (Array.isArray(classrooms) ? classrooms : []).filter((c) => c.owner_user_id === uid);
     state.schedules = (Array.isArray(schedules) ? schedules : []).filter((s) => s.owner_user_id === uid);
     state.journals = (Array.isArray(journals) ? journals : []).filter((j) => j.owner_user_id === uid);
@@ -388,8 +414,8 @@ async function refreshAll() {
     state.summativeAssessments = (Array.isArray(summatives) ? summatives : []).filter((a) => a.owner_user_id === uid);
     state.studentNotes = (Array.isArray(studentNotes) ? studentNotes : []).filter((n) => n.owner_user_id === uid);
     state.calendarEvents = (Array.isArray(calendarEvents) ? calendarEvents : []).filter((e) => e.owner_user_id === uid);
-    state.documents = (Array.isArray(documents) ? documents : []).filter(
-      (d) => normalizedName && String(d.nama_guru || "").trim().toLowerCase() === normalizedName
+    state.documents = (Array.isArray(documents) ? documents : []).filter((d) =>
+      isDocumentOwnedByUserWeb(d, state.user)
     );
     state.announcements = (Array.isArray(announcements) ? announcements : []).filter((a) =>
       isAnnouncementVisibleToUser(a, state.user)
@@ -632,14 +658,13 @@ function renderAuthScreen() {
     <div class="auth-page">
       <div class="auth-wrap">
         <div class="auth-topbar">
-          <a
-            href="${androidApkDownloadUrl}"
+          <button
+            type="button"
             class="panduan-pill-btn"
             id="auth-download-android-btn"
-            download="DSakuGuru-v1.0.74.apk"
-            title="Unduh Aplikasi Android (APK)"
-            style="text-decoration:none;"
-          >📲 Unduh Versi Android</a>
+            data-apk-url="${androidApkDownloadUrl}"
+            title="Unduh Aplikasi Android (DSakuGuru-v1.0.74.apk)"
+          >📲 Unduh Versi Android</button>
           <div class="toolbar-group">
             <button type="button" class="icon-btn" id="auth-panduan-btn" aria-label="Panduan Aplikasi" title="Panduan Aplikasi">📖</button>
             <button type="button" class="icon-btn" id="auth-theme-btn" aria-label="Mode Siang/Malam" title="Mode Siang/Malam">${isDark ? "☀" : "🌙"}</button>
@@ -750,8 +775,71 @@ function renderAuthScreen() {
 }
 
 function bindAuthEvents() {
-  document.getElementById("auth-download-android-btn")?.addEventListener("click", () => {
-    showToast("Memulai unduhan aplikasi Android...", "success");
+  document.getElementById("auth-download-android-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const url = btn.dataset.apkUrl;
+    if (!url || btn.dataset.downloading === "1") return;
+    const originalLabel = "📲 Unduh Versi Android";
+    const fileName = "DSakuGuru-v1.0.74.apk";
+    btn.dataset.downloading = "1";
+    btn.disabled = true;
+    btn.textContent = "⏳ Menyiapkan unduhan...";
+
+    try {
+      const resp = await fetch(url, { mode: "cors", credentials: "omit", cache: "no-store" });
+      const contentType = String(resp.headers.get("content-type") || "").toLowerCase();
+      if (!resp.ok || contentType.includes("text/html")) {
+        throw new Error("Server mengembalikan halaman konfirmasi.");
+      }
+
+      const total = parseInt(resp.headers.get("content-length") || "0", 10);
+      let blob;
+      if (resp.body && typeof resp.body.getReader === "function") {
+        const reader = resp.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.byteLength;
+          if (total > 0) {
+            const pct = Math.min(99, Math.round((received / total) * 100));
+            btn.textContent = `⏳ Mengunduh ${pct}%...`;
+          } else {
+            const mb = (received / (1024 * 1024)).toFixed(1);
+            btn.textContent = `⏳ Mengunduh ${mb} MB...`;
+          }
+        }
+        blob = new Blob(chunks, { type: "application/vnd.android.package-archive" });
+      } else {
+        blob = await resp.blob();
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = fileName;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+
+      btn.textContent = "✅ Unduhan selesai!";
+      showToast(`${fileName} berhasil diunduh langsung!`, "success");
+      setTimeout(() => {
+        btn.textContent = originalLabel;
+        btn.disabled = false;
+        btn.dataset.downloading = "0";
+      }, 3000);
+    } catch {
+      btn.textContent = originalLabel;
+      btn.disabled = false;
+      btn.dataset.downloading = "0";
+      showToast("Membuka tautan unduhan cadangan...", "info");
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
   });
   document.getElementById("auth-panduan-btn")?.addEventListener("click", openPanduanModal);
   document.getElementById("auth-theme-btn")?.addEventListener("click", toggleTheme);
