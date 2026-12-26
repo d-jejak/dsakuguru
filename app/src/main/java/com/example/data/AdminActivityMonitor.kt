@@ -192,23 +192,22 @@ object AdminActivityMonitor {
             // 4. Pull latest AI-generated Perangkat Ajar across all teachers from Supabase
             if (perangkatApi != null) {
                 runCatching {
-                    val docsResp = perangkatApi.getAllPerangkat(limit = 100)
+                    val docsResp = perangkatApi.getAllPerangkat(limit = 300)
                     if (docsResp.isSuccessful) {
                         cloudReachable = true
                         docsResp.body().orEmpty().forEach { dto ->
                             val d = dto.toDomain()
                             if (d.id.isBlank()) return@forEach
-                            val matchedUser = users.firstOrNull {
-                                it.fullName.equals(d.namaGuru.trim(), ignoreCase = true)
-                            }
+                            val ownerId = d.ownerUserId.trim()
+                            val matchedUser = if (ownerId.isNotBlank()) userById[ownerId] else null
                             val feature = d.featureType
                             collected.add(
                                 UserActivityItem(
                                     id = "ai_doc_${d.id}",
-                                    userId = matchedUser?.id ?: d.namaGuru.trim().lowercase(),
-                                    userName = d.namaGuru.ifBlank { matchedUser?.fullName ?: "Guru" },
+                                    userId = ownerId.ifBlank { d.namaGuru.trim().lowercase() },
+                                    userName = matchedUser?.fullName?.ifBlank { null } ?: d.namaGuru.ifBlank { "Guru" },
                                     userEmail = matchedUser?.email.orEmpty(),
-                                    schoolName = d.namaSekolah.ifBlank { matchedUser?.schoolName.orEmpty() },
+                                    schoolName = matchedUser?.schoolName?.ifBlank { null } ?: d.namaSekolah,
                                     type = UserActivityType.GENERATE_AI,
                                     title = "Generate ${feature.shortLabel}: ${d.mapel}",
                                     detail = "${d.kelas} • ${d.topik}",
@@ -245,7 +244,7 @@ object AdminActivityMonitor {
                 if (!byId.containsKey(item.id)) {
                     val nearDup = byId.values.any { existing ->
                         existing.type == item.type &&
-                            existing.userName.equals(item.userName, ignoreCase = true) &&
+                            existing.userId == item.userId &&
                             existing.title.equals(item.title, ignoreCase = true) &&
                             kotlin.math.abs(existing.createdAt - item.createdAt) < 120_000L
                     }
@@ -268,19 +267,20 @@ object AdminActivityMonitor {
 
             val todayItems = finalItems.filter { it.createdAt >= startOfToday }
             val activeTeachersToday = todayItems
-                .map { it.userName.trim().lowercase() }
+                .map { it.userId.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()
                 .size
 
             val digests = finalItems
-                .groupBy { it.userName.trim().lowercase().ifBlank { it.userId } }
+                .groupBy { item -> item.userId.trim().ifBlank { item.userName.trim().lowercase() } }
                 .map { (key, list) ->
                     val latest = list.maxByOrNull { it.createdAt } ?: list.first()
+                    val canonicalUser = userById[key]
                     TeacherActivityDigest(
                         userKey = key,
-                        userName = latest.userName.ifBlank { "Guru" },
-                        schoolName = latest.schoolName,
+                        userName = canonicalUser?.fullName?.ifBlank { null } ?: latest.userName.ifBlank { "Guru" },
+                        schoolName = canonicalUser?.schoolName?.ifBlank { null } ?: latest.schoolName,
                         totalActions = list.size,
                         aiGenerateCount = list.count { it.type == UserActivityType.GENERATE_AI },
                         lastActiveAt = latest.createdAt

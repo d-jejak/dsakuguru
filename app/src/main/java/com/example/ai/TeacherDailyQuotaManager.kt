@@ -367,12 +367,11 @@ object TeacherDailyQuotaManager {
         }
 
         val perangkatApi = SupabaseClientFactory.createApi()
-        val safeName = user.fullName.trim()
-        if (perangkatApi != null && isSafePostgrestValue(safeName)) {
+        if (perangkatApi != null && isSafeId(user.id)) {
             runCatching {
                 val resp = perangkatApi.getAllPerangkat(
                     select = "id",
-                    namaGuruFilter = "eq.$safeName",
+                    ownerUserIdFilter = "eq.${user.id}",
                     createdAtFilter = "gte.$startOfToday",
                     limit = 150
                 )

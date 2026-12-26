@@ -1616,25 +1616,19 @@ export async function mountPublicPortfolioPage(slug, rootEl, onExitToLogin) {
 
 async function loadPublicPortfolioDocuments(pf) {
   try {
-    const rawAuthor = String(pf.authorNameForDocs || pf.fullName || "").trim();
-    const norm = (v) => String(v || "").toLowerCase().replace(/[,.;:()"']/g, " ").replace(/\s+/g, " ").trim();
-    const fullNorm = norm(rawAuthor);
-    const baseName = rawAuthor.split(",")[0].replace(/[*%,()"']/g, " ").replace(/\s+/g, " ").trim();
-    const baseNorm = norm(baseName);
-    if (!baseName) {
+    const ownerId = String(pf.userId || "").trim();
+    if (!ownerId) {
       publicViewState.documents = [];
       return;
     }
     const docs = await sb.select("perangkat_ajar", {
-      nama_guru: `ilike.*${baseName}*`,
+      owner_user_id: `eq.${ownerId}`,
       order: "created_at_ms.desc",
-      limit: 200
+      limit: 500
     });
-    let filtered = (Array.isArray(docs) ? docs : []).filter((d) => {
-      const docFull = norm(d?.nama_guru);
-      const docBase = norm(String(d?.nama_guru || "").split(",")[0]);
-      return (fullNorm && docFull === fullNorm) || (baseNorm.length >= 4 && docBase === baseNorm);
-    });
+    let filtered = (Array.isArray(docs) ? docs : []).filter(
+      (d) => String(d?.owner_user_id || "").trim() === ownerId
+    );
     if (pf.shareAllDocuments === false) {
       const allowed = new Set(Array.isArray(pf.selectedDocumentIds) ? pf.selectedDocumentIds : []);
       filtered = filtered.filter((d) => allowed.has(d.id));

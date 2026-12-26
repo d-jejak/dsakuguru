@@ -67,47 +67,11 @@ data class SupabasePerangkatDto(
     }
 }
 
-@JsonClass(generateAdapter = true)
-data class SupabasePerangkatLegacyDto(
-    @Json(name = "id") val id: String,
-    @Json(name = "feature_code") val featureCode: String,
-    @Json(name = "judul") val judul: String,
-    @Json(name = "kelas") val kelas: String,
-    @Json(name = "fase") val fase: String,
-    @Json(name = "mapel") val mapel: String,
-    @Json(name = "semester") val semester: String,
-    @Json(name = "topik") val topik: String,
-    @Json(name = "alokasi_waktu") val alokasiWaktu: String,
-    @Json(name = "konten") val konten: String,
-    @Json(name = "nama_guru") val namaGuru: String,
-    @Json(name = "nama_sekolah") val namaSekolah: String,
-    @Json(name = "created_at_ms") val createdAtMs: Long
-) {
-    companion object {
-        fun fromDomain(doc: PerangkatDocument): SupabasePerangkatLegacyDto = SupabasePerangkatLegacyDto(
-            id = doc.id,
-            featureCode = doc.featureType.code,
-            judul = doc.judul,
-            kelas = doc.kelas,
-            fase = doc.fase,
-            mapel = doc.mapel,
-            semester = doc.semester,
-            topik = doc.topik,
-            alokasiWaktu = doc.alokasiWaktu,
-            konten = doc.konten,
-            namaGuru = doc.namaGuru,
-            namaSekolah = doc.namaSekolah,
-            createdAtMs = doc.createdAt
-        )
-    }
-}
-
 interface SupabasePostgrestApi {
     @GET("rest/v1/perangkat_ajar")
     suspend fun getAllPerangkat(
         @Query("select") select: String = "*",
         @Query("owner_user_id") ownerUserIdFilter: String? = null,
-        @Query("nama_guru") namaGuruFilter: String? = null,
         @Query("created_at_ms") createdAtFilter: String? = null,
         @Query("order") order: String = "created_at_ms.desc",
         @Query("limit") limit: Int = 500
@@ -123,12 +87,6 @@ interface SupabasePostgrestApi {
     suspend fun upsertPerangkat(
         @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=representation",
         @Body payload: SupabasePerangkatDto
-    ): Response<List<SupabasePerangkatDto>>
-
-    @POST("rest/v1/perangkat_ajar")
-    suspend fun upsertPerangkatLegacy(
-        @Header("Prefer") prefer: String = "resolution=merge-duplicates,return=representation",
-        @Body payload: SupabasePerangkatLegacyDto
     ): Response<List<SupabasePerangkatDto>>
 
     @DELETE("rest/v1/perangkat_ajar")
