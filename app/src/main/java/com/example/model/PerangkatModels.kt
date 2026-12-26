@@ -2243,7 +2243,8 @@ data class PerangkatDocument(
     val namaGuru: String,
     val namaSekolah: String,
     val createdAt: Long,
-    val syncedToSupabase: Boolean
+    val syncedToSupabase: Boolean,
+    val ownerUserId: String = ""
 )
 
 sealed interface SupabaseConnectionState {

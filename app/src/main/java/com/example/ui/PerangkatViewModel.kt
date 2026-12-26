@@ -347,6 +347,7 @@ class PerangkatViewModel(
                 }
             }
             refreshDailyQuotaPolicyAndUsage()
+            triggerAutoSyncIfEnabled(force = true)
         }
     }
 
@@ -436,8 +437,8 @@ class PerangkatViewModel(
             initialValue = TeacherProfile()
         )
 
-    // Scoped to the currently signed-in teacher with punctuation/title-tolerant matching
-    // so documents remain visible after updates even if degree punctuation or spacing changes.
+    // Primary isolation by account ID (ownerUserId), immune to name/degree/school edits.
+    // Legacy records with blank ownerUserId fall back to punctuation-tolerant author matching.
     val allDocuments: StateFlow<List<PerangkatDocument>> = combine(
         repository.documentsFlow,
         _activeUser,
@@ -453,18 +454,23 @@ class PerangkatViewModel(
             val userSchoolKey = user.schoolName.trim().lowercase()
 
             docs.filter { doc ->
-                val docKey = normalizeAuthorKey(doc.namaGuru)
-                val docBaseKey = normalizeAuthorKey(doc.namaGuru.substringBefore(','))
-                val docSchoolKey = doc.namaSekolah.trim().lowercase()
-                val sameSchoolOrBlank = docSchoolKey.isBlank() || userSchoolKey.isBlank() || docSchoolKey == userSchoolKey
+                val docOwnerId = doc.ownerUserId.trim()
+                if (docOwnerId.isNotBlank()) {
+                    docOwnerId == user.id
+                } else {
+                    val docKey = normalizeAuthorKey(doc.namaGuru)
+                    val docBaseKey = normalizeAuthorKey(doc.namaGuru.substringBefore(','))
+                    val docSchoolKey = doc.namaSekolah.trim().lowercase()
+                    val sameSchoolOrBlank = docSchoolKey.isBlank() || userSchoolKey.isBlank() || docSchoolKey == userSchoolKey
 
-                when {
-                    docKey.isBlank() -> sameSchoolOrBlank
-                    userFullKey.isNotBlank() && docKey == userFullKey -> true
-                    profileKey.isNotBlank() && docKey == profileKey -> true
-                    userBaseKey.length >= 4 && docBaseKey == userBaseKey && sameSchoolOrBlank -> true
-                    profileBaseKey.length >= 4 && docBaseKey == profileBaseKey && sameSchoolOrBlank -> true
-                    else -> false
+                    when {
+                        docKey.isBlank() -> sameSchoolOrBlank
+                        userFullKey.isNotBlank() && docKey == userFullKey -> true
+                        profileKey.isNotBlank() && docKey == profileKey -> true
+                        userBaseKey.length >= 4 && docBaseKey == userBaseKey && sameSchoolOrBlank -> true
+                        profileBaseKey.length >= 4 && docBaseKey == profileBaseKey && sameSchoolOrBlank -> true
+                        else -> false
+                    }
                 }
             }
         }
@@ -954,7 +960,8 @@ class PerangkatViewModel(
                     namaGuru = _activeUser.value?.fullName?.trim()?.ifBlank { null } ?: profile.namaGuru.trim(),
                     namaSekolah = _activeUser.value?.schoolName?.trim()?.ifBlank { null } ?: profile.namaSekolah.trim(),
                     createdAt = System.currentTimeMillis(),
-                    syncedToSupabase = false
+                    syncedToSupabase = false,
+                    ownerUserId = _activeUser.value?.id.orEmpty().trim()
                 )
 
                 val (savedDoc, statusMsg) = repository.saveDocument(newDoc)
@@ -1089,11 +1096,16 @@ class PerangkatViewModel(
             _isSyncing.value = true
             lastAutoSyncAttemptMs = System.currentTimeMillis()
             val result = try {
+                val activeUser = _activeUser.value
                 val authorNames = listOfNotNull(
-                    _activeUser.value?.fullName,
+                    activeUser?.fullName,
                     teacherProfile.value.namaGuru
                 ).filter { it.isNotBlank() }
-                repository.syncWithSupabase(authorNames = authorNames)
+                repository.syncWithSupabase(
+                    ownerUserId = activeUser?.id.orEmpty(),
+                    authorNames = authorNames,
+                    ownerSchool = activeUser?.schoolName.orEmpty()
+                )
             } finally {
                 _isSyncing.value = false
             }

@@ -118,6 +118,7 @@ object SupabaseClientFactory {
 
         create table if not exists public.perangkat_ajar (
           id text primary key,
+          owner_user_id text not null default '',
           feature_code text not null,
           judul text not null,
           kelas text not null,
@@ -131,6 +132,8 @@ object SupabaseClientFactory {
           nama_sekolah text not null,
           created_at_ms bigint not null
         );
+        alter table public.perangkat_ajar add column if not exists owner_user_id text not null default '';
+        create index if not exists idx_perangkat_ajar_owner on public.perangkat_ajar (owner_user_id);
         create index if not exists idx_perangkat_ajar_created on public.perangkat_ajar (created_at_ms desc);
 
         create table if not exists public.dsaku_users (

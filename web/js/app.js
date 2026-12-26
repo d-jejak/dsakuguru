@@ -297,6 +297,10 @@ function normalizeAuthorKey(raw) {
 
 function isDocumentOwnedByUserWeb(doc, user) {
   if (!user) return false;
+  const docOwnerId = String(doc?.owner_user_id || "").trim();
+  if (docOwnerId) {
+    return docOwnerId === user.id;
+  }
   const userFullKey = normalizeAuthorKey(user.full_name);
   const userBaseKey = normalizeAuthorKey(String(user.full_name || "").split(",")[0]);
   const docKey = normalizeAuthorKey(doc?.nama_guru);
@@ -332,6 +336,19 @@ async function safeSelect(table, params) {
     return await sb.select(table, params);
   } catch {
     return [];
+  }
+}
+
+async function selectWithColumnCheck(table, params) {
+  try {
+    const rows = await sb.select(table, params);
+    return { rows: Array.isArray(rows) ? rows : [], columnOk: true };
+  } catch (err) {
+    const msg = String(err?.message || err || "").toLowerCase();
+    const isMissingCol =
+      msg.includes("owner_user_id") &&
+      (msg.includes("column") || msg.includes("pgrst204") || msg.includes("42703") || msg.includes("schema"));
+    return { rows: [], columnOk: !isMissingCol };
   }
 }
 
@@ -371,7 +388,8 @@ async function refreshAll() {
       summatives,
       studentNotes,
       calendarEvents,
-      documents,
+      docsByOwnerRes,
+      docsByName,
       announcements,
       allUsers,
       settings,
@@ -385,8 +403,9 @@ async function refreshAll() {
       sb.select("dsaku_summative_assessments", { ...ownerFilter, order: "created_at_ms.desc" }),
       safeSelect("dsaku_student_notes", { ...ownerFilter, order: "date_iso.desc,created_at_ms.desc", limit: 500 }),
       safeSelect("dsaku_calendar_events", { ...ownerFilter, order: "date_iso.asc,created_at_ms.asc", limit: 500 }),
+      selectWithColumnCheck("perangkat_ajar", { ...ownerFilter, order: "created_at_ms.desc", limit: 500 }),
       baseAuthorName.length >= 3
-        ? sb.select("perangkat_ajar", { nama_guru: `ilike.*${baseAuthorName}*`, order: "created_at_ms.desc", limit: 500 })
+        ? safeSelect("perangkat_ajar", { nama_guru: `ilike.*${baseAuthorName}*`, order: "created_at_ms.desc", limit: 500 })
         : Promise.resolve([]),
       sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 100 }),
       isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
@@ -414,9 +433,31 @@ async function refreshAll() {
     state.summativeAssessments = (Array.isArray(summatives) ? summatives : []).filter((a) => a.owner_user_id === uid);
     state.studentNotes = (Array.isArray(studentNotes) ? studentNotes : []).filter((n) => n.owner_user_id === uid);
     state.calendarEvents = (Array.isArray(calendarEvents) ? calendarEvents : []).filter((e) => e.owner_user_id === uid);
-    state.documents = (Array.isArray(documents) ? documents : []).filter((d) =>
-      isDocumentOwnedByUserWeb(d, state.user)
-    );
+    const mergedDocsMap = new Map();
+    for (const d of (docsByOwnerRes?.rows || [])) {
+      if (d?.id) mergedDocsMap.set(d.id, d);
+    }
+    const legacyBackfillIds = [];
+    for (const d of (Array.isArray(docsByName) ? docsByName : [])) {
+      if (!d?.id || mergedDocsMap.has(d.id)) continue;
+      if (isDocumentOwnedByUserWeb(d, state.user)) {
+        mergedDocsMap.set(d.id, d);
+        if (!String(d.owner_user_id || "").trim() && docsByOwnerRes?.columnOk) {
+          legacyBackfillIds.push(d.id);
+        }
+      }
+    }
+    state.documents = Array.from(mergedDocsMap.values())
+      .filter((d) => isDocumentOwnedByUserWeb(d, state.user))
+      .sort((a, b) => Number(b.created_at_ms || 0) - Number(a.created_at_ms || 0));
+
+    if (legacyBackfillIds.length > 0 && docsByOwnerRes?.columnOk) {
+      Promise.allSettled(
+        legacyBackfillIds.slice(0, 50).map((docId) =>
+          sb.patchEq("perangkat_ajar", "id", docId, { owner_user_id: uid })
+        )
+      ).catch(() => {});
+    }
     state.announcements = (Array.isArray(announcements) ? announcements : []).filter((a) =>
       isAnnouncementVisibleToUser(a, state.user)
     );

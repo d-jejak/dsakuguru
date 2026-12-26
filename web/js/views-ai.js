@@ -2230,19 +2230,37 @@ export function bindAsistenAiEvents(state, actions) {
     });
   });
 
+  function isMissingOwnerColumnError(err) {
+    const msg = String(err?.message || err || "").toLowerCase();
+    return (
+      msg.includes("owner_user_id") &&
+      (msg.includes("column") || msg.includes("pgrst204") || msg.includes("42703") || msg.includes("schema"))
+    );
+  }
+
   async function savePerangkatToCloudWithRetry(docPayload) {
+    let payload = docPayload;
+    let strippedOwner = false;
     let lastErr = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         await sbRequest("perangkat_ajar", {
           method: "POST",
           params: { on_conflict: "id" },
-          body: [docPayload],
+          body: [payload],
           prefer: "resolution=merge-duplicates,return=minimal"
         });
         return true;
       } catch (err) {
         lastErr = err;
+        if (!strippedOwner && payload && "owner_user_id" in payload && isMissingOwnerColumnError(err)) {
+          strippedOwner = true;
+          const legacyPayload = { ...payload };
+          delete legacyPayload.owner_user_id;
+          payload = legacyPayload;
+          attempt = 0; // retry cleanly with full attempts using legacy payload
+          continue;
+        }
         if (attempt < 2) {
           await new Promise((r) => setTimeout(r, 800));
         }
@@ -2433,7 +2451,8 @@ export function bindAsistenAiEvents(state, actions) {
         nama_guru: state.user.full_name,
         nama_sekolah: state.user.school_name || "Sekolah",
         konten: generatedResult.text,
-        created_at_ms: Date.now()
+        created_at_ms: Date.now(),
+        owner_user_id: state.user.id
       };
       ai.pendingDoc = docPayload;
 

@@ -715,8 +715,15 @@ create table if not exists public.perangkat_ajar (
   nama_guru text not null,
   nama_sekolah text not null,
   konten text not null,
-  created_at_ms bigint not null
+  created_at_ms bigint not null,
+  owner_user_id text not null default ''
 );
+
+alter table public.perangkat_ajar
+  add column if not exists owner_user_id text not null default '';
+
+create index if not exists idx_perangkat_ajar_owner
+  on public.perangkat_ajar (owner_user_id);
 
 create table if not exists public.dsaku_users (
   id text primary key,

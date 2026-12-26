@@ -5,6 +5,7 @@ import com.example.data.local.PerangkatDao
 import com.example.data.local.PerangkatEntity
 import com.example.data.remote.SupabaseClientFactory
 import com.example.data.remote.SupabasePerangkatDto
+import com.example.data.remote.SupabasePerangkatLegacyDto
 import com.example.data.remote.SupabasePostgrestApi
 import com.example.model.PerangkatDocument
 import com.example.model.SupabaseConnectionState
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import retrofit2.Response
 import java.io.IOException
 
 private const val TAG = "PerangkatRepository"
@@ -54,7 +56,7 @@ class PerangkatRepository(
             )
 
             try {
-                val response = api.upsertPerangkat(payload = SupabasePerangkatDto.fromDomain(doc))
+                val (response, _) = upsertWithOwnerFallback(api, doc, skipOwnerColumn = false)
                 if (response.isSuccessful) {
                     dao.markSynced(doc.id, true)
                     Pair(
@@ -119,7 +121,11 @@ class PerangkatRepository(
         }
     }
 
-    suspend fun syncWithSupabase(authorNames: List<String> = emptyList()): SyncResult = withContext(Dispatchers.IO) {
+    suspend fun syncWithSupabase(
+        ownerUserId: String = "",
+        authorNames: List<String> = emptyList(),
+        ownerSchool: String = ""
+    ): SyncResult = withContext(Dispatchers.IO) {
         val api = supabaseApi ?: return@withContext SyncResult(
             pushedCount = 0,
             pulledCount = 0,
@@ -127,15 +133,37 @@ class PerangkatRepository(
             success = false
         )
 
+        val cleanOwnerId = ownerUserId.trim()
         var pushed = 0
         var pulled = 0
         var firstPushError: String? = null
+        var ownerColumnMissing = false
 
         try {
+            // Claim legacy local docs with blank ownerUserId belonging to this user so they get stamped & synced.
+            if (cleanOwnerId.isNotBlank()) {
+                val allLocal = dao.getAllOnce()
+                for (entity in allLocal) {
+                    if (entity.ownerUserId.isBlank() &&
+                        isLegacyAuthorMatch(entity.namaGuru, entity.namaSekolah, authorNames, ownerSchool)
+                    ) {
+                        dao.assignOwnerAndMarkUnsynced(entity.id, cleanOwnerId)
+                    }
+                }
+            }
+
             val unsyncedIdsStillLocal = mutableSetOf<String>()
             val unsynced = dao.getUnsynced()
             for (entity in unsynced) {
-                val res = api.upsertPerangkat(payload = SupabasePerangkatDto.fromDomain(entity.toDomain()))
+                val docToPush = if (entity.ownerUserId.isBlank() && cleanOwnerId.isNotBlank() &&
+                    isLegacyAuthorMatch(entity.namaGuru, entity.namaSekolah, authorNames, ownerSchool)
+                ) {
+                    entity.toDomain().copy(ownerUserId = cleanOwnerId)
+                } else {
+                    entity.toDomain()
+                }
+                val (res, missingCol) = upsertWithOwnerFallback(api, docToPush, ownerColumnMissing)
+                if (missingCol) ownerColumnMissing = true
                 if (res.isSuccessful) {
                     dao.markSynced(entity.id, true)
                     pushed++
@@ -147,8 +175,36 @@ class PerangkatRepository(
                 }
             }
 
-            // Build wildcard patterns from base names (before comma/degree) so names like
-            // "Budi Santoso, S.Pd." reliably match Supabase rows instead of failing on stripped commas.
+            val collectedById = LinkedHashMap<String, PerangkatEntity>()
+            var pullError: String? = null
+            var primaryOwnerPullSucceeded = false
+
+            // 1. Primary query by account ID (owner_user_id) — immune to name/title/school edits.
+            if (cleanOwnerId.isNotBlank() && !ownerColumnMissing) {
+                val ownerResp = api.getAllPerangkat(
+                    ownerUserIdFilter = "eq.$cleanOwnerId",
+                    limit = 500
+                )
+                if (ownerResp.isSuccessful) {
+                    primaryOwnerPullSucceeded = true
+                    ownerResp.body().orEmpty().forEach { dto ->
+                        val doc = dto.toDomain()
+                        if (doc.id.isNotBlank() && doc.id !in unsyncedIdsStillLocal) {
+                            collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
+                        }
+                    }
+                } else {
+                    val errBody = ownerResp.errorBody()?.string()
+                    if (isMissingOwnerColumnError(ownerResp.code(), errBody)) {
+                        ownerColumnMissing = true
+                    } else {
+                        pullError = formatSupabaseError(ownerResp.code(), errBody)
+                    }
+                }
+            }
+
+            // 2. Legacy fallback query by base name (before comma/degree) to rescue rows created
+            //    before owner_user_id was added. Never claims rows owned by another account.
             val searchPatterns = authorNames
                 .flatMap { raw ->
                     val base = extractBaseAuthorName(raw)
@@ -160,10 +216,7 @@ class PerangkatRepository(
                 }
                 .distinctBy { it.lowercase() }
 
-            val collectedById = LinkedHashMap<String, PerangkatEntity>()
-            var pullError: String? = null
-
-            if (searchPatterns.isEmpty()) {
+            if (cleanOwnerId.isBlank() && searchPatterns.isEmpty()) {
                 val remoteResponse = api.getAllPerangkat(limit = 500)
                 if (remoteResponse.isSuccessful) {
                     remoteResponse.body().orEmpty().forEach { dto ->
@@ -172,7 +225,7 @@ class PerangkatRepository(
                             collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
                         }
                     }
-                } else {
+                } else if (pullError == null) {
                     pullError = formatSupabaseError(
                         remoteResponse.code(),
                         remoteResponse.errorBody()?.string()
@@ -186,12 +239,32 @@ class PerangkatRepository(
                     )
                     if (remoteResponse.isSuccessful) {
                         remoteResponse.body().orEmpty().forEach { dto ->
-                            val doc = dto.toDomain()
-                            if (doc.id.isNotBlank() && doc.id !in unsyncedIdsStillLocal) {
-                                collectedById[doc.id] = PerangkatEntity.fromDomain(doc)
+                            val rawDoc = dto.toDomain()
+                            if (rawDoc.id.isBlank() || rawDoc.id in unsyncedIdsStillLocal) return@forEach
+                            if (collectedById.containsKey(rawDoc.id)) return@forEach
+
+                            val remoteOwner = rawDoc.ownerUserId.trim()
+                            if (remoteOwner.isNotBlank()) {
+                                // Only keep if owned by this account; never adopt another user's doc.
+                                if (cleanOwnerId.isBlank() || remoteOwner == cleanOwnerId) {
+                                    collectedById[rawDoc.id] = PerangkatEntity.fromDomain(rawDoc)
+                                }
+                            } else if (cleanOwnerId.isNotBlank() &&
+                                isLegacyAuthorMatch(rawDoc.namaGuru, rawDoc.namaSekolah, authorNames, ownerSchool)
+                            ) {
+                                val stampedDoc = rawDoc.copy(ownerUserId = cleanOwnerId)
+                                collectedById[stampedDoc.id] = PerangkatEntity.fromDomain(stampedDoc)
+                                // Best-effort backfill of owner_user_id on cloud once column exists.
+                                if (!ownerColumnMissing) {
+                                    runCatching {
+                                        api.upsertPerangkat(payload = SupabasePerangkatDto.fromDomain(stampedDoc))
+                                    }
+                                }
+                            } else if (cleanOwnerId.isBlank()) {
+                                collectedById[rawDoc.id] = PerangkatEntity.fromDomain(rawDoc)
                             }
                         }
-                    } else if (pullError == null) {
+                    } else if (pullError == null && !primaryOwnerPullSucceeded) {
                         pullError = formatSupabaseError(
                             remoteResponse.code(),
                             remoteResponse.errorBody()?.string()
@@ -200,7 +273,7 @@ class PerangkatRepository(
                 }
             }
 
-            if (pullError == null) {
+            if (pullError == null || collectedById.isNotEmpty()) {
                 val entities = collectedById.values.toList()
                 if (entities.isNotEmpty()) {
                     dao.upsertAll(entities)
@@ -249,6 +322,70 @@ class PerangkatRepository(
             )
         }
     }
+
+    private suspend fun upsertWithOwnerFallback(
+        api: SupabasePostgrestApi,
+        doc: PerangkatDocument,
+        skipOwnerColumn: Boolean
+    ): Pair<Response<List<SupabasePerangkatDto>>, Boolean> {
+        if (skipOwnerColumn) {
+            return Pair(
+                api.upsertPerangkatLegacy(payload = SupabasePerangkatLegacyDto.fromDomain(doc)),
+                true
+            )
+        }
+        val response = api.upsertPerangkat(payload = SupabasePerangkatDto.fromDomain(doc))
+        if (!response.isSuccessful) {
+            val rawErr = response.errorBody()?.string()
+            if (isMissingOwnerColumnError(response.code(), rawErr)) {
+                Log.i(TAG, "perangkat_ajar.owner_user_id column missing on cloud; retrying with legacy payload")
+                val legacyRes = api.upsertPerangkatLegacy(payload = SupabasePerangkatLegacyDto.fromDomain(doc))
+                return Pair(legacyRes, true)
+            }
+            // Note: errorBody was consumed above, so rebuild a lightweight error response preserving code & text.
+            return Pair(
+                Response.error(
+                    response.code(),
+                    okhttp3.ResponseBody.create(null, rawErr.orEmpty())
+                ),
+                false
+            )
+        }
+        return Pair(response, false)
+    }
+
+    private fun isMissingOwnerColumnError(code: Int, rawBody: String?): Boolean {
+        if (code != 400 && code != 404) return false
+        val text = rawBody.orEmpty().lowercase()
+        return text.contains("owner_user_id") &&
+            (text.contains("pgrst204") || text.contains("42703") || text.contains("column") || text.contains("schema"))
+    }
+
+    private fun isLegacyAuthorMatch(
+        docNamaGuru: String,
+        docNamaSekolah: String,
+        authorNames: List<String>,
+        ownerSchool: String
+    ): Boolean {
+        val docKey = normalizeAuthorKey(docNamaGuru)
+        val docBaseKey = normalizeAuthorKey(docNamaGuru.substringBefore(','))
+        val docSchoolKey = docNamaSekolah.trim().lowercase()
+        val ownerSchoolKey = ownerSchool.trim().lowercase()
+        val sameSchoolOrBlank = docSchoolKey.isBlank() || ownerSchoolKey.isBlank() || docSchoolKey == ownerSchoolKey
+        if (docKey.isBlank()) return false
+        return authorNames.any { raw ->
+            val fullKey = normalizeAuthorKey(raw)
+            val baseKey = normalizeAuthorKey(raw.substringBefore(','))
+            (fullKey.isNotBlank() && docKey == fullKey) ||
+                (baseKey.length >= 4 && docBaseKey == baseKey && sameSchoolOrBlank)
+        }
+    }
+
+    private fun normalizeAuthorKey(raw: String): String =
+        raw.lowercase()
+            .replace(Regex("[,.;:()\"']"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     private fun extractBaseAuthorName(raw: String): String {
         val beforeComma = raw.substringBefore(',')

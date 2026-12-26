@@ -1,11 +1,15 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.model.FeatureType
 import com.example.model.PerangkatDocument
 
-@Entity(tableName = "perangkat_ajar")
+@Entity(
+    tableName = "perangkat_ajar",
+    indices = [Index(value = ["ownerUserId"])]
+)
 data class PerangkatEntity(
     @PrimaryKey val id: String,
     val featureCode: String,
@@ -20,7 +24,8 @@ data class PerangkatEntity(
     val namaGuru: String,
     val namaSekolah: String,
     val createdAt: Long,
-    val syncedToSupabase: Boolean
+    val syncedToSupabase: Boolean,
+    val ownerUserId: String = ""
 ) {
     fun toDomain(): PerangkatDocument = PerangkatDocument(
         id = id,
@@ -36,7 +41,8 @@ data class PerangkatEntity(
         namaGuru = namaGuru,
         namaSekolah = namaSekolah,
         createdAt = createdAt,
-        syncedToSupabase = syncedToSupabase
+        syncedToSupabase = syncedToSupabase,
+        ownerUserId = ownerUserId
     )
 
     companion object {
@@ -54,7 +60,8 @@ data class PerangkatEntity(
             namaGuru = doc.namaGuru,
             namaSekolah = doc.namaSekolah,
             createdAt = doc.createdAt,
-            syncedToSupabase = doc.syncedToSupabase
+            syncedToSupabase = doc.syncedToSupabase,
+            ownerUserId = doc.ownerUserId
         )
     }
 }

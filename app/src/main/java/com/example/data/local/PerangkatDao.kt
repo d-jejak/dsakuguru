@@ -17,6 +17,9 @@ interface PerangkatDao {
     @Query("SELECT * FROM perangkat_ajar WHERE syncedToSupabase = 0")
     suspend fun getUnsynced(): List<PerangkatEntity>
 
+    @Query("SELECT * FROM perangkat_ajar")
+    suspend fun getAllOnce(): List<PerangkatEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: PerangkatEntity)
 
@@ -25,6 +28,9 @@ interface PerangkatDao {
 
     @Query("UPDATE perangkat_ajar SET syncedToSupabase = :synced WHERE id = :id")
     suspend fun markSynced(id: String, synced: Boolean)
+
+    @Query("UPDATE perangkat_ajar SET ownerUserId = :ownerUserId, syncedToSupabase = 0 WHERE id = :id")
+    suspend fun assignOwnerAndMarkUnsynced(id: String, ownerUserId: String)
 
     @Query("DELETE FROM perangkat_ajar WHERE id = :id")
     suspend fun deleteById(id: String)
