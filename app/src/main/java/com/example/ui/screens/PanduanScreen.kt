@@ -152,7 +152,7 @@ private val GUIDE_TOPICS = listOf(
         id = "profil_cloud",
         stepBadge = "BAB 2",
         title = "Identitas Guru, Tema & Sinkronisasi Cloud",
-        summary = "Lengkapi identitas kop dokumen dan aktifkan sinkronisasi otomatis ke Supabase.",
+        summary = "Lengkapi identitas kop dokumen dan aktifkan sinkronisasi otomatis ke Database.",
         category = GuideCategory.CLOUD_INSTAL,
         icon = Icons.Rounded.CloudSync,
         gradientStart = VioletPrimary,
@@ -161,7 +161,7 @@ private val GUIDE_TOPICS = listOf(
             "Buka tab Profil di bilah bawah untuk mengisi Identitas Guru & Sekolah (Nama Guru, NIP, Nama Sekolah, Kepala Sekolah, Kota, Tahun Ajaran, dan Jenjang SD/SMP/SMA).",
             "Ketuk Simpan Profil Guru. Data ini otomatis mengisi kop surat dan kolom tanda tangan pada setiap perangkat ajar yang dibuat Asisten AI.",
             "Atur kenyamanan mata melalui pilihan Mode Siang, Malam, atau Sistem (juga tersedia tombol cepat bulan/matahari di pojok kanan atas Beranda).",
-            "Aktifkan sakelar Sinkronisasi Otomatis (1-Klik) agar arsip perangkat ajar otomatis diunggah dan disinkronkan ke cloud Supabase setiap kali membuka aplikasi, membuat dokumen baru, atau jaringan internet pulih.",
+            "Aktifkan sakelar Sinkronisasi Otomatis (1-Klik) agar arsip perangkat ajar otomatis diunggah dan disinkronkan ke Database setiap kali membuka aplikasi, membuat dokumen baru, atau jaringan internet pulih.",
             "Gunakan tombol Sinkron Sekarang (atau ikon sinkron di Beranda) kapan pun ingin melakukan sinkronisasi manual."
         ),
         tip = "Lengkapi profil guru minimal sekali di awal agar tidak perlu mengetik ulang nama sekolah dan NIP saat membuat RPP/Modul Ajar.",

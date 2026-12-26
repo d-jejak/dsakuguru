@@ -1207,7 +1207,7 @@ private fun CloudSyncDialog(
                         bgColor = StatusWarningBg,
                         fgColor = StatusWarningFg,
                         icon = Icons.Rounded.CloudOff,
-                        text = "Cloud Supabase belum dikonfigurasi."
+                        text = "Database belum dikonfigurasi."
                     )
                 }
 
@@ -1249,7 +1249,7 @@ private fun CloudSyncDialog(
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Salin Skrip SQL Supabase")
+                        Text("Salin Skrip SQL Database")
                     }
                 }
             }

@@ -142,7 +142,7 @@ function toggleTheme() {
 function openSupabaseConfigModal() {
   const cfg = getSupabaseConfig();
   openModal({
-    title: "Pengaturan Koneksi Supabase",
+    title: "Pengaturan Koneksi Database",
     bodyHtml: `
       <form id="sb-cfg-form">
         <p class="muted" style="margin-top:0;">
@@ -165,7 +165,7 @@ function openSupabaseConfigModal() {
         e.preventDefault();
         const fd = new FormData(e.target);
         saveSupabaseConfigOverride(fd.get("url"), fd.get("key"));
-        showToast("Koneksi Supabase disimpan!", "success");
+        showToast("Koneksi Database disimpan!", "success");
         close();
         render();
       });
@@ -560,7 +560,7 @@ async function refreshAll() {
         "info"
       );
     } else {
-      showToast(err.message || "Gagal menyinkronkan data dari Supabase.", "error");
+      showToast(err.message || "Gagal menyinkronkan data dari Database.", "error");
     }
   } finally {
     updatePendingSyncCount();
@@ -575,7 +575,7 @@ function logout() {
     : "";
   openModal({
     title: "Keluar dari Aplikasi?",
-    bodyHtml: `<p class="muted" style="margin:0;">Anda akan keluar dari sesi D'SAKU GURU Web dan kembali ke halaman masuk. Semua data tersinkron tetap aman di Supabase.</p>${unsyncedWarning}`,
+    bodyHtml: `<p class="muted" style="margin:0;">Anda akan keluar dari sesi D'SAKU GURU Web dan kembali ke halaman masuk. Semua data tersinkron tetap aman di Database.</p>${unsyncedWarning}`,
     footerHtml: `<button type="button" class="btn btn-outline" id="m-cancel">Batal</button><button type="button" class="btn btn-danger" id="m-logout">Keluar</button>`,
     onMount: ({ close }) => {
       document.getElementById("m-cancel")?.addEventListener("click", close);
@@ -1284,7 +1284,7 @@ function renderAppShell() {
                 <button class="dropdown-item" data-action="profil"><span>⚙ Profil & Pengaturan</span></button>
                 ${isAdmin ? `
                   <div class="dropdown-sep"></div>
-                  <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Supabase (Admin)</span></button>
+                  <button class="dropdown-item" data-action="sb-cfg"><span>☁ Koneksi Database (Admin)</span></button>
                   <div class="dropdown-sep"></div>
                   <button class="dropdown-item" data-action="ai-cfg"><span>🔑 Kunci API Asisten AI (Admin)</span></button>
                 ` : ""}
@@ -1309,7 +1309,7 @@ function renderAppShell() {
             <div class="offline-banner sync-ready no-print" role="status">
               <div class="offline-banner-main">
                 <span>☁</span>
-                <span>Ada <strong>${state.pendingSyncCount}</strong> perubahan offline siap dikirim ke Cloud Supabase.</span>
+                <span>Ada <strong>${state.pendingSyncCount}</strong> perubahan offline siap dikirim ke Database.</span>
               </div>
               <button type="button" class="btn btn-primary btn-sm" id="btn-flush-sync" ${state.syncingQueue ? "disabled" : ""}>
                 ${state.syncingQueue ? "Menyinkronkan..." : "Sinkronkan Sekarang"}

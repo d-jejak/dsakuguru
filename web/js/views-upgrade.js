@@ -592,7 +592,7 @@ export function bindAdminUpgradeTabEvents(state, actions) {
         updated_at_ms: payload.updatedAtMs
       }, "key");
       upsertSettingInState(state, CLOUD_CONFIG_KEY, val, payload.updatedBy, payload.updatedAtMs);
-      showToast("Pengaturan BRI, QRIS & harga paket berhasil disimpan ke Supabase!");
+      showToast("Pengaturan BRI, QRIS & harga paket berhasil disimpan ke Database!");
       actions.render();
     } catch (err) {
       showToast(err.message || "Gagal menyimpan pengaturan pembayaran.", "error");

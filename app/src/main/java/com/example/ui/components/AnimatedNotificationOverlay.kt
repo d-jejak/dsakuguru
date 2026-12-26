@@ -137,6 +137,7 @@ data class AppNotificationEvent(
                 }
 
                 lower.contains("supabase") ||
+                    lower.contains("database") ||
                     lower.contains("sinkron") ||
                     lower.contains("cloud") -> {
                     if (lower.contains("belum") || lower.contains("dimatikan")) {

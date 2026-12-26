@@ -1890,7 +1890,7 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
                 </strong>
                 <div class="muted" style="font-size:12px;">
                   ${ai.savedDoc
-                    ? `Otomatis tersimpan ke Arsip Cloud Supabase & langsung tampil di aplikasi Android Anda.`
+                    ? `Otomatis tersimpan ke Arsip Database & langsung tampil di aplikasi Android Anda.`
                     : `Perangkat ajar siap dibaca, disalin, dicetak A4, atau diunduh Word (.doc).`}
                 </div>
               </div>
@@ -2260,10 +2260,10 @@ export function bindAsistenAiEvents(state, actions) {
       }
       ai.savedDoc = ai.pendingDoc;
       ai.cloudSaveError = "";
-      showToast("Berhasil disimpan ke Arsip Cloud Supabase!", "success");
+      showToast("Berhasil disimpan ke Arsip Database!", "success");
       actions.render();
     } catch (err) {
-      ai.cloudSaveError = err.message || "Gagal menyimpan ke Supabase.";
+      ai.cloudSaveError = err.message || "Gagal menyimpan ke Database.";
       showToast(ai.cloudSaveError, "error");
       actions.render();
     }
@@ -2468,7 +2468,7 @@ export function bindAsistenAiEvents(state, actions) {
 
           showToast("Perangkat ajar selesai dibuat & otomatis tersimpan ke Cloud!", "success");
         } catch (saveErr) {
-          ai.cloudSaveError = saveErr.message || "Gagal menyimpan ke Supabase (cek koneksi internet).";
+          ai.cloudSaveError = saveErr.message || "Gagal menyimpan ke Database (cek koneksi internet).";
           showToast("Perangkat berhasil dibuat! Klik 'Simpan Ulang ke Cloud' untuk menyimpan ke Arsip.", "info");
         }
       })();

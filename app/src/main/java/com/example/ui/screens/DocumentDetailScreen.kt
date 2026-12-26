@@ -174,7 +174,7 @@ fun DocumentDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (document.syncedToSupabase) "Supabase" else "Lokal",
+                                    text = if (document.syncedToSupabase) "Database" else "Lokal",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (document.syncedToSupabase) StatusSuccessFg else StatusWarningFg
                                 )
@@ -288,7 +288,7 @@ fun DocumentDetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("Hapus Perangkat Ajar?") },
-            text = { Text("Dokumen \"${document.judul}\" akan dihapus dari perangkat dan database Supabase.") },
+            text = { Text("Dokumen \"${document.judul}\" akan dihapus dari perangkat dan Database.") },
             confirmButton = {
                 TextButton(
                     onClick = {

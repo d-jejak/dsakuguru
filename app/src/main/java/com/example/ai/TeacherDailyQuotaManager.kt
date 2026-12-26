@@ -295,7 +295,7 @@ object TeacherDailyQuotaManager {
         if (api == null) {
             savePolicyLocal(context, saved)
             return@withContext Result.success(
-                saved to "Kuota harian disimpan lokal ($cleanDefault dok/hari). Hubungkan Supabase agar berlaku ke semua perangkat guru."
+                saved to "Kuota harian disimpan lokal ($cleanDefault dok/hari). Hubungkan Database agar berlaku ke semua perangkat guru."
             )
         }
 

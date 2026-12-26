@@ -50,7 +50,7 @@ class PerangkatRepository(
 
             val api = supabaseApi ?: return@withContext Pair(
                 doc.copy(syncedToSupabase = false),
-                "Tersimpan di perangkat (atur Secrets Supabase untuk sinkron cloud)."
+                "Tersimpan di perangkat (atur Secrets Database untuk sinkron cloud)."
             )
 
             try {
@@ -59,7 +59,7 @@ class PerangkatRepository(
                     dao.markSynced(doc.id, true)
                     Pair(
                         doc.copy(syncedToSupabase = true),
-                        "Tersimpan lokal & tersinkron ke Supabase."
+                        "Tersimpan lokal & tersinkron ke Database."
                     )
                 } else {
                     val detail = formatSupabaseError(response.code(), response.errorBody()?.string())
@@ -75,7 +75,7 @@ class PerangkatRepository(
                 Log.w(TAG, "Supabase upsert error: ${e.message}")
                 Pair(
                     doc.copy(syncedToSupabase = false),
-                    "Tersimpan lokal. Gagal mengirim ke Supabase (cek koneksi)."
+                    "Tersimpan lokal. Gagal mengirim ke Database (cek koneksi)."
                 )
             }
         }
@@ -87,7 +87,7 @@ class PerangkatRepository(
         try {
             val response = api.deletePerangkat(idFilter = "eq.$id")
             if (response.isSuccessful) {
-                "Dokumen dihapus dari perangkat & Supabase."
+                "Dokumen dihapus dari perangkat & Database."
             } else {
                 val detail = formatSupabaseError(response.code(), response.errorBody()?.string())
                 Log.w(TAG, "Supabase delete failed: $detail")
@@ -97,7 +97,7 @@ class PerangkatRepository(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Supabase delete failed: ${e.message}")
-            "Dihapus lokal. Gagal menghapus di Supabase."
+            "Dihapus lokal. Gagal menghapus di Database."
         }
     }
 
@@ -106,7 +106,7 @@ class PerangkatRepository(
         try {
             val response = api.pingTable()
             if (response.isSuccessful) {
-                SupabaseConnectionState.Connected("Terhubung ke tabel perangkat_ajar di Supabase")
+                SupabaseConnectionState.Connected("Terhubung ke Database")
             } else {
                 SupabaseConnectionState.Error(
                     formatSupabaseError(response.code(), response.errorBody()?.string())
@@ -115,7 +115,7 @@ class PerangkatRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            SupabaseConnectionState.Error("Gagal terhubung ke Supabase: ${e.localizedMessage ?: "Cek koneksi internet"}")
+            SupabaseConnectionState.Error("Gagal terhubung ke Database: ${e.localizedMessage ?: "Cek koneksi internet"}")
         }
     }
 
@@ -186,7 +186,7 @@ class PerangkatRepository(
                     SyncResult(
                         pushedCount = pushed,
                         pulledCount = pulled,
-                        message = "Sinkronisasi selesai: $pushed diunggah, $pulled dimuat dari Supabase.",
+                        message = "Sinkronisasi selesai: $pushed diunggah, $pulled dimuat dari Database.",
                         success = true
                     )
                 }

@@ -935,7 +935,7 @@ class PerangkatViewModel(
                 val (savedDoc, statusMsg) = repository.saveDocument(newDoc)
                 if (savedDoc.syncedToSupabase) {
                     _lastSyncedAt.value = System.currentTimeMillis()
-                    _supabaseState.value = SupabaseConnectionState.Connected("Tersinkron otomatis ke Supabase")
+                    _supabaseState.value = SupabaseConnectionState.Connected("Tersinkron otomatis ke Database")
                 }
 
                 // Increment monotonic per-teacher daily usage counter
@@ -1042,7 +1042,7 @@ class PerangkatViewModel(
                     showMessage("Sinkron otomatis diaktifkan, menyinkronkan...")
                     syncSupabase(silent = false)
                 } else {
-                    showMessage("Sinkron otomatis aktif (lengkapi Secrets Supabase agar terhubung).")
+                    showMessage("Sinkron otomatis aktif (lengkapi Secrets Database agar terhubung).")
                 }
             } else {
                 showMessage("Sinkron otomatis dimatikan. Anda tetap bisa sinkron manual kapan saja.")

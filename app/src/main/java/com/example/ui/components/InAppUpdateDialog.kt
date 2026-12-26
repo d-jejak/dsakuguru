@@ -265,7 +265,7 @@ fun InAppUpdateDialog(
                             text = "Tanda tangan digital aplikasi yang saat ini terpasang di HP (${apkDownloadState.installedShaShort}...) berbeda dengan rilis GitHub (${apkDownloadState.incomingShaShort}...)."
                         )
                         Text(
-                            text = "Inilah penyebab Android memunculkan pesan \"paket bertentangan\". Karena kunci lama berbeda, lakukan langkah berikut 1 kali saja:\n1. Pastikan data sudah tersinkron ke Cloud (Supabase).\n2. Hapus aplikasi versi lama di HP.\n3. Pasang APK terbaru dari GitHub Releases.\n\nSetelah itu, untuk semua update berikutnya cukup klik Perbarui Sekarang langsung di dalam aplikasi tanpa perlu uninstall lagi!",
+                            text = "Inilah penyebab Android memunculkan pesan \"paket bertentangan\". Karena kunci lama berbeda, lakukan langkah berikut 1 kali saja:\n1. Pastikan data sudah tersinkron ke Database.\n2. Hapus aplikasi versi lama di HP.\n3. Pasang APK terbaru dari GitHub Releases.\n\nSetelah itu, untuk semua update berikutnya cukup klik Perbarui Sekarang langsung di dalam aplikasi tanpa perlu uninstall lagi!",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )

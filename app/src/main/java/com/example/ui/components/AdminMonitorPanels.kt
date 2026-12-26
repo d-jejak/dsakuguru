@@ -326,7 +326,7 @@ fun AdminDailyQuotaPolicyCard(
                         policy.syncedWithCloud ->
                             "Tersinkron ke Cloud — batas ini otomatis aktif di semua perangkat guru."
                         else ->
-                            "Siap disimpan & disinkronkan ke Cloud Supabase."
+                            "Siap disimpan & disinkronkan ke Database."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (policy.cloudTableMissing) StatusWarningFg else StatusSuccessFg

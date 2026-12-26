@@ -138,7 +138,7 @@ export function renderProfilView(state) {
           ${u.role_code === "ADMIN" ? `
             <div class="row-between">
               <div>
-                <h3 style="margin:0;font-size:16.5px;font-weight:900;">☁ Sinkronisasi Cloud Supabase</h3>
+                <h3 style="margin:0;font-size:16.5px;font-weight:900;">☁ Sinkronisasi Database</h3>
                 <div class="muted">Menjaga data HP Android & Laptop Web selalu sama secara real-time.</div>
               </div>
               <span class="pill ${cfg.configured ? "pill-green" : "pill-amber"}">
@@ -165,7 +165,7 @@ export function renderProfilView(state) {
 
             <div class="toolbar-group">
               <button class="btn btn-primary" id="profil-sync-now">↻ Sinkron Sekarang</button>
-              <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Supabase</button>
+              <button class="btn btn-outline" id="profil-open-sb-cfg">⚙ Atur Koneksi Database</button>
               <button class="btn btn-outline" id="profil-open-ai-cfg">🔑 Kunci API Asisten AI (Admin)</button>
               <button class="btn btn-outline" id="profil-show-sql">🗄 Skrip SQL 16 Tabel</button>
             </div>
@@ -245,7 +245,7 @@ export function bindProfilEvents(state, actions) {
   document.getElementById("profil-show-sql")?.addEventListener("click", () => {
     if (state.user?.role_code !== "ADMIN") return;
     openModal({
-      title: "Skrip SQL Lengkap 16 Tabel Supabase D'SAKU GURU",
+      title: "Skrip SQL Lengkap 16 Tabel Database D'SAKU GURU",
       bodyHtml: `
         <p class="muted" style="margin-top:0;">Salin dan jalankan di <strong>Supabase Dashboard → SQL Editor</strong>. Aman dijalankan ulang pada database lama untuk menambahkan kolom <code>wa_group_link</code> serta tabel <code>dsaku_student_notes</code> &amp; <code>dsaku_calendar_events</code> tanpa menghapus data lama.</p>
         <div class="sql-preview">${esc(SUPABASE_14_TABLES_SQL)}</div>
@@ -540,7 +540,7 @@ const PANDUAN_SECTIONS = [
     icon: "📊",
     title: "5. Penilaian Formatif KKTP, Sumatif & Deskripsi Rapor",
     items: [
-      "Tab Formatif KKTP mendukung capaian BB, MB, BSH, dan SB plus catatan umpan balik yang langsung tersinkron ke Supabase.",
+      "Tab Formatif KKTP mendukung capaian BB, MB, BSH, dan SB plus catatan umpan balik yang langsung tersinkron ke Database.",
       "Tab Asesmen Sumatif menyimpan nilai otomatis saat diketik dan menghitung rata-rata ketuntasan KKTP.",
       "Tab Deskripsi Rapor menyusun narasi Kurikulum Merdeka otomatis per siswa siap salin ke e-Rapor atau kirim ke WA Ortu."
     ]

@@ -112,7 +112,7 @@ fun ArchiveScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Tersimpan lokal & siap sinkron Supabase",
+                        text = "Tersimpan lokal & siap sinkron Database",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -377,7 +377,7 @@ private fun ArchiveDocumentSoftCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (doc.syncedToSupabase) "Supabase" else "Lokal",
+                                text = if (doc.syncedToSupabase) "Database" else "Lokal",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (doc.syncedToSupabase) StatusSuccessFg else StatusWarningFg
                             )

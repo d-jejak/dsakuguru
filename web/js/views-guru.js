@@ -1628,7 +1628,7 @@ export function bindSiswaEvents(state, actions) {
           try {
             await sb.upsert("dsaku_student_notes", payload);
             state.studentNotes.unshift(payload);
-            showToast("Catatan perkembangan tersimpan ke Cloud Supabase!", "success");
+            showToast("Catatan perkembangan tersimpan ke Database!", "success");
             actions.render();
             openStudentNotesModal(student);
           } catch (err) {
@@ -2021,7 +2021,7 @@ function openWaGroupShareModal({ classroom, title, buildMessageFn, checkboxLabel
           <textarea class="textarea" id="wa-msg-box" style="min-height:190px;">${esc(initialMsg)}</textarea>
         </div>
         <div class="field">
-          <label>Link Grup WA Kelas (Tersinkron ke Cloud Supabase & HP Android)</label>
+          <label>Link Grup WA Kelas (Tersinkron ke Database & HP Android)</label>
           <div style="display:flex;gap:8px;">
             <input class="input" id="wa-group-link-box" placeholder="https://chat.whatsapp.com/..." value="${esc(savedLink)}" />
             <button type="button" class="btn btn-outline" id="wa-save-link-btn">Simpan</button>
@@ -2489,7 +2489,7 @@ export function bindJadwalEvents(state, actions) {
     }
     try {
       await sb.upsert("dsaku_calendar_events", toInsert);
-      showToast(`${toInsert.length} hari libur nasional disimpan ke Cloud Supabase!`, "success");
+      showToast(`${toInsert.length} hari libur nasional disimpan ke Database!`, "success");
       await actions.refreshAll();
     } catch (err) {
       showToast(`Gagal simpan ke cloud (pastikan sudah jalankan Skrip SQL 16 Tabel di Profil): ${err.message}`, "error");
@@ -2536,7 +2536,7 @@ export function bindJadwalEvents(state, actions) {
           };
           try {
             await sb.upsert("dsaku_calendar_events", payload);
-            showToast("Agenda Kalender Pendidikan tersimpan ke Cloud Supabase!", "success");
+            showToast("Agenda Kalender Pendidikan tersimpan ke Database!", "success");
             close();
             await actions.refreshAll();
           } catch (err) {
@@ -3380,7 +3380,7 @@ export function bindPenilaianEvents(state, actions) {
         const idx = state.summativeEntries.findIndex((e) => e.id === payload.id);
         if (idx >= 0) state.summativeEntries[idx] = payload;
         else state.summativeEntries.push(payload);
-        showToast("Nilai tersimpan ke Supabase.", "success");
+        showToast("Nilai tersimpan ke Database.", "success");
         actions.render();
       } catch (err) {
         showToast(err.message, "error");
@@ -3602,7 +3602,7 @@ export function renderArsipView(state) {
       ` : ""}
 
       ${filtered.length === 0
-        ? `<div class="card empty-box">Belum ada dokumen perangkat ajar yang cocok di cloud Supabase.</div>`
+        ? `<div class="card empty-box">Belum ada dokumen perangkat ajar yang cocok di Database.</div>`
         : `<div class="grid-2">
             ${filtered.map((d) => `
               <div class="card stack" style="gap:8px;">
