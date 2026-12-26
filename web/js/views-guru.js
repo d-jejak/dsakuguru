@@ -1073,31 +1073,40 @@ export function renderDashboardView(state) {
         `;
       })() : ""}
 
-      <div class="grid-2">
-        <div class="card">
-          <div class="row-between" style="margin-bottom:12px;">
-            <h3 style="margin:0;font-size:16px;font-weight:900;">📅 ${isBkRole ? "Jadwal Layanan BK &amp; Inspirasi" : "Info Jadwal &amp; Motivasi Hari Ini"}</h3>
-            <button class="btn btn-outline btn-sm" data-nav="jadwal">Lihat Semua</button>
-          </div>
-          ${renderLiveScheduleCardHtml(todaySchedules, todayHolidayEvent)}
-        </div>
+      ${(() => {
+        const visibleList = u.role_code === "ADMIN"
+          ? state.announcements
+          : state.announcements.filter((a) => !String(a.school_name || "").startsWith("ADMIN_FEEDBACK:"));
+        const readSet = state.readAnnouncementIds instanceof Set ? state.readAnnouncementIds : new Set();
+        const unreadList = visibleList.filter((a) => a.author_user_id !== u.id && !readSet.has(a.id));
+        const hasUnread = unreadList.length > 0;
+        return `
+          <div class="${hasUnread ? "grid-2" : ""}">
+            <div class="card">
+              <div class="row-between" style="margin-bottom:12px;">
+                <h3 style="margin:0;font-size:16px;font-weight:900;">📅 ${isBkRole ? "Jadwal Layanan BK &amp; Inspirasi" : "Info Jadwal &amp; Motivasi Hari Ini"}</h3>
+                <button class="btn btn-outline btn-sm" data-nav="jadwal">Lihat Semua</button>
+              </div>
+              ${renderLiveScheduleCardHtml(todaySchedules, todayHolidayEvent)}
+            </div>
 
-        <div class="card">
-          <div class="row-between" style="margin-bottom:12px;">
-            <h3 style="margin:0;font-size:16px;font-weight:900;">📢 Pesan & Pengumuman Sekolah</h3>
-            ${u.role_code === "ADMIN"
-              ? `<button class="btn btn-outline btn-sm" data-nav="admin_messages">Kirim Pesan</button>`
-              : `<button class="btn btn-outline btn-sm" data-nav="pesan">Pesan ke Admin</button>`}
-          </div>
-          ${(() => {
-            const visibleList = u.role_code === "ADMIN"
-              ? state.announcements
-              : state.announcements.filter((a) => !String(a.school_name || "").startsWith("ADMIN_FEEDBACK:"));
-            return visibleList.length === 0
-              ? `<div class="muted">Belum ada pengumuman atau pesan untuk Anda.</div>`
-              : `<div class="stack" style="gap:8px;">
-                  ${visibleList.slice(0, 4).map((a) => `
-                    <div class="card-soft">
+            ${hasUnread ? `
+              <div class="card" style="border-color:rgba(225,29,72,0.35);">
+                <div class="row-between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <h3 style="margin:0;font-size:16px;font-weight:900;">📢 Pesan Baru</h3>
+                    <span class="pill pill-rose">${unreadList.length} Baru</span>
+                  </div>
+                  <div class="toolbar-group">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-beranda-mark-all-read">✓ Tandai Dibaca</button>
+                    ${u.role_code === "ADMIN"
+                      ? `<button class="btn btn-outline btn-sm" data-nav="admin_messages">Kirim</button>`
+                      : `<button class="btn btn-outline btn-sm" data-nav="pesan">Balas</button>`}
+                  </div>
+                </div>
+                <div class="stack" style="gap:8px;">
+                  ${unreadList.slice(0, 4).map((a) => `
+                    <div class="card-soft" data-beranda-read-id="${esc(a.id)}" style="cursor:pointer;border:1px solid rgba(225,29,72,0.28);" title="Klik untuk membaca pesan">
                       <div class="row-between">
                         <strong style="font-size:13.5px;">${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
                         <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
@@ -1105,10 +1114,12 @@ export function renderDashboardView(state) {
                       <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
                     </div>
                   `).join("")}
-                </div>`;
-          })()}
-        </div>
-      </div>
+                </div>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      })()}
 
       <div class="card row-between" style="background:linear-gradient(135deg,rgba(124,58,237,0.12),rgba(16,185,129,0.08));border-color:rgba(124,58,237,0.3);">
         <div>

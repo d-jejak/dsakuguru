@@ -123,6 +123,7 @@ const state = {
   calendarEvents: [],
   documents: [],
   announcements: [],
+  readAnnouncementIds: new Set(),
   activityLogs: [],
   allUsers: [],
   appSettings: []
@@ -193,6 +194,7 @@ function clearLoadedData() {
   state.calendarEvents = [];
   state.documents = [];
   state.announcements = [];
+  state.readAnnouncementIds = new Set();
   state.activityLogs = [];
   state.allUsers = [];
   state.appSettings = [];
@@ -282,6 +284,73 @@ async function promptInstallPwa() {
 function isDocumentOwnedByUserWeb(doc, user) {
   if (!user || !user.id) return false;
   return String(doc?.owner_user_id || "").trim() === String(user.id).trim();
+}
+
+function readAnnouncementsStorageKey(userId) {
+  return `dsaku_read_announcements_${userId}`;
+}
+
+function loadReadAnnouncementIds(userId) {
+  if (!userId) return new Set();
+  try {
+    const raw = localStorage.getItem(readAnnouncementsStorageKey(userId));
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function persistReadAnnouncementIds(userId, set) {
+  if (!userId) return;
+  try {
+    const arr = Array.from(set).slice(-300);
+    localStorage.setItem(readAnnouncementsStorageKey(userId), JSON.stringify(arr));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getVisibleAnnouncementsForUser(user) {
+  if (!user) return [];
+  return user.role_code === "ADMIN"
+    ? state.announcements
+    : state.announcements.filter((a) => !String(a.school_name || "").startsWith(ADMIN_FEEDBACK_PREFIX));
+}
+
+function getUnreadAnnouncementsForUser(user) {
+  if (!user) return [];
+  const readSet = state.readAnnouncementIds instanceof Set
+    ? state.readAnnouncementIds
+    : loadReadAnnouncementIds(user.id);
+  return getVisibleAnnouncementsForUser(user).filter(
+    (a) => a.author_user_id !== user.id && !readSet.has(a.id)
+  );
+}
+
+function markAnnouncementReadWeb(id) {
+  const uid = state.user?.id;
+  if (!uid || !id) return;
+  const next = state.readAnnouncementIds instanceof Set
+    ? new Set(state.readAnnouncementIds)
+    : loadReadAnnouncementIds(uid);
+  if (next.has(id)) return;
+  next.add(id);
+  state.readAnnouncementIds = next;
+  persistReadAnnouncementIds(uid, next);
+}
+
+function markAllAnnouncementsReadWeb() {
+  const uid = state.user?.id;
+  if (!uid) return;
+  const next = state.readAnnouncementIds instanceof Set
+    ? new Set(state.readAnnouncementIds)
+    : loadReadAnnouncementIds(uid);
+  getVisibleAnnouncementsForUser(state.user).forEach((a) => {
+    if (a?.id) next.add(a.id);
+  });
+  state.readAnnouncementIds = next;
+  persistReadAnnouncementIds(uid, next);
 }
 
 function isAnnouncementVisibleToUser(item, user) {
@@ -390,6 +459,7 @@ async function refreshAll() {
     state.announcements = (Array.isArray(announcements) ? announcements : []).filter((a) =>
       isAnnouncementVisibleToUser(a, state.user)
     );
+    state.readAnnouncementIds = loadReadAnnouncementIds(uid);
     state.allUsers = Array.isArray(allUsers) ? allUsers : [];
     state.appSettings = Array.isArray(settings) ? settings : [];
     state.activityLogs = Array.isArray(activityLogs) ? activityLogs : [];
@@ -594,25 +664,53 @@ function logout() {
 
 function openNotificationsModal() {
   const isAdmin = state.user?.role_code === "ADMIN";
-  const items = isAdmin
-    ? state.announcements
-    : state.announcements.filter((a) => !String(a.school_name || "").startsWith(ADMIN_FEEDBACK_PREFIX));
+  state.readAnnouncementIds = loadReadAnnouncementIds(state.user?.id);
+  const items = getVisibleAnnouncementsForUser(state.user);
+  const unreadItems = getUnreadAnnouncementsForUser(state.user);
   openModal({
     title: isAdmin ? "Notifikasi, Masukan & Pengumuman" : "Notifikasi & Pengumuman Sekolah",
     bodyHtml: items.length === 0
       ? `<div class="muted">Belum ada pengumuman dari Admin.</div>`
       : `<div class="stack" style="gap:10px;">
-          ${items.map((a) => `
-            <div class="card-soft">
-              <div class="row-between">
-                <strong>${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
-                <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
-              </div>
-              <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
-              <div class="muted" style="font-size:11px;margin-top:4px;">Pengirim: ${esc(a.author_name)}</div>
+          ${unreadItems.length > 0 ? `
+            <div class="row-between">
+              <span class="pill pill-rose">${unreadItems.length} belum dibaca</span>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-mark-all-notif-read">✓ Tandai Semua Dibaca</button>
             </div>
-          `).join("")}
-        </div>`
+          ` : ""}
+          ${items.map((a) => {
+            const isUnread = a.author_user_id !== state.user?.id && !state.readAnnouncementIds.has(a.id);
+            return `
+              <div class="card-soft" data-notif-read-id="${esc(a.id)}" style="${isUnread ? "border:1.5px solid rgba(225,29,72,0.45);cursor:pointer;" : ""}">
+                <div class="row-between">
+                  <strong>${isUnread ? `<span class="pill pill-rose" style="margin-right:6px;font-size:10px;padding:1px 7px;">BARU</span>` : ""}${a.pinned ? "📌 " : ""}${esc(a.title)}</strong>
+                  <span class="muted" style="font-size:11px;">${esc(formatShortDate(a.created_at_ms))}</span>
+                </div>
+                <div class="muted" style="margin-top:4px;white-space:pre-line;">${esc(a.message)}</div>
+                <div class="muted" style="font-size:11px;margin-top:4px;">Pengirim: ${esc(a.author_name)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>`,
+    onMount: ({ close }) => {
+      document.getElementById("btn-mark-all-notif-read")?.addEventListener("click", () => {
+        markAllAnnouncementsReadWeb();
+        close();
+        render();
+        showToast("Semua pesan ditandai sudah dibaca.", "success");
+      });
+      document.querySelectorAll("[data-notif-read-id]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const id = el.dataset.notifReadId;
+          if (id && !state.readAnnouncementIds.has(id)) {
+            markAnnouncementReadWeb(id);
+            el.style.border = "";
+            el.querySelector(".pill-rose")?.remove();
+            render();
+          }
+        });
+      });
+    }
   });
 }
 
@@ -1139,9 +1237,8 @@ function renderAppShell() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const meta = getPageMeta(state.activePage, roleCode);
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
-  const bellCount = isAdmin
-    ? state.announcements.length
-    : state.announcements.filter((a) => !String(a.school_name || "").startsWith(ADMIN_FEEDBACK_PREFIX)).length;
+  state.readAnnouncementIds = loadReadAnnouncementIds(state.user?.id);
+  const bellCount = getUnreadAnnouncementsForUser(state.user).length;
 
   let pageHtml = "";
   switch (state.activePage) {
@@ -1418,6 +1515,22 @@ function bindShellEvents() {
       state.pendingAiFeature = "SOAL";
     }
     render();
+  });
+
+  document.getElementById("btn-beranda-mark-all-read")?.addEventListener("click", () => {
+    markAllAnnouncementsReadWeb();
+    render();
+    showToast("Semua pengumuman ditandai sudah dibaca.", "success");
+  });
+  document.querySelectorAll("[data-beranda-read-id]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const id = el.dataset.berandaReadId;
+      if (id) {
+        markAnnouncementReadWeb(id);
+        render();
+        openNotificationsModal();
+      }
+    });
   });
 
   switch (state.activePage) {

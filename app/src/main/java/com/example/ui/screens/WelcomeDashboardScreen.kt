@@ -1147,11 +1147,13 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // School Announcements & Admin Messages Banner (Visible to all teachers in school)
-            val topAnnouncement = announcements.firstOrNull { it.pinned } ?: announcements.firstOrNull()
+            // School Announcements & Admin Messages Banner (Auto-hides once read; history remains in Notification Bell)
+            val unreadAnnouncements = announcements.filter {
+                it.id !in readAnnouncementIds && it.authorUserId != currentUser.id
+            }
+            val topAnnouncement = unreadAnnouncements.firstOrNull { it.pinned } ?: unreadAnnouncements.firstOrNull()
             if (topAnnouncement != null) {
-                val topIsUnread = topAnnouncement.id !in readAnnouncementIds &&
-                    topAnnouncement.authorUserId != currentUser.id
+                val topIsUnread = true
                 item(span = { GridItemSpan(columns) }) {
                     val noticeShape = RoundedCornerShape(24.dp)
                     val noticeInteraction = remember { MutableInteractionSource() }
