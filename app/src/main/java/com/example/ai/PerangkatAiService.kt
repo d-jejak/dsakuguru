@@ -21,15 +21,16 @@ import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "PerangkatAiService"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val PRIMARY_PROBE_TIMEOUT_MS = 25_000L
+private const val FALLBACK_PROBE_TIMEOUT_MS = 15_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -111,32 +112,49 @@ class PerangkatAiService {
         roleLabel: String,
         modelId: String,
         model: GenerativeModel,
+        timeoutMs: Long,
         readyDetail: String
     ): SingleProbeOutcome {
         val startMs = System.currentTimeMillis()
+        val timeoutSeconds = (timeoutMs / 1000L).coerceAtLeast(1L)
         return try {
-            withTimeout(12_000L) {
-                model.generateContent("Balas singkat: OK")
+            val firstTextChunk = withTimeout(timeoutMs) {
+                model.generateContentStream("Balas singkat: OK")
+                    .firstOrNull { !it.text.isNullOrEmpty() }
             }
             val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
-            SingleProbeOutcome(
-                status = AiModelProbeStatus(
-                    roleLabel = roleLabel,
-                    modelId = modelId,
-                    state = AiModelProbeState.AVAILABLE,
-                    latencyMs = elapsed,
-                    detail = readyDetail
-                )
-            )
-        } catch (e: CancellationException) {
-            if (e is TimeoutCancellationException) {
-                currentCoroutineContext().ensureActive()
+            if (firstTextChunk == null) {
+                Log.w(TAG, "Admin AI health probe returned empty response for $modelId after ${elapsed}ms")
                 SingleProbeOutcome(
                     status = AiModelProbeStatus(
                         roleLabel = roleLabel,
                         modelId = modelId,
                         state = AiModelProbeState.ERROR,
-                        detail = "Waktu respons habis (>12 detik)."
+                        detail = "Model tidak mengirim respons teks."
+                    )
+                )
+            } else {
+                Log.i(TAG, "Admin AI health probe succeeded for $modelId in ${elapsed}ms")
+                SingleProbeOutcome(
+                    status = AiModelProbeStatus(
+                        roleLabel = roleLabel,
+                        modelId = modelId,
+                        state = AiModelProbeState.AVAILABLE,
+                        latencyMs = elapsed,
+                        detail = readyDetail
+                    )
+                )
+            }
+        } catch (e: CancellationException) {
+            if (e is TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                Log.w(TAG, "Admin AI health probe timed out for $modelId after ${timeoutMs}ms", e)
+                SingleProbeOutcome(
+                    status = AiModelProbeStatus(
+                        roleLabel = roleLabel,
+                        modelId = modelId,
+                        state = AiModelProbeState.ERROR,
+                        detail = "Waktu respons habis (>$timeoutSeconds detik)."
                     ),
                     error = e
                 )
@@ -164,33 +182,30 @@ class PerangkatAiService {
     }
 
     /**
-     * Lightweight parallel probe for Admin to verify both primary and fallback
-     * Firebase AI Logic models at once, reporting real per-model status & latency.
+     * Lightweight sequential probe for Admin to verify both fallback and primary
+     * Firebase AI Logic models. Runs the fast MINIMAL-thinking fallback model first
+     * to warm up TLS and App Check without competing against the primary LOW-thinking
+     * model, and checks first streamed text token with realistic per-model timeouts.
      */
-    suspend fun checkAiQuotaHealth(): AiHealthCheckState = coroutineScope {
-        val primaryDeferred = async {
-            probeSingleModel(
-                roleLabel = "Model Utama",
-                modelId = "gemini-4-hydrogen",
-                model = primaryProbeModel,
-                readyDetail = "Prioritas utama generate perangkat ajar."
-            )
-        }
-        val fallbackDeferred = async {
-            probeSingleModel(
-                roleLabel = "Model Cadangan",
-                modelId = "gemini-3.5-flash-lite",
-                model = fallbackProbeModel,
-                readyDetail = "Otomatis aktif saat Model Utama padat/limit."
-            )
-        }
-
-        val primary = primaryDeferred.await()
-        val fallback = fallbackDeferred.await()
+    suspend fun checkAiQuotaHealth(): AiHealthCheckState {
+        val fallback = probeSingleModel(
+            roleLabel = "Model Cadangan",
+            modelId = "gemini-3.5-flash-lite",
+            model = fallbackProbeModel,
+            timeoutMs = FALLBACK_PROBE_TIMEOUT_MS,
+            readyDetail = "Otomatis aktif saat Model Utama padat/limit."
+        )
+        val primary = probeSingleModel(
+            roleLabel = "Model Utama",
+            modelId = "gemini-4-hydrogen",
+            model = primaryProbeModel,
+            timeoutMs = PRIMARY_PROBE_TIMEOUT_MS,
+            readyDetail = "Prioritas utama generate perangkat ajar."
+        )
         val statuses = listOf(primary.status, fallback.status)
         val checkedAt = System.currentTimeMillis()
 
-        when {
+        return when {
             primary.status.state == AiModelProbeState.AVAILABLE -> {
                 val note = when (fallback.status.state) {
                     AiModelProbeState.AVAILABLE ->
