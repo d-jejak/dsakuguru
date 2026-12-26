@@ -370,7 +370,13 @@ export function getLocalProfileExtras(uid) {
       whatsappNumber: String(parsed.whatsappNumber || "").replace(/\D/g, "").slice(0, 15),
       mataPelajaranDiampu: Array.isArray(parsed.mataPelajaranDiampu) ? parsed.mataPelajaranDiampu : [],
       autoSync: parsed.autoSync !== false,
-      lastSyncMs: parsed.lastSyncMs || 0
+      lastSyncMs: parsed.lastSyncMs || 0,
+      kopBaris1: String(parsed.kopBaris1 || "").trim(),
+      kopBaris2: String(parsed.kopBaris2 || "").trim(),
+      kopNamaSekolah: String(parsed.kopNamaSekolah || "").trim(),
+      kopAlamat: String(parsed.kopAlamat || "").trim(),
+      kopKontak: String(parsed.kopKontak || "").trim(),
+      kopLogoDataUrl: String(parsed.kopLogoDataUrl || "").trim()
     };
   } catch {
     return {
@@ -385,7 +391,13 @@ export function getLocalProfileExtras(uid) {
       whatsappNumber: "",
       mataPelajaranDiampu: [],
       autoSync: true,
-      lastSyncMs: 0
+      lastSyncMs: 0,
+      kopBaris1: "",
+      kopBaris2: "",
+      kopNamaSekolah: "",
+      kopAlamat: "",
+      kopKontak: "",
+      kopLogoDataUrl: ""
     };
   }
 }
@@ -594,13 +606,129 @@ export function downloadCsv(filename, headers, rows) {
 }
 
 export function buildOfficialDocHtml({ title, bodyHtml, bodyText, meta = null, user = null, extras = null }) {
-  const kopSekolah = (meta?.nama_sekolah || user?.school_name || "SATUAN PENDIDIKAN").toUpperCase();
-  const kota = (extras?.kota || "").trim() || "....................";
+  const customSchoolName = String(extras?.kopNamaSekolah || "").trim();
+  const kopSekolah = (customSchoolName || meta?.nama_sekolah || user?.school_name || "SATUAN PENDIDIKAN").toUpperCase();
+  const kopBaris1 = String(extras?.kopBaris1 || "").trim();
+  const kopBaris2 = String(extras?.kopBaris2 || "").trim();
+  const kopAlamat = String(extras?.kopAlamat || "").trim();
+  const kopKontak = String(extras?.kopKontak || "").trim();
+  const kopLogoDataUrl = String(extras?.kopLogoDataUrl || "").trim();
+  const hasLogo = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(kopLogoDataUrl);
+  const hasCustomKop = Boolean(kopBaris1 || kopBaris2 || customSchoolName || kopAlamat || kopKontak || hasLogo);
+  const kota = (extras?.kota || "").trim() || "[Kota]";
   const tgl = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(new Date());
-  const kepsek = (extras?.kepalaSekolah || "").trim() || "....................................";
-  const nipKepsek = (extras?.nipKepalaSekolah || "").trim() || "-";
+  const isKepsekRole = String(user?.role_code || "").toUpperCase() === "KEPALA_SEKOLAH";
+  const kepsek = isKepsekRole
+    ? ((meta?.nama_guru || user?.full_name || extras?.kepalaSekolah || "").trim() || "[Nama Kepala Sekolah]")
+    : ((extras?.kepalaSekolah || meta?.nama_guru || user?.full_name || "").trim() || "[Nama Kepala Sekolah]");
+  const nipKepsek = isKepsekRole
+    ? ((user?.nip || extras?.nipKepalaSekolah || "").trim() || "-")
+    : ((extras?.nipKepalaSekolah || user?.nip || "").trim() || "-");
   const guru = (meta?.nama_guru || user?.full_name || "").trim() || "....................................";
   const nipGuru = (user?.nip || "").trim() || "-";
+  const featureCode = String(meta?.feature_code || "").toUpperCase();
+  const isOfficialSk = featureCode === "KS_SK_PEMBAGIAN_TUGAS";
+  const isOfficialSurat = featureCode === "KS_SURAT_DINAS";
+  const isOfficial = isOfficialSk || isOfficialSurat;
+
+  const renderKopWrapper = (innerHtml) => {
+    if (!hasLogo) {
+      return `<div class="kop">${innerHtml}</div>`;
+    }
+    return `<div class="kop"><table class="kop-tbl"><tr>
+      <td class="kop-logo-cell"><img src="${esc(kopLogoDataUrl)}" alt="Logo Sekolah" class="kop-logo-img" /></td>
+      <td class="kop-text-cell">${innerHtml}</td>
+      <td class="kop-logo-spacer"></td>
+    </tr></table></div>`;
+  };
+
+  if (isOfficial) {
+    const isPrivate = kopSekolah.includes("SWASTA") || kopSekolah.includes("YAYASAN");
+    const kotaRaw = (extras?.kota || "").trim();
+    const instansiLine = kopBaris1
+      ? kopBaris1.toUpperCase()
+      : isPrivate
+      ? "YAYASAN / PENYELENGGARA PENDIDIKAN [NAMA YAYASAN]"
+      : kotaRaw
+      ? (/^(kota|kab)/i.test(kotaRaw) ? `PEMERINTAH ${kotaRaw.toUpperCase()}` : `PEMERINTAH KABUPATEN/KOTA ${kotaRaw.toUpperCase()}`)
+      : "PEMERINTAH KABUPATEN/KOTA [NAMA DAERAH]";
+    const subInstansi = kopBaris2
+      ? kopBaris2.toUpperCase()
+      : (isPrivate ? "SATUAN PENDIDIKAN SWASTA" : "DINAS PENDIDIKAN");
+    const npsn = String(extras?.npsn || user?.npsn || "").trim();
+    const addrText = kopAlamat
+      ? kopAlamat
+      : kopKontak
+      ? (npsn ? `NPSN: ${npsn} • ${kota}` : kota)
+      : `Alamat: [Alamat Lengkap Sekolah] • NPSN: ${npsn || "[NPSN]"} • ${kota} • Email: [email@sekolah.sch.id]`;
+    const contactText = kopKontak
+      ? ((npsn && !/npsn/i.test(kopKontak) && !/npsn/i.test(addrText)) ? `NPSN: ${npsn} • ${kopKontak}` : kopKontak)
+      : (kopAlamat && npsn ? `NPSN: ${npsn}` : "");
+    const rawContent = bodyHtml || `<pre style="font-family:inherit;white-space:pre-wrap;margin:0;">${esc(bodyText || "")}</pre>`;
+    const plainCheck = String(bodyText || bodyHtml || "").replace(/<[^>]+>/g, "\n");
+    const hasEmbeddedSig = /(nip\.?\s*[:\s]|tanda tangan|meterai)/i.test(plainCheck.slice(-600)) && /(kepala |ditetapkan di|pihak pertama|pihak kedua)/i.test(plainCheck.slice(-800));
+    const isDualSig = /(kuasa|mandat|berita acara)/i.test(`${meta?.alokasi_waktu || ""} ${title || ""}`);
+
+    const officialBodyHtml = rawContent
+      .replace(/<hr\s*\/?>\s*(<h1[^>]*>\s*LAMPIRAN)/gi, '$1')
+      .replace(/<h1([^>]*)>(\s*LAMPIRAN[^<]*)<\/h1>/gi, '<h1$1 class="lampiran-break">$2</h1>')
+      .replace(/<h1([^>]*)>(\s*(?:KEPUTUSAN KEPALA|SURAT KEPUTUSAN|SURAT TUGAS|SURAT PERINTAH TUGAS|SURAT KETERANGAN|SURAT DISPENSASI|SURAT REKOMENDASI|SURAT KUASA|SURAT MANDAT|SURAT EDARAN|BERITA ACARA|NOMOR\s*:|TENTANG|MEMUTUSKAN|MENUGASKAN|MEMERINTAHKAN|LULUS|KEPALA\s+)[^<]*)<\/h1>/gi, (m, attrs, txt) => {
+        const clean = txt.trim();
+        const underline = /^(SURAT TUGAS|SURAT KETERANGAN|SURAT DISPENSASI|SURAT KUASA|BERITA ACARA|MEMUTUSKAN|MENUGASKAN)/i.test(clean);
+        return `<h1${attrs} class="decree-center${underline ? " decree-underline" : ""}">${clean}</h1>`;
+      });
+
+    const fallbackSig = !hasEmbeddedSig && !isDualSig
+      ? `<div class="official-sig">
+          ${isOfficialSk ? `<div>Ditetapkan di : ${esc(kota)}</div><div>Pada tanggal : ${esc(tgl)}</div>` : `<div>${esc(kota)}, ${esc(tgl)}</div>`}
+          <div>Kepala ${esc(meta?.nama_sekolah || user?.school_name || "Sekolah")},</div>
+          <div class="sig-space"></div>
+          <div style="font-weight:bold;text-decoration:underline;">${esc(kepsek)}</div>
+          <div>NIP. ${esc(nipKepsek)}</div>
+        </div>`
+      : "";
+
+    const officialKopInner = `
+      <div class="kop-instansi">${esc(instansiLine)}</div>
+      <div class="kop-instansi">${esc(subInstansi)}</div>
+      <div class="kop-title">${esc(kopSekolah)}</div>
+      <div class="kop-addr">${esc(addrText)}</div>
+      ${contactText ? `<div class="kop-addr">${esc(contactText)}</div>` : ""}
+    `;
+
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      body { font-family: "Times New Roman", Georgia, serif; font-size: 11.5pt; line-height: 1.45; color: #000; margin: 1.8cm 2cm; }
+      .kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 6pt; margin-bottom: 14pt; }
+      .kop-tbl { width: 100%; border-collapse: collapse; border: none; }
+      .kop-tbl td { border: none; padding: 0; vertical-align: middle; }
+      .kop-logo-cell, .kop-logo-spacer { width: 62pt; text-align: center; }
+      .kop-logo-img { max-width: 54pt; max-height: 54pt; object-fit: contain; }
+      .kop-text-cell { text-align: center; }
+      .kop-instansi { font-size: 11.5pt; font-weight: bold; letter-spacing: 0.3px; }
+      .kop-title { font-size: 15pt; font-weight: bold; letter-spacing: 0.5px; margin-top: 2pt; }
+      .kop-addr { font-size: 9pt; margin-top: 1.5pt; color: #222; }
+      .doc-body h1 { font-size: 12pt; margin: 10pt 0 4pt; font-weight: bold; }
+      .doc-body h1.decree-center { text-align: center; margin: 2pt 0; font-size: 12pt; }
+      .doc-body h1.decree-underline { text-decoration: underline; margin-top: 8pt; margin-bottom: 4pt; }
+      .doc-body h1.lampiran-break { page-break-before: always; margin-top: 0; font-size: 11.5pt; }
+      .doc-body h2 { font-size: 11.5pt; margin: 8pt 0 3pt; }
+      .doc-body h3, .doc-body h4 { font-size: 11pt; margin: 6pt 0 2pt; }
+      .doc-body p { margin: 3pt 0 5pt; text-align: justify; }
+      .doc-body ul, .doc-body ol { margin: 3pt 0 6pt; padding-left: 18pt; }
+      .doc-body li { margin-bottom: 2pt; text-align: justify; }
+      .doc-body table { width: 100%; border-collapse: collapse; margin: 8pt 0 12pt; font-size: 10.5pt; }
+      .doc-body th, .doc-body td { border: 1px solid #111; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+      .doc-body th { background: #F1F5F9; font-weight: bold; text-align: center; }
+      .official-sig { margin-left: 55%; margin-top: 22pt; page-break-inside: avoid; font-size: 11pt; }
+      .sig-space { height: 48pt; }
+      @media print { body { margin: 1.5cm; } }
+    </style></head><body>
+      ${renderKopWrapper(officialKopInner)}
+      <div class="doc-body">${officialBodyHtml}</div>
+      ${fallbackSig}
+    </body></html>`;
+  }
+
   const metaRows = meta
     ? `<table class="meta-tbl">
         <tr><td style="width:26%;">Satuan Pendidikan</td><td style="width:2%;">:</td><td>${esc(meta.nama_sekolah || user?.school_name || "-")}</td></tr>
@@ -611,12 +739,32 @@ export function buildOfficialDocHtml({ title, bodyHtml, bodyText, meta = null, u
       </table>`
     : "";
   const contentBlock = bodyHtml || `<pre style="font-family:inherit;white-space:pre-wrap;margin:0;">${esc(bodyText || "")}</pre>`;
+  const stdKopInner = hasCustomKop
+    ? `
+      ${kopBaris1 ? `<div class="kop-instansi">${esc(kopBaris1.toUpperCase())}</div>` : ""}
+      ${kopBaris2 ? `<div class="kop-instansi">${esc(kopBaris2.toUpperCase())}</div>` : ""}
+      <div class="kop-title">${esc(kopSekolah)}</div>
+      ${kopAlamat ? `<div class="kop-addr">${esc(kopAlamat)}</div>` : ""}
+      ${kopKontak ? `<div class="kop-addr">${esc(kopKontak)}</div>` : ""}
+      <div class="kop-sub">PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA • TAHUN AJARAN ${esc(extras?.academicYear || "2026/2027")}</div>
+    `
+    : `
+      <div class="kop-title">${esc(kopSekolah)}</div>
+      <div class="kop-sub">PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA • TAHUN AJARAN ${esc(extras?.academicYear || "2026/2027")}</div>
+    `;
 
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     body { font-family: "Times New Roman", Georgia, serif; font-size: 11.5pt; line-height: 1.5; color: #111; margin: 2cm; }
     .kop { text-align: center; border-bottom: 3px double #111; padding-bottom: 8pt; margin-bottom: 14pt; }
+    .kop-tbl { width: 100%; border-collapse: collapse; border: none; }
+    .kop-tbl td { border: none; padding: 0; vertical-align: middle; }
+    .kop-logo-cell, .kop-logo-spacer { width: 60pt; text-align: center; }
+    .kop-logo-img { max-width: 52pt; max-height: 52pt; object-fit: contain; }
+    .kop-text-cell { text-align: center; }
+    .kop-instansi { font-size: 11pt; font-weight: bold; letter-spacing: 0.3px; }
     .kop-title { font-size: 14pt; font-weight: bold; letter-spacing: 0.4px; }
-    .kop-sub { font-size: 10.5pt; margin-top: 2pt; }
+    .kop-addr { font-size: 9pt; margin-top: 1.5pt; color: #333; }
+    .kop-sub { font-size: 10pt; margin-top: 3pt; color: #333; }
     h1.doc-title { font-size: 13pt; text-align: center; text-transform: uppercase; margin: 10pt 0 12pt; }
     .meta-tbl { width: 100%; border-collapse: collapse; margin-bottom: 14pt; font-size: 11pt; }
     .meta-tbl td { border: 1px solid #888; padding: 4pt 6pt; vertical-align: top; }
@@ -634,10 +782,7 @@ export function buildOfficialDocHtml({ title, bodyHtml, bodyText, meta = null, u
     .sig-space { height: 52pt; }
     @media print { body { margin: 1.5cm; } }
   </style></head><body>
-    <div class="kop">
-      <div class="kop-title">${esc(kopSekolah)}</div>
-      <div class="kop-sub">PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA • TAHUN AJARAN ${esc(extras?.academicYear || "2026/2027")}</div>
-    </div>
+    ${renderKopWrapper(stdKopInner)}
     <h1 class="doc-title">${esc(title)}</h1>
     ${metaRows}
     <div class="doc-body">${contentBlock}</div>

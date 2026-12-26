@@ -57,7 +57,7 @@ class PerangkatAiService {
             2. Gunakan struktur hierarki resmi yang rapi dengan Markdown murni: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin (-) yang sistematis.
             3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM.
             4. DILARANG KERAS menggunakan tag atau kode HTML apa pun di seluruh dokumen (JANGAN pernah menulis <br>, <br/>, <p>, <b>, <i>, <u>, <ul>, <li>, <ol>, <table>, <tr>, <td>, <div>, <span>, <hr>, <h1>-<h6>, <sup>, <sub>, maupun entitas HTML seperti &nbsp; atau &amp;). Di dalam sel tabel Markdown, pisahkan poin dengan tanda titik koma (;) atau penomoran biasa dalam satu baris tanpa <br>.
-            5. JANGAN menulis ulang kop surat atau blok tanda tangan ASCII di bagian akhir karena sistem ekspor Word dan PDF akan menempelkan Kop Surat Sekolah, Tabel Identitas resmi, dan Blok Pengesahan Kepala Sekolah & Guru 2 kolom secara otomatis.
+            5. Khusus PERANGKAT PEMBELAJARAN (RPP, Modul Ajar, Silabus, ATP, LKPD, Soal, dll.): JANGAN menulis ulang kop surat atau blok tanda tangan ASCII karena sistem ekspor otomatis menempelkannya. Khusus DOKUMEN TATA NASKAH DINAS KEPALA SEKOLAH (SK Sekolah, Surat Dinas, Surat Tugas, Surat Keterangan, SKL, Dispensasi, Kuasa, Berita Acara): JANGAN menulis kop surat sekolah di baris paling atas (sistem cetak akan menempelkan Kop Surat resmi otomatis), tetapi WAJIB menyusun judul resmi, konsideran/metadata surat, diktum/isi, blok penetapan tanggal, tanda tangan Kepala Sekolah tunggal (atau kedua pihak khusus Kuasa/Berita Acara), tembusan, dan Lampiran sesuai Tata Naskah Dinas yang diminta pada instruksi.
             6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif; SMA kritis mendalam, berbasis riset/bukti, dan berorientasi kesiapan studi lanjut/dunia kerja).
             """.trimIndent()
         )
@@ -720,6 +720,32 @@ class PerangkatAiService {
                 $detailKhususIdentitas
                 ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Guru BK: ${req.catatanKhusus}" else ""}
             """.trimIndent()
+            req.featureType == FeatureType.KS_SK_PEMBAGIAN_TUGAS -> """
+                DATA RESMI TATA NASKAH DINAS — SURAT KEPUTUSAN (SK):
+                - Satuan Pendidikan: ${p.namaSekolah}
+                - Jenjang Pendidikan: ${req.jenjang.fullLabel}
+                - Nama Kepala Sekolah: ${p.namaGuru.ifBlank { p.kepalaSekolah }}
+                - NIP Kepala Sekolah: ${p.nipGuru.ifBlank { p.nipKepalaSekolah }}
+                - Kota / Kabupaten: ${p.kota.ifBlank { "[Kota]" }}
+                - Tahun Ajaran / Semester: ${p.tahunAjaran} / ${req.semester}
+                - Unit / Sasaran: ${req.mapel}
+                - Judul / Perihal Keputusan: ${req.topik}
+                $detailKhususIdentitas
+                ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Kepala Sekolah: ${req.catatanKhusus}" else ""}
+            """.trimIndent()
+            req.featureType == FeatureType.KS_SURAT_DINAS -> """
+                DATA RESMI TATA NASKAH DINAS — PERSURATAN RESMI:
+                - Satuan Pendidikan: ${p.namaSekolah}
+                - Jenjang Pendidikan: ${req.jenjang.fullLabel}
+                - Nama Kepala Sekolah: ${p.namaGuru.ifBlank { p.kepalaSekolah }}
+                - NIP Kepala Sekolah: ${p.nipGuru.ifBlank { p.nipKepalaSekolah }}
+                - Kota / Kabupaten: ${p.kota.ifBlank { "[Kota]" }}
+                - Tahun Ajaran: ${p.tahunAjaran}
+                - Penerima / Sasaran: ${req.mapel}
+                - Perihal / Keperluan Surat: ${req.topik}
+                $detailKhususIdentitas
+                ${if (req.catatanKhusus.isNotBlank()) "- Catatan Khusus Kepala Sekolah: ${req.catatanKhusus}" else ""}
+            """.trimIndent()
             req.featureType.isPrincipalFeature -> """
                 IDENTITAS DOKUMEN MANAJERIAL KEPALA SEKOLAH:
                 - Satuan Pendidikan: ${p.namaSekolah}
@@ -1201,27 +1227,108 @@ class PerangkatAiService {
 
             FeatureType.KS_SK_PEMBAGIAN_TUGAS -> {
                 val panduanLampiran = ksSkStructureGuidance(opts.ksJenisSk)
+                val namaSekolahUpper = p.namaSekolah.uppercase()
+                val kotaSk = p.kota.ifBlank { "[Kota]" }
+                val namaKepsek = p.namaGuru.ifBlank { p.kepalaSekolah }.ifBlank { "[Nama Kepala Sekolah]" }
+                val nipKepsek = p.nipGuru.ifBlank { p.nipKepalaSekolah }.ifBlank { "[NIP Kepala Sekolah]" }
+                val judulTentang = "${opts.ksJenisSk} — ${req.topik} (${req.semester}, Tahun Ajaran ${p.tahunAjaran})".uppercase()
                 """
-                Buat **DRAFT ${opts.ksJenisSk.uppercase()}** tentang "${req.topik}" untuk sasaran **${req.mapel}** (${req.semester}):
+                Susun **NASKAH RESMI ${opts.ksJenisSk.uppercase()}** mengikuti **TATA NASKAH DINAS SURAT KEPUTUSAN (SK) RESMI INDONESIA**.
+                ATURAN WAJIB:
+                - DILARANG menulis ulang Kop Surat sekolah di baris atas (sudah otomatis dicetak sistem).
+                - DILARANG memakai format RPP/laporan seperti "# Identitas Dokumen", "# A. Pendahuluan", "Semester / Topik", "Alokasi Waktu", atau tag HTML.
                 - Kelengkapan Wajib: **${opts.ksKelengkapanSk.joinToString(", ").ifBlank { "Lengkap" }}**.
-                - Gunakan placeholder `[Nomor SK]`, `[Nama Kepala Sekolah]`, `[Nama Guru/Tendik]`, `[NIP]`, `[Pangkat/Gol]`, `[Jabatan]`, `[Tanggal Penetapan]`.
-                1. Kop Surat Resmi Sekolah & Judul Keputusan Lengkap
-                2. Konsideran Lengkap (**Menimbang**, **Mengingat** regulasi pendidikan nasional/daerah yang relevan secara akurat/umum, **Memperhatikan**)
-                3. Diktum **MEMUTUSKAN / MENETAPKAN** (KESATU, KEDUA, KETIGA, KEEMPAT, dst. sesuai substansi SK)
-                4. Blok Penetapan Tanggal, Tanda Tangan Kepala Sekolah & Tembusan (Dinas Pendidikan / Komite / Arsip)
-                5. Lampiran Resmi Khusus:
-                   $panduanLampiran
+                - Gunakan placeholder `[Nomor SK]`, `[Tanggal Penetapan]`, `[Nama Guru/Tendik]`, `[NIP]`, `[Pangkat/Gol]`, `[Jabatan]`.
+                - Untuk dasar hukum pada bagian Mengingat, tuliskan hanya regulasi pendidikan nasional yang pasti benar (UU No. 20 Tahun 2003, PP No. 17 Tahun 2010 jo. PP No. 66 Tahun 2010, dan placeholder `[Sesuaikan Permendikdasmen/Perda/SK Dinas terkait]` bila spesifik).
+
+                IKUTI URUTAN & FORMAT MARKDOWN INI SECARA PERSIS:
+                # KEPUTUSAN KEPALA $namaSekolahUpper
+                # NOMOR: [Nomor SK]
+                # TENTANG
+                # $judulTentang
+                # KEPALA $namaSekolahUpper
+
+                **Menimbang :**
+                a. bahwa [alasan perlunya penetapan ${opts.ksJenisSk} untuk kelancaran layanan di ${p.namaSekolah}];
+                b. bahwa [nama/unsur yang ditugaskan dianggap cakap dan memenuhi syarat sesuai kebutuhan satuan pendidikan];
+                c. bahwa berdasarkan pertimbangan pada huruf a dan huruf b, perlu menetapkan Keputusan Kepala ${p.namaSekolah} tentang ${opts.ksJenisSk}.
+
+                **Mengingat :**
+                1. Undang-Undang Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional;
+                2. Peraturan Pemerintah Nomor 17 Tahun 2010 tentang Pengelolaan dan Penyelenggaraan Pendidikan sebagaimana telah diubah dengan Peraturan Pemerintah Nomor 66 Tahun 2010;
+                3. [Peraturan Menteri Pendidikan / Standar Nasional Pendidikan / Kurikulum yang relevan sesuai jenis SK];
+                4. [Peraturan Daerah / Petunjuk Teknis Dinas Pendidikan setempat].
+
+                **Memperhatikan :**
+                1. Hasil Rapat Dinas Dewan Guru ${p.namaSekolah} tanggal [Tanggal Rapat];
+                2. Program Kerja dan Kalender Pendidikan ${p.namaSekolah} Tahun Ajaran ${p.tahunAjaran}.
+
+                # MEMUTUSKAN
+
+                **Menetapkan :** **$judulTentang**
+
+                **KESATU :** Menetapkan / mengangkat [substansi utama keputusan sesuai ${opts.ksJenisSk}] sebagaimana tercantum pada Lampiran Keputusan ini.
+                **KEDUA :** [Rincian kewajiban, pelaksanaan tugas, dan pelaporan kepada Kepala Sekolah].
+                **KETIGA :** Segala biaya yang timbul akibat pelaksanaan Keputusan ini dibebankan pada anggaran yang sesuai ([BOS/BOSP/RKAS — sesuaikan]).
+                **KEEMPAT :** Keputusan ini mulai berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan diadakan perbaikan sebagaimana mestinya.
+
+                Ditetapkan di : $kotaSk
+                Pada tanggal : [Tanggal Penetapan]
+                Kepala ${p.namaSekolah},
+
+                (Tanda Tangan & Stempel)
+
+                **$namaKepsek**
+                NIP. $nipKepsek
+
+                **Tembusan :**
+                1. Yth. Kepala Dinas Pendidikan [Kabupaten/Kota];
+                2. Pengawas Sekolah Pembina;
+                3. Ketua Komite ${p.namaSekolah};
+                4. Yang bersangkutan;
+                5. Arsip.
+
+                ---
+                # LAMPIRAN I
+                # KEPUTUSAN KEPALA $namaSekolahUpper
+                **NOMOR :** [Nomor SK]
+                **TANGGAL :** [Tanggal Penetapan]
+                **TENTANG :** $judulTentang
+
+                $panduanLampiran
+
+                $kotaSk, [Tanggal Penetapan]
+                Kepala ${p.namaSekolah},
+
+                (Tanda Tangan & Stempel)
+
+                **$namaKepsek**
+                NIP. $nipKepsek
                 """.trimIndent()
             }
 
             FeatureType.KS_SURAT_DINAS -> {
-                val panduanSurat = ksSuratStructureGuidance(opts.ksJenisSurat)
+                val panduanSurat = ksSuratStructureGuidance(
+                    jenisSurat = opts.ksJenisSurat,
+                    namaSekolah = p.namaSekolah,
+                    kota = p.kota.ifBlank { "[Kota]" },
+                    namaKepsek = p.namaGuru.ifBlank { p.kepalaSekolah }.ifBlank { "[Nama Kepala Sekolah]" },
+                    nipKepsek = p.nipGuru.ifBlank { p.nipKepalaSekolah }.ifBlank { "[NIP Kepala Sekolah]" },
+                    sifatSurat = opts.ksSifatSurat,
+                    penerima = req.mapel,
+                    perihal = req.topik,
+                    kelengkapan = opts.ksKelengkapanSurat.joinToString(", ").ifBlank { "Nomor Surat" }
+                )
                 """
-                Buat **DRAFT ${opts.ksJenisSurat.uppercase()}** (Sifat: **${opts.ksSifatSurat}**) untuk sasaran **${req.mapel}** perihal "${req.topik}":
-                - Kelengkapan: **${opts.ksKelengkapanSurat.joinToString(", ").ifBlank { "Kop & Nomor Surat" }}**.
-                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]`, `[Penerima]`, `[Nama/NISN/NIP]`.
-                - Ikuti format resmi tata naskah dinas sesuai jenis surat berikut:
-                  $panduanSurat
+                Susun **NASKAH RESMI ${opts.ksJenisSurat.uppercase()}** (Sifat: **${opts.ksSifatSurat}**) mengikuti **TATA NASKAH DINAS PERSURATAN RESMI INDONESIA**.
+                ATURAN WAJIB:
+                - DILARANG menulis ulang Kop Surat sekolah di baris paling atas (sudah otomatis dicetak sistem).
+                - DILARANG memakai format RPP/laporan seperti "# Identitas Dokumen", "# A. Pendahuluan", "Semester / Topik", "Alokasi Waktu", atau tag HTML.
+                - Kelengkapan dipilih: **${opts.ksKelengkapanSurat.joinToString(", ").ifBlank { "Nomor Surat" }}**.
+                - Gunakan placeholder `[Nomor Surat]`, `[Tanggal]`, `[Waktu]`, `[Tempat]`, `[Nama/NIP/NISN]`.
+                - Ikuti persis struktur resmi tata naskah dinas berikut:
+
+                $panduanSurat
                 """.trimIndent()
             }
 
@@ -1368,27 +1475,226 @@ class PerangkatAiService {
         }
     }
 
-    private fun ksSuratStructureGuidance(jenisSurat: String): String {
+    private fun ksSuratStructureGuidance(
+        jenisSurat: String,
+        namaSekolah: String,
+        kota: String,
+        namaKepsek: String,
+        nipKepsek: String,
+        sifatSurat: String,
+        penerima: String,
+        perihal: String,
+        kelengkapan: String
+    ): String {
         val j = jenisSurat.lowercase()
+        val hasTembusan = "tembusan" in kelengkapan.lowercase()
+        val hasLampiran = "lampiran" in kelengkapan.lowercase()
+        val hasKontakTu = "kontak" in kelengkapan.lowercase() || "tu" in kelengkapan.lowercase()
+        val hasBalasan = "balasan" in kelengkapan.lowercase() || "tanda terima" in kelengkapan.lowercase()
+        val closingKepsek = """
+            $kota, [Tanggal Surat]
+            Kepala $namaSekolah,
+
+            (Tanda Tangan & Stempel)
+
+            **$namaKepsek**
+            NIP. $nipKepsek
+        """.trimIndent()
+        val tembusanBlock = if (hasTembusan) {
+            "\n\n**Tembusan :**\n1. Yth. [Pihak Tembusan 1];\n2. Arsip."
+        } else ""
+        val kontakLine = if (hasKontakTu) {
+            " Untuk informasi/konfirmasi kehadiran, dapat menghubungi Tata Usaha $namaSekolah melalui [Nomor Telepon / WhatsApp TU]."
+        } else ""
+        val balasanBlock = if (hasBalasan) {
+            "\n\n---\n### Lembar Tanda Terima / Balasan Surat\n- Telah diterima oleh : [Nama Penerima]\n- Hubungan / Jabatan : [Orang Tua / Jabatan]\n- Hari / Tanggal : [Hari, Tanggal]\n- Tanda Tangan : ____________________"
+        } else ""
+
         return when {
-            "keterangan lulus" in j || "skl" in j ->
-                "1. Kop Surat Sekolah & Judul SURAT KETERANGAN LULUS (`[Nomor Surat]`); 2. Pernyataan resmi 'Yang bertanda tangan di bawah ini...' + Biodata (`[Nama]`, `[TTL]`, `[NIS/NISN]`, `[Asal Sekolah]`); 3. Dasar rapat pleno & pernyataan LULUS; 4. Tabel Daftar Nilai Rata-rata Ujian/Rapor placeholder; 5. Tanggal, Tanda Tangan Kepala Sekolah & Pas Foto `[3x4]`."
-            "keterangan aktif" in j || "kelakuan baik" in j || "pengalaman mengajar" in j ->
-                "1. Kop Surat Sekolah & Judul Surat Keterangan (`[Nomor Surat]`); 2. Identitas Kepala Sekolah (pemberi keterangan); 3. Biodata lengkap yang diterangkan (`[Nama]`, `[TTL]`, `[NIS/NISN atau NIP/NUPTK]`, `[Kelas/Jabatan]`); 4. Pernyataan resmi status aktif/berkelakuan baik/pengalaman mengajar & keperluan surat; 5. Penutup & Blok Tanda Tangan Kepala Sekolah."
-            "surat tugas" in j || "sppd" in j ->
-                "1. Kop Surat Sekolah & Judul SURAT TUGAS (`[Nomor Surat]`); 2. Bagian **Dasar** (undangan/surat dinas terkait); 3. Bagian **MEMERINTAHKAN / MENUGASKAN Kepada** (Tabel: No, Nama/Placeholder, NIP, Pangkat/Gol, Jabatan); 4. Bagian **Untuk** (uraian tugas, hari/tanggal, waktu, tempat, kewajiban laporan hasil); 5. Penutup, Tanda Tangan Kepala Sekolah & Opsional Kolom Verifikasi Tujuan (SPPD)."
-            "pindah" in j || "mutasi" in j ->
-                "1. Kop Surat Sekolah & Metadata (`Nomor`, `Perihal: Surat Keterangan Pindah/Mutasi Sekolah`); 2. Identitas Siswa (`[Nama]`, `[TTL]`, `[NIS/NISN]`, `[Kelas]`, `[Nama Orang Tua]`); 3. Sekolah Tujuan (`[Nama Sekolah Tujuan]`, `[Alamat]`, `[Alasan Mutasi]`); 4. Pernyataan kelengkapan berkas (Rapor, Buku Induk, Validasi Dapodik); 5. Penutup, Tanda Tangan Kepala Sekolah & Tembusan."
-            "kuasa" in j || "mandat" in j ->
-                "1. Kop Surat Sekolah & Judul SURAT KUASA (`[Nomor Surat]`); 2. Identitas Pihak Pertama (Pemberi Kuasa — Kepala Sekolah); 3. Identitas Pihak Kedua (Penerima Kuasa — `[Nama/NIP/Jabatan]`); 4. Uraian batas kewenangan & jangka waktu berlaku; 5. Klausul pertanggungjawaban & Blok Tanda Tangan Kedua Pihak beserta `[Meterai Rp10.000]`."
-            "berita acara" in j ->
-                "1. Kop Surat Sekolah & Judul BERITA ACARA (`[Nomor]`); 2. Kalimat pembuka ('Pada hari ini [Hari], tanggal [Tanggal]...'); 3. Identitas Pihak Pertama & Pihak Kedua (atau pimpinan kegiatan); 4. Uraian hasil kegiatan / daftar barang serah terima dalam tabel; 5. Penutup & Blok Tanda Tangan Pihak Pertama, Pihak Kedua, Saksi-saksi & Kepala Sekolah."
-            "panggilan orang tua" in j || "teguran" in j ->
-                "1. Kop Surat Sekolah & Metadata (`Nomor`, `Sifat: Penting/Rahasia`, `Lampiran`, `Perihal`, `Kepada Yth.`); 2. Pembuka formal, empatik namun tegas; 3. Uraian keperluan/pembinaan secara objektif tanpa mencantumkan stigma/nama siswa lain; 4. Jadwal pertemuan (`[Hari/Tanggal]`, `[Waktu]`, `[Tempat]`) atau langkah perbaikan yang diharapkan; 5. Penutup, Tanda Tangan & Tembusan."
-            "dispensasi" in j ->
-                "1. Kop Surat Sekolah & Judul SURAT DISPENSASI (`[Nomor Surat]`); 2. Dasar pelaksanaan lomba/kegiatan resmi; 3. Tabel daftar siswa yang diberi dispensasi (`[No]`, `[Nama]`, `[NISN]`, `[Kelas]`, `[Keterangan]`); 4. Rentang tanggal/jam dispensasi & keterangan tetap mengikuti penilaian susulan bila diperlukan; 5. Tanda Tangan Kepala Sekolah."
-            else ->
-                "1. Kop Surat Sekolah Lengkap & Metadata Surat (Nomor, Sifat, Lampiran, Perihal, Kepada Yth.); 2. Paragraf Pembuka formal, santun, dan jelas; 3. Isi Pokok / Rincian Jadwal / Permohonan / Daftar Lampiran Terstruktur; 4. Paragraf Penutup & Kontak Konfirmasi Tata Usaha; 5. Blok Tanda Tangan Kepala Sekolah & Tembusan."
+            "surat tugas" in j || "sppd" in j -> """
+                # SURAT TUGAS
+                # NOMOR: [Nomor Surat]
+
+                **Dasar :**
+                1. [Nomor, tanggal, dan perihal surat undangan / perintah dinas / dasar pelaksanaan kegiatan];
+                2. Program kerja dan kebutuhan kedinasan $namaSekolah Tahun Ajaran berjalan.
+
+                # MENUGASKAN
+
+                **Kepada :**
+                Buat tabel Markdown rapi dengan kolom:
+                | No | Nama | NIP / NUPTK | Pangkat / Gol. | Jabatan |
+                (Isi minimal 3–4 baris placeholder `[Nama Guru/Tendik]`, `[NIP/NUPTK]`, `[Pangkat/Gol]`, `[Jabatan]` yang relevan dengan sasaran $penerima.)
+
+                **Untuk :**
+                1. Melaksanakan tugas **$perihal** sesuai ketentuan kegiatan;
+                2. Hari / Tanggal : [Hari, Tanggal Pelaksanaan];
+                3. Waktu : [Pukul mulai s.d. selesai];
+                4. Tempat : [Nama Tempat / Alamat Lengkap];
+                5. Menyampaikan laporan tertulis hasil pelaksanaan tugas kepada Kepala $namaSekolah paling lambat [3 (tiga)] hari kerja setelah kegiatan selesai.
+
+                Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab dan dipergunakan sebagaimana mestinya.
+
+                $closingKepsek$tembusanBlock
+
+                (Bila relevan SPPD, tambahkan tabel ringkas Verifikasi Kedatangan & Kepulangan di bagian bawah: Berangkat dari | Tiba di | Tanda Tangan & Stempel Pejabat Setempat.)
+            """.trimIndent()
+
+            "keterangan lulus" in j || "skl" in j -> """
+                # SURAT KETERANGAN LULUS
+                # NOMOR: [Nomor Surat]
+
+                Yang bertanda tangan di bawah ini, Kepala **$namaSekolah**, menerangkan bahwa:
+                - Nama Lengkap : [Nama Lengkap Peserta Didik]
+                - Tempat, Tanggal Lahir : [Tempat, Tanggal Lahir]
+                - Nama Orang Tua / Wali : [Nama Orang Tua/Wali]
+                - NIS / NISN : [NIS] / [NISN]
+                - Nomor Peserta Ujian : [Nomor Peserta]
+
+                Berdasarkan hasil rapat pleno dewan guru $namaSekolah tanggal [Tanggal Rapat Pleno] tentang penetapan kelulusan peserta didik, nama tersebut di atas dinyatakan:
+
+                # LULUS
+
+                dari satuan pendidikan $namaSekolah dengan daftar capaian nilai sebagai berikut:
+                (Buat tabel Markdown: | No | Mata Pelajaran | Nilai Rata-Rata | sesuai jenjang.)
+
+                Demikian Surat Keterangan Lulus ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya hingga ijazah asli diterbitkan.
+
+                (Sertakan keterangan `[Pas Foto 3x4]` sebelum/sejajar tanda tangan.)
+                $closingKepsek
+            """.trimIndent()
+
+            "keterangan aktif" in j || "kelakuan baik" in j || "pengalaman mengajar" in j || "rekomendasi" in j -> """
+                # ${jenisSurat.uppercase()}
+                # NOMOR: [Nomor Surat]
+
+                Yang bertanda tangan di bawah ini:
+                - Nama : **$namaKepsek**
+                - NIP : $nipKepsek
+                - Jabatan : Kepala $namaSekolah
+                - Unit Kerja : $namaSekolah
+
+                Dengan ini menerangkan / merekomendasikan dengan sebenarnya bahwa:
+                - Nama : [Nama Lengkap]
+                - Tempat, Tanggal Lahir : [Tempat, Tanggal Lahir]
+                - NIS / NISN atau NIP / NUPTK : [Nomor Identitas]
+                - Kelas / Jabatan : [Kelas / Jabatan]
+                - Alamat : [Alamat Lengkap]
+
+                Paragraf isi pernyataan resmi sesuai perihal **$perihal** (status aktif, kelakuan baik, pengalaman mengajar, atau rekomendasi), serta keperluan penggunaan surat.
+
+                Demikian surat ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.
+
+                $closingKepsek$tembusanBlock
+            """.trimIndent()
+
+            "pindah" in j || "mutasi" in j -> """
+                Nomor : [Nomor Surat]
+                Sifat : $sifatSurat
+                Lampiran : ${if (hasLampiran) "[1 Berkas]" else "-"}
+                Hal : Surat Keterangan Pindah / Mutasi Siswa
+
+                $kota, [Tanggal Surat]
+
+                Yth. Kepala [Nama Sekolah Tujuan]
+                di [Alamat / Kota Tujuan]
+
+                Dengan hormat,
+                Yang bertanda tangan di bawah ini Kepala $namaSekolah menerangkan bahwa peserta didik berikut:
+                - Nama : [Nama Lengkap Siswa]
+                - Tempat, Tanggal Lahir : [Tempat, Tanggal Lahir]
+                - NIS / NISN : [NIS] / [NISN]
+                - Kelas / Fase : [Kelas]
+                - Nama Orang Tua / Wali : [Nama Orang Tua/Wali]
+
+                Benar merupakan peserta didik $namaSekolah yang mengajukan pindah/mutasi ke **[Nama Sekolah Tujuan]** dengan alasan **[Alasan Mutasi]**. Kelengkapan administrasi (Buku Rapor, Surat Permohonan Orang Tua, dan kesiapan mutasi Dapodik) telah diverifikasi.
+
+                Demikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.
+
+                $closingKepsek$tembusanBlock
+            """.trimIndent()
+
+            "kuasa" in j || "mandat" in j -> """
+                # ${jenisSurat.uppercase()}
+                # NOMOR: [Nomor Surat]
+
+                Yang bertanda tangan di bawah ini:
+                **PIHAK PERTAMA (Pemberi Kuasa / Mandat)**
+                - Nama : **$namaKepsek**
+                - NIP : $nipKepsek
+                - Jabatan : Kepala $namaSekolah
+
+                Memberikan kuasa/mandat sepenuhnya kepada:
+                **PIHAK KEDUA (Penerima Kuasa / Mandat)**
+                - Nama : [Nama Penerima Kuasa]
+                - NIP / NUPTK : [NIP/NUPTK]
+                - Jabatan : [Jabatan]
+
+                Untuk bertindak atas nama pemberi kuasa dalam hal: **$perihal**.
+                Cantumkan batas kewenangan, jangka waktu berlaku, serta kewajiban melaporkan hasil pelaksanaan kepada pemberi kuasa.
+
+                Demikian surat ini dibuat dengan penuh tanggung jawab untuk dipergunakan sebagaimana mestinya.
+
+                (Buat tabel 2 kolom tanda tangan tanpa header: Penerima Kuasa di kiri | Pemberi Kuasa di kanan beserta catatan `[Meterai Rp10.000]`.)
+            """.trimIndent()
+
+            "berita acara" in j -> """
+                # BERITA ACARA
+                # NOMOR: [Nomor Berita Acara]
+
+                Pada hari ini **[Hari]**, tanggal **[Tanggal]**, bulan **[Bulan]**, tahun **[Tahun]**, bertempat di **[Tempat Pelaksanaan]** pada $namaSekolah, telah dilaksanakan **$perihal** oleh pihak-pihak berikut:
+                1. **PIHAK PERTAMA** : [Nama, NIP, Jabatan]
+                2. **PIHAK KEDUA** : [Nama, NIP, Jabatan]
+
+                Sajikan uraian lengkap hasil kegiatan / kesepakatan / daftar barang serah terima dalam tabel Markdown (`| No | Uraian / Nama Barang | Jumlah | Kondisi | Keterangan |`).
+
+                Demikian Berita Acara ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.
+
+                (Buat tabel 2 kolom tanda tangan: Pihak Kedua di kiri | Pihak Pertama di kanan, lalu blok Saksi-saksi & Mengetahui Kepala $namaSekolah — $namaKepsek, NIP. $nipKepsek.)
+            """.trimIndent()
+
+            "dispensasi" in j -> """
+                # SURAT DISPENSASI
+                # NOMOR: [Nomor Surat]
+
+                Yang bertanda tangan di bawah ini, Kepala **$namaSekolah**, berdasarkan **[Dasar Kegiatan / Undangan Resmi]**, dengan ini memberikan dispensasi kepada peserta didik berikut:
+
+                Buat tabel Markdown:
+                | No | Nama Peserta Didik | NISN | Kelas | Keterangan / Peran |
+                (Isi minimal 3–5 baris placeholder.)
+
+                Untuk mengikuti kegiatan **$perihal** pada:
+                - Hari / Tanggal : [Hari, Tanggal]
+                - Waktu : [Pukul mulai s.d. selesai]
+                - Tempat : [Tempat Pelaksanaan]
+
+                Peserta didik tersebut diberikan izin tidak mengikuti pembelajaran tatap muka pada waktu di atas dengan ketentuan tetap menyelesaikan tugas/asesmen susulan sesuai arahan guru mata pelajaran.
+
+                Demikian surat dispensasi ini dibuat untuk dipergunakan sebagaimana mestinya.
+
+                $closingKepsek$tembusanBlock
+            """.trimIndent()
+
+            else -> """
+                Nomor : [Nomor Surat]
+                Sifat : $sifatSurat
+                Lampiran : ${if (hasLampiran) "[1 Berkas / Lampiran]" else "-"}
+                Hal : $perihal
+
+                $kota, [Tanggal Surat]
+
+                Yth. $penerima
+                di [Tempat]
+
+                Dengan hormat,
+
+                Paragraf pembuka formal, santun, dan langsung ke maksud surat sesuai jenis **$jenisSurat** dan perihal **$perihal**.
+                Sajikan isi pokok secara rapi: bila Undangan/Panggilan Orang Tua/Pertemuan, cantumkan rincian sejajar (`- Hari / Tanggal : [Hari, Tanggal]`, `- Pukul : [Waktu]`, `- Tempat : [Tempat]`, `- Agenda : [Agenda]`); bila Edaran/Pemberitahuan/Teguran/Permohonan, susun poin bernomor yang jelas, objektif, dan profesional.${if (hasLampiran) " Sertakan ringkasan tabel lampiran bila relevan." else ""}
+
+                Demikian surat ini kami sampaikan. Atas perhatian, kehadiran, dan kerja sama Bapak/Ibu, kami mengucapkan terima kasih.$kontakLine
+
+                $closingKepsek$tembusanBlock$balasanBlock
+            """.trimIndent()
         }
     }
 }

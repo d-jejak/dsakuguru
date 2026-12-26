@@ -2169,8 +2169,25 @@ data class TeacherProfile(
     val mataPelajaranDiampu: List<String> = emptyList(),
     val npsn: String = "",
     val teacherRoleType: String = "",
-    val whatsappNumber: String = ""
+    val whatsappNumber: String = "",
+    val kopBaris1: String = "",
+    val kopBaris2: String = "",
+    val kopNamaSekolah: String = "",
+    val kopAlamat: String = "",
+    val kopKontak: String = "",
+    val kopLogoPath: String = ""
 ) {
+    fun hasCustomKop(): Boolean =
+        kopBaris1.isNotBlank() ||
+            kopBaris2.isNotBlank() ||
+            kopNamaSekolah.isNotBlank() ||
+            kopAlamat.isNotBlank() ||
+            kopKontak.isNotBlank() ||
+            kopLogoPath.isNotBlank()
+
+    fun resolvedKopSchoolName(fallback: String = namaSekolah): String =
+        kopNamaSekolah.trim().ifBlank { fallback.trim() }.ifBlank { namaSekolah.trim() }
+
     fun effectiveRoleType(userRole: UserRole? = null): RegistrationRoleType =
         RegistrationRoleType.fromCode(
             code = teacherRoleType.ifBlank { null },

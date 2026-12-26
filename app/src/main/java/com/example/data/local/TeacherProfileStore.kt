@@ -39,6 +39,12 @@ class TeacherProfileStore(private val context: Context) {
         val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val APP_LOCK_TIMEOUT_SECONDS = intPreferencesKey("app_lock_timeout_seconds")
+        val KOP_BARIS_1 = stringPreferencesKey("kop_baris_1")
+        val KOP_BARIS_2 = stringPreferencesKey("kop_baris_2")
+        val KOP_NAMA_SEKOLAH = stringPreferencesKey("kop_nama_sekolah")
+        val KOP_ALAMAT = stringPreferencesKey("kop_alamat")
+        val KOP_KONTAK = stringPreferencesKey("kop_kontak")
+        val KOP_LOGO_PATH = stringPreferencesKey("kop_logo_path")
     }
 
     val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
@@ -62,7 +68,13 @@ class TeacherProfileStore(private val context: Context) {
             mataPelajaranDiampu = parsedSubjects,
             npsn = prefs[Keys.NPSN] ?: default.npsn,
             teacherRoleType = prefs[Keys.TEACHER_ROLE_TYPE] ?: default.teacherRoleType,
-            whatsappNumber = prefs[Keys.WHATSAPP_NUMBER] ?: default.whatsappNumber
+            whatsappNumber = prefs[Keys.WHATSAPP_NUMBER] ?: default.whatsappNumber,
+            kopBaris1 = prefs[Keys.KOP_BARIS_1] ?: default.kopBaris1,
+            kopBaris2 = prefs[Keys.KOP_BARIS_2] ?: default.kopBaris2,
+            kopNamaSekolah = prefs[Keys.KOP_NAMA_SEKOLAH] ?: default.kopNamaSekolah,
+            kopAlamat = prefs[Keys.KOP_ALAMAT] ?: default.kopAlamat,
+            kopKontak = prefs[Keys.KOP_KONTAK] ?: default.kopKontak,
+            kopLogoPath = prefs[Keys.KOP_LOGO_PATH] ?: default.kopLogoPath
         )
     }
 
@@ -150,6 +162,12 @@ class TeacherProfileStore(private val context: Context) {
             prefs[Keys.NPSN] = profile.npsn.filter { it in '0'..'9' }.take(8)
             prefs[Keys.TEACHER_ROLE_TYPE] = profile.teacherRoleType.trim()
             prefs[Keys.WHATSAPP_NUMBER] = profile.whatsappNumber.filter { it in '0'..'9' }.take(15)
+            prefs[Keys.KOP_BARIS_1] = profile.kopBaris1.trim()
+            prefs[Keys.KOP_BARIS_2] = profile.kopBaris2.trim()
+            prefs[Keys.KOP_NAMA_SEKOLAH] = profile.kopNamaSekolah.trim()
+            prefs[Keys.KOP_ALAMAT] = profile.kopAlamat.trim()
+            prefs[Keys.KOP_KONTAK] = profile.kopKontak.trim()
+            prefs[Keys.KOP_LOGO_PATH] = profile.kopLogoPath.trim()
         }
     }
 

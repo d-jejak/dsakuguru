@@ -199,6 +199,75 @@ export function renderProfilView(state) {
         </div>
       </div>
 
+      <!-- 2b. Kop Sekolah (Tersedia di Semua Peran) -->
+      <div class="card" id="profil-kop-card">
+        <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <div>
+            <h3 style="margin:0;font-size:16.5px;font-weight:900;">🏛 Kop Sekolah (Cetak A4, Word, SK &amp; Surat)</h3>
+            <div class="muted">Tersedia untuk semua peran. Otomatis dipakai saat mencetak PDF/A4, mengunduh Word (.doc), SK, Surat Dinas, dan laporan.</div>
+          </div>
+          <span class="pill ${(extras.kopBaris1 || extras.kopBaris2 || extras.kopNamaSekolah || extras.kopAlamat || extras.kopKontak || extras.kopLogoDataUrl) ? "pill-green" : "pill-primary"}" id="kop-status-pill">
+            ${(extras.kopBaris1 || extras.kopBaris2 || extras.kopNamaSekolah || extras.kopAlamat || extras.kopKontak || extras.kopLogoDataUrl) ? "● Aktif" : "Standar"}
+          </span>
+        </div>
+
+        <div id="kop-live-preview" style="background:#fff;color:#000;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-family:'Times New Roman',Georgia,serif;">
+          <table style="width:100%;border-collapse:collapse;">
+            <tr>
+              <td id="kop-prev-logo-cell" style="width:${extras.kopLogoDataUrl ? "58px" : "0px"};text-align:center;vertical-align:middle;">
+                ${extras.kopLogoDataUrl ? `<img id="kop-prev-logo-img" src="${esc(extras.kopLogoDataUrl)}" alt="Logo" style="max-width:50px;max-height:50px;object-fit:contain;" />` : ""}
+              </td>
+              <td style="text-align:center;vertical-align:middle;">
+                <div id="kop-prev-b1" style="font-size:11.5px;font-weight:700;letter-spacing:0.3px;">${esc((extras.kopBaris1 || (extras.kota ? (/^(kota|kab)/i.test(extras.kota) ? `PEMERINTAH ${extras.kota}` : `PEMERINTAH KABUPATEN/KOTA ${extras.kota}`) : "PEMERINTAH KABUPATEN/KOTA")).toUpperCase())}</div>
+                <div id="kop-prev-b2" style="font-size:11.5px;font-weight:700;letter-spacing:0.3px;">${esc((extras.kopBaris2 || "DINAS PENDIDIKAN").toUpperCase())}</div>
+                <div id="kop-prev-school" style="font-size:15px;font-weight:900;letter-spacing:0.5px;margin-top:1px;">${esc((extras.kopNamaSekolah || u.school_name || "NAMA SEKOLAH").toUpperCase())}</div>
+                <div id="kop-prev-addr" style="font-size:9.5px;color:#334155;margin-top:1px;">${esc(extras.kopAlamat || "Alamat lengkap sekolah, Kecamatan, Kota")}</div>
+                <div id="kop-prev-contact" style="font-size:9px;color:#475569;">${esc(extras.kopKontak || (extras.npsn ? `NPSN: ${extras.npsn} • Email: email@sekolah.sch.id` : "Telp. / Email / Website sekolah"))}</div>
+              </td>
+              <td id="kop-prev-spacer-cell" style="width:${extras.kopLogoDataUrl ? "58px" : "0px"};"></td>
+            </tr>
+          </table>
+          <div style="border-top:2px solid #000;border-bottom:1px solid #000;height:4px;margin-top:6px;"></div>
+        </div>
+
+        <form id="profil-kop-form" class="stack" style="gap:10px;">
+          <div class="grid-2">
+            <div class="field" style="margin:0;">
+              <label>Baris 1 (Pemerintah / Yayasan)</label>
+              <input class="input" name="kopBaris1" id="kop-input-b1" value="${esc(extras.kopBaris1)}" placeholder="cth: PEMERINTAH KABUPATEN BUOL" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Baris 2 (Dinas / Sub-Instansi)</label>
+              <input class="input" name="kopBaris2" id="kop-input-b2" value="${esc(extras.kopBaris2)}" placeholder="cth: DINAS PENDIDIKAN DAN KEBUDAYAAN" />
+            </div>
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Nama Sekolah pada Kop (Opsional)</label>
+            <input class="input" name="kopNamaSekolah" id="kop-input-school" value="${esc(extras.kopNamaSekolah)}" placeholder="${esc(u.school_name || "Sama dengan Nama Sekolah di Identitas")}" />
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin:0;">
+              <label>Alamat Lengkap &amp; Kode Pos</label>
+              <input class="input" name="kopAlamat" id="kop-input-addr" value="${esc(extras.kopAlamat)}" placeholder="cth: Jl. Trans Sulawesi No. 12, Kec. Bunobogu" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Telepon / Email / Website</label>
+              <input class="input" name="kopKontak" id="kop-input-contact" value="${esc(extras.kopKontak)}" placeholder="cth: Telp. (0445) 12345 • sekolah@sch.id" />
+            </div>
+          </div>
+          <div class="toolbar-group" style="align-items:center;flex-wrap:wrap;">
+            <label class="btn btn-outline" style="cursor:pointer;margin:0;">
+              🖼 <span id="kop-logo-btn-label">${extras.kopLogoDataUrl ? "Ganti Logo Sekolah" : "Pilih Logo Sekolah"}</span>
+              <input type="file" id="kop-logo-file" accept="image/*" style="display:none;" />
+            </label>
+            <button type="button" class="btn btn-outline" id="kop-remove-logo-btn" style="${extras.kopLogoDataUrl ? "" : "display:none;"}">🗑 Hapus Logo</button>
+            <button type="button" class="btn btn-outline" id="kop-reset-btn">↺ Reset Standar</button>
+            <button type="submit" class="btn btn-primary">💾 Simpan Kop Sekolah</button>
+          </div>
+          <div class="muted" style="font-size:11.5px;">Tersimpan aman di perangkat ini tanpa perlu ubah struktur database.</div>
+        </form>
+      </div>
+
       <!-- 3. Info Pembaruan & Daftar Fitur Terbaru (Matching Android InAppUpdateDialog.kt) -->
       <div class="card">
         <div class="row-between" style="margin-bottom:14px;">
@@ -493,6 +562,125 @@ export function bindProfilEvents(state, actions) {
       showToast("Kata sandi berhasil diperbarui! Berlaku di Web & Android.", "success");
     } catch (err) {
       showToast(err.message, "error");
+    }
+  });
+
+  // Kop Sekolah live preview, logo resize & save (all roles)
+  let pendingKopLogo = String(extrasInit.kopLogoDataUrl || "").trim();
+  const updateKopPreview = () => {
+    const b1Val = (document.getElementById("kop-input-b1")?.value || "").trim();
+    const b2Val = (document.getElementById("kop-input-b2")?.value || "").trim();
+    const scVal = (document.getElementById("kop-input-school")?.value || "").trim();
+    const adVal = (document.getElementById("kop-input-addr")?.value || "").trim();
+    const ctVal = (document.getElementById("kop-input-contact")?.value || "").trim();
+    const curExtras = getLocalProfileExtras(state.user.id);
+    const kotaDefault = curExtras.kota
+      ? (/^(kota|kab)/i.test(curExtras.kota) ? `PEMERINTAH ${curExtras.kota}` : `PEMERINTAH KABUPATEN/KOTA ${curExtras.kota}`)
+      : "PEMERINTAH KABUPATEN/KOTA";
+    const elB1 = document.getElementById("kop-prev-b1");
+    const elB2 = document.getElementById("kop-prev-b2");
+    const elSc = document.getElementById("kop-prev-school");
+    const elAd = document.getElementById("kop-prev-addr");
+    const elCt = document.getElementById("kop-prev-contact");
+    if (elB1) elB1.textContent = (b1Val || kotaDefault).toUpperCase();
+    if (elB2) elB2.textContent = (b2Val || "DINAS PENDIDIKAN").toUpperCase();
+    if (elSc) elSc.textContent = (scVal || state.user?.school_name || "NAMA SEKOLAH").toUpperCase();
+    if (elAd) elAd.textContent = adVal || "Alamat lengkap sekolah, Kecamatan, Kota";
+    if (elCt) elCt.textContent = ctVal || (curExtras.npsn ? `NPSN: ${curExtras.npsn} • Email: email@sekolah.sch.id` : "Telp. / Email / Website sekolah");
+    const logoCell = document.getElementById("kop-prev-logo-cell");
+    const spacerCell = document.getElementById("kop-prev-spacer-cell");
+    const removeBtn = document.getElementById("kop-remove-logo-btn");
+    const logoLbl = document.getElementById("kop-logo-btn-label");
+    if (logoCell && spacerCell) {
+      if (pendingKopLogo) {
+        logoCell.style.width = "58px";
+        spacerCell.style.width = "58px";
+        logoCell.innerHTML = `<img id="kop-prev-logo-img" src="${esc(pendingKopLogo)}" alt="Logo" style="max-width:50px;max-height:50px;object-fit:contain;" />`;
+      } else {
+        logoCell.style.width = "0px";
+        spacerCell.style.width = "0px";
+        logoCell.innerHTML = "";
+      }
+    }
+    if (removeBtn) removeBtn.style.display = pendingKopLogo ? "" : "none";
+    if (logoLbl) logoLbl.textContent = pendingKopLogo ? "Ganti Logo Sekolah" : "Pilih Logo Sekolah";
+  };
+
+  ["kop-input-b1", "kop-input-b2", "kop-input-school", "kop-input-addr", "kop-input-contact"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", updateKopPreview);
+  });
+
+  document.getElementById("kop-logo-file")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Pilih berkas gambar (PNG/JPG/WebP).", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxPx = 180;
+        const scale = Math.min(1, maxPx / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round((img.width || 1) * scale));
+        const h = Math.max(1, Math.round((img.height || 1) * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        pendingKopLogo = canvas.toDataURL("image/png");
+        updateKopPreview();
+      };
+      img.onerror = () => showToast("Gagal membaca gambar logo.", "error");
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("kop-remove-logo-btn")?.addEventListener("click", () => {
+    pendingKopLogo = "";
+    const fileInput = document.getElementById("kop-logo-file");
+    if (fileInput) fileInput.value = "";
+    updateKopPreview();
+  });
+
+  document.getElementById("kop-reset-btn")?.addEventListener("click", () => {
+    ["kop-input-b1", "kop-input-b2", "kop-input-school", "kop-input-addr", "kop-input-contact"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    pendingKopLogo = "";
+    const fileInput = document.getElementById("kop-logo-file");
+    if (fileInput) fileInput.value = "";
+    updateKopPreview();
+  });
+
+  document.getElementById("profil-kop-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const payload = {
+      kopBaris1: (document.getElementById("kop-input-b1")?.value || "").trim(),
+      kopBaris2: (document.getElementById("kop-input-b2")?.value || "").trim(),
+      kopNamaSekolah: (document.getElementById("kop-input-school")?.value || "").trim(),
+      kopAlamat: (document.getElementById("kop-input-addr")?.value || "").trim(),
+      kopKontak: (document.getElementById("kop-input-contact")?.value || "").trim(),
+      kopLogoDataUrl: pendingKopLogo
+    };
+    try {
+      saveLocalProfileExtras(state.user.id, payload);
+      const pill = document.getElementById("kop-status-pill");
+      const active = Boolean(
+        payload.kopBaris1 || payload.kopBaris2 || payload.kopNamaSekolah ||
+        payload.kopAlamat || payload.kopKontak || payload.kopLogoDataUrl
+      );
+      if (pill) {
+        pill.textContent = active ? "● Aktif" : "Standar";
+        pill.className = `pill ${active ? "pill-green" : "pill-primary"}`;
+      }
+      showToast("Kop Sekolah berhasil disimpan! Otomatis dipakai saat cetak & unduh dokumen.", "success");
+    } catch (err) {
+      showToast("Gagal menyimpan Kop Sekolah (ukuran logo mungkin terlalu besar).", "error");
     }
   });
 }

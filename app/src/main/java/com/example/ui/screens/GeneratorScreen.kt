@@ -1052,6 +1052,9 @@ private fun GeneratedResultSoftCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        FormattedDocumentContent(content = document.konten)
+        FormattedDocumentContent(
+            content = document.konten,
+            officialFormat = com.example.util.OfficialDocumentFormat.isOfficialTataNaskah(document)
+        )
     }
 }

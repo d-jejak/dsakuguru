@@ -2195,6 +2195,7 @@ export function bindAsistenAiEvents(state, actions) {
   document.getElementById("ai-print-btn")?.addEventListener("click", () => {
     const extras = getLocalProfileExtras(state.user.id);
     const meta = ai.savedDoc || {
+      feature_code: ai.selectedFeature,
       mapel: ai.mapel,
       kelas: ai.kelasLabel,
       semester: ai.semester,
@@ -2214,6 +2215,7 @@ export function bindAsistenAiEvents(state, actions) {
   document.getElementById("ai-word-btn")?.addEventListener("click", () => {
     const extras = getLocalProfileExtras(state.user.id);
     const meta = ai.savedDoc || {
+      feature_code: ai.selectedFeature,
       mapel: ai.mapel,
       kelas: ai.kelasLabel,
       semester: ai.semester,

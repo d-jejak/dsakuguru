@@ -62,6 +62,7 @@ import com.example.ui.theme.StatusWarningBg
 import com.example.ui.theme.StatusWarningFg
 import com.example.ui.theme.VioletPrimary
 import com.example.util.DocumentExporter
+import com.example.util.OfficialDocumentFormat
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -195,8 +196,13 @@ fun DocumentDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
+                    val isOfficialDoc = OfficialDocumentFormat.isOfficialTataNaskah(document)
                     Text(
-                        text = "Siap cetak A4: otomatis dilengkapi Kop Sekolah, Tabel Identitas & Tanda Tangan.",
+                        text = if (isOfficialDoc) {
+                            "Siap cetak A4: format resmi Tata Naskah Dinas (Kop Sekolah & pengesahan Kepala Sekolah tanpa tabel identitas mapel)."
+                        } else {
+                            "Siap cetak A4: otomatis dilengkapi Kop Sekolah, Tabel Identitas & Tanda Tangan."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -276,7 +282,10 @@ fun DocumentDetailScreen(
 
                 // Formatted Content SoftCard
                 SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
-                    FormattedDocumentContent(content = document.konten)
+                    FormattedDocumentContent(
+                        content = document.konten,
+                        officialFormat = OfficialDocumentFormat.isOfficialTataNaskah(document)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))

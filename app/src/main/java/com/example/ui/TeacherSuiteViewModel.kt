@@ -676,14 +676,10 @@ class TeacherSuiteViewModel(
         }
         val resolvedWa = cloudMeta?.whatsappNumber?.ifBlank { null } ?: currentProfile.whatsappNumber
         profileStore.saveProfile(
-            TeacherProfile(
+            currentProfile.copy(
                 namaGuru = user.fullName,
                 nipGuru = user.nip.ifBlank { currentProfile.nipGuru },
                 namaSekolah = user.schoolName,
-                kepalaSekolah = currentProfile.kepalaSekolah,
-                nipKepalaSekolah = currentProfile.nipKepalaSekolah,
-                kota = currentProfile.kota,
-                tahunAjaran = currentProfile.tahunAjaran,
                 defaultJenjang = resolvedJenjang,
                 isGuruKelasSd = resolvedRoleType == com.example.model.RegistrationRoleType.GURU_KELAS && resolvedJenjang == com.example.model.JenjangPendidikan.SD,
                 mataPelajaranDiampu = resolvedSubjects,

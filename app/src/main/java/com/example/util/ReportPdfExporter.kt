@@ -153,7 +153,8 @@ object ReportPdfExporter {
             val writer = A4PdfBuilder(
                 schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
                 reportTitle = "LAPORAN REKAP PRESENSI SISWA",
-                reportSubtitle = "${classroom.name} (${classroom.jenjang.label}) • Periode: $periodLabel"
+                reportSubtitle = "${classroom.name} (${classroom.jenjang.label}) • Periode: $periodLabel",
+                profile = profile
             )
 
             writer.drawMetadataTable(
@@ -344,7 +345,8 @@ object ReportPdfExporter {
             val writer = A4PdfBuilder(
                 schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
                 reportTitle = "LAPORAN PENILAIAN KURIKULUM MERDEKA",
-                reportSubtitle = "Rekap Asesmen Sumatif (Rapor) & Formatif (KKTP) • ${classroom.name}"
+                reportSubtitle = "Rekap Asesmen Sumatif (Rapor) & Formatif (KKTP) • ${classroom.name}",
+                profile = profile
             )
 
             writer.drawMetadataTable(
@@ -464,7 +466,8 @@ object ReportPdfExporter {
             val writer = A4PdfBuilder(
                 schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
                 reportTitle = "REKAP JURNAL MENGAJAR GURU",
-                reportSubtitle = "Periode: $periodLabel • Filter: $classFilterLabel"
+                reportSubtitle = "Periode: $periodLabel • Filter: $classFilterLabel",
+                profile = profile
             )
 
             writer.drawMetadataTable(
@@ -571,7 +574,8 @@ object ReportPdfExporter {
             val writer = A4PdfBuilder(
                 schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
                 reportTitle = "JADWAL MENGAJAR MINGGUAN GURU",
-                reportSubtitle = "Tahun Ajaran ${profile.tahunAjaran.ifBlank { "-" }} • Senin s.d. Sabtu"
+                reportSubtitle = "Tahun Ajaran ${profile.tahunAjaran.ifBlank { "-" }} • Senin s.d. Sabtu",
+                profile = profile
             )
 
             writer.drawMetadataTable(
@@ -667,7 +671,8 @@ object ReportPdfExporter {
             val writer = A4PdfBuilder(
                 schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
                 reportTitle = "REKAP DESKRIPSI CAPAIAN KOMPETENSI RAPOR",
-                reportSubtitle = "Kurikulum Merdeka • Kelas ${classroom.name} • $subjectLabel"
+                reportSubtitle = "Kurikulum Merdeka • Kelas ${classroom.name} • $subjectLabel",
+                profile = profile
             )
 
             writer.drawMetadataTable(
@@ -797,7 +802,8 @@ object ReportPdfExporter {
             val writer = A4PdfBuilder(
                 schoolName = profile.namaSekolah.ifBlank { "SATUAN PENDIDIKAN" },
                 reportTitle = "LAPORAN BULANAN KINERJA & ADMINISTRASI GURU",
-                reportSubtitle = "Periode: $periodLabel • Cakupan: $classFilterLabel"
+                reportSubtitle = "Periode: $periodLabel • Cakupan: $classFilterLabel",
+                profile = profile
             )
 
             val sectionsIncluded = buildList {
@@ -1064,7 +1070,8 @@ object ReportPdfExporter {
 private class A4PdfBuilder(
     schoolName: String,
     reportTitle: String,
-    reportSubtitle: String
+    reportSubtitle: String,
+    profile: TeacherProfile? = null
 ) {
     private val pageWidth = 595
     private val pageHeight = 842
@@ -1149,16 +1156,66 @@ private class A4PdfBuilder(
 
     init {
         val centerX = pageWidth / 2f
-        canvas.drawText(schoolName.uppercase(Locale.getDefault()), centerX, y, schoolPaint)
-        y += 16f
-        canvas.drawText(reportTitle, centerX, y, titlePaint)
-        y += 13f
-        canvas.drawText(reportSubtitle, centerX, y, subtitlePaint)
-        y += 8f
-        canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, thickLinePaint)
-        y += 2.5f
-        canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)
-        y += 12f
+        if (profile != null && profile.hasCustomKop()) {
+            val kop = OfficialDocumentFormat.buildFormalKopDetails(schoolName, profile)
+            val logoBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+            val kopTopY = y - 10f
+            if (logoBmp != null) {
+                val boxSize = 46f
+                val scale = minOf(boxSize / logoBmp.width.coerceAtLeast(1), boxSize / logoBmp.height.coerceAtLeast(1))
+                val drawW = logoBmp.width * scale
+                val drawH = logoBmp.height * scale
+                val left = marginLeft + 2f + (boxSize - drawW) / 2f
+                val top = kopTopY + 2f + (boxSize - drawH) / 2f
+                canvas.drawBitmap(
+                    logoBmp,
+                    android.graphics.Rect(0, 0, logoBmp.width, logoBmp.height),
+                    RectF(left, top, left + drawW, top + drawH),
+                    null
+                )
+                logoBmp.recycle()
+            }
+            val instansiPaint = Paint(schoolPaint).apply { textSize = 9.5f }
+            val metaPaint = Paint(subtitlePaint).apply { textSize = 8.2f }
+            if (profile.kopBaris1.isNotBlank()) {
+                canvas.drawText(kop.instansiLine.uppercase(Locale.getDefault()), centerX, y, instansiPaint)
+                y += 11.5f
+            }
+            if (profile.kopBaris2.isNotBlank()) {
+                canvas.drawText(kop.subInstansiLine.uppercase(Locale.getDefault()), centerX, y, instansiPaint)
+                y += 12f
+            }
+            canvas.drawText(kop.schoolName.uppercase(Locale.getDefault()), centerX, y, schoolPaint)
+            y += 11.5f
+            if (profile.kopAlamat.isNotBlank()) {
+                canvas.drawText(profile.kopAlamat.trim(), centerX, y, metaPaint)
+                y += 10f
+            }
+            if (profile.kopKontak.isNotBlank()) {
+                canvas.drawText(profile.kopKontak.trim(), centerX, y, metaPaint)
+                y += 10f
+            }
+            if (y < kopTopY + 50f) y = kopTopY + 50f
+            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, thickLinePaint)
+            y += 2.5f
+            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)
+            y += 16f
+            canvas.drawText(reportTitle, centerX, y, titlePaint)
+            y += 13f
+            canvas.drawText(reportSubtitle, centerX, y, subtitlePaint)
+            y += 10f
+        } else {
+            canvas.drawText(schoolName.uppercase(Locale.getDefault()), centerX, y, schoolPaint)
+            y += 16f
+            canvas.drawText(reportTitle, centerX, y, titlePaint)
+            y += 13f
+            canvas.drawText(reportSubtitle, centerX, y, subtitlePaint)
+            y += 8f
+            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, thickLinePaint)
+            y += 2.5f
+            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)
+            y += 12f
+        }
     }
 
     private fun drawFooter() {

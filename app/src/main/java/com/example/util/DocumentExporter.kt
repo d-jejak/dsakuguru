@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -367,14 +368,17 @@ object DocumentExporter {
             var canvas = page.canvas
             var y = marginTop
 
+            val isOfficial = OfficialDocumentFormat.isOfficialTataNaskah(document)
+            val isSk = OfficialDocumentFormat.isOfficialSk(document)
+
             fun drawFooter(c: Canvas, pageNum: Int) {
                 c.drawLine(marginLeft, pageHeight - 30f, pageWidth - marginRight, pageHeight - 30f, borderPaint)
-                c.drawText(
-                    "${document.namaSekolah} • ${document.featureType.shortLabel} ${document.mapel} ${document.kelas}",
-                    marginLeft,
-                    pageHeight - 17f,
-                    footerPaint
-                )
+                val footerLeft = if (isOfficial) {
+                    "${document.namaSekolah} • ${document.featureType.shortLabel}"
+                } else {
+                    "${document.namaSekolah} • ${document.featureType.shortLabel} ${document.mapel} ${document.kelas}"
+                }
+                c.drawText(footerLeft, marginLeft, pageHeight - 17f, footerPaint)
                 val label = "Halaman $pageNum"
                 c.drawText(label, pageWidth - marginRight - footerPaint.measureText(label), pageHeight - 17f, footerPaint)
             }
@@ -429,15 +433,43 @@ object DocumentExporter {
                 headers: List<String>?,
                 rows: List<List<String>>,
                 colWidths: List<Float>,
-                shadeFirstCol: Boolean = false
+                shadeFirstCol: Boolean = false,
+                useOfficialStyle: Boolean = false
             ) {
                 val cellPadX = 6f
                 val cellPadY = 5f
                 val lineH = 11.5f
+                val headerFill = if (useOfficialStyle) {
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(241, 245, 249)
+                        style = Paint.Style.FILL
+                    }
+                } else fillTableHeaderPaint
+                val hdrPaint = if (useOfficialStyle) {
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(15, 23, 42)
+                        textSize = 8.5f
+                        typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                    }
+                } else tableHeaderPaint
+                val cellPaint = if (useOfficialStyle) {
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(17, 24, 39)
+                        textSize = 8.5f
+                        typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                    }
+                } else tableBodyPaint
+                val tblBorder = if (useOfficialStyle) {
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(30, 41, 59)
+                        style = Paint.Style.STROKE
+                        strokeWidth = 0.8f
+                    }
+                } else borderPaint
 
                 fun renderRow(cells: List<String>, isHeader: Boolean) {
                     val cellLines = cells.mapIndexed { idx, txt ->
-                        val p = if (isHeader || (shadeFirstCol && idx == 0)) tableHeaderPaint else tableBodyPaint
+                        val p = if (isHeader || (shadeFirstCol && idx == 0)) hdrPaint else cellPaint
                         wrapLines(txt, p, (colWidths.getOrElse(idx) { 80f } - cellPadX * 2).coerceAtLeast(24f))
                     }
                     val maxLines = (cellLines.maxOfOrNull { it.size } ?: 1).coerceAtLeast(1)
@@ -450,10 +482,10 @@ object DocumentExporter {
                         val w = colWidths[idx]
                         val rect = RectF(x, top, x + w, top + rowHeight)
                         if (isHeader || (shadeFirstCol && idx == 0)) {
-                            canvas.drawRect(rect, fillTableHeaderPaint)
+                            canvas.drawRect(rect, headerFill)
                         }
-                        canvas.drawRect(rect, borderPaint)
-                        val p = if (isHeader || (shadeFirstCol && idx == 0)) tableHeaderPaint else tableBodyPaint
+                        canvas.drawRect(rect, tblBorder)
+                        val p = if (isHeader || (shadeFirstCol && idx == 0)) hdrPaint else cellPaint
                         val linesForCell = cellLines.getOrElse(idx) { emptyList() }
                         var cy = top + cellPadY + lineH - 2f
                         for (ln in linesForCell) {
@@ -474,126 +506,440 @@ object DocumentExporter {
                 y += 8f
             }
 
-            // 1. Official School Kop Surat
             val centerX = pageWidth / 2f
-            canvas.drawText(document.namaSekolah.uppercase(Locale.ROOT), centerX, y, kopSchoolPaint)
-            y += 15f
-            canvas.drawText("PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA ($jenjangHeader)", centerX, y, kopSubPaint)
-            y += 13f
-            canvas.drawText(
-                "${document.featureType.shortLabel.uppercase(Locale.ROOT)} • Tahun Ajaran ${profile.tahunAjaran} • ${profile.kota}",
-                centerX,
-                y,
-                kopMetaPaint
-            )
-            y += 7f
-            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, darkRulePaint)
-            y += 3f
-            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, thinRulePaint)
-            y += 14f
+            if (isOfficial) {
+                val serifCenterBold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(17, 24, 39)
+                    textSize = 11f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val serifCenterSchool = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.BLACK
+                    textSize = 14f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val serifCenterSmall = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(31, 41, 55)
+                    textSize = 8.5f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                    textAlign = Paint.Align.CENTER
+                }
+                val serifBody = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(17, 24, 39)
+                    textSize = 10f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                }
+                val serifBold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.BLACK
+                    textSize = 10f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                }
+                val serifCenterTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.BLACK
+                    textSize = 11f
+                    typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                val serifUnderlineBold = Paint(serifBold).apply { isUnderlineText = true }
 
-            // 2. Formal Bordered Identity Table
-            val identityRows = listOf(
-                listOf("Satuan Pendidikan", document.namaSekolah),
-                listOf("Mata Pelajaran", document.mapel),
-                listOf("Kelas / Fase", "${document.kelas} (${document.fase})"),
-                listOf("Semester / Tahun Ajaran", "${document.semester} / ${profile.tahunAjaran}"),
-                listOf("Topik / Materi Pokok", document.topik),
-                listOf("Alokasi Waktu", document.alokasiWaktu),
-                listOf("Penyusun ($peranGuru)", "${document.namaGuru} (NIP: ${profile.nipGuru})")
-            )
-            drawBorderedTable(
-                headers = null,
-                rows = identityRows,
-                colWidths = listOf(contentWidth * 0.32f, contentWidth * 0.68f),
-                shadeFirstCol = true
-            )
-            y += 4f
-
-            // 3. Render Structured Markdown Blocks
-            val blocks = MarkdownDocumentParser.parse(document.konten)
-            for (block in blocks) {
-                when (block) {
-                    is DocBlock.Heading1 -> {
-                        val lines = wrapLines(block.text, h1Paint, contentWidth - 16f)
-                        val boxHeight = lines.size * 15f + 12f
-                        ensureSpace(boxHeight + 16f)
-                        y += 6f
-                        val rect = RectF(marginLeft, y, pageWidth - marginRight, y + boxHeight)
-                        canvas.drawRoundRect(rect, 4f, 4f, fillBannerPaint)
-                        var ty = y + 16f
-                        for (ln in lines) {
-                            canvas.drawText(ln, marginLeft + 8f, ty, h1Paint)
-                            ty += 15f
-                        }
-                        y += boxHeight + 8f
-                    }
-                    is DocBlock.Heading2 -> {
-                        ensureSpace(26f)
-                        y += 6f
-                        drawWrapped(block.text, h2Paint, marginLeft, contentWidth, 14.5f)
-                        canvas.drawLine(marginLeft, y - 3f, pageWidth - marginRight, y - 3f, borderPaint)
-                        y += 5f
-                    }
-                    is DocBlock.Heading3 -> {
-                        ensureSpace(20f)
-                        y += 4f
-                        drawWrapped(block.text, h3Paint, marginLeft, contentWidth, 13.5f)
-                        y += 2f
-                    }
-                    is DocBlock.BulletItem -> {
-                        ensureSpace(14f)
-                        canvas.drawText("•", marginLeft + 6f, y, bodyBoldPaint)
-                        drawWrapped(block.text, bodyPaint, marginLeft + 18f, contentWidth - 18f, 13.5f)
-                    }
-                    is DocBlock.NumberedItem -> {
-                        ensureSpace(14f)
-                        canvas.drawText(block.prefix, marginLeft + 4f, y, bodyBoldPaint)
-                        drawWrapped(block.text, bodyPaint, marginLeft + 24f, contentWidth - 24f, 13.5f)
-                    }
-                    is DocBlock.Paragraph -> {
-                        drawWrapped(block.text, bodyPaint, marginLeft, contentWidth, 13.5f)
-                        y += 3f
-                    }
-                    is DocBlock.Table -> {
-                        val colCount = block.headers.size.coerceAtLeast(1)
-                        val colW = contentWidth / colCount
-                        drawBorderedTable(
-                            headers = block.headers,
-                            rows = block.rows,
-                            colWidths = List(colCount) { colW }
-                        )
-                    }
-                    is DocBlock.Divider -> {
-                        ensureSpace(12f)
-                        canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)
-                        y += 10f
+                val kop = OfficialDocumentFormat.buildFormalKopDetails(document.namaSekolah, profile)
+                val logoBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+                val kopTopY = y - 10f
+                val textCenterX = centerX
+                val maxKopTextWidth = if (logoBmp != null) contentWidth - 116f else contentWidth
+                if (logoBmp != null) {
+                    val boxSize = 52f
+                    val scale = minOf(boxSize / logoBmp.width.coerceAtLeast(1), boxSize / logoBmp.height.coerceAtLeast(1))
+                    val drawW = logoBmp.width * scale
+                    val drawH = logoBmp.height * scale
+                    val left = marginLeft + 2f + (boxSize - drawW) / 2f
+                    val top = kopTopY + 2f + (boxSize - drawH) / 2f
+                    canvas.drawBitmap(
+                        logoBmp,
+                        Rect(0, 0, logoBmp.width, logoBmp.height),
+                        RectF(left, top, left + drawW, top + drawH),
+                        null
+                    )
+                    logoBmp.recycle()
+                }
+                for (ln in wrapLines(kop.instansiLine.uppercase(Locale.ROOT), serifCenterBold, maxKopTextWidth)) {
+                    canvas.drawText(ln, textCenterX, y, serifCenterBold)
+                    y += 13f
+                }
+                for (ln in wrapLines(kop.subInstansiLine.uppercase(Locale.ROOT), serifCenterBold, maxKopTextWidth)) {
+                    canvas.drawText(ln, textCenterX, y, serifCenterBold)
+                    y += 14f
+                }
+                for (ln in wrapLines(kop.schoolName.uppercase(Locale.ROOT), serifCenterSchool, maxKopTextWidth)) {
+                    canvas.drawText(ln, textCenterX, y, serifCenterSchool)
+                    y += 14f
+                }
+                for (ln in wrapLines(kop.addressLine, serifCenterSmall, maxKopTextWidth)) {
+                    canvas.drawText(ln, textCenterX, y, serifCenterSmall)
+                    y += 11f
+                }
+                if (kop.contactLine.isNotBlank()) {
+                    for (ln in wrapLines(kop.contactLine, serifCenterSmall, maxKopTextWidth)) {
+                        canvas.drawText(ln, textCenterX, y, serifCenterSmall)
+                        y += 11f
                     }
                 }
-            }
+                if (y < kopTopY + 58f) y = kopTopY + 58f
+                y += 4f
+                canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, Paint(darkRulePaint).apply { color = Color.BLACK })
+                y += 3f
+                canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, Paint(thinRulePaint).apply { color = Color.BLACK })
+                y += 16f
 
-            // 4. Formal 2-Column Signature Block (Always Kept Together)
-            ensureSpace(120f)
-            y += 14f
-            val leftSigX = marginLeft + contentWidth * 0.24f
-            val rightSigX = marginLeft + contentWidth * 0.76f
-            val sigNormal = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
-            val sigBold = Paint(bodyBoldPaint).apply {
-                textAlign = Paint.Align.CENTER
-                isUnderlineText = true
-            }
+                val blocks = MarkdownDocumentParser.parse(document.konten)
+                var idx = 0
+                var inRightSig = false
+                val rightColX = marginLeft + contentWidth * 0.56f
+                val rightColW = contentWidth * 0.44f
 
-            canvas.drawText("Mengetahui,", leftSigX, y, sigNormal)
-            canvas.drawText("${profile.kota}, $tanggal", rightSigX, y, sigNormal)
-            y += 14f
-            canvas.drawText("Kepala Sekolah", leftSigX, y, sigNormal)
-            canvas.drawText(peranGuru, rightSigX, y, sigNormal)
-            y += 52f
-            canvas.drawText(profile.kepalaSekolah, leftSigX, y, sigBold)
-            canvas.drawText(document.namaGuru, rightSigX, y, sigBold)
-            y += 13f
-            canvas.drawText("NIP. ${profile.nipKepalaSekolah}", leftSigX, y, sigNormal)
-            canvas.drawText("NIP. ${profile.nipGuru}", rightSigX, y, sigNormal)
+                while (idx < blocks.size) {
+                    val block = blocks[idx]
+                    if (block is DocBlock.Divider && idx + 1 < blocks.size) {
+                        val next = blocks[idx + 1]
+                        if (next is DocBlock.Heading1 && OfficialDocumentFormat.isLampiranHeading(next.text)) {
+                            idx++
+                            continue
+                        }
+                    }
+                    if (block is DocBlock.Paragraph && OfficialDocumentFormat.isLetterMetadataLine(block.text)) {
+                        inRightSig = false
+                        while (idx < blocks.size) {
+                            val b = blocks[idx]
+                            val pair = if (b is DocBlock.Paragraph) OfficialDocumentFormat.splitLetterMetadata(b.text) else null
+                            if (pair != null) {
+                                ensureSpace(14f)
+                                canvas.drawText(pair.first, marginLeft, y, serifBody)
+                                canvas.drawText(":", marginLeft + 74f, y, serifBody)
+                                val valPaint = if (pair.first.equals("Hal", true) || pair.first.equals("Perihal", true)) serifBold else serifBody
+                                drawWrapped(pair.second, valPaint, marginLeft + 84f, contentWidth - 84f, 13.5f)
+                                idx++
+                            } else break
+                        }
+                        y += 6f
+                        continue
+                    }
+
+                    when (block) {
+                        is DocBlock.Heading1, is DocBlock.Heading2 -> {
+                            inRightSig = false
+                            val rawText = if (block is DocBlock.Heading1) block.text else (block as DocBlock.Heading2).text
+                            val isLampiran = OfficialDocumentFormat.isLampiranHeading(rawText)
+                            val isCentered = OfficialDocumentFormat.isCenteredDecreeHeading(rawText)
+                            if (isLampiran) {
+                                startNewPage()
+                                y += 2f
+                                drawWrapped(rawText, serifBold, marginLeft, contentWidth, 14f)
+                            } else if (isCentered) {
+                                ensureSpace(18f)
+                                val lines = wrapLines(rawText, serifCenterTitle, contentWidth)
+                                val needsUnderline = rawText.equals("SURAT TUGAS", true) ||
+                                    rawText.startsWith("SURAT KETERANGAN", true) ||
+                                    rawText.equals("SURAT DISPENSASI", true) ||
+                                    rawText.equals("SURAT KUASA", true) ||
+                                    rawText.equals("BERITA ACARA", true) ||
+                                    rawText.equals("MEMUTUSKAN", true) ||
+                                    rawText.equals("MENUGASKAN", true)
+                                val p = if (needsUnderline) Paint(serifCenterTitle).apply { isUnderlineText = true } else serifCenterTitle
+                                for (ln in lines) {
+                                    ensureSpace(15f)
+                                    canvas.drawText(ln, centerX, y, p)
+                                    y += 14.5f
+                                }
+                                y += 1f
+                            } else {
+                                ensureSpace(18f)
+                                y += 4f
+                                drawWrapped(rawText, serifBold, marginLeft, contentWidth, 14f)
+                                y += 2f
+                            }
+                        }
+                        is DocBlock.Heading3 -> {
+                            inRightSig = false
+                            ensureSpace(16f)
+                            y += 4f
+                            drawWrapped(block.text, serifBold, marginLeft, contentWidth, 13.5f)
+                        }
+                        is DocBlock.BulletItem -> {
+                            inRightSig = false
+                            ensureSpace(14f)
+                            canvas.drawText("-", marginLeft + 8f, y, serifBody)
+                            drawWrapped(block.text, serifBody, marginLeft + 20f, contentWidth - 20f, 13.5f)
+                        }
+                        is DocBlock.NumberedItem -> {
+                            inRightSig = false
+                            ensureSpace(14f)
+                            canvas.drawText(block.prefix, marginLeft + 6f, y, serifBody)
+                            drawWrapped(block.text, serifBody, marginLeft + 24f, contentWidth - 24f, 13.5f)
+                        }
+                        is DocBlock.Paragraph -> {
+                            val clean = block.text.replace("**", "").trim()
+                            if (OfficialDocumentFormat.isSignatureTriggerLine(clean) ||
+                                OfficialDocumentFormat.isDatePlaceSignatureLine(clean)
+                            ) {
+                                inRightSig = true
+                            }
+                            if (inRightSig) {
+                                if (clean.contains("(Tanda Tangan", ignoreCase = true)) {
+                                    ensureSpace(44f)
+                                    y += 38f
+                                } else {
+                                    val isNip = clean.startsWith("NIP.", ignoreCase = true) || clean.startsWith("NIP ", ignoreCase = true)
+                                    val isBoldName = !clean.contains(":") && !clean.startsWith("Kepala ", ignoreCase = true) && !isNip && block.text.contains("**")
+                                    val p = if (isBoldName) serifUnderlineBold else serifBody
+                                    drawWrapped(clean, p, rightColX, rightColW, 13.5f)
+                                    if (clean.startsWith("Kepala ", ignoreCase = true)) y += 6f
+                                    if (isNip) {
+                                        y += 8f
+                                        inRightSig = false
+                                    }
+                                }
+                            } else {
+                                val p = if (block.text.trim().startsWith("**") && block.text.trim().endsWith("**")) serifBold else serifBody
+                                drawWrapped(block.text, p, marginLeft, contentWidth, 13.5f)
+                                y += 2.5f
+                            }
+                        }
+                        is DocBlock.Table -> {
+                            inRightSig = false
+                            val colCount = block.headers.size.coerceAtLeast(1)
+                            val colW = contentWidth / colCount
+                            drawBorderedTable(
+                                headers = block.headers,
+                                rows = block.rows,
+                                colWidths = List(colCount) { colW },
+                                useOfficialStyle = true
+                            )
+                        }
+                        is DocBlock.Divider -> {
+                            inRightSig = false
+                            ensureSpace(12f)
+                            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)
+                            y += 8f
+                        }
+                    }
+                    idx++
+                }
+
+                if (!OfficialDocumentFormat.hasEmbeddedSignature(document.konten) &&
+                    !OfficialDocumentFormat.isDualSignatureDocument(document)
+                ) {
+                    val (kepsekName, kepsekNip) = OfficialDocumentFormat.resolvePrincipalNameAndNip(document, profile)
+                    val sigLines = OfficialDocumentFormat.buildOfficialSignatureBlockLines(
+                        kota = profile.kota,
+                        tanggal = tanggal,
+                        namaSekolah = document.namaSekolah,
+                        namaKepsek = kepsekName,
+                        nipKepsek = kepsekNip,
+                        isSk = isSk
+                    )
+                    ensureSpace(112f)
+                    y += 14f
+                    for (ln in sigLines) {
+                        when {
+                            ln.isEmpty() -> y += 42f
+                            ln == kepsekName -> {
+                                canvas.drawText(ln, rightColX, y, serifUnderlineBold)
+                                y += 13.5f
+                            }
+                            else -> {
+                                canvas.drawText(ln, rightColX, y, serifBody)
+                                y += if (ln.startsWith("Kepala ", true)) 16f else 13.5f
+                            }
+                        }
+                    }
+                }
+            } else {
+                // 1. Official School Kop Surat (Perangkat Pembelajaran — honors custom Kop Sekolah)
+                if (profile.hasCustomKop()) {
+                    val kop = OfficialDocumentFormat.buildFormalKopDetails(document.namaSekolah, profile)
+                    val logoBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+                    val kopTopY = y - 10f
+                    val maxKopW = if (logoBmp != null) contentWidth - 108f else contentWidth
+                    val instansiPaint = Paint(kopMetaPaint).apply {
+                        color = Color.rgb(30, 36, 59)
+                        textSize = 9.5f
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    }
+                    if (logoBmp != null) {
+                        val boxSize = 48f
+                        val scale = minOf(boxSize / logoBmp.width.coerceAtLeast(1), boxSize / logoBmp.height.coerceAtLeast(1))
+                        val drawW = logoBmp.width * scale
+                        val drawH = logoBmp.height * scale
+                        val left = marginLeft + 2f + (boxSize - drawW) / 2f
+                        val top = kopTopY + 2f + (boxSize - drawH) / 2f
+                        canvas.drawBitmap(
+                            logoBmp,
+                            Rect(0, 0, logoBmp.width, logoBmp.height),
+                            RectF(left, top, left + drawW, top + drawH),
+                            null
+                        )
+                        logoBmp.recycle()
+                    }
+                    if (profile.kopBaris1.isNotBlank()) {
+                        for (ln in wrapLines(kop.instansiLine.uppercase(Locale.ROOT), instansiPaint, maxKopW)) {
+                            canvas.drawText(ln, centerX, y, instansiPaint)
+                            y += 11.5f
+                        }
+                    }
+                    if (profile.kopBaris2.isNotBlank()) {
+                        for (ln in wrapLines(kop.subInstansiLine.uppercase(Locale.ROOT), instansiPaint, maxKopW)) {
+                            canvas.drawText(ln, centerX, y, instansiPaint)
+                            y += 12f
+                        }
+                    }
+                    for (ln in wrapLines(kop.schoolName.uppercase(Locale.ROOT), kopSchoolPaint, maxKopW)) {
+                        canvas.drawText(ln, centerX, y, kopSchoolPaint)
+                        y += 14.5f
+                    }
+                    if (profile.kopAlamat.isNotBlank()) {
+                        for (ln in wrapLines(profile.kopAlamat.trim(), kopMetaPaint, maxKopW)) {
+                            canvas.drawText(ln, centerX, y, kopMetaPaint)
+                            y += 10.5f
+                        }
+                    }
+                    if (profile.kopKontak.isNotBlank()) {
+                        for (ln in wrapLines(profile.kopKontak.trim(), kopMetaPaint, maxKopW)) {
+                            canvas.drawText(ln, centerX, y, kopMetaPaint)
+                            y += 10.5f
+                        }
+                    }
+                    canvas.drawText("PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA ($jenjangHeader)", centerX, y, kopSubPaint)
+                    y += 12f
+                    canvas.drawText(
+                        "${document.featureType.shortLabel.uppercase(Locale.ROOT)} • Tahun Ajaran ${profile.tahunAjaran} • ${profile.kota}",
+                        centerX,
+                        y,
+                        kopMetaPaint
+                    )
+                    if (logoBmp != null && y < kopTopY + 52f) y = kopTopY + 52f
+                } else {
+                    canvas.drawText(document.namaSekolah.uppercase(Locale.ROOT), centerX, y, kopSchoolPaint)
+                    y += 15f
+                    canvas.drawText("PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA ($jenjangHeader)", centerX, y, kopSubPaint)
+                    y += 13f
+                    canvas.drawText(
+                        "${document.featureType.shortLabel.uppercase(Locale.ROOT)} • Tahun Ajaran ${profile.tahunAjaran} • ${profile.kota}",
+                        centerX,
+                        y,
+                        kopMetaPaint
+                    )
+                }
+                y += 7f
+                canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, darkRulePaint)
+                y += 3f
+                canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, thinRulePaint)
+                y += 14f
+
+                // 2. Formal Bordered Identity Table
+                val identityRows = listOf(
+                    listOf("Satuan Pendidikan", document.namaSekolah),
+                    listOf("Mata Pelajaran", document.mapel),
+                    listOf("Kelas / Fase", "${document.kelas} (${document.fase})"),
+                    listOf("Semester / Tahun Ajaran", "${document.semester} / ${profile.tahunAjaran}"),
+                    listOf("Topik / Materi Pokok", document.topik),
+                    listOf("Alokasi Waktu", document.alokasiWaktu),
+                    listOf("Penyusun ($peranGuru)", "${document.namaGuru} (NIP: ${profile.nipGuru})")
+                )
+                drawBorderedTable(
+                    headers = null,
+                    rows = identityRows,
+                    colWidths = listOf(contentWidth * 0.32f, contentWidth * 0.68f),
+                    shadeFirstCol = true
+                )
+                y += 4f
+
+                // 3. Render Structured Markdown Blocks
+                val blocks = MarkdownDocumentParser.parse(document.konten)
+                for (block in blocks) {
+                    when (block) {
+                        is DocBlock.Heading1 -> {
+                            val lines = wrapLines(block.text, h1Paint, contentWidth - 16f)
+                            val boxHeight = lines.size * 15f + 12f
+                            ensureSpace(boxHeight + 16f)
+                            y += 6f
+                            val rect = RectF(marginLeft, y, pageWidth - marginRight, y + boxHeight)
+                            canvas.drawRoundRect(rect, 4f, 4f, fillBannerPaint)
+                            var ty = y + 16f
+                            for (ln in lines) {
+                                canvas.drawText(ln, marginLeft + 8f, ty, h1Paint)
+                                ty += 15f
+                            }
+                            y += boxHeight + 8f
+                        }
+                        is DocBlock.Heading2 -> {
+                            ensureSpace(26f)
+                            y += 6f
+                            drawWrapped(block.text, h2Paint, marginLeft, contentWidth, 14.5f)
+                            canvas.drawLine(marginLeft, y - 3f, pageWidth - marginRight, y - 3f, borderPaint)
+                            y += 5f
+                        }
+                        is DocBlock.Heading3 -> {
+                            ensureSpace(20f)
+                            y += 4f
+                            drawWrapped(block.text, h3Paint, marginLeft, contentWidth, 13.5f)
+                            y += 2f
+                        }
+                        is DocBlock.BulletItem -> {
+                            ensureSpace(14f)
+                            canvas.drawText("•", marginLeft + 6f, y, bodyBoldPaint)
+                            drawWrapped(block.text, bodyPaint, marginLeft + 18f, contentWidth - 18f, 13.5f)
+                        }
+                        is DocBlock.NumberedItem -> {
+                            ensureSpace(14f)
+                            canvas.drawText(block.prefix, marginLeft + 4f, y, bodyBoldPaint)
+                            drawWrapped(block.text, bodyPaint, marginLeft + 24f, contentWidth - 24f, 13.5f)
+                        }
+                        is DocBlock.Paragraph -> {
+                            drawWrapped(block.text, bodyPaint, marginLeft, contentWidth, 13.5f)
+                            y += 3f
+                        }
+                        is DocBlock.Table -> {
+                            val colCount = block.headers.size.coerceAtLeast(1)
+                            val colW = contentWidth / colCount
+                            drawBorderedTable(
+                                headers = block.headers,
+                                rows = block.rows,
+                                colWidths = List(colCount) { colW }
+                            )
+                        }
+                        is DocBlock.Divider -> {
+                            ensureSpace(12f)
+                            canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)
+                            y += 10f
+                        }
+                    }
+                }
+
+                // 4. Formal 2-Column Signature Block (Always Kept Together)
+                ensureSpace(120f)
+                y += 14f
+                val leftSigX = marginLeft + contentWidth * 0.24f
+                val rightSigX = marginLeft + contentWidth * 0.76f
+                val sigNormal = Paint(bodyPaint).apply { textAlign = Paint.Align.CENTER }
+                val sigBold = Paint(bodyBoldPaint).apply {
+                    textAlign = Paint.Align.CENTER
+                    isUnderlineText = true
+                }
+
+                canvas.drawText("Mengetahui,", leftSigX, y, sigNormal)
+                canvas.drawText("${profile.kota}, $tanggal", rightSigX, y, sigNormal)
+                y += 14f
+                canvas.drawText("Kepala Sekolah", leftSigX, y, sigNormal)
+                canvas.drawText(peranGuru, rightSigX, y, sigNormal)
+                y += 52f
+                canvas.drawText(profile.kepalaSekolah, leftSigX, y, sigBold)
+                canvas.drawText(document.namaGuru, rightSigX, y, sigBold)
+                y += 13f
+                canvas.drawText("NIP. ${profile.nipKepalaSekolah}", leftSigX, y, sigNormal)
+                canvas.drawText("NIP. ${profile.nipGuru}", rightSigX, y, sigNormal)
+            }
 
             drawFooter(canvas, pageNumber)
             pdf.finishPage(page)

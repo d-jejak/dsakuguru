@@ -34,12 +34,27 @@ object DocxExporter {
             val safeName = buildSafeBaseName(document) + ".docx"
             val outFile = File(exportDir, safeName)
 
+            val logoFile = profile.kopLogoPath.takeIf { SchoolLogoHelper.isValidLogoFile(it) }?.let { File(it) }
+            val hasLogo = logoFile != null
+            val logoDimsPx = if (logoFile != null) {
+                runCatching {
+                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(logoFile.absolutePath, opts)
+                    Pair(opts.outWidth.coerceAtLeast(1), opts.outHeight.coerceAtLeast(1))
+                }.getOrNull()
+            } else null
+
             ZipOutputStream(FileOutputStream(outFile)).use { zip ->
-                writeEntry(zip, "[Content_Types].xml", contentTypesXml())
+                writeEntry(zip, "[Content_Types].xml", contentTypesXml(hasLogo))
                 writeEntry(zip, "_rels/.rels", rootRelsXml())
-                writeEntry(zip, "word/_rels/document.xml.rels", documentRelsXml())
+                writeEntry(zip, "word/_rels/document.xml.rels", documentRelsXml(hasLogo))
                 writeEntry(zip, "word/styles.xml", stylesXml())
-                writeEntry(zip, "word/document.xml", buildDocumentXml(document, profile))
+                if (logoFile != null) {
+                    zip.putNextEntry(ZipEntry("word/media/kop_logo.png"))
+                    logoFile.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+                writeEntry(zip, "word/document.xml", buildDocumentXml(document, profile, logoDimsPx))
             }
 
             val uri = FileProvider.getUriForFile(
@@ -87,8 +102,14 @@ object DocxExporter {
         }
     }
 
-    private fun buildDocumentXml(doc: PerangkatDocument, profile: TeacherProfile): String {
+    private fun buildDocumentXml(
+        doc: PerangkatDocument,
+        profile: TeacherProfile,
+        logoDimsPx: Pair<Int, Int>? = null
+    ): String {
         val body = StringBuilder()
+        val isOfficial = OfficialDocumentFormat.isOfficialTataNaskah(doc)
+        val isSk = OfficialDocumentFormat.isOfficialSk(doc)
         val isSma = doc.kelas.contains("SMA", ignoreCase = true) ||
             doc.kelas.contains("SMK", ignoreCase = true) ||
             doc.fase.contains("E", ignoreCase = true) ||
@@ -103,90 +124,273 @@ object DocxExporter {
         val tanggal = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
             .format(Date(doc.createdAt))
 
-        // 1. Official Kop Header
-        body.append(
-            """
-            <w:p>
-              <w:pPr>
-                <w:jc w:val="center"/>
-                <w:spacing w:after="40"/>
-              </w:pPr>
-              <w:r>
-                <w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="1E243B"/></w:rPr>
-                <w:t>${xmlEscape(doc.namaSekolah.uppercase(Locale.ROOT))}</w:t>
-              </w:r>
-            </w:p>
-            <w:p>
-              <w:pPr>
-                <w:jc w:val="center"/>
-                <w:spacing w:after="40"/>
-              </w:pPr>
-              <w:r>
-                <w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="4C1D95"/></w:rPr>
-                <w:t>${xmlEscape("PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA ($jenjangHeader)")}</w:t>
-              </w:r>
-            </w:p>
-            <w:p>
-              <w:pPr>
-                <w:jc w:val="center"/>
-                <w:spacing w:after="180"/>
-                <w:pBdr>
-                  <w:bottom w:val="double" w:sz="12" w:space="6" w:color="1E243B"/>
-                </w:pBdr>
-              </w:pPr>
-              <w:r>
-                <w:rPr><w:sz w:val="20"/><w:color w:val="475569"/></w:rPr>
-                <w:t>${xmlEscape("${doc.featureType.shortLabel.uppercase(Locale.ROOT)} • Tahun Ajaran ${profile.tahunAjaran} • ${profile.kota}")}</w:t>
-              </w:r>
-            </w:p>
-            """.trimIndent()
-        )
-
-        // 2. Formal Bordered Identity Table
-        val identityRows = listOf(
-            listOf("Satuan Pendidikan", doc.namaSekolah),
-            listOf("Mata Pelajaran", doc.mapel),
-            listOf("Kelas / Fase", "${doc.kelas} (${doc.fase})"),
-            listOf("Semester / Tahun Ajaran", "${doc.semester} / ${profile.tahunAjaran}"),
-            listOf("Topik / Materi Pokok", doc.topik),
-            listOf("Alokasi Waktu", doc.alokasiWaktu),
-            listOf("Penyusun ($peranGuru)", "${doc.namaGuru} (NIP: ${profile.nipGuru})")
-        )
-        body.append(buildKeyValueTableXml(identityRows))
-        body.append(emptyParagraphXml(120))
-
-        // 3. Structured Markdown Content (Headings, Tables, Lists, Paragraphs)
-        val blocks = MarkdownDocumentParser.parse(doc.konten)
-        for (block in blocks) {
-            when (block) {
-                is DocBlock.Heading1 -> body.append(heading1Xml(block.text))
-                is DocBlock.Heading2 -> body.append(heading2Xml(block.text))
-                is DocBlock.Heading3 -> body.append(heading3Xml(block.text))
-                is DocBlock.BulletItem -> body.append(bulletParagraphXml(block.text))
-                is DocBlock.NumberedItem -> body.append(numberedParagraphXml(block.prefix, block.text))
-                is DocBlock.Paragraph -> body.append(bodyParagraphXml(block.text))
-                is DocBlock.Table -> body.append(buildMarkdownTableXml(block.headers, block.rows))
-                is DocBlock.Divider -> body.append(dividerParagraphXml())
+        if (isOfficial) {
+            // 1. Official Formal Tata Naskah Dinas Kop Surat (honors custom Kop Sekolah & optional logo)
+            val kop = OfficialDocumentFormat.buildFormalKopDetails(doc.namaSekolah, profile)
+            val kopTextXml = buildString {
+                append(
+                    """
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="20"/></w:pPr>
+                      <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="22"/><w:color w:val="111827"/></w:rPr><w:t>${xmlEscape(kop.instansiLine.uppercase(Locale.ROOT))}</w:t></w:r>
+                    </w:p>
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="20"/></w:pPr>
+                      <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="22"/><w:color w:val="111827"/></w:rPr><w:t>${xmlEscape(kop.subInstansiLine.uppercase(Locale.ROOT))}</w:t></w:r>
+                    </w:p>
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="24"/></w:pPr>
+                      <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="30"/><w:color w:val="000000"/></w:rPr><w:t>${xmlEscape(kop.schoolName.uppercase(Locale.ROOT))}</w:t></w:r>
+                    </w:p>
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="${if (kop.contactLine.isNotBlank()) "16" else "40"}"/></w:pPr>
+                      <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="18"/><w:color w:val="1F2937"/></w:rPr><w:t>${xmlEscape(kop.addressLine)}</w:t></w:r>
+                    </w:p>
+                    """.trimIndent()
+                )
+                if (kop.contactLine.isNotBlank()) {
+                    append(
+                        """
+                        <w:p>
+                          <w:pPr><w:jc w:val="center"/><w:spacing w:after="40"/></w:pPr>
+                          <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="17"/><w:color w:val="374151"/></w:rPr><w:t>${xmlEscape(kop.contactLine)}</w:t></w:r>
+                        </w:p>
+                        """.trimIndent()
+                    )
+                }
             }
+            body.append(wrapKopWithOptionalLogoXml(kopTextXml, logoDimsPx, doubleBorderColor = "000000", borderSz = 14))
+
+            // 2. Render Official SK / Surat Content (NO Kurikulum Merdeka Identity Table!)
+            val blocks = MarkdownDocumentParser.parse(doc.konten)
+            var idx = 0
+            var inRightSig = false
+            while (idx < blocks.size) {
+                val block = blocks[idx]
+                // Skip divider right before LAMPIRAN page break
+                if (block is DocBlock.Divider && idx + 1 < blocks.size) {
+                    val next = blocks[idx + 1]
+                    if (next is DocBlock.Heading1 && OfficialDocumentFormat.isLampiranHeading(next.text)) {
+                        idx++
+                        continue
+                    }
+                }
+                // Group consecutive Nomor/Sifat/Lampiran/Hal lines into a crisp borderless table
+                if (block is DocBlock.Paragraph && OfficialDocumentFormat.isLetterMetadataLine(block.text)) {
+                    inRightSig = false
+                    val metaPairs = mutableListOf<Pair<String, String>>()
+                    while (idx < blocks.size) {
+                        val b = blocks[idx]
+                        if (b is DocBlock.Paragraph) {
+                            val pair = OfficialDocumentFormat.splitLetterMetadata(b.text)
+                            if (pair != null) {
+                                metaPairs.add(pair)
+                                idx++
+                                continue
+                            }
+                        }
+                        break
+                    }
+                    body.append(buildBorderlessMetadataTableXml(metaPairs))
+                    body.append(emptyParagraphXml(80))
+                    continue
+                }
+
+                when (block) {
+                    is DocBlock.Heading1 -> {
+                        inRightSig = false
+                        val isLampiran = OfficialDocumentFormat.isLampiranHeading(block.text)
+                        val isCentered = OfficialDocumentFormat.isCenteredDecreeHeading(block.text)
+                        body.append(officialHeading1Xml(block.text, centered = isCentered && !isLampiran, pageBreakBefore = isLampiran))
+                    }
+                    is DocBlock.Heading2 -> {
+                        inRightSig = false
+                        val isLampiran = OfficialDocumentFormat.isLampiranHeading(block.text)
+                        val isCentered = OfficialDocumentFormat.isCenteredDecreeHeading(block.text)
+                        body.append(officialHeading1Xml(block.text, centered = isCentered && !isLampiran, pageBreakBefore = isLampiran, sizeHalfPt = 22))
+                    }
+                    is DocBlock.Heading3 -> {
+                        inRightSig = false
+                        body.append(officialHeading3Xml(block.text))
+                    }
+                    is DocBlock.BulletItem -> {
+                        inRightSig = false
+                        body.append(officialBulletParagraphXml(block.text))
+                    }
+                    is DocBlock.NumberedItem -> {
+                        inRightSig = false
+                        body.append(officialNumberedParagraphXml(block.prefix, block.text))
+                    }
+                    is DocBlock.Paragraph -> {
+                        val clean = block.text.replace("**", "").trim()
+                        if (OfficialDocumentFormat.isSignatureTriggerLine(clean) ||
+                            OfficialDocumentFormat.isDatePlaceSignatureLine(clean)
+                        ) {
+                            inRightSig = true
+                        }
+                        if (inRightSig) {
+                            val isStampPlaceholder = clean.contains("(Tanda Tangan", ignoreCase = true)
+                            if (isStampPlaceholder) {
+                                body.append(emptyParagraphXml(680))
+                            } else {
+                                val isNip = clean.startsWith("NIP.", ignoreCase = true) || clean.startsWith("NIP ", ignoreCase = true)
+                                val isBoldName = !clean.contains(":") && !clean.startsWith("Kepala ", ignoreCase = true) && !isNip && block.text.contains("**")
+                                body.append(
+                                    officialRightAlignedLineXml(
+                                        text = clean,
+                                        bold = isBoldName,
+                                        underline = isBoldName,
+                                        afterTwips = if (clean.startsWith("Kepala ", ignoreCase = true)) 120 else if (isNip) 160 else 30
+                                    )
+                                )
+                                if (isNip) inRightSig = false
+                            }
+                        } else {
+                            body.append(officialBodyParagraphXml(block.text))
+                        }
+                    }
+                    is DocBlock.Table -> {
+                        inRightSig = false
+                        body.append(buildOfficialMarkdownTableXml(block.headers, block.rows))
+                    }
+                    is DocBlock.Divider -> {
+                        inRightSig = false
+                        body.append(dividerParagraphXml())
+                    }
+                }
+                idx++
+            }
+
+            // 3. Single right-aligned Principal signature ONLY if the AI didn't already embed one
+            if (!OfficialDocumentFormat.hasEmbeddedSignature(doc.konten) &&
+                !OfficialDocumentFormat.isDualSignatureDocument(doc)
+            ) {
+                val (kepsekName, kepsekNip) = OfficialDocumentFormat.resolvePrincipalNameAndNip(doc, profile)
+                body.append(emptyParagraphXml(160))
+                body.append(
+                    buildSinglePrincipalSignatureXml(
+                        kota = profile.kota,
+                        tanggal = tanggal,
+                        namaSekolah = doc.namaSekolah,
+                        namaKepsek = kepsekName,
+                        nipKepsek = kepsekNip,
+                        isSk = isSk
+                    )
+                )
+            }
+        } else {
+            // Standard Perangkat Pembelajaran Layout (honors custom Kop Sekolah & optional logo)
+            val kop = OfficialDocumentFormat.buildFormalKopDetails(doc.namaSekolah, profile)
+            val stdKopTextXml = buildString {
+                if (profile.kopBaris1.isNotBlank()) {
+                    append(
+                        """
+                        <w:p>
+                          <w:pPr><w:jc w:val="center"/><w:spacing w:after="16"/></w:pPr>
+                          <w:r><w:rPr><w:b/><w:sz w:val="20"/><w:color w:val="1E243B"/></w:rPr><w:t>${xmlEscape(kop.instansiLine.uppercase(Locale.ROOT))}</w:t></w:r>
+                        </w:p>
+                        """.trimIndent()
+                    )
+                }
+                if (profile.kopBaris2.isNotBlank()) {
+                    append(
+                        """
+                        <w:p>
+                          <w:pPr><w:jc w:val="center"/><w:spacing w:after="16"/></w:pPr>
+                          <w:r><w:rPr><w:b/><w:sz w:val="20"/><w:color w:val="1E243B"/></w:rPr><w:t>${xmlEscape(kop.subInstansiLine.uppercase(Locale.ROOT))}</w:t></w:r>
+                        </w:p>
+                        """.trimIndent()
+                    )
+                }
+                append(
+                    """
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="24"/></w:pPr>
+                      <w:r><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="1E243B"/></w:rPr><w:t>${xmlEscape(kop.schoolName.uppercase(Locale.ROOT))}</w:t></w:r>
+                    </w:p>
+                    """.trimIndent()
+                )
+                if (profile.kopAlamat.isNotBlank()) {
+                    append(
+                        """
+                        <w:p>
+                          <w:pPr><w:jc w:val="center"/><w:spacing w:after="14"/></w:pPr>
+                          <w:r><w:rPr><w:sz w:val="17"/><w:color w:val="475569"/></w:rPr><w:t>${xmlEscape(profile.kopAlamat.trim())}</w:t></w:r>
+                        </w:p>
+                        """.trimIndent()
+                    )
+                }
+                if (profile.kopKontak.isNotBlank()) {
+                    append(
+                        """
+                        <w:p>
+                          <w:pPr><w:jc w:val="center"/><w:spacing w:after="20"/></w:pPr>
+                          <w:r><w:rPr><w:sz w:val="17"/><w:color w:val="475569"/></w:rPr><w:t>${xmlEscape(profile.kopKontak.trim())}</w:t></w:r>
+                        </w:p>
+                        """.trimIndent()
+                    )
+                }
+                append(
+                    """
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="24"/></w:pPr>
+                      <w:r><w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="4C1D95"/></w:rPr><w:t>${xmlEscape("PERANGKAT PEMBELAJARAN KURIKULUM MERDEKA ($jenjangHeader)")}</w:t></w:r>
+                    </w:p>
+                    <w:p>
+                      <w:pPr><w:jc w:val="center"/><w:spacing w:after="40"/></w:pPr>
+                      <w:r><w:rPr><w:sz w:val="20"/><w:color w:val="475569"/></w:rPr><w:t>${xmlEscape("${doc.featureType.shortLabel.uppercase(Locale.ROOT)} • Tahun Ajaran ${profile.tahunAjaran} • ${profile.kota}")}</w:t></w:r>
+                    </w:p>
+                    """.trimIndent()
+                )
+            }
+            body.append(wrapKopWithOptionalLogoXml(stdKopTextXml, logoDimsPx, doubleBorderColor = "1E243B", borderSz = 12))
+
+            val identityRows = listOf(
+                listOf("Satuan Pendidikan", doc.namaSekolah),
+                listOf("Mata Pelajaran", doc.mapel),
+                listOf("Kelas / Fase", "${doc.kelas} (${doc.fase})"),
+                listOf("Semester / Tahun Ajaran", "${doc.semester} / ${profile.tahunAjaran}"),
+                listOf("Topik / Materi Pokok", doc.topik),
+                listOf("Alokasi Waktu", doc.alokasiWaktu),
+                listOf("Penyusun ($peranGuru)", "${doc.namaGuru} (NIP: ${profile.nipGuru})")
+            )
+            body.append(buildKeyValueTableXml(identityRows))
+            body.append(emptyParagraphXml(120))
+
+            val blocks = MarkdownDocumentParser.parse(doc.konten)
+            for (block in blocks) {
+                when (block) {
+                    is DocBlock.Heading1 -> body.append(heading1Xml(block.text))
+                    is DocBlock.Heading2 -> body.append(heading2Xml(block.text))
+                    is DocBlock.Heading3 -> body.append(heading3Xml(block.text))
+                    is DocBlock.BulletItem -> body.append(bulletParagraphXml(block.text))
+                    is DocBlock.NumberedItem -> body.append(numberedParagraphXml(block.prefix, block.text))
+                    is DocBlock.Paragraph -> body.append(bodyParagraphXml(block.text))
+                    is DocBlock.Table -> body.append(buildMarkdownTableXml(block.headers, block.rows))
+                    is DocBlock.Divider -> body.append(dividerParagraphXml())
+                }
+            }
+
+            body.append(emptyParagraphXml(200))
+            body.append(
+                buildSignatureTableXml(
+                    kota = profile.kota,
+                    tanggal = tanggal,
+                    peranGuru = peranGuru,
+                    namaGuru = doc.namaGuru,
+                    nipGuru = profile.nipGuru,
+                    namaKepsek = profile.kepalaSekolah,
+                    nipKepsek = profile.nipKepalaSekolah
+                )
+            )
         }
 
-        // 4. Formal 2-Column Signature Block (Kepala Sekolah & Guru)
-        body.append(emptyParagraphXml(200))
-        body.append(
-            buildSignatureTableXml(
-                kota = profile.kota,
-                tanggal = tanggal,
-                peranGuru = peranGuru,
-                namaGuru = doc.namaGuru,
-                nipGuru = profile.nipGuru,
-                namaKepsek = profile.kepalaSekolah,
-                nipKepsek = profile.nipKepalaSekolah
-            )
-        )
-
+        val extraNs = if (logoDimsPx != null) {
+            """ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""""
+        } else ""
         return """
             <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"$extraNs>
               <w:body>
                 $body
                 <w:sectPr>
@@ -195,6 +399,88 @@ object DocxExporter {
                 </w:sectPr>
               </w:body>
             </w:document>
+        """.trimIndent()
+    }
+
+    private fun wrapKopWithOptionalLogoXml(
+        innerParagraphsXml: String,
+        logoDimsPx: Pair<Int, Int>?,
+        doubleBorderColor: String,
+        borderSz: Int
+    ): String {
+        val rulePara = """
+            <w:p>
+              <w:pPr>
+                <w:spacing w:before="20" w:after="160"/>
+                <w:pBdr><w:bottom w:val="double" w:sz="$borderSz" w:space="4" w:color="$doubleBorderColor"/></w:pBdr>
+              </w:pPr>
+            </w:p>
+        """.trimIndent()
+        if (logoDimsPx == null) {
+            return innerParagraphsXml + rulePara
+        }
+        val maxEmu = 620000L // ~1.72 cm
+        val (srcW, srcH) = logoDimsPx
+        val scale = minOf(maxEmu.toDouble() / srcW.coerceAtLeast(1), maxEmu.toDouble() / srcH.coerceAtLeast(1))
+        val cx = (srcW * scale).toLong().coerceAtLeast(1L)
+        val cy = (srcH * scale).toLong().coerceAtLeast(1L)
+        val drawingXml = """
+            <w:p>
+              <w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr>
+              <w:r>
+                <w:drawing>
+                  <wp:inline distT="0" distB="0" distL="0" distR="0">
+                    <wp:extent cx="$cx" cy="$cy"/>
+                    <wp:docPr id="1" name="Logo Sekolah"/>
+                    <a:graphic>
+                      <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                        <pic:pic>
+                          <pic:nvPicPr>
+                            <pic:cNvPr id="0" name="kop_logo.png"/>
+                            <pic:cNvPicPr/>
+                          </pic:nvPicPr>
+                          <pic:blipFill>
+                            <a:blip r:embed="rId2"/>
+                            <a:stretch><a:fillRect/></a:stretch>
+                          </pic:blipFill>
+                          <pic:spPr>
+                            <a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm>
+                            <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                          </pic:spPr>
+                        </pic:pic>
+                      </a:graphicData>
+                    </a:graphic>
+                  </wp:inline>
+                </w:drawing>
+              </w:r>
+            </w:p>
+        """.trimIndent()
+        return """
+            <w:tbl>
+              <w:tblPr>
+                <w:tblW w:w="9354" w:type="dxa"/>
+                <w:tblBorders>
+                  <w:top w:val="none"/><w:left w:val="none"/>
+                  <w:bottom w:val="double" w:sz="$borderSz" w:space="0" w:color="$doubleBorderColor"/>
+                  <w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/>
+                </w:tblBorders>
+              </w:tblPr>
+              <w:tr>
+                <w:tc>
+                  <w:tcPr><w:tcW w:w="1300" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>
+                  $drawingXml
+                </w:tc>
+                <w:tc>
+                  <w:tcPr><w:tcW w:w="6754" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>
+                  $innerParagraphsXml
+                </w:tc>
+                <w:tc>
+                  <w:tcPr><w:tcW w:w="1300" w:type="dxa"/></w:tcPr>
+                  <w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>
+                </w:tc>
+              </w:tr>
+            </w:tbl>
+            ${emptyParagraphXml(120)}
         """.trimIndent()
     }
 
@@ -448,6 +734,270 @@ object DocxExporter {
         """.trimIndent()
     }
 
+    private fun officialHeading1Xml(
+        text: String,
+        centered: Boolean,
+        pageBreakBefore: Boolean,
+        sizeHalfPt: Int = 24
+    ): String {
+        val jc = if (centered) "center" else "left"
+        val pageBreak = if (pageBreakBefore) "<w:pageBreakBefore/>" else ""
+        val underlineTag = if (
+            text.equals("SURAT TUGAS", true) ||
+            text.startsWith("SURAT KETERANGAN", true) ||
+            text.equals("SURAT DISPENSASI", true) ||
+            text.equals("SURAT KUASA", true) ||
+            text.equals("BERITA ACARA", true) ||
+            text.equals("MEMUTUSKAN", true) ||
+            text.equals("MENUGASKAN", true)
+        ) """<w:u w:val="single"/>""" else ""
+        return """
+        <w:p>
+          <w:pPr>
+            $pageBreak
+            <w:keepNext/>
+            <w:jc w:val="$jc"/>
+            <w:spacing w:before="${if (pageBreakBefore) 40 else if (centered) 40 else 140}" w:after="40"/>
+          </w:pPr>
+          <w:r>
+            <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/>$underlineTag<w:sz w:val="$sizeHalfPt"/><w:color w:val="000000"/></w:rPr>
+            <w:t>${xmlEscape(text)}</w:t>
+          </w:r>
+        </w:p>
+        """.trimIndent()
+    }
+
+    private fun officialHeading3Xml(text: String): String =
+        """
+        <w:p>
+          <w:pPr><w:keepNext/><w:spacing w:before="100" w:after="40"/></w:pPr>
+          <w:r>
+            <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="22"/><w:color w:val="000000"/></w:rPr>
+            <w:t>${xmlEscape(text)}</w:t>
+          </w:r>
+        </w:p>
+        """.trimIndent()
+
+    private fun officialBodyParagraphXml(text: String): String =
+        """
+        <w:p>
+          <w:pPr>
+            <w:jc w:val="both"/>
+            <w:spacing w:after="60" w:line="276" w:lineRule="auto"/>
+          </w:pPr>
+          ${inlineRunsSerifXml(text, sizeHalfPt = 22)}
+        </w:p>
+        """.trimIndent()
+
+    private fun officialBulletParagraphXml(text: String): String =
+        """
+        <w:p>
+          <w:pPr>
+            <w:ind w:left="420" w:hanging="200"/>
+            <w:spacing w:after="40" w:line="264" w:lineRule="auto"/>
+          </w:pPr>
+          <w:r>
+            <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/><w:color w:val="000000"/></w:rPr>
+            <w:t xml:space="preserve">-  </w:t>
+          </w:r>
+          ${inlineRunsSerifXml(text, sizeHalfPt = 22)}
+        </w:p>
+        """.trimIndent()
+
+    private fun officialNumberedParagraphXml(prefix: String, text: String): String =
+        """
+        <w:p>
+          <w:pPr>
+            <w:jc w:val="both"/>
+            <w:ind w:left="460" w:hanging="280"/>
+            <w:spacing w:after="40" w:line="264" w:lineRule="auto"/>
+          </w:pPr>
+          <w:r>
+            <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/><w:color w:val="000000"/></w:rPr>
+            <w:t xml:space="preserve">${xmlEscape(prefix)} </w:t>
+          </w:r>
+          ${inlineRunsSerifXml(text, sizeHalfPt = 22)}
+        </w:p>
+        """.trimIndent()
+
+    private fun officialRightAlignedLineXml(
+        text: String,
+        bold: Boolean = false,
+        underline: Boolean = false,
+        afterTwips: Int = 30
+    ): String {
+        val b = if (bold) "<w:b/>" else ""
+        val u = if (underline) """<w:u w:val="single"/>""" else ""
+        return """
+        <w:p>
+          <w:pPr>
+            <w:ind w:left="5200"/>
+            <w:spacing w:after="$afterTwips"/>
+          </w:pPr>
+          <w:r>
+            <w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>$b$u<w:sz w:val="22"/><w:color w:val="000000"/></w:rPr>
+            <w:t>${xmlEscape(text)}</w:t>
+          </w:r>
+        </w:p>
+        """.trimIndent()
+    }
+
+    private fun inlineRunsSerifXml(text: String, sizeHalfPt: Int): String {
+        val sb = StringBuilder()
+        var idx = 0
+        while (idx < text.length) {
+            val start = text.indexOf("**", idx)
+            if (start == -1) {
+                sb.append(serifRunXml(text.substring(idx), bold = false, sizeHalfPt = sizeHalfPt))
+                break
+            }
+            if (start > idx) {
+                sb.append(serifRunXml(text.substring(idx, start), bold = false, sizeHalfPt = sizeHalfPt))
+            }
+            val end = text.indexOf("**", start + 2)
+            if (end == -1) {
+                sb.append(serifRunXml(text.substring(start + 2), bold = false, sizeHalfPt = sizeHalfPt))
+                break
+            }
+            sb.append(serifRunXml(text.substring(start + 2, end), bold = true, sizeHalfPt = sizeHalfPt))
+            idx = end + 2
+        }
+        return sb.toString()
+    }
+
+    private fun serifRunXml(text: String, bold: Boolean, sizeHalfPt: Int): String {
+        if (text.isEmpty()) return ""
+        val boldTag = if (bold) "<w:b/>" else ""
+        return """<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>$boldTag<w:sz w:val="$sizeHalfPt"/><w:color w:val="000000"/></w:rPr><w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>"""
+    }
+
+    private fun buildBorderlessMetadataTableXml(rows: List<Pair<String, String>>): String {
+        val sb = StringBuilder()
+        for ((key, value) in rows) {
+            sb.append(
+                """
+                <w:tr>
+                  <w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/></w:tcPr>
+                    <w:p><w:pPr><w:spacing w:after="20"/></w:pPr>${serifRunXml(key, bold = false, sizeHalfPt = 22)}</w:p>
+                  </w:tc>
+                  <w:tc><w:tcPr><w:tcW w:w="300" w:type="dxa"/></w:tcPr>
+                    <w:p><w:pPr><w:spacing w:after="20"/></w:pPr>${serifRunXml(":", bold = false, sizeHalfPt = 22)}</w:p>
+                  </w:tc>
+                  <w:tc><w:tcPr><w:tcW w:w="7554" w:type="dxa"/></w:tcPr>
+                    <w:p><w:pPr><w:spacing w:after="20"/></w:pPr>${serifRunXml(value, bold = key.equals("Hal", true) || key.equals("Perihal", true), sizeHalfPt = 22)}</w:p>
+                  </w:tc>
+                </w:tr>
+                """.trimIndent()
+            )
+        }
+        return """
+        <w:tbl>
+          <w:tblPr>
+            <w:tblW w:w="9354" w:type="dxa"/>
+            <w:tblBorders>
+              <w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/>
+              <w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/>
+            </w:tblBorders>
+          </w:tblPr>
+          $sb
+        </w:tbl>
+        """.trimIndent()
+    }
+
+    private fun buildOfficialMarkdownTableXml(headers: List<String>, rows: List<List<String>>): String {
+        val colCount = headers.size.coerceAtLeast(1)
+        val colWidth = 9354 / colCount
+        val sb = StringBuilder()
+
+        sb.append("<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>")
+        for (h in headers) {
+            sb.append(
+                """
+                <w:tc>
+                  <w:tcPr>
+                    <w:tcW w:w="$colWidth" w:type="dxa"/>
+                    <w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>
+                  </w:tcPr>
+                  <w:p>
+                    <w:pPr><w:jc w:val="center"/><w:spacing w:before="40" w:after="40"/></w:pPr>
+                    ${serifRunXml(h.replace("**", ""), bold = true, sizeHalfPt = 20)}
+                  </w:p>
+                </w:tc>
+                """.trimIndent()
+            )
+        }
+        sb.append("</w:tr>")
+
+        for (row in rows) {
+            sb.append("<w:tr><w:trPr><w:cantSplit/></w:trPr>")
+            for (c in 0 until colCount) {
+                val cellText = row.getOrElse(c) { "" }
+                sb.append(
+                    """
+                    <w:tc>
+                      <w:tcPr><w:tcW w:w="$colWidth" w:type="dxa"/></w:tcPr>
+                      <w:p>
+                        <w:pPr><w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>
+                        ${inlineRunsSerifXml(cellText, sizeHalfPt = 20)}
+                      </w:p>
+                    </w:tc>
+                    """.trimIndent()
+                )
+            }
+            sb.append("</w:tr>")
+        }
+
+        return """
+        <w:tbl>
+          <w:tblPr>
+            <w:tblW w:w="9354" w:type="dxa"/>
+            <w:tblBorders>
+              <w:top w:val="single" w:sz="6" w:space="0" w:color="111827"/>
+              <w:left w:val="single" w:sz="6" w:space="0" w:color="111827"/>
+              <w:bottom w:val="single" w:sz="6" w:space="0" w:color="111827"/>
+              <w:right w:val="single" w:sz="6" w:space="0" w:color="111827"/>
+              <w:insideH w:val="single" w:sz="4" w:space="0" w:color="334155"/>
+              <w:insideV w:val="single" w:sz="4" w:space="0" w:color="334155"/>
+            </w:tblBorders>
+            <w:tblCellMar>
+              <w:top w:w="60" w:type="dxa"/>
+              <w:left w:w="90" w:type="dxa"/>
+              <w:bottom w:w="60" w:type="dxa"/>
+              <w:right w:w="90" w:type="dxa"/>
+            </w:tblCellMar>
+          </w:tblPr>
+          $sb
+        </w:tbl>
+        ${emptyParagraphXml(100)}
+        """.trimIndent()
+    }
+
+    private fun buildSinglePrincipalSignatureXml(
+        kota: String,
+        tanggal: String,
+        namaSekolah: String,
+        namaKepsek: String,
+        nipKepsek: String,
+        isSk: Boolean
+    ): String {
+        val lines = OfficialDocumentFormat.buildOfficialSignatureBlockLines(
+            kota = kota,
+            tanggal = tanggal,
+            namaSekolah = namaSekolah,
+            namaKepsek = namaKepsek,
+            nipKepsek = nipKepsek,
+            isSk = isSk
+        )
+        return lines.joinToString("\n") { ln ->
+            when {
+                ln.isEmpty() -> emptyParagraphXml(680)
+                ln == namaKepsek -> officialRightAlignedLineXml(ln, bold = true, underline = true, afterTwips = 20)
+                ln.startsWith("Kepala ", true) -> officialRightAlignedLineXml(ln, afterTwips = 120)
+                else -> officialRightAlignedLineXml(ln, afterTwips = 20)
+            }
+        }
+    }
+
     private fun buildSignatureTableXml(
         kota: String,
         tanggal: String,
@@ -498,15 +1048,19 @@ object DocxExporter {
         """.trimIndent()
     }
 
-    private fun contentTypesXml(): String = """
-        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-          <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-          <Default Extension="xml" ContentType="application/xml"/>
-          <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-          <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
-        </Types>
-    """.trimIndent()
+    private fun contentTypesXml(hasLogo: Boolean): String {
+        val pngDefault = if (hasLogo) "\n          <Default Extension=\"png\" ContentType=\"image/png\"/>" else ""
+        return (
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n" +
+                "  <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n" +
+                "  <Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+                pngDefault + "\n" +
+                "  <Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\n" +
+                "  <Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>\n" +
+                "</Types>"
+            )
+    }
 
     private fun rootRelsXml(): String = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -515,12 +1069,18 @@ object DocxExporter {
         </Relationships>
     """.trimIndent()
 
-    private fun documentRelsXml(): String = """
-        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-        </Relationships>
-    """.trimIndent()
+    private fun documentRelsXml(hasLogo: Boolean): String {
+        val imgRel = if (hasLogo) {
+            "\n  <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/kop_logo.png\"/>"
+        } else ""
+        return (
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n" +
+                "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
+                imgRel + "\n" +
+                "</Relationships>"
+            )
+    }
 
     private fun stylesXml(): String = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>

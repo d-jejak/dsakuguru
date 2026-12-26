@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -101,6 +102,7 @@ import com.example.model.UserRole
 import com.example.model.WhatsAppHelper
 import com.example.notification.NotificationSettings
 import com.example.ui.components.AppLockSettingsDialog
+import com.example.ui.components.EditSchoolLetterheadDialog
 import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.NotificationSettingsDialog
 import com.example.ui.components.SoftCard
@@ -177,6 +179,7 @@ fun ProfileSupabaseScreen(
     val context = LocalContext.current
 
     var showIdentityDialog by remember { mutableStateOf(false) }
+    var showKopDialog by remember { mutableStateOf(false) }
     var showCloudDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
@@ -457,6 +460,29 @@ fun ProfileSupabaseScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 )
 
+                val kopConfigured = teacherProfile.hasCustomKop()
+                val kopSubtitle = if (kopConfigured) {
+                    val logoInfo = if (teacherProfile.kopLogoPath.isNotBlank()) " • Logo aktif" else ""
+                    "Aktif untuk cetak PDF, Word, SK & Surat$logoInfo"
+                } else {
+                    "Atur instansi, alamat, kontak & logo sekolah"
+                }
+                ProfileMenuRow(
+                    icon = Icons.Rounded.AccountBalance,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = "Kop Sekolah",
+                    subtitle = kopSubtitle,
+                    highlightSubtitle = kopConfigured,
+                    badgeText = if (kopConfigured) "Aktif" else null,
+                    onClick = { showKopDialog = true },
+                    modifier = Modifier.testTag("profile_kop_menu_row")
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+
                 ProfileMenuRow(
                     icon = Icons.Rounded.Language,
                     iconTint = MaterialTheme.colorScheme.primary,
@@ -683,6 +709,19 @@ fun ProfileSupabaseScreen(
             onDismiss = { showIdentityDialog = false },
             onSave = { updated ->
                 showIdentityDialog = false
+                onSaveProfile(updated)
+            }
+        )
+    }
+
+    if (showKopDialog) {
+        EditSchoolLetterheadDialog(
+            userId = currentUser.id,
+            initialProfile = teacherProfile,
+            fallbackSchoolName = currentUser.schoolName,
+            onDismiss = { showKopDialog = false },
+            onSave = { updated ->
+                showKopDialog = false
                 onSaveProfile(updated)
             }
         )
@@ -1119,7 +1158,7 @@ private fun EditTeacherIdentityDialog(
                         selected = selectedSubjects
                     )
                     onSave(
-                        TeacherProfile(
+                        initialProfile.copy(
                             namaGuru = namaGuru.ifBlank { "Guru SD/SMP/SMA" },
                             nipGuru = nipGuru.ifBlank { "-" },
                             namaSekolah = namaSekolah.ifBlank { "SDN / SMPN / SMAN 01 Nusantara" },
