@@ -1158,22 +1158,39 @@ private class A4PdfBuilder(
         val centerX = pageWidth / 2f
         if (profile != null && profile.hasCustomKop()) {
             val kop = OfficialDocumentFormat.buildFormalKopDetails(schoolName, profile)
-            val logoBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+            val logoKiriBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+            val logoKananBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoKananPath)
+            val hasAnyLogo = logoKiriBmp != null || logoKananBmp != null
             val kopTopY = y - 10f
-            if (logoBmp != null) {
+            if (logoKiriBmp != null) {
                 val boxSize = 46f
-                val scale = minOf(boxSize / logoBmp.width.coerceAtLeast(1), boxSize / logoBmp.height.coerceAtLeast(1))
-                val drawW = logoBmp.width * scale
-                val drawH = logoBmp.height * scale
+                val scale = minOf(boxSize / logoKiriBmp.width.coerceAtLeast(1), boxSize / logoKiriBmp.height.coerceAtLeast(1))
+                val drawW = logoKiriBmp.width * scale
+                val drawH = logoKiriBmp.height * scale
                 val left = marginLeft + 2f + (boxSize - drawW) / 2f
                 val top = kopTopY + 2f + (boxSize - drawH) / 2f
                 canvas.drawBitmap(
-                    logoBmp,
-                    android.graphics.Rect(0, 0, logoBmp.width, logoBmp.height),
+                    logoKiriBmp,
+                    android.graphics.Rect(0, 0, logoKiriBmp.width, logoKiriBmp.height),
                     RectF(left, top, left + drawW, top + drawH),
                     null
                 )
-                logoBmp.recycle()
+                logoKiriBmp.recycle()
+            }
+            if (logoKananBmp != null) {
+                val boxSize = 46f
+                val scale = minOf(boxSize / logoKananBmp.width.coerceAtLeast(1), boxSize / logoKananBmp.height.coerceAtLeast(1))
+                val drawW = logoKananBmp.width * scale
+                val drawH = logoKananBmp.height * scale
+                val left = (pageWidth - marginRight - boxSize - 2f) + (boxSize - drawW) / 2f
+                val top = kopTopY + 2f + (boxSize - drawH) / 2f
+                canvas.drawBitmap(
+                    logoKananBmp,
+                    android.graphics.Rect(0, 0, logoKananBmp.width, logoKananBmp.height),
+                    RectF(left, top, left + drawW, top + drawH),
+                    null
+                )
+                logoKananBmp.recycle()
             }
             val instansiPaint = Paint(schoolPaint).apply { textSize = 9.5f }
             val metaPaint = Paint(subtitlePaint).apply { textSize = 8.2f }
@@ -1195,7 +1212,7 @@ private class A4PdfBuilder(
                 canvas.drawText(profile.kopKontak.trim(), centerX, y, metaPaint)
                 y += 10f
             }
-            if (y < kopTopY + 50f) y = kopTopY + 50f
+            if (hasAnyLogo && y < kopTopY + 50f) y = kopTopY + 50f
             canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, thickLinePaint)
             y += 2.5f
             canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, borderPaint)

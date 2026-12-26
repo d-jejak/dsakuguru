@@ -204,18 +204,18 @@ export function renderProfilView(state) {
         <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div>
             <h3 style="margin:0;font-size:16.5px;font-weight:900;">🏛 Kop Sekolah (Cetak A4, Word, SK &amp; Surat)</h3>
-            <div class="muted">Tersedia untuk semua peran. Otomatis dipakai saat mencetak PDF/A4, mengunduh Word (.doc), SK, Surat Dinas, dan laporan.</div>
+            <div class="muted">Tersedia untuk semua peran. Mendukung upload logo kiri &amp; kanan untuk cetak PDF/A4, Word (.doc), SK, Surat Dinas, dan laporan.</div>
           </div>
-          <span class="pill ${(extras.kopBaris1 || extras.kopBaris2 || extras.kopNamaSekolah || extras.kopAlamat || extras.kopKontak || extras.kopLogoDataUrl) ? "pill-green" : "pill-primary"}" id="kop-status-pill">
-            ${(extras.kopBaris1 || extras.kopBaris2 || extras.kopNamaSekolah || extras.kopAlamat || extras.kopKontak || extras.kopLogoDataUrl) ? "● Aktif" : "Standar"}
+          <span class="pill ${(extras.kopBaris1 || extras.kopBaris2 || extras.kopNamaSekolah || extras.kopAlamat || extras.kopKontak || extras.kopLogoDataUrl || extras.kopLogoKananDataUrl) ? "pill-green" : "pill-primary"}" id="kop-status-pill">
+            ${(extras.kopBaris1 || extras.kopBaris2 || extras.kopNamaSekolah || extras.kopAlamat || extras.kopKontak || extras.kopLogoDataUrl || extras.kopLogoKananDataUrl) ? "● Aktif" : "Standar"}
           </span>
         </div>
 
         <div id="kop-live-preview" style="background:#fff;color:#000;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-family:'Times New Roman',Georgia,serif;">
           <table style="width:100%;border-collapse:collapse;">
             <tr>
-              <td id="kop-prev-logo-cell" style="width:${extras.kopLogoDataUrl ? "58px" : "0px"};text-align:center;vertical-align:middle;">
-                ${extras.kopLogoDataUrl ? `<img id="kop-prev-logo-img" src="${esc(extras.kopLogoDataUrl)}" alt="Logo" style="max-width:50px;max-height:50px;object-fit:contain;" />` : ""}
+              <td id="kop-prev-logo-kiri-cell" style="width:${(extras.kopLogoDataUrl || extras.kopLogoKananDataUrl) ? "58px" : "0px"};text-align:center;vertical-align:middle;">
+                ${extras.kopLogoDataUrl ? `<img id="kop-prev-logo-kiri-img" src="${esc(extras.kopLogoDataUrl)}" alt="Logo Kiri" style="max-width:50px;max-height:50px;object-fit:contain;" />` : ""}
               </td>
               <td style="text-align:center;vertical-align:middle;">
                 <div id="kop-prev-b1" style="font-size:11.5px;font-weight:700;letter-spacing:0.3px;">${esc((extras.kopBaris1 || (extras.kota ? (/^(kota|kab)/i.test(extras.kota) ? `PEMERINTAH ${extras.kota}` : `PEMERINTAH KABUPATEN/KOTA ${extras.kota}`) : "PEMERINTAH KABUPATEN/KOTA")).toUpperCase())}</div>
@@ -224,13 +224,43 @@ export function renderProfilView(state) {
                 <div id="kop-prev-addr" style="font-size:9.5px;color:#334155;margin-top:1px;">${esc(extras.kopAlamat || "Alamat lengkap sekolah, Kecamatan, Kota")}</div>
                 <div id="kop-prev-contact" style="font-size:9px;color:#475569;">${esc(extras.kopKontak || (extras.npsn ? `NPSN: ${extras.npsn} • Email: email@sekolah.sch.id` : "Telp. / Email / Website sekolah"))}</div>
               </td>
-              <td id="kop-prev-spacer-cell" style="width:${extras.kopLogoDataUrl ? "58px" : "0px"};"></td>
+              <td id="kop-prev-logo-kanan-cell" style="width:${(extras.kopLogoDataUrl || extras.kopLogoKananDataUrl) ? "58px" : "0px"};text-align:center;vertical-align:middle;">
+                ${extras.kopLogoKananDataUrl ? `<img id="kop-prev-logo-kanan-img" src="${esc(extras.kopLogoKananDataUrl)}" alt="Logo Kanan" style="max-width:50px;max-height:50px;object-fit:contain;" />` : ""}
+              </td>
             </tr>
           </table>
           <div style="border-top:2px solid #000;border-bottom:1px solid #000;height:4px;margin-top:6px;"></div>
         </div>
 
         <form id="profil-kop-form" class="stack" style="gap:10px;">
+          <div class="grid-2">
+            <div class="card-soft" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:13px;">Logo Kiri</strong>
+                <div class="muted" style="font-size:11px;">Pemda / Dinas / Yayasan</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <label class="btn btn-outline" style="cursor:pointer;margin:0;padding:7px 12px;font-size:12.5px;">
+                  🖼 <span id="kop-logo-kiri-label">${extras.kopLogoDataUrl ? "Ganti" : "Upload"}</span>
+                  <input type="file" id="kop-logo-kiri-file" accept="image/*" style="display:none;" />
+                </label>
+                <button type="button" class="btn btn-outline" id="kop-remove-logo-kiri-btn" style="padding:7px 10px;font-size:12.5px;${extras.kopLogoDataUrl ? "" : "display:none;"}">🗑</button>
+              </div>
+            </div>
+            <div class="card-soft" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:13px;">Logo Kanan</strong>
+                <div class="muted" style="font-size:11px;">Sekolah / Tut Wuri</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <label class="btn btn-outline" style="cursor:pointer;margin:0;padding:7px 12px;font-size:12.5px;">
+                  🖼 <span id="kop-logo-kanan-label">${extras.kopLogoKananDataUrl ? "Ganti" : "Upload"}</span>
+                  <input type="file" id="kop-logo-kanan-file" accept="image/*" style="display:none;" />
+                </label>
+                <button type="button" class="btn btn-outline" id="kop-remove-logo-kanan-btn" style="padding:7px 10px;font-size:12.5px;${extras.kopLogoKananDataUrl ? "" : "display:none;"}">🗑</button>
+              </div>
+            </div>
+          </div>
           <div class="grid-2">
             <div class="field" style="margin:0;">
               <label>Baris 1 (Pemerintah / Yayasan)</label>
@@ -256,11 +286,6 @@ export function renderProfilView(state) {
             </div>
           </div>
           <div class="toolbar-group" style="align-items:center;flex-wrap:wrap;">
-            <label class="btn btn-outline" style="cursor:pointer;margin:0;">
-              🖼 <span id="kop-logo-btn-label">${extras.kopLogoDataUrl ? "Ganti Logo Sekolah" : "Pilih Logo Sekolah"}</span>
-              <input type="file" id="kop-logo-file" accept="image/*" style="display:none;" />
-            </label>
-            <button type="button" class="btn btn-outline" id="kop-remove-logo-btn" style="${extras.kopLogoDataUrl ? "" : "display:none;"}">🗑 Hapus Logo</button>
             <button type="button" class="btn btn-outline" id="kop-reset-btn">↺ Reset Standar</button>
             <button type="submit" class="btn btn-primary">💾 Simpan Kop Sekolah</button>
           </div>
@@ -565,8 +590,9 @@ export function bindProfilEvents(state, actions) {
     }
   });
 
-  // Kop Sekolah live preview, logo resize & save (all roles)
-  let pendingKopLogo = String(extrasInit.kopLogoDataUrl || "").trim();
+  // Kop Sekolah live preview, dual logo resize & save (all roles)
+  let pendingKopLogoKiri = String(extrasInit.kopLogoDataUrl || "").trim();
+  let pendingKopLogoKanan = String(extrasInit.kopLogoKananDataUrl || "").trim();
   const updateKopPreview = () => {
     const b1Val = (document.getElementById("kop-input-b1")?.value || "").trim();
     const b2Val = (document.getElementById("kop-input-b2")?.value || "").trim();
@@ -587,30 +613,26 @@ export function bindProfilEvents(state, actions) {
     if (elSc) elSc.textContent = (scVal || state.user?.school_name || "NAMA SEKOLAH").toUpperCase();
     if (elAd) elAd.textContent = adVal || "Alamat lengkap sekolah, Kecamatan, Kota";
     if (elCt) elCt.textContent = ctVal || (curExtras.npsn ? `NPSN: ${curExtras.npsn} • Email: email@sekolah.sch.id` : "Telp. / Email / Website sekolah");
-    const logoCell = document.getElementById("kop-prev-logo-cell");
-    const spacerCell = document.getElementById("kop-prev-spacer-cell");
-    const removeBtn = document.getElementById("kop-remove-logo-btn");
-    const logoLbl = document.getElementById("kop-logo-btn-label");
-    if (logoCell && spacerCell) {
-      if (pendingKopLogo) {
-        logoCell.style.width = "58px";
-        spacerCell.style.width = "58px";
-        logoCell.innerHTML = `<img id="kop-prev-logo-img" src="${esc(pendingKopLogo)}" alt="Logo" style="max-width:50px;max-height:50px;object-fit:contain;" />`;
-      } else {
-        logoCell.style.width = "0px";
-        spacerCell.style.width = "0px";
-        logoCell.innerHTML = "";
-      }
+    const hasAny = Boolean(pendingKopLogoKiri || pendingKopLogoKanan);
+    const kiriCell = document.getElementById("kop-prev-logo-kiri-cell");
+    const kananCell = document.getElementById("kop-prev-logo-kanan-cell");
+    if (kiriCell && kananCell) {
+      kiriCell.style.width = hasAny ? "58px" : "0px";
+      kananCell.style.width = hasAny ? "58px" : "0px";
+      kiriCell.innerHTML = pendingKopLogoKiri ? `<img id="kop-prev-logo-kiri-img" src="${esc(pendingKopLogoKiri)}" alt="Logo Kiri" style="max-width:50px;max-height:50px;object-fit:contain;" />` : "";
+      kananCell.innerHTML = pendingKopLogoKanan ? `<img id="kop-prev-logo-kanan-img" src="${esc(pendingKopLogoKanan)}" alt="Logo Kanan" style="max-width:50px;max-height:50px;object-fit:contain;" />` : "";
     }
-    if (removeBtn) removeBtn.style.display = pendingKopLogo ? "" : "none";
-    if (logoLbl) logoLbl.textContent = pendingKopLogo ? "Ganti Logo Sekolah" : "Pilih Logo Sekolah";
+    const rmKiri = document.getElementById("kop-remove-logo-kiri-btn");
+    const rmKanan = document.getElementById("kop-remove-logo-kanan-btn");
+    const lblKiri = document.getElementById("kop-logo-kiri-label");
+    const lblKanan = document.getElementById("kop-logo-kanan-label");
+    if (rmKiri) rmKiri.style.display = pendingKopLogoKiri ? "" : "none";
+    if (rmKanan) rmKanan.style.display = pendingKopLogoKanan ? "" : "none";
+    if (lblKiri) lblKiri.textContent = pendingKopLogoKiri ? "Ganti" : "Upload";
+    if (lblKanan) lblKanan.textContent = pendingKopLogoKanan ? "Ganti" : "Upload";
   };
 
-  ["kop-input-b1", "kop-input-b2", "kop-input-school", "kop-input-addr", "kop-input-contact"].forEach((id) => {
-    document.getElementById(id)?.addEventListener("input", updateKopPreview);
-  });
-
-  document.getElementById("kop-logo-file")?.addEventListener("change", (e) => {
+  const handleLogoFileChange = (e, side) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -630,19 +652,34 @@ export function bindProfilEvents(state, actions) {
         canvas.height = h;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
-        pendingKopLogo = canvas.toDataURL("image/png");
+        const dataUrl = canvas.toDataURL("image/png");
+        if (side === "kanan") pendingKopLogoKanan = dataUrl;
+        else pendingKopLogoKiri = dataUrl;
         updateKopPreview();
       };
       img.onerror = () => showToast("Gagal membaca gambar logo.", "error");
       img.src = String(reader.result || "");
     };
     reader.readAsDataURL(file);
+  };
+
+  ["kop-input-b1", "kop-input-b2", "kop-input-school", "kop-input-addr", "kop-input-contact"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", updateKopPreview);
   });
 
-  document.getElementById("kop-remove-logo-btn")?.addEventListener("click", () => {
-    pendingKopLogo = "";
-    const fileInput = document.getElementById("kop-logo-file");
-    if (fileInput) fileInput.value = "";
+  document.getElementById("kop-logo-kiri-file")?.addEventListener("change", (e) => handleLogoFileChange(e, "kiri"));
+  document.getElementById("kop-logo-kanan-file")?.addEventListener("change", (e) => handleLogoFileChange(e, "kanan"));
+
+  document.getElementById("kop-remove-logo-kiri-btn")?.addEventListener("click", () => {
+    pendingKopLogoKiri = "";
+    const el = document.getElementById("kop-logo-kiri-file");
+    if (el) el.value = "";
+    updateKopPreview();
+  });
+  document.getElementById("kop-remove-logo-kanan-btn")?.addEventListener("click", () => {
+    pendingKopLogoKanan = "";
+    const el = document.getElementById("kop-logo-kanan-file");
+    if (el) el.value = "";
     updateKopPreview();
   });
 
@@ -651,9 +688,12 @@ export function bindProfilEvents(state, actions) {
       const el = document.getElementById(id);
       if (el) el.value = "";
     });
-    pendingKopLogo = "";
-    const fileInput = document.getElementById("kop-logo-file");
-    if (fileInput) fileInput.value = "";
+    pendingKopLogoKiri = "";
+    pendingKopLogoKanan = "";
+    const elKiri = document.getElementById("kop-logo-kiri-file");
+    const elKanan = document.getElementById("kop-logo-kanan-file");
+    if (elKiri) elKiri.value = "";
+    if (elKanan) elKanan.value = "";
     updateKopPreview();
   });
 
@@ -665,14 +705,15 @@ export function bindProfilEvents(state, actions) {
       kopNamaSekolah: (document.getElementById("kop-input-school")?.value || "").trim(),
       kopAlamat: (document.getElementById("kop-input-addr")?.value || "").trim(),
       kopKontak: (document.getElementById("kop-input-contact")?.value || "").trim(),
-      kopLogoDataUrl: pendingKopLogo
+      kopLogoDataUrl: pendingKopLogoKiri,
+      kopLogoKananDataUrl: pendingKopLogoKanan
     };
     try {
       saveLocalProfileExtras(state.user.id, payload);
       const pill = document.getElementById("kop-status-pill");
       const active = Boolean(
         payload.kopBaris1 || payload.kopBaris2 || payload.kopNamaSekolah ||
-        payload.kopAlamat || payload.kopKontak || payload.kopLogoDataUrl
+        payload.kopAlamat || payload.kopKontak || payload.kopLogoDataUrl || payload.kopLogoKananDataUrl
       );
       if (pill) {
         pill.textContent = active ? "● Aktif" : "Standar";

@@ -31,6 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -81,33 +82,64 @@ fun EditSchoolLetterheadDialog(
     var namaSekolahKop by remember { mutableStateOf(initialProfile.kopNamaSekolah) }
     var alamat by remember { mutableStateOf(initialProfile.kopAlamat) }
     var kontak by remember { mutableStateOf(initialProfile.kopKontak) }
-    var logoPath by remember { mutableStateOf(initialProfile.kopLogoPath) }
-    var isSavingLogo by remember { mutableStateOf(false) }
+    var logoKiriPath by remember { mutableStateOf(initialProfile.kopLogoPath) }
+    var logoKananPath by remember { mutableStateOf(initialProfile.kopLogoKananPath) }
+    var isSavingKiri by remember { mutableStateOf(false) }
+    var isSavingKanan by remember { mutableStateOf(false) }
 
-    val logoPreviewBitmap by produceState<ImageBitmap?>(initialValue = null, logoPath) {
+    val logoKiriBitmap by produceState<ImageBitmap?>(initialValue = null, logoKiriPath) {
         value = withContext(Dispatchers.IO) {
-            SchoolLogoHelper.loadLogoBitmap(logoPath)?.asImageBitmap()
+            SchoolLogoHelper.loadLogoBitmap(logoKiriPath)?.asImageBitmap()
+        }
+    }
+    val logoKananBitmap by produceState<ImageBitmap?>(initialValue = null, logoKananPath) {
+        value = withContext(Dispatchers.IO) {
+            SchoolLogoHelper.loadLogoBitmap(logoKananPath)?.asImageBitmap()
         }
     }
 
-    val logoPickerLauncher = rememberLauncherForActivityResult(
+    val logoKiriPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        isSavingLogo = true
+        isSavingKiri = true
         scope.launch {
             val savedPath = withContext(Dispatchers.IO) {
                 SchoolLogoHelper.saveLogoFromUri(
                     context = context,
                     userId = userId.ifBlank { "default" },
-                    uri = uri
+                    uri = uri,
+                    side = "kiri"
                 )
             }
-            isSavingLogo = false
+            isSavingKiri = false
             if (savedPath != null) {
-                logoPath = savedPath
+                logoKiriPath = savedPath
             } else {
-                Toast.makeText(context, "Gagal membaca gambar logo. Coba pilih PNG/JPG lain.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Gagal membaca Logo Kiri. Coba pilih PNG/JPG lain.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val logoKananPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isSavingKanan = true
+        scope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                SchoolLogoHelper.saveLogoFromUri(
+                    context = context,
+                    userId = userId.ifBlank { "default" },
+                    uri = uri,
+                    side = "kanan"
+                )
+            }
+            isSavingKanan = false
+            if (savedPath != null) {
+                logoKananPath = savedPath
+            } else {
+                Toast.makeText(context, "Gagal membaca Logo Kanan. Coba pilih PNG/JPG lain.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -131,6 +163,7 @@ fun EditSchoolLetterheadDialog(
         if (npsn.isNotBlank()) "NPSN: $npsn • Email: email@sekolah.sch.id"
         else "Telp. / Email / Website sekolah"
     }
+    val hasAnyLogo = logoKiriBitmap != null || logoKananBitmap != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -160,7 +193,7 @@ fun EditSchoolLetterheadDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Live Preview Card (Paper-like official letterhead)
+                // Live Preview Card (Paper-like official letterhead with left & right logos)
                 Surface(
                     color = Color.White,
                     shape = RoundedCornerShape(12.dp),
@@ -179,15 +212,22 @@ fun EditSchoolLetterheadDialog(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (logoPreviewBitmap != null) {
-                                Image(
-                                    bitmap = logoPreviewBitmap!!,
-                                    contentDescription = "Pratinjau logo sekolah",
-                                    contentScale = ContentScale.Fit,
+                            if (hasAnyLogo) {
+                                Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .padding(end = 6.dp)
-                                )
+                                        .padding(end = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (logoKiriBitmap != null) {
+                                        Image(
+                                            bitmap = logoKiriBitmap!!,
+                                            contentDescription = "Pratinjau logo kiri",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                }
                             }
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -247,8 +287,22 @@ fun EditSchoolLetterheadDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (logoPreviewBitmap != null) {
-                                Spacer(modifier = Modifier.width(38.dp))
+                            if (hasAnyLogo) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .padding(start = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (logoKananBitmap != null) {
+                                        Image(
+                                            bitmap = logoKananBitmap!!,
+                                            contentDescription = "Pratinjau logo kanan",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(34.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -268,56 +322,43 @@ fun EditSchoolLetterheadDialog(
                     }
                 }
 
-                // Optional Logo Picker Row (Zero-permission Android Photo Picker)
+                // Dual Logo Picker Row (Left & Right, Zero-permission Android Photo Picker)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            logoPickerLauncher.launch(
+                    LogoSlotCard(
+                        title = "Logo Kiri",
+                        subtitle = "Pemda / Dinas",
+                        bitmap = logoKiriBitmap,
+                        hasPath = logoKiriPath.isNotBlank(),
+                        isLoading = isSavingKiri,
+                        pickTag = "kop_pick_logo_kiri_button",
+                        removeTag = "kop_remove_logo_kiri_button",
+                        onPick = {
+                            logoKiriPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
-                        enabled = !isSavingLogo,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("kop_pick_logo_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AddPhotoAlternate,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                isSavingLogo -> "Memuat..."
-                                logoPreviewBitmap != null -> "Ganti Logo"
-                                else -> "Pilih Logo"
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (logoPath.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = { logoPath = "" },
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("kop_remove_logo_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Hapus logo sekolah",
-                                modifier = Modifier.size(18.dp)
+                        onRemove = { logoKiriPath = "" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    LogoSlotCard(
+                        title = "Logo Kanan",
+                        subtitle = "Sekolah / Tut Wuri",
+                        bitmap = logoKananBitmap,
+                        hasPath = logoKananPath.isNotBlank(),
+                        isLoading = isSavingKanan,
+                        pickTag = "kop_pick_logo_kanan_button",
+                        removeTag = "kop_remove_logo_kanan_button",
+                        onPick = {
+                            logoKananPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
-                        }
-                    }
+                        },
+                        onRemove = { logoKananPath = "" },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 OutlinedTextField(
@@ -385,7 +426,8 @@ fun EditSchoolLetterheadDialog(
                         namaSekolahKop = ""
                         alamat = ""
                         kontak = ""
-                        logoPath = ""
+                        logoKiriPath = ""
+                        logoKananPath = ""
                     },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -412,10 +454,15 @@ fun EditSchoolLetterheadDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val oldLogo = initialProfile.kopLogoPath
-                    val nextLogo = logoPath.trim()
-                    if (oldLogo.isNotBlank() && oldLogo != nextLogo) {
-                        SchoolLogoHelper.deleteLogoFile(oldLogo)
+                    val oldKiri = initialProfile.kopLogoPath
+                    val nextKiri = logoKiriPath.trim()
+                    if (oldKiri.isNotBlank() && oldKiri != nextKiri) {
+                        SchoolLogoHelper.deleteLogoFile(oldKiri)
+                    }
+                    val oldKanan = initialProfile.kopLogoKananPath
+                    val nextKanan = logoKananPath.trim()
+                    if (oldKanan.isNotBlank() && oldKanan != nextKanan) {
+                        SchoolLogoHelper.deleteLogoFile(oldKanan)
                     }
                     onSave(
                         initialProfile.copy(
@@ -424,7 +471,8 @@ fun EditSchoolLetterheadDialog(
                             kopNamaSekolah = namaSekolahKop.trim(),
                             kopAlamat = alamat.trim(),
                             kopKontak = kontak.trim(),
-                            kopLogoPath = nextLogo
+                            kopLogoPath = nextKiri,
+                            kopLogoKananPath = nextKanan
                         )
                     )
                 },
@@ -444,4 +492,107 @@ fun EditSchoolLetterheadDialog(
             }
         }
     )
+}
+
+@Composable
+private fun LogoSlotCard(
+    title: String,
+    subtitle: String,
+    bitmap: ImageBitmap?,
+    hasPath: Boolean,
+    isLoading: Boolean,
+    pickTag: String,
+    removeTag: String,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (hasPath) {
+                    IconButton(
+                        onClick = onRemove,
+                        modifier = Modifier.testTag(removeTag)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "Hapus $title",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+            if (bitmap != null) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.padding(4.dp)
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onPick,
+                enabled = !isLoading,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag(pickTag)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AddPhotoAlternate,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = when {
+                        isLoading -> "..."
+                        bitmap != null -> "Ganti"
+                        else -> "Upload"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
+                )
+            }
+        }
+    }
 }

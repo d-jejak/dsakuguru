@@ -376,7 +376,8 @@ export function getLocalProfileExtras(uid) {
       kopNamaSekolah: String(parsed.kopNamaSekolah || "").trim(),
       kopAlamat: String(parsed.kopAlamat || "").trim(),
       kopKontak: String(parsed.kopKontak || "").trim(),
-      kopLogoDataUrl: String(parsed.kopLogoDataUrl || "").trim()
+      kopLogoDataUrl: String(parsed.kopLogoDataUrl || "").trim(),
+      kopLogoKananDataUrl: String(parsed.kopLogoKananDataUrl || "").trim()
     };
   } catch {
     return {
@@ -397,7 +398,8 @@ export function getLocalProfileExtras(uid) {
       kopNamaSekolah: "",
       kopAlamat: "",
       kopKontak: "",
-      kopLogoDataUrl: ""
+      kopLogoDataUrl: "",
+      kopLogoKananDataUrl: ""
     };
   }
 }
@@ -612,9 +614,12 @@ export function buildOfficialDocHtml({ title, bodyHtml, bodyText, meta = null, u
   const kopBaris2 = String(extras?.kopBaris2 || "").trim();
   const kopAlamat = String(extras?.kopAlamat || "").trim();
   const kopKontak = String(extras?.kopKontak || "").trim();
-  const kopLogoDataUrl = String(extras?.kopLogoDataUrl || "").trim();
-  const hasLogo = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(kopLogoDataUrl);
-  const hasCustomKop = Boolean(kopBaris1 || kopBaris2 || customSchoolName || kopAlamat || kopKontak || hasLogo);
+  const kopLogoKiriUrl = String(extras?.kopLogoDataUrl || "").trim();
+  const kopLogoKananUrl = String(extras?.kopLogoKananDataUrl || "").trim();
+  const hasLogoKiri = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(kopLogoKiriUrl);
+  const hasLogoKanan = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(kopLogoKananUrl);
+  const hasAnyLogo = hasLogoKiri || hasLogoKanan;
+  const hasCustomKop = Boolean(kopBaris1 || kopBaris2 || customSchoolName || kopAlamat || kopKontak || hasAnyLogo);
   const kota = (extras?.kota || "").trim() || "[Kota]";
   const tgl = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(new Date());
   const isKepsekRole = String(user?.role_code || "").toUpperCase() === "KEPALA_SEKOLAH";
@@ -632,13 +637,13 @@ export function buildOfficialDocHtml({ title, bodyHtml, bodyText, meta = null, u
   const isOfficial = isOfficialSk || isOfficialSurat;
 
   const renderKopWrapper = (innerHtml) => {
-    if (!hasLogo) {
+    if (!hasAnyLogo) {
       return `<div class="kop">${innerHtml}</div>`;
     }
     return `<div class="kop"><table class="kop-tbl"><tr>
-      <td class="kop-logo-cell"><img src="${esc(kopLogoDataUrl)}" alt="Logo Sekolah" class="kop-logo-img" /></td>
+      <td class="kop-logo-cell">${hasLogoKiri ? `<img src="${esc(kopLogoKiriUrl)}" alt="Logo Kiri" class="kop-logo-img" />` : ""}</td>
       <td class="kop-text-cell">${innerHtml}</td>
-      <td class="kop-logo-spacer"></td>
+      <td class="kop-logo-cell">${hasLogoKanan ? `<img src="${esc(kopLogoKananUrl)}" alt="Logo Kanan" class="kop-logo-img" />` : ""}</td>
     </tr></table></div>`;
   };
 

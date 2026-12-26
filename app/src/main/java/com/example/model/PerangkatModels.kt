@@ -2175,7 +2175,8 @@ data class TeacherProfile(
     val kopNamaSekolah: String = "",
     val kopAlamat: String = "",
     val kopKontak: String = "",
-    val kopLogoPath: String = ""
+    val kopLogoPath: String = "",
+    val kopLogoKananPath: String = ""
 ) {
     fun hasCustomKop(): Boolean =
         kopBaris1.isNotBlank() ||
@@ -2183,7 +2184,8 @@ data class TeacherProfile(
             kopNamaSekolah.isNotBlank() ||
             kopAlamat.isNotBlank() ||
             kopKontak.isNotBlank() ||
-            kopLogoPath.isNotBlank()
+            kopLogoPath.isNotBlank() ||
+            kopLogoKananPath.isNotBlank()
 
     fun resolvedKopSchoolName(fallback: String = namaSekolah): String =
         kopNamaSekolah.trim().ifBlank { fallback.trim() }.ifBlank { namaSekolah.trim() }

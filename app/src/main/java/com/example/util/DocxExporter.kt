@@ -34,27 +34,38 @@ object DocxExporter {
             val safeName = buildSafeBaseName(document) + ".docx"
             val outFile = File(exportDir, safeName)
 
-            val logoFile = profile.kopLogoPath.takeIf { SchoolLogoHelper.isValidLogoFile(it) }?.let { File(it) }
-            val hasLogo = logoFile != null
-            val logoDimsPx = if (logoFile != null) {
+            fun readDims(file: File?): Pair<Int, Int>? = if (file != null) {
                 runCatching {
                     val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    android.graphics.BitmapFactory.decodeFile(logoFile.absolutePath, opts)
+                    android.graphics.BitmapFactory.decodeFile(file.absolutePath, opts)
                     Pair(opts.outWidth.coerceAtLeast(1), opts.outHeight.coerceAtLeast(1))
                 }.getOrNull()
             } else null
 
+            val logoKiriFile = profile.kopLogoPath.takeIf { SchoolLogoHelper.isValidLogoFile(it) }?.let { File(it) }
+            val logoKananFile = profile.kopLogoKananPath.takeIf { SchoolLogoHelper.isValidLogoFile(it) }?.let { File(it) }
+            val hasKiri = logoKiriFile != null
+            val hasKanan = logoKananFile != null
+            val hasAnyLogo = hasKiri || hasKanan
+            val logoKiriDims = readDims(logoKiriFile)
+            val logoKananDims = readDims(logoKananFile)
+
             ZipOutputStream(FileOutputStream(outFile)).use { zip ->
-                writeEntry(zip, "[Content_Types].xml", contentTypesXml(hasLogo))
+                writeEntry(zip, "[Content_Types].xml", contentTypesXml(hasAnyLogo))
                 writeEntry(zip, "_rels/.rels", rootRelsXml())
-                writeEntry(zip, "word/_rels/document.xml.rels", documentRelsXml(hasLogo))
+                writeEntry(zip, "word/_rels/document.xml.rels", documentRelsXml(hasKiri, hasKanan))
                 writeEntry(zip, "word/styles.xml", stylesXml())
-                if (logoFile != null) {
-                    zip.putNextEntry(ZipEntry("word/media/kop_logo.png"))
-                    logoFile.inputStream().use { it.copyTo(zip) }
+                if (logoKiriFile != null) {
+                    zip.putNextEntry(ZipEntry("word/media/kop_logo_kiri.png"))
+                    logoKiriFile.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
-                writeEntry(zip, "word/document.xml", buildDocumentXml(document, profile, logoDimsPx))
+                if (logoKananFile != null) {
+                    zip.putNextEntry(ZipEntry("word/media/kop_logo_kanan.png"))
+                    logoKananFile.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+                writeEntry(zip, "word/document.xml", buildDocumentXml(document, profile, logoKiriDims, logoKananDims))
             }
 
             val uri = FileProvider.getUriForFile(
@@ -105,7 +116,8 @@ object DocxExporter {
     private fun buildDocumentXml(
         doc: PerangkatDocument,
         profile: TeacherProfile,
-        logoDimsPx: Pair<Int, Int>? = null
+        logoKiriDims: Pair<Int, Int>? = null,
+        logoKananDims: Pair<Int, Int>? = null
     ): String {
         val body = StringBuilder()
         val isOfficial = OfficialDocumentFormat.isOfficialTataNaskah(doc)
@@ -159,7 +171,7 @@ object DocxExporter {
                     )
                 }
             }
-            body.append(wrapKopWithOptionalLogoXml(kopTextXml, logoDimsPx, doubleBorderColor = "000000", borderSz = 14))
+            body.append(wrapKopWithOptionalLogosXml(kopTextXml, logoKiriDims, logoKananDims, doubleBorderColor = "000000", borderSz = 14))
 
             // 2. Render Official SK / Surat Content (NO Kurikulum Merdeka Identity Table!)
             val blocks = MarkdownDocumentParser.parse(doc.konten)
@@ -343,7 +355,7 @@ object DocxExporter {
                     """.trimIndent()
                 )
             }
-            body.append(wrapKopWithOptionalLogoXml(stdKopTextXml, logoDimsPx, doubleBorderColor = "1E243B", borderSz = 12))
+            body.append(wrapKopWithOptionalLogosXml(stdKopTextXml, logoKiriDims, logoKananDims, doubleBorderColor = "1E243B", borderSz = 12))
 
             val identityRows = listOf(
                 listOf("Satuan Pendidikan", doc.namaSekolah),
@@ -385,7 +397,8 @@ object DocxExporter {
             )
         }
 
-        val extraNs = if (logoDimsPx != null) {
+        val hasAnyLogo = logoKiriDims != null || logoKananDims != null
+        val extraNs = if (hasAnyLogo) {
             """ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""""
         } else ""
         return """
@@ -402,45 +415,37 @@ object DocxExporter {
         """.trimIndent()
     }
 
-    private fun wrapKopWithOptionalLogoXml(
-        innerParagraphsXml: String,
-        logoDimsPx: Pair<Int, Int>?,
-        doubleBorderColor: String,
-        borderSz: Int
+    private fun buildLogoDrawingParagraphXml(
+        dimsPx: Pair<Int, Int>?,
+        relId: String,
+        docPrId: Int,
+        name: String
     ): String {
-        val rulePara = """
-            <w:p>
-              <w:pPr>
-                <w:spacing w:before="20" w:after="160"/>
-                <w:pBdr><w:bottom w:val="double" w:sz="$borderSz" w:space="4" w:color="$doubleBorderColor"/></w:pBdr>
-              </w:pPr>
-            </w:p>
-        """.trimIndent()
-        if (logoDimsPx == null) {
-            return innerParagraphsXml + rulePara
+        if (dimsPx == null) {
+            return """<w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>"""
         }
         val maxEmu = 620000L // ~1.72 cm
-        val (srcW, srcH) = logoDimsPx
+        val (srcW, srcH) = dimsPx
         val scale = minOf(maxEmu.toDouble() / srcW.coerceAtLeast(1), maxEmu.toDouble() / srcH.coerceAtLeast(1))
         val cx = (srcW * scale).toLong().coerceAtLeast(1L)
         val cy = (srcH * scale).toLong().coerceAtLeast(1L)
-        val drawingXml = """
+        return """
             <w:p>
               <w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr>
               <w:r>
                 <w:drawing>
                   <wp:inline distT="0" distB="0" distL="0" distR="0">
                     <wp:extent cx="$cx" cy="$cy"/>
-                    <wp:docPr id="1" name="Logo Sekolah"/>
+                    <wp:docPr id="$docPrId" name="$name"/>
                     <a:graphic>
                       <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
                         <pic:pic>
                           <pic:nvPicPr>
-                            <pic:cNvPr id="0" name="kop_logo.png"/>
+                            <pic:cNvPr id="$docPrId" name="$name.png"/>
                             <pic:cNvPicPr/>
                           </pic:nvPicPr>
                           <pic:blipFill>
-                            <a:blip r:embed="rId2"/>
+                            <a:blip r:embed="$relId"/>
                             <a:stretch><a:fillRect/></a:stretch>
                           </pic:blipFill>
                           <pic:spPr>
@@ -455,6 +460,28 @@ object DocxExporter {
               </w:r>
             </w:p>
         """.trimIndent()
+    }
+
+    private fun wrapKopWithOptionalLogosXml(
+        innerParagraphsXml: String,
+        logoKiriDims: Pair<Int, Int>?,
+        logoKananDims: Pair<Int, Int>?,
+        doubleBorderColor: String,
+        borderSz: Int
+    ): String {
+        val rulePara = """
+            <w:p>
+              <w:pPr>
+                <w:spacing w:before="20" w:after="160"/>
+                <w:pBdr><w:bottom w:val="double" w:sz="$borderSz" w:space="4" w:color="$doubleBorderColor"/></w:pBdr>
+              </w:pPr>
+            </w:p>
+        """.trimIndent()
+        if (logoKiriDims == null && logoKananDims == null) {
+            return innerParagraphsXml + rulePara
+        }
+        val leftCellXml = buildLogoDrawingParagraphXml(logoKiriDims, "rId2", 1, "Logo Kiri")
+        val rightCellXml = buildLogoDrawingParagraphXml(logoKananDims, "rId3", 2, "Logo Kanan")
         return """
             <w:tbl>
               <w:tblPr>
@@ -468,15 +495,15 @@ object DocxExporter {
               <w:tr>
                 <w:tc>
                   <w:tcPr><w:tcW w:w="1300" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>
-                  $drawingXml
+                  $leftCellXml
                 </w:tc>
                 <w:tc>
                   <w:tcPr><w:tcW w:w="6754" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>
                   $innerParagraphsXml
                 </w:tc>
                 <w:tc>
-                  <w:tcPr><w:tcW w:w="1300" w:type="dxa"/></w:tcPr>
-                  <w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>
+                  <w:tcPr><w:tcW w:w="1300" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>
+                  $rightCellXml
                 </w:tc>
               </w:tr>
             </w:tbl>
@@ -1069,15 +1096,18 @@ object DocxExporter {
         </Relationships>
     """.trimIndent()
 
-    private fun documentRelsXml(hasLogo: Boolean): String {
-        val imgRel = if (hasLogo) {
-            "\n  <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/kop_logo.png\"/>"
+    private fun documentRelsXml(hasKiri: Boolean, hasKanan: Boolean): String {
+        val kiriRel = if (hasKiri) {
+            "\n  <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/kop_logo_kiri.png\"/>"
+        } else ""
+        val kananRel = if (hasKanan) {
+            "\n  <Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/kop_logo_kanan.png\"/>"
         } else ""
         return (
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" +
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n" +
                 "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
-                imgRel + "\n" +
+                kiriRel + kananRel + "\n" +
                 "</Relationships>"
             )
     }

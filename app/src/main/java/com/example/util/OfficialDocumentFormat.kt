@@ -149,7 +149,8 @@ object OfficialDocumentFormat {
         val schoolName: String,
         val addressLine: String,
         val contactLine: String,
-        val logoPath: String
+        val logoPath: String,
+        val logoKananPath: String = ""
     ) {
         val combinedMetaLine: String
             get() = listOf(addressLine, contactLine)
@@ -205,7 +206,8 @@ object OfficialDocumentFormat {
             schoolName = schoolName,
             addressLine = addressLine,
             contactLine = contactLine,
-            logoPath = profile.kopLogoPath.trim()
+            logoPath = profile.kopLogoPath.trim(),
+            logoKananPath = profile.kopLogoKananPath.trim()
         )
     }
 

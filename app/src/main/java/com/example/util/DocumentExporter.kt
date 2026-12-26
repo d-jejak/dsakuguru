@@ -545,24 +545,41 @@ object DocumentExporter {
                 val serifUnderlineBold = Paint(serifBold).apply { isUnderlineText = true }
 
                 val kop = OfficialDocumentFormat.buildFormalKopDetails(document.namaSekolah, profile)
-                val logoBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+                val logoKiriBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+                val logoKananBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoKananPath)
+                val hasAnyLogo = logoKiriBmp != null || logoKananBmp != null
                 val kopTopY = y - 10f
                 val textCenterX = centerX
-                val maxKopTextWidth = if (logoBmp != null) contentWidth - 116f else contentWidth
-                if (logoBmp != null) {
+                val maxKopTextWidth = if (hasAnyLogo) contentWidth - 118f else contentWidth
+                if (logoKiriBmp != null) {
                     val boxSize = 52f
-                    val scale = minOf(boxSize / logoBmp.width.coerceAtLeast(1), boxSize / logoBmp.height.coerceAtLeast(1))
-                    val drawW = logoBmp.width * scale
-                    val drawH = logoBmp.height * scale
+                    val scale = minOf(boxSize / logoKiriBmp.width.coerceAtLeast(1), boxSize / logoKiriBmp.height.coerceAtLeast(1))
+                    val drawW = logoKiriBmp.width * scale
+                    val drawH = logoKiriBmp.height * scale
                     val left = marginLeft + 2f + (boxSize - drawW) / 2f
                     val top = kopTopY + 2f + (boxSize - drawH) / 2f
                     canvas.drawBitmap(
-                        logoBmp,
-                        Rect(0, 0, logoBmp.width, logoBmp.height),
+                        logoKiriBmp,
+                        Rect(0, 0, logoKiriBmp.width, logoKiriBmp.height),
                         RectF(left, top, left + drawW, top + drawH),
                         null
                     )
-                    logoBmp.recycle()
+                    logoKiriBmp.recycle()
+                }
+                if (logoKananBmp != null) {
+                    val boxSize = 52f
+                    val scale = minOf(boxSize / logoKananBmp.width.coerceAtLeast(1), boxSize / logoKananBmp.height.coerceAtLeast(1))
+                    val drawW = logoKananBmp.width * scale
+                    val drawH = logoKananBmp.height * scale
+                    val left = (pageWidth - marginRight - boxSize - 2f) + (boxSize - drawW) / 2f
+                    val top = kopTopY + 2f + (boxSize - drawH) / 2f
+                    canvas.drawBitmap(
+                        logoKananBmp,
+                        Rect(0, 0, logoKananBmp.width, logoKananBmp.height),
+                        RectF(left, top, left + drawW, top + drawH),
+                        null
+                    )
+                    logoKananBmp.recycle()
                 }
                 for (ln in wrapLines(kop.instansiLine.uppercase(Locale.ROOT), serifCenterBold, maxKopTextWidth)) {
                     canvas.drawText(ln, textCenterX, y, serifCenterBold)
@@ -586,7 +603,7 @@ object DocumentExporter {
                         y += 11f
                     }
                 }
-                if (y < kopTopY + 58f) y = kopTopY + 58f
+                if (hasAnyLogo && y < kopTopY + 58f) y = kopTopY + 58f
                 y += 4f
                 canvas.drawLine(marginLeft, y, pageWidth - marginRight, y, Paint(darkRulePaint).apply { color = Color.BLACK })
                 y += 3f
@@ -759,28 +776,45 @@ object DocumentExporter {
                 // 1. Official School Kop Surat (Perangkat Pembelajaran — honors custom Kop Sekolah)
                 if (profile.hasCustomKop()) {
                     val kop = OfficialDocumentFormat.buildFormalKopDetails(document.namaSekolah, profile)
-                    val logoBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+                    val logoKiriBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoPath)
+                    val logoKananBmp = SchoolLogoHelper.loadLogoBitmap(kop.logoKananPath)
+                    val hasAnyLogo = logoKiriBmp != null || logoKananBmp != null
                     val kopTopY = y - 10f
-                    val maxKopW = if (logoBmp != null) contentWidth - 108f else contentWidth
+                    val maxKopW = if (hasAnyLogo) contentWidth - 110f else contentWidth
                     val instansiPaint = Paint(kopMetaPaint).apply {
                         color = Color.rgb(30, 36, 59)
                         textSize = 9.5f
                         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     }
-                    if (logoBmp != null) {
+                    if (logoKiriBmp != null) {
                         val boxSize = 48f
-                        val scale = minOf(boxSize / logoBmp.width.coerceAtLeast(1), boxSize / logoBmp.height.coerceAtLeast(1))
-                        val drawW = logoBmp.width * scale
-                        val drawH = logoBmp.height * scale
+                        val scale = minOf(boxSize / logoKiriBmp.width.coerceAtLeast(1), boxSize / logoKiriBmp.height.coerceAtLeast(1))
+                        val drawW = logoKiriBmp.width * scale
+                        val drawH = logoKiriBmp.height * scale
                         val left = marginLeft + 2f + (boxSize - drawW) / 2f
                         val top = kopTopY + 2f + (boxSize - drawH) / 2f
                         canvas.drawBitmap(
-                            logoBmp,
-                            Rect(0, 0, logoBmp.width, logoBmp.height),
+                            logoKiriBmp,
+                            Rect(0, 0, logoKiriBmp.width, logoKiriBmp.height),
                             RectF(left, top, left + drawW, top + drawH),
                             null
                         )
-                        logoBmp.recycle()
+                        logoKiriBmp.recycle()
+                    }
+                    if (logoKananBmp != null) {
+                        val boxSize = 48f
+                        val scale = minOf(boxSize / logoKananBmp.width.coerceAtLeast(1), boxSize / logoKananBmp.height.coerceAtLeast(1))
+                        val drawW = logoKananBmp.width * scale
+                        val drawH = logoKananBmp.height * scale
+                        val left = (pageWidth - marginRight - boxSize - 2f) + (boxSize - drawW) / 2f
+                        val top = kopTopY + 2f + (boxSize - drawH) / 2f
+                        canvas.drawBitmap(
+                            logoKananBmp,
+                            Rect(0, 0, logoKananBmp.width, logoKananBmp.height),
+                            RectF(left, top, left + drawW, top + drawH),
+                            null
+                        )
+                        logoKananBmp.recycle()
                     }
                     if (profile.kopBaris1.isNotBlank()) {
                         for (ln in wrapLines(kop.instansiLine.uppercase(Locale.ROOT), instansiPaint, maxKopW)) {
@@ -818,7 +852,7 @@ object DocumentExporter {
                         y,
                         kopMetaPaint
                     )
-                    if (logoBmp != null && y < kopTopY + 52f) y = kopTopY + 52f
+                    if (hasAnyLogo && y < kopTopY + 52f) y = kopTopY + 52f
                 } else {
                     canvas.drawText(document.namaSekolah.uppercase(Locale.ROOT), centerX, y, kopSchoolPaint)
                     y += 15f

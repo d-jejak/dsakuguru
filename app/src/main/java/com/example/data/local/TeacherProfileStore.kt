@@ -45,6 +45,7 @@ class TeacherProfileStore(private val context: Context) {
         val KOP_ALAMAT = stringPreferencesKey("kop_alamat")
         val KOP_KONTAK = stringPreferencesKey("kop_kontak")
         val KOP_LOGO_PATH = stringPreferencesKey("kop_logo_path")
+        val KOP_LOGO_KANAN_PATH = stringPreferencesKey("kop_logo_kanan_path")
     }
 
     val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
@@ -74,7 +75,8 @@ class TeacherProfileStore(private val context: Context) {
             kopNamaSekolah = prefs[Keys.KOP_NAMA_SEKOLAH] ?: default.kopNamaSekolah,
             kopAlamat = prefs[Keys.KOP_ALAMAT] ?: default.kopAlamat,
             kopKontak = prefs[Keys.KOP_KONTAK] ?: default.kopKontak,
-            kopLogoPath = prefs[Keys.KOP_LOGO_PATH] ?: default.kopLogoPath
+            kopLogoPath = prefs[Keys.KOP_LOGO_PATH] ?: default.kopLogoPath,
+            kopLogoKananPath = prefs[Keys.KOP_LOGO_KANAN_PATH] ?: default.kopLogoKananPath
         )
     }
 
@@ -168,6 +170,7 @@ class TeacherProfileStore(private val context: Context) {
             prefs[Keys.KOP_ALAMAT] = profile.kopAlamat.trim()
             prefs[Keys.KOP_KONTAK] = profile.kopKontak.trim()
             prefs[Keys.KOP_LOGO_PATH] = profile.kopLogoPath.trim()
+            prefs[Keys.KOP_LOGO_KANAN_PATH] = profile.kopLogoKananPath.trim()
         }
     }
 

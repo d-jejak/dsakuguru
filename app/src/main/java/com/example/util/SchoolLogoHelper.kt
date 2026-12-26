@@ -29,7 +29,12 @@ object SchoolLogoHelper {
         return file.exists() && file.isFile && file.length() > 0L
     }
 
-    fun saveLogoFromUri(context: Context, userId: String, uri: Uri): String? {
+    fun saveLogoFromUri(
+        context: Context,
+        userId: String,
+        uri: Uri,
+        side: String = "kiri"
+    ): String? {
         return runCatching {
             val appCtx = context.applicationContext
             val decoded = decodeBitmap(appCtx, uri) ?: return null
@@ -48,7 +53,8 @@ object SchoolLogoHelper {
             }
 
             val dir = File(appCtx.filesDir, "kop_logos").apply { mkdirs() }
-            val prefix = "kop_logo_${sanitizeToken(userId)}_"
+            val cleanSide = if (side.equals("kanan", ignoreCase = true)) "kanan" else "kiri"
+            val prefix = "kop_logo_${sanitizeToken(userId)}_${cleanSide}_"
             val ts = System.currentTimeMillis()
             val tempFile = File(dir, "${prefix}${ts}.tmp")
             val outFile = File(dir, "${prefix}${ts}.png")
@@ -74,7 +80,7 @@ object SchoolLogoHelper {
 
             if (!isValidLogoFile(target.absolutePath)) return null
 
-            // Clean up previous logo files for this user after new file succeeds
+            // Clean up previous logo files for this user & side only after new file succeeds
             dir.listFiles { f ->
                 f.absolutePath != target.absolutePath &&
                     f.name.startsWith(prefix, ignoreCase = true) &&

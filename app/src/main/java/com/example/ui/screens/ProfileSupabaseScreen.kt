@@ -462,10 +462,17 @@ fun ProfileSupabaseScreen(
 
                 val kopConfigured = teacherProfile.hasCustomKop()
                 val kopSubtitle = if (kopConfigured) {
-                    val logoInfo = if (teacherProfile.kopLogoPath.isNotBlank()) " • Logo aktif" else ""
+                    val hasKiri = teacherProfile.kopLogoPath.isNotBlank()
+                    val hasKanan = teacherProfile.kopLogoKananPath.isNotBlank()
+                    val logoInfo = when {
+                        hasKiri && hasKanan -> " • Logo kiri & kanan aktif"
+                        hasKiri -> " • Logo kiri aktif"
+                        hasKanan -> " • Logo kanan aktif"
+                        else -> ""
+                    }
                     "Aktif untuk cetak PDF, Word, SK & Surat$logoInfo"
                 } else {
-                    "Atur instansi, alamat, kontak & logo sekolah"
+                    "Atur instansi, alamat, kontak & logo kiri/kanan"
                 }
                 ProfileMenuRow(
                     icon = Icons.Rounded.AccountBalance,
