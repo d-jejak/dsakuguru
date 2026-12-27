@@ -12,6 +12,7 @@ import {
   getLocalProfileExtras,
   jenjangDisplayLabel,
   normalizePhoneId,
+  REGISTRATION_ROLE_OPTIONS,
   openModal,
   registrationRoleLabel,
   resolveEffectiveJenjangWeb,
@@ -37,8 +38,20 @@ export function renderProfilView(state) {
   const roleLabel = registrationRoleLabel(roleType);
   const jenjangCode = resolveEffectiveJenjangWeb(u);
 
+  const isRoleLocked = u.role_code !== "ADMIN" && Boolean(extras.roleConfirmedLocked);
+  const needsRoleConfirm = u.role_code !== "ADMIN" && !isRoleLocked;
+
   return `
     <div class="stack">
+      ${needsRoleConfirm ? `
+        <div class="card-soft" style="border:1.5px solid rgba(217,119,6,0.45);background:rgba(245,158,11,0.1);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:#b45309;font-size:14px;">⚠ Konfirmasi Peran &amp; Mata Pelajaran (1x Kesempatan)</strong>
+            <div class="muted" style="font-size:12.5px;margin-top:2px;">Setelah dikonfirmasi, peran dan mata pelajaran terkunci otomatis oleh sistem. Perubahan selanjutnya hanya dapat dilakukan oleh Admin.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-open-role-confirm="1">Konfirmasi &amp; Kunci</button>
+        </div>
+      ` : ""}
       <div class="hero-card">
         <div class="row-between" style="position:relative;z-index:1;">
           <div style="display:flex;align-items:center;gap:16px;">
@@ -69,8 +82,9 @@ export function renderProfilView(state) {
               <div>
                 <div class="muted" style="font-size:11.5px;">Peran &amp; Jenjang Terdaftar</div>
                 <strong id="profil-jenjang-summary-text" style="font-size:14px;color:var(--primary);">${esc(u.role_code === "ADMIN" ? "Admin" : roleLabel)} • ${jenjangDisplayLabel(jenjangCode)}</strong>
+                ${isRoleLocked ? `<div style="font-size:11.5px;color:#b45309;font-weight:700;margin-top:2px;">🔒 Terkunci otomatis • Hubungi Admin untuk mengubah peran/mapel</div>` : ""}
               </div>
-              <span class="pill pill-primary" id="profil-jenjang-badge">${esc(jenjangCode)}</span>
+              <span class="pill ${isRoleLocked ? "pill-amber" : "pill-primary"}" id="profil-jenjang-badge">${isRoleLocked ? "🔒 Terkunci" : esc(jenjangCode)}</span>
             </div>
             <div class="field">
               <label>Nama Guru (Lengkap &amp; Gelar)</label>
@@ -100,7 +114,7 @@ export function renderProfilView(state) {
             <div class="field">
               <label>NPSN Sekolah (8 Digit Angka)</label>
               <input class="input" name="npsn" inputmode="numeric" maxlength="8" pattern="\\d{8}" value="${esc(extras.npsn || "")}" placeholder="cth: 20219876" />
-              <div class="muted" style="font-size:11.5px;margin-top:3px;">Menghubungkan akun Anda dengan Kepala Sekolah satu instansi (NPSN yang sama).</div>
+              <div class="muted" style="font-size:11.5px;margin-top:3px;">Identitas satuan pendidikan untuk kop surat &amp; dokumen resmi.</div>
             </div>
             <div class="grid-2">
               <div class="field">
@@ -412,6 +426,15 @@ export function bindProfilEvents(state, actions) {
     }
 
     // GURU_MAPEL
+    const isLocked = state.user?.role_code !== "ADMIN" && Boolean(extrasInit.roleConfirmedLocked);
+    if (isLocked) {
+      mapelHintEl.textContent = "Mata pelajaran yang diampu (terkunci otomatis — hubungi Admin untuk mengubah):";
+      const displayList = formSelectedSubjects.length ? formSelectedSubjects : pool;
+      mapelChipsEl.innerHTML = displayList
+        .map((m) => `<span class="pill pill-teal" style="font-size:12px;">🔒 ${esc(m)}</span>`)
+        .join("");
+      return;
+    }
     mapelHintEl.textContent = fixedJenjang === "SD"
       ? "Mata pelajaran khusus Guru Mapel SD (Pendidikan Agama / PJOK):"
       : `Mata pelajaran ${fixedJenjang} yang Anda ampu. Rekomendasi materi pokok Jurnal & Asisten AI menyesuaikan otomatis.`;
@@ -446,8 +469,11 @@ export function bindProfilEvents(state, actions) {
       school_name: schoolNameVal,
       jenjang_code: fixedJenjang
     };
-    const finalSubjects = sanitizeSubjectsForRoleWeb(roleType, fixedJenjang, formSelectedSubjects);
-    if (roleType === "GURU_MAPEL" && finalSubjects.length === 0) {
+    const isRoleLocked = state.user?.role_code !== "ADMIN" && Boolean(extrasInit.roleConfirmedLocked);
+    const finalSubjects = isRoleLocked
+      ? (Array.isArray(extrasInit.mataPelajaranDiampu) ? extrasInit.mataPelajaranDiampu : [])
+      : sanitizeSubjectsForRoleWeb(roleType, fixedJenjang, formSelectedSubjects);
+    if (!isRoleLocked && roleType === "GURU_MAPEL" && finalSubjects.length === 0) {
       showToast("Pilih minimal 1 mata pelajaran yang Anda ampu.", "error");
       return;
     }
@@ -469,10 +495,12 @@ export function bindProfilEvents(state, actions) {
       kota: String(fd.get("kota") || "").trim(),
       academicYear: String(fd.get("academicYear") || "2026/2027").trim(),
       semester: String(fd.get("semester") || "Semester 1 (Ganjil)"),
-      isGuruKelasSd: roleType === "GURU_KELAS" && fixedJenjang === "SD",
-      teacherRoleType: state.user?.role_code === "ADMIN" ? "" : roleType,
+      isGuruKelasSd: isRoleLocked ? extrasInit.isGuruKelasSd : (roleType === "GURU_KELAS" && fixedJenjang === "SD"),
+      teacherRoleType: isRoleLocked ? extrasInit.teacherRoleType : (state.user?.role_code === "ADMIN" ? "" : roleType),
       whatsappNumber: normalizedWa || "",
-      mataPelajaranDiampu: finalSubjects
+      mataPelajaranDiampu: finalSubjects,
+      roleConfirmedLocked: Boolean(extrasInit.roleConfirmedLocked),
+      roleConfirmedAtMs: Number(extrasInit.roleConfirmedAtMs || 0)
     };
     try {
       const tasks = [
@@ -485,11 +513,12 @@ export function bindProfilEvents(state, actions) {
         }, "key")
       ];
       if (rawNpsn.length === 8) {
-        const subjectSummary = roleType === "KEPALA_SEKOLAH"
+        const effectiveRoleType = isRoleLocked ? (extrasInit.teacherRoleType || roleType) : roleType;
+        const subjectSummary = effectiveRoleType === "KEPALA_SEKOLAH"
           ? "Kepala Sekolah"
-          : roleType === "GURU_BK"
+          : effectiveRoleType === "GURU_BK"
           ? SUBJECT_BK
-          : roleType === "GURU_KELAS"
+          : effectiveRoleType === "GURU_KELAS"
           ? `Guru Kelas ${fixedJenjang} (${finalSubjects.length} mapel)`
           : (finalSubjects.slice(0, 2).join(", ") + (finalSubjects.length > 2 ? ` +${finalSubjects.length - 2}` : ""));
         const todayStr = new Date().toISOString().slice(0, 10);
@@ -509,7 +538,10 @@ export function bindProfilEvents(state, actions) {
               jenjangCode: fixedJenjang,
               subjectsSummary: subjectSummary,
               roleCode: state.user.role_code || "GURU",
-              teacherRoleType: state.user?.role_code === "ADMIN" ? "" : roleType,
+              teacherRoleType: isRoleLocked ? (extrasInit.teacherRoleType || "") : (state.user?.role_code === "ADMIN" ? "" : roleType),
+              isGuruKelasSd: isRoleLocked ? Boolean(extrasInit.isGuruKelasSd) : (roleType === "GURU_KELAS" && fixedJenjang === "SD"),
+              roleConfirmedLocked: Boolean(extrasInit.roleConfirmedLocked),
+              roleConfirmedAtMs: Number(extrasInit.roleConfirmedAtMs || 0),
               selectedSubjects: finalSubjects,
               whatsappNumber: normalizedWa || "",
               classroomsCount: (state.classrooms || []).length,
@@ -817,6 +849,274 @@ export function openPanduanModal() {
     footerHtml: `<button type="button" class="btn btn-primary" id="panduan-close-btn">Mengerti</button>`,
     onMount: ({ close }) => {
       document.getElementById("panduan-close-btn")?.addEventListener("click", close);
+    }
+  });
+}
+
+/* ==========================================================================
+   KONFIRMASI PERAN & MATA PELAJARAN (1x SEUMUR AKUN + AUTO-LOCK)
+   ========================================================================== */
+export function openRoleConfirmationModalWeb(state, actions) {
+  const u = state?.user;
+  if (!u || !u.id) return;
+  if (String(u.role_code || "").toUpperCase() === "ADMIN") return;
+  const uid = u.id;
+  const extras = getLocalProfileExtras(uid);
+  if (extras.roleConfirmedLocked) {
+    showToast("Peran & mata pelajaran Anda sudah terkunci. Hubungi Admin jika perlu perubahan.", "info");
+    return;
+  }
+
+  const fixedJenjang = resolveEffectiveJenjangWeb(u);
+  let chosenRoleType = resolveRegistrationRoleType(u, extras);
+  if (!REGISTRATION_ROLE_OPTIONS.some((o) => o.code === chosenRoleType)) {
+    chosenRoleType = "GURU_KELAS";
+  }
+  const initialSubjects = Array.isArray(extras.mataPelajaranDiampu) ? extras.mataPelajaranDiampu : [];
+  let selectedSubjects = sanitizeSubjectsForRoleWeb(chosenRoleType, fixedJenjang, initialSubjects);
+
+  const ROLE_DESCS = {
+    GURU_KELAS: fixedJenjang === "SD"
+      ? "Otomatis mengampu seluruh mata pelajaran SD kecuali Pendidikan Agama dan PJOK."
+      : "Wali kelas & pengampu utama rombongan belajar.",
+    GURU_MAPEL: "Pilih minimal 1 mata pelajaran yang Anda ampu.",
+    GURU_BK: "Otomatis terhubung ke layanan Bimbingan & Konseling.",
+    KEPALA_SEKOLAH: "Fokus administrasi individu Kepala Sekolah (SK, Surat Dinas & perangkat)."
+  };
+
+  function renderSubjectsSectionHtml() {
+    if (chosenRoleType === "KEPALA_SEKOLAH") {
+      return `
+        <div class="card-soft" style="font-size:12px;color:var(--text-muted);line-height:1.5;">
+          Peran <strong>Kepala Sekolah</strong> berfokus pada administrasi individu pimpinan (SK, Surat Dinas, Asisten AI KS, Arsip & Kop Sekolah) dan tidak terhubung ke data guru lain.
+        </div>
+      `;
+    }
+    if (chosenRoleType === "GURU_BK") {
+      return `
+        <div class="card-soft" style="font-size:12px;color:var(--text-muted);line-height:1.5;">
+          Mata pelajaran otomatis: <strong>${esc(SUBJECT_BK)}</strong>.
+        </div>
+      `;
+    }
+    const allowed = allowedSubjectsForRoleWeb(chosenRoleType, fixedJenjang);
+    if (chosenRoleType === "GURU_KELAS") {
+      const note = fixedJenjang === "SD"
+        ? "Otomatis seluruh mata pelajaran SD kecuali Pendidikan Agama dan PJOK:"
+        : `Mata pelajaran Guru Kelas (${esc(jenjangDisplayLabel(fixedJenjang))}):`;
+      return `
+        <div class="card-soft" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:12px;font-weight:800;">${note}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${allowed.map((s) => `<span class="pill pill-primary" style="font-size:11px;">${esc(s)}</span>`).join("")}
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:12px;font-weight:800;">Pilih Mata Pelajaran yang Diampu (${esc(jenjangDisplayLabel(fixedJenjang))}) *</div>
+        <div style="font-size:11.5px;color:var(--text-muted);">Terpilih: <strong id="role-confirm-count">${selectedSubjects.length}</strong> mata pelajaran</div>
+        <div id="role-confirm-subjects-wrap" style="display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow-y:auto;padding:4px 0;">
+          ${allowed.map((s) => {
+            const active = selectedSubjects.includes(s);
+            return `<button type="button" class="btn btn-sm ${active ? "btn-primary" : "btn-ghost"}" data-rc-subj="${esc(s)}" style="border:1px solid var(--border);font-size:12px;">${active ? "✓ " : ""}${esc(s)}</button>`;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  openModal({
+    title: "🔒 Konfirmasi Peran & Mata Pelajaran (1x)",
+    bodyHtml: `
+      <div class="stack" style="gap:12px;">
+        <div class="card-soft" style="border-left:4px solid #D97706;font-size:12.5px;line-height:1.5;">
+          <strong>Kesempatan konfirmasi 1 kali:</strong> Pastikan peran dan mata pelajaran yang Anda ampu sudah benar. Setelah dikonfirmasi, data ini akan <strong>terkunci otomatis</strong> dan hanya <strong>Admin</strong> yang dapat mengubahnya kembali.
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);">
+          Jenjang akun: <strong>${esc(jenjangDisplayLabel(fixedJenjang))}</strong>
+        </div>
+        <div id="role-confirm-options" style="display:flex;flex-direction:column;gap:8px;">
+          ${REGISTRATION_ROLE_OPTIONS.map((opt) => {
+            const checked = chosenRoleType === opt.code;
+            const displayLabel = opt.code === "GURU_MAPEL" ? "Guru Mata Pelajaran" : opt.label;
+            return `
+              <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;border:1.5px solid ${checked ? "var(--primary)" : "var(--border)"};background:${checked ? "var(--primary-soft)" : "var(--surface)"};cursor:pointer;">
+                <input type="radio" name="rc_role_type" value="${esc(opt.code)}" ${checked ? "checked" : ""} style="margin-top:3px;" />
+                <div style="display:flex;flex-direction:column;gap:2px;">
+                  <strong style="font-size:13px;">${esc(displayLabel)}</strong>
+                  <span style="font-size:11.5px;color:var(--text-muted);">${esc(ROLE_DESCS[opt.code] || "")}</span>
+                </div>
+              </label>
+            `;
+          }).join("")}
+        </div>
+        <div id="role-confirm-subjects-container">${renderSubjectsSectionHtml()}</div>
+      </div>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost" id="rc-later-btn">Nanti</button>
+      <button type="button" class="btn btn-primary" id="rc-confirm-btn">Konfirmasi &amp; Kunci</button>
+    `,
+    onMount: ({ close }) => {
+      const optionsWrap = document.getElementById("role-confirm-options");
+      const subjContainer = document.getElementById("role-confirm-subjects-container");
+      const confirmBtn = document.getElementById("rc-confirm-btn");
+      const laterBtn = document.getElementById("rc-later-btn");
+
+      function bindSubjectChips() {
+        subjContainer?.querySelectorAll("[data-rc-subj]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const s = btn.getAttribute("data-rc-subj") || "";
+            if (!s) return;
+            if (selectedSubjects.includes(s)) {
+              selectedSubjects = selectedSubjects.filter((x) => x !== s);
+            } else {
+              selectedSubjects = [...selectedSubjects, s];
+            }
+            const nowActive = selectedSubjects.includes(s);
+            btn.className = `btn btn-sm ${nowActive ? "btn-primary" : "btn-ghost"}`;
+            btn.textContent = `${nowActive ? "✓ " : ""}${s}`;
+            const cnt = document.getElementById("role-confirm-count");
+            if (cnt) cnt.textContent = String(selectedSubjects.length);
+          });
+        });
+      }
+
+      optionsWrap?.querySelectorAll('input[name="rc_role_type"]').forEach((radio) => {
+        radio.addEventListener("change", () => {
+          chosenRoleType = radio.value;
+          selectedSubjects = sanitizeSubjectsForRoleWeb(chosenRoleType, fixedJenjang, selectedSubjects);
+          optionsWrap.querySelectorAll("label").forEach((lbl) => {
+            const inp = lbl.querySelector('input[name="rc_role_type"]');
+            const active = Boolean(inp && inp.checked);
+            lbl.style.borderColor = active ? "var(--primary)" : "var(--border)";
+            lbl.style.background = active ? "var(--primary-soft)" : "var(--surface)";
+          });
+          if (subjContainer) {
+            subjContainer.innerHTML = renderSubjectsSectionHtml();
+            bindSubjectChips();
+          }
+        });
+      });
+
+      bindSubjectChips();
+
+      laterBtn?.addEventListener("click", () => {
+        try {
+          sessionStorage.setItem(`dsaku_role_prompt_dismissed_${uid}`, "1");
+        } catch (_) {
+          // ignore storage errors
+        }
+        close();
+      });
+
+      confirmBtn?.addEventListener("click", async () => {
+        const finalSubjects = sanitizeSubjectsForRoleWeb(chosenRoleType, fixedJenjang, selectedSubjects);
+        if (chosenRoleType === "GURU_MAPEL" && finalSubjects.length === 0) {
+          showToast("Pilih minimal 1 mata pelajaran yang Anda ampu.", "error");
+          return;
+        }
+        const opt = REGISTRATION_ROLE_OPTIONS.find((o) => o.code === chosenRoleType);
+        const nextRoleCode = opt?.roleCode || "GURU";
+        const nowMs = Date.now();
+        const isGuruKelasSd = chosenRoleType === "GURU_KELAS" && fixedJenjang === "SD";
+        const subjectsSummary = chosenRoleType === "KEPALA_SEKOLAH"
+          ? "Kepala Sekolah"
+          : chosenRoleType === "GURU_BK"
+          ? SUBJECT_BK
+          : chosenRoleType === "GURU_KELAS"
+          ? `Guru Kelas ${fixedJenjang} (${finalSubjects.length} mapel)`
+          : (finalSubjects.slice(0, 2).join(", ") + (finalSubjects.length > 2 ? ` +${finalSubjects.length - 2}` : ""));
+
+        const prevText = confirmBtn.textContent;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Menyimpan...";
+        try {
+          let existingMeta = {};
+          let existingNpsn = {};
+          try {
+            const rows = await sb.select(
+              "dsaku_app_settings",
+              `key=in.(profile_meta_${encodeURIComponent(uid)},school_npsn_user_${encodeURIComponent(uid)})&select=key,value`
+            );
+            for (const row of Array.isArray(rows) ? rows : []) {
+              try {
+                const parsed = JSON.parse(row.value || "{}");
+                if (row.key === `profile_meta_${uid}` && parsed && typeof parsed === "object") existingMeta = parsed;
+                if (row.key === `school_npsn_user_${uid}` && parsed && typeof parsed === "object") existingNpsn = parsed;
+              } catch (_) {
+                // ignore malformed json
+              }
+            }
+          } catch (_) {
+            // fallback to local extras
+          }
+
+          const updatedMeta = {
+            ...extras,
+            ...existingMeta,
+            isGuruKelasSd,
+            teacherRoleType: chosenRoleType,
+            mataPelajaranDiampu: finalSubjects,
+            roleConfirmedLocked: true,
+            roleConfirmedAtMs: nowMs
+          };
+          const updatedNpsn = {
+            ...existingNpsn,
+            userId: uid,
+            npsn: existingNpsn.npsn || extras.npsn || "",
+            fullName: existingNpsn.fullName || u.full_name || "",
+            nip: existingNpsn.nip || u.nip || "",
+            schoolName: existingNpsn.schoolName || u.school_name || "",
+            jenjangCode: fixedJenjang,
+            roleCode: nextRoleCode,
+            teacherRoleType: chosenRoleType,
+            isGuruKelasSd,
+            selectedSubjects: finalSubjects,
+            subjectsSummary,
+            roleConfirmedLocked: true,
+            roleConfirmedAtMs: nowMs,
+            updatedAtMs: nowMs
+          };
+
+          await Promise.all([
+            sb.patchEq("dsaku_users", "id", uid, { role_code: nextRoleCode }),
+            sb.upsert("dsaku_app_settings", {
+              key: `profile_meta_${uid}`,
+              value: JSON.stringify(updatedMeta),
+              updated_by: u.full_name || "Pengguna",
+              updated_at_ms: nowMs
+            }, "key"),
+            sb.upsert("dsaku_app_settings", {
+              key: `school_npsn_user_${uid}`,
+              value: JSON.stringify(updatedNpsn),
+              updated_by: u.full_name || "Pengguna",
+              updated_at_ms: nowMs
+            }, "key")
+          ]);
+
+          saveLocalProfileExtras(uid, updatedMeta);
+          if (typeof actions?.updateCurrentUser === "function") {
+            actions.updateCurrentUser({ role_code: nextRoleCode });
+          }
+          try {
+            sessionStorage.setItem(`dsaku_role_prompt_dismissed_${uid}`, "1");
+          } catch (_) {
+            // ignore
+          }
+          close();
+          showToast("Peran & mata pelajaran berhasil dikonfirmasi dan dikunci otomatis.", "success");
+          if (typeof actions?.refreshAll === "function") {
+            await actions.refreshAll();
+          }
+        } catch (err) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = prevText || "Konfirmasi & Kunci";
+          showToast("Gagal menyimpan konfirmasi peran. Coba lagi.", "error");
+        }
+      });
     }
   });
 }

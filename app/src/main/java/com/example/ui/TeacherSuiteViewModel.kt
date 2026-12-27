@@ -130,6 +130,9 @@ class TeacherSuiteViewModel(
     private val _userRoleMetaMap = MutableStateFlow<Map<String, com.example.util.SchoolNpsnRepository.CloudUserProfileMeta>>(emptyMap())
     val userRoleMetaMap: StateFlow<Map<String, com.example.util.SchoolNpsnRepository.CloudUserProfileMeta>> = _userRoleMetaMap.asStateFlow()
 
+    private val _roleMetaLoadedForUserId = MutableStateFlow<String?>(null)
+    val roleMetaLoadedForUserId: StateFlow<String?> = _roleMetaLoadedForUserId.asStateFlow()
+
     fun refreshUserRoleMetaMap() {
         val user = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
         if (user.role != UserRole.ADMIN || user.status != AccountStatus.APPROVED) return
@@ -641,6 +644,7 @@ class TeacherSuiteViewModel(
             _selectedClassroomId.value = null
             _workspaceDestination.value = TeacherWorkspaceDestination.HUB
             _authBannerMessage.value = null
+            _roleMetaLoadedForUserId.value = null
             _sessionState.value = SessionState.SignedOut
         }
     }
@@ -689,6 +693,15 @@ class TeacherSuiteViewModel(
                 com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(resolvedRoleType, resolvedJenjang, currentProfile.mataPelajaranDiampu)
         }
         val resolvedWa = cloudMeta?.whatsappNumber?.ifBlank { null } ?: currentProfile.whatsappNumber
+        val localLocked = profileStore.isRoleConfirmedLockedFlow(user.id).first()
+        val resolvedLocked = user.role == UserRole.ADMIN ||
+            (cloudMeta?.roleConfirmedLocked == true) ||
+            localLocked
+        val resolvedLockedAt = cloudMeta?.roleConfirmedAtMs?.takeIf { it > 0L }
+            ?: if (resolvedLocked) currentProfile.roleConfirmedAtMs else 0L
+        if (resolvedLocked) {
+            profileStore.setUserRoleConfirmedLock(user.id, true, resolvedLockedAt)
+        }
         profileStore.saveProfile(
             currentProfile.copy(
                 namaGuru = user.fullName,
@@ -699,9 +712,60 @@ class TeacherSuiteViewModel(
                 mataPelajaranDiampu = resolvedSubjects,
                 npsn = resolvedNpsn,
                 teacherRoleType = resolvedRoleType.code,
-                whatsappNumber = resolvedWa
+                whatsappNumber = resolvedWa,
+                roleConfirmedLocked = resolvedLocked,
+                roleConfirmedAtMs = resolvedLockedAt
             )
         )
+        _roleMetaLoadedForUserId.value = user.id
+    }
+
+    fun confirmOwnRoleOnce(
+        chosenRoleType: com.example.model.RegistrationRoleType,
+        selectedSubjects: List<String>,
+        onResult: (Boolean, String) -> Unit = { _, _ -> }
+    ) {
+        val current = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        viewModelScope.launch {
+            val currentProfile = profileStore.profileFlow.first()
+            val localLocked = profileStore.isRoleConfirmedLockedFlow(current.id).first()
+            if (current.role != UserRole.ADMIN && (currentProfile.roleConfirmedLocked || localLocked)) {
+                val msg = "Peran & mata pelajaran sudah terkunci. Hubungi Admin jika perlu perubahan."
+                _statusMessage.value = msg
+                onResult(false, msg)
+                return@launch
+            }
+            val res = repository.confirmOwnRoleOnce(current, chosenRoleType, selectedSubjects)
+            res.onSuccess { (updatedUser, sanitizedSubjects) ->
+                val effJenjang = com.example.model.JenjangHelper.resolveEffectiveJenjang(
+                    schoolName = updatedUser.schoolName,
+                    storedJenjang = updatedUser.jenjang
+                )
+                val nowMs = System.currentTimeMillis()
+                profileStore.setUserRoleConfirmedLock(updatedUser.id, true, nowMs)
+                profileStore.saveProfile(
+                    currentProfile.copy(
+                        defaultJenjang = effJenjang,
+                        teacherRoleType = chosenRoleType.code,
+                        isGuruKelasSd = chosenRoleType == com.example.model.RegistrationRoleType.GURU_KELAS &&
+                            effJenjang == com.example.model.JenjangPendidikan.SD,
+                        mataPelajaranDiampu = sanitizedSubjects,
+                        roleConfirmedLocked = true,
+                        roleConfirmedAtMs = nowMs
+                    )
+                )
+                _sessionState.value = SessionState.SignedIn(updatedUser)
+                savedLoginVault.updateDisplayNameIfSaved(updatedUser.email, updatedUser.fullName, updatedUser.role)
+                _roleMetaLoadedForUserId.value = updatedUser.id
+                val msg = "Peran & mata pelajaran berhasil dikonfirmasi dan dikunci otomatis."
+                _statusMessage.value = msg
+                onResult(true, msg)
+            }.onFailure { err ->
+                val msg = err.message ?: "Gagal mengonfirmasi peran."
+                _statusMessage.value = msg
+                onResult(false, msg)
+            }
+        }
     }
 
     // --- Admin Actions ---
@@ -747,7 +811,9 @@ class TeacherSuiteViewModel(
                         jenjangCode = effJenjang.code,
                         teacherRoleType = normalizedType,
                         selectedSubjects = sanitized,
-                        whatsappNumber = prev?.whatsappNumber.orEmpty()
+                        whatsappNumber = prev?.whatsappNumber.orEmpty(),
+                        roleConfirmedLocked = true,
+                        roleConfirmedAtMs = prev?.roleConfirmedAtMs?.takeIf { it > 0L } ?: System.currentTimeMillis()
                     )
                 )
             }

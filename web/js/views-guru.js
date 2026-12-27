@@ -76,57 +76,13 @@ const teacherCoordState = {
   notices: []
 };
 
-export function ensureTeacherCoordinationLoaded(state, onDone) {
-  if (!state?.user || state.user.role_code === "KEPALA_SEKOLAH") return;
-  const extras = getLocalProfileExtras(state.user.id);
-  const cleanNpsn = String(extras.npsn || "").replace(/\D/g, "").slice(0, 8);
-  if (cleanNpsn.length !== 8) {
-    teacherCoordState.hasPrincipal = false;
-    teacherCoordState.leaves = [];
-    teacherCoordState.notices = [];
-    teacherCoordState.loadedNpsn = "";
-    return;
-  }
-  if (teacherCoordState.loadedNpsn === cleanNpsn || teacherCoordState.loading) return;
-  teacherCoordState.loading = true;
-  Promise.all([
-    sb.select("dsaku_app_settings", { key: "like.school_npsn_user_*", limit: 500 }).catch(() => []),
-    sb.select("dsaku_app_settings", { key: `like.school_leave_${cleanNpsn}_*`, limit: 200 }).catch(() => []),
-    sb.select("dsaku_app_settings", { key: `like.school_notice_${cleanNpsn}_*`, limit: 100 }).catch(() => [])
-  ])
-    .then(([npsnRows, leaveRows, noticeRows]) => {
-      const hasPrincipal = (Array.isArray(npsnRows) ? npsnRows : []).some((r) => {
-        try {
-          const o = JSON.parse(r.value || "{}");
-          return (
-            String(o.npsn || "").replace(/\D/g, "").slice(0, 8) === cleanNpsn &&
-            (String(o.roleCode || "").toUpperCase() === "KEPALA_SEKOLAH" ||
-              String(o.teacherRoleType || "").toUpperCase() === "KEPALA_SEKOLAH")
-          );
-        } catch {
-          return false;
-        }
-      });
-      teacherCoordState.hasPrincipal = hasPrincipal;
-      teacherCoordState.leaves = hasPrincipal
-        ? (Array.isArray(leaveRows) ? leaveRows : [])
-            .map((r) => {
-              try { return JSON.parse(r.value || "{}"); } catch { return null; }
-            })
-            .filter((o) => o && o.userId)
-        : [];
-      teacherCoordState.notices = (Array.isArray(noticeRows) ? noticeRows : [])
-        .map((r) => {
-          try { return JSON.parse(r.value || "{}"); } catch { return null; }
-        })
-        .filter((o) => o && o.id)
-        .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
-      teacherCoordState.loadedNpsn = cleanNpsn;
-    })
-    .finally(() => {
-      teacherCoordState.loading = false;
-      if (typeof onDone === "function") onDone();
-    });
+export function ensureTeacherCoordinationLoaded(_state, _onDone) {
+  // Cross-teacher NPSN linking between teachers and Kepala Sekolah is disabled.
+  teacherCoordState.hasPrincipal = false;
+  teacherCoordState.leaves = [];
+  teacherCoordState.notices = [];
+  teacherCoordState.loadedNpsn = "";
+  teacherCoordState.loading = false;
 }
 
 export function bindTeacherCoordinationEvents(state, actions) {
@@ -949,6 +905,16 @@ export function renderDashboardView(state) {
           </div>
         </div>
       </div>
+
+      ${u.role_code !== "ADMIN" && !extras.roleConfirmedLocked ? `
+        <div class="card-soft" style="border:1.5px solid rgba(217,119,6,0.45);background:rgba(245,158,11,0.1);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:#b45309;font-size:14px;">⚠ Konfirmasi Peran &amp; Mata Pelajaran (1x Kesempatan)</strong>
+            <div class="muted" style="font-size:12.5px;margin-top:2px;">Pastikan peran dan mapel Anda sudah tepat. Setelah dikonfirmasi, data terkunci otomatis dan hanya Admin yang dapat mengubahnya.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-open-role-confirm="1">Konfirmasi &amp; Kunci</button>
+        </div>
+      ` : ""}
 
       <div>
         <div class="row-between" style="margin-bottom:10px;">

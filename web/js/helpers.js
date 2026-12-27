@@ -377,7 +377,9 @@ export function getLocalProfileExtras(uid) {
       kopAlamat: String(parsed.kopAlamat || "").trim(),
       kopKontak: String(parsed.kopKontak || "").trim(),
       kopLogoDataUrl: String(parsed.kopLogoDataUrl || "").trim(),
-      kopLogoKananDataUrl: String(parsed.kopLogoKananDataUrl || "").trim()
+      kopLogoKananDataUrl: String(parsed.kopLogoKananDataUrl || "").trim(),
+      roleConfirmedLocked: Boolean(parsed.roleConfirmedLocked),
+      roleConfirmedAtMs: Number(parsed.roleConfirmedAtMs || 0)
     };
   } catch {
     return {
@@ -399,7 +401,9 @@ export function getLocalProfileExtras(uid) {
       kopAlamat: "",
       kopKontak: "",
       kopLogoDataUrl: "",
-      kopLogoKananDataUrl: ""
+      kopLogoKananDataUrl: "",
+      roleConfirmedLocked: false,
+      roleConfirmedAtMs: 0
     };
   }
 }

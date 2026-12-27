@@ -102,6 +102,7 @@ import com.example.ui.screens.KelasScreen
 import com.example.ui.screens.PanduanScreen
 import com.example.ui.screens.PenilaianScreen
 import com.example.ui.screens.PortfolioScreen
+import com.example.ui.components.RoleConfirmationDialog
 import com.example.ui.screens.PrincipalDashboardScreen
 import com.example.util.AppLockAvailability
 import com.example.util.AppLockHelper
@@ -642,8 +643,23 @@ private fun SignedInAppShell(
     val adminActivitySnapshot by suiteViewModel.adminActivitySnapshot.collectAsStateWithLifecycle()
     val isLoadingAdminActivity by suiteViewModel.isLoadingAdminActivity.collectAsStateWithLifecycle()
     val userRoleMetaMap by suiteViewModel.userRoleMetaMap.collectAsStateWithLifecycle()
+    val roleMetaLoadedForUserId by suiteViewModel.roleMetaLoadedForUserId.collectAsStateWithLifecycle()
     val isAdmin = currentUser.role == UserRole.ADMIN
     var showUpgradeDialog by remember { mutableStateOf(false) }
+    var showRoleConfirmDialog by remember { mutableStateOf(false) }
+    var dismissedRoleConfirmForUser by remember { mutableStateOf<String?>(null) }
+    var isConfirmingRoleLock by remember { mutableStateOf(false) }
+
+    val needsRoleConfirmation = !isAdmin &&
+        currentUser.status == AccountStatus.APPROVED &&
+        roleMetaLoadedForUserId == currentUser.id &&
+        !teacherProfile.roleConfirmedLocked
+
+    LaunchedEffect(needsRoleConfirmation, currentUser.id) {
+        if (needsRoleConfirmation && dismissedRoleConfirmForUser != currentUser.id) {
+            showRoleConfirmDialog = true
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentContext = LocalContext.current
@@ -1031,6 +1047,28 @@ private fun SignedInAppShell(
                             viewModel.selectTab(MainTab.DATABASE)
                         },
                         onNotify = viewModel::showMessage,
+                        personalDocsCount = allDocuments.size,
+                        personalCalendarCount = calendarEvents.size,
+                        showRoleConfirmBanner = needsRoleConfirmation,
+                        onOpenRoleConfirm = { showRoleConfirmDialog = true },
+                        onOpenAiAssistant = {
+                            suiteViewModel.closeWorkspaceToHub()
+                            viewModel.selectTab(MainTab.HOME)
+                        },
+                        onOpenFeatureGenerator = { feature ->
+                            suiteViewModel.closeWorkspaceToHub()
+                            viewModel.openFeatureGenerator(feature)
+                        },
+                        onOpenArchive = {
+                            suiteViewModel.closeWorkspaceToHub()
+                            viewModel.selectTab(MainTab.ARCHIVE)
+                        },
+                        onOpenCalendar = {
+                            suiteViewModel.openWorkspace(TeacherWorkspaceDestination.JADWAL)
+                        },
+                        onOpenPortfolio = {
+                            suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO)
+                        },
                         modifier = subModifier
                     )
 
@@ -1197,9 +1235,18 @@ private fun SignedInAppShell(
                                         onOpenProfileSettings = { viewModel.selectTab(MainTab.DATABASE) },
                                         onNotify = viewModel::showMessage,
                                         showBackButton = false,
-                                        headerTitle = "Monitoring Sekolah",
-                                        headerSubtitle = "Beranda Kepala Sekolah • Pantau guru, siswa, jadwal & kelas kosong",
+                                        headerTitle = "Beranda Kepala Sekolah",
+                                        headerSubtitle = "Administrasi individu, SK, Surat Dinas & arsip pribadi",
                                         quickActionsMenu = buildQuickActionsMenu("principal_home_quick_actions"),
+                                        personalDocsCount = allDocuments.size,
+                                        personalCalendarCount = calendarEvents.size,
+                                        showRoleConfirmBanner = needsRoleConfirmation,
+                                        onOpenRoleConfirm = { showRoleConfirmDialog = true },
+                                        onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
+                                        onOpenFeatureGenerator = { feature -> viewModel.openFeatureGenerator(feature) },
+                                        onOpenArchive = { viewModel.selectTab(MainTab.ARCHIVE) },
+                                        onOpenCalendar = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.JADWAL) },
+                                        onOpenPortfolio = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO) },
                                         modifier = Modifier.weight(1f)
                                     )
                                 } else {
@@ -1257,6 +1304,8 @@ private fun SignedInAppShell(
                                         onOpenWorkspace = { suiteViewModel.openWorkspace(it) },
                                         onOpenAiAssistant = { viewModel.selectTab(MainTab.HOME) },
                                         onOpenProfile = { viewModel.selectTab(MainTab.DATABASE) },
+                                        showRoleConfirmBanner = needsRoleConfirmation,
+                                        onOpenRoleConfirm = { showRoleConfirmDialog = true },
                                         quickActionsMenu = buildQuickActionsMenu("dashboard_quick_actions"),
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1385,6 +1434,9 @@ private fun SignedInAppShell(
                                     onOpenPrincipalDashboard = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.KEPALA_SEKOLAH)
                                     },
+                                    onOpenRoleConfirm = {
+                                        showRoleConfirmDialog = true
+                                    },
                                     onOpenPortfolio = {
                                         suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO)
                                     },
@@ -1447,6 +1499,27 @@ private fun SignedInAppShell(
                     viewModel.refreshDailyQuotaPolicyAndUsage()
                 },
                 onNotify = viewModel::showMessage
+            )
+        }
+        if (showRoleConfirmDialog && !isAdmin) {
+            RoleConfirmationDialog(
+                currentUser = currentUser,
+                teacherProfile = teacherProfile,
+                isSubmitting = isConfirmingRoleLock,
+                onDismiss = {
+                    showRoleConfirmDialog = false
+                    dismissedRoleConfirmForUser = currentUser.id
+                },
+                onConfirm = { chosenRole, subjects ->
+                    isConfirmingRoleLock = true
+                    suiteViewModel.confirmOwnRoleOnce(chosenRole, subjects) { success, _ ->
+                        isConfirmingRoleLock = false
+                        if (success) {
+                            showRoleConfirmDialog = false
+                            dismissedRoleConfirmForUser = currentUser.id
+                        }
+                    }
+                }
             )
         }
     }

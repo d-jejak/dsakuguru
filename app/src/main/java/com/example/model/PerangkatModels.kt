@@ -2176,7 +2176,9 @@ data class TeacherProfile(
     val kopAlamat: String = "",
     val kopKontak: String = "",
     val kopLogoPath: String = "",
-    val kopLogoKananPath: String = ""
+    val kopLogoKananPath: String = "",
+    val roleConfirmedLocked: Boolean = false,
+    val roleConfirmedAtMs: Long = 0L
 ) {
     fun hasCustomKop(): Boolean =
         kopBaris1.isNotBlank() ||

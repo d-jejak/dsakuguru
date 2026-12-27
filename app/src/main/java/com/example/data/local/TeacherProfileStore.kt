@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -46,6 +47,8 @@ class TeacherProfileStore(private val context: Context) {
         val KOP_KONTAK = stringPreferencesKey("kop_kontak")
         val KOP_LOGO_PATH = stringPreferencesKey("kop_logo_path")
         val KOP_LOGO_KANAN_PATH = stringPreferencesKey("kop_logo_kanan_path")
+        val ROLE_CONFIRMED_LOCKED = booleanPreferencesKey("role_confirmed_locked")
+        val ROLE_CONFIRMED_AT_MS = longPreferencesKey("role_confirmed_at_ms")
     }
 
     val profileFlow: Flow<TeacherProfile> = context.teacherDataStore.data.map { prefs ->
@@ -76,7 +79,9 @@ class TeacherProfileStore(private val context: Context) {
             kopAlamat = prefs[Keys.KOP_ALAMAT] ?: default.kopAlamat,
             kopKontak = prefs[Keys.KOP_KONTAK] ?: default.kopKontak,
             kopLogoPath = prefs[Keys.KOP_LOGO_PATH] ?: default.kopLogoPath,
-            kopLogoKananPath = prefs[Keys.KOP_LOGO_KANAN_PATH] ?: default.kopLogoKananPath
+            kopLogoKananPath = prefs[Keys.KOP_LOGO_KANAN_PATH] ?: default.kopLogoKananPath,
+            roleConfirmedLocked = prefs[Keys.ROLE_CONFIRMED_LOCKED] ?: default.roleConfirmedLocked,
+            roleConfirmedAtMs = prefs[Keys.ROLE_CONFIRMED_AT_MS] ?: default.roleConfirmedAtMs
         )
     }
 
@@ -171,6 +176,25 @@ class TeacherProfileStore(private val context: Context) {
             prefs[Keys.KOP_KONTAK] = profile.kopKontak.trim()
             prefs[Keys.KOP_LOGO_PATH] = profile.kopLogoPath.trim()
             prefs[Keys.KOP_LOGO_KANAN_PATH] = profile.kopLogoKananPath.trim()
+            prefs[Keys.ROLE_CONFIRMED_LOCKED] = profile.roleConfirmedLocked
+            prefs[Keys.ROLE_CONFIRMED_AT_MS] = profile.roleConfirmedAtMs
+        }
+    }
+
+    fun isRoleConfirmedLockedFlow(userId: String): Flow<Boolean> {
+        val key = booleanPreferencesKey("role_confirmed_locked_$userId")
+        return context.teacherDataStore.data.map { prefs -> prefs[key] ?: false }
+    }
+
+    suspend fun setUserRoleConfirmedLock(userId: String, locked: Boolean, confirmedAtMs: Long) {
+        if (userId.isBlank()) return
+        val lockKey = booleanPreferencesKey("role_confirmed_locked_$userId")
+        val tsKey = longPreferencesKey("role_confirmed_at_ms_$userId")
+        context.teacherDataStore.edit { prefs ->
+            prefs[lockKey] = locked
+            prefs[tsKey] = confirmedAtMs
+            prefs[Keys.ROLE_CONFIRMED_LOCKED] = locked
+            prefs[Keys.ROLE_CONFIRMED_AT_MS] = confirmedAtMs
         }
     }
 

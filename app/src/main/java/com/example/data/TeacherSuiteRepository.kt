@@ -575,6 +575,50 @@ class TeacherSuiteRepository(
             Result.success("Peran pengguna diperbarui menjadi $label.")
         }
 
+    /**
+     * Grants a non-Admin user a single opportunity to confirm/update their role & subjects.
+     * Immediately locks the role in cloud metadata so subsequent changes require an Admin.
+     */
+    suspend fun confirmOwnRoleOnce(
+        user: UserAccount,
+        chosenRoleType: com.example.model.RegistrationRoleType,
+        selectedSubjects: List<String>
+    ): Result<Pair<UserAccount, List<String>>> = withContext(Dispatchers.IO) {
+        if (user.role == UserRole.ADMIN) {
+            return@withContext Result.failure(IllegalArgumentException("Akun Admin tidak memerlukan konfirmasi peran."))
+        }
+        val effectiveJenjang = com.example.model.JenjangHelper.resolveEffectiveJenjang(
+            schoolName = user.schoolName,
+            storedJenjang = user.jenjang
+        )
+        val sanitizedSubjects = com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(
+            roleType = chosenRoleType,
+            jenjang = effectiveJenjang,
+            selected = selectedSubjects
+        )
+        if (chosenRoleType == com.example.model.RegistrationRoleType.GURU_MAPEL && sanitizedSubjects.isEmpty()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Pilih minimal 1 mata pelajaran untuk Guru Mata Pelajaran.")
+            )
+        }
+        val targetRole = chosenRoleType.userRole
+        dao.updateUserRole(user.id, targetRole.code)
+        val updatedEntity = dao.findUserById(user.id)
+        if (updatedEntity != null) {
+            runCatching { cloudSync.pushUser(updatedEntity) }
+        }
+        com.example.util.SchoolNpsnRepository.syncUserRoleInNpsnMeta(
+            userId = user.id,
+            newRole = targetRole,
+            updatedBy = user.fullName,
+            explicitRoleType = chosenRoleType.code,
+            selectedSubjects = sanitizedSubjects,
+            jenjangCode = effectiveJenjang.code
+        )
+        val updatedDomain = updatedEntity?.toDomain() ?: user.copy(role = targetRole)
+        Result.success(updatedDomain to sanitizedSubjects)
+    }
+
     suspend fun deleteUser(actor: UserAccount, targetUserId: String): Result<String> =
         withContext(Dispatchers.IO) {
             if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {

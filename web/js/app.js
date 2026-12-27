@@ -59,6 +59,7 @@ import {
 import {
   bindProfilEvents,
   openPanduanModal,
+  openRoleConfirmationModalWeb,
   renderPanduanView,
   renderProfilView
 } from "./views-profile.js";
@@ -515,7 +516,9 @@ async function refreshAll() {
             ...(np.npsn ? { npsn: String(np.npsn).replace(/\D/g, "").slice(0, 8) } : {}),
             ...(np.teacherRoleType ? { teacherRoleType: String(np.teacherRoleType).toUpperCase() } : {}),
             ...(np.whatsappNumber ? { whatsappNumber: String(np.whatsappNumber).replace(/\D/g, "").slice(0, 15) } : {}),
-            ...(Array.isArray(np.selectedSubjects) ? { mataPelajaranDiampu: np.selectedSubjects } : {})
+            ...(Array.isArray(np.selectedSubjects) ? { mataPelajaranDiampu: np.selectedSubjects } : {}),
+            ...(typeof np.roleConfirmedLocked === "boolean" ? { roleConfirmedLocked: np.roleConfirmedLocked } : {}),
+            ...(Number(np.roleConfirmedAtMs || 0) > 0 ? { roleConfirmedAtMs: Number(np.roleConfirmedAtMs) } : {})
           };
           if ((np.jenjangCode === "SD" || np.jenjangCode === "SMP" || np.jenjangCode === "SMA") && state.user) {
             state.user.jenjang_code = np.jenjangCode;
@@ -543,7 +546,9 @@ async function refreshAll() {
             ...(parsed.teacherRoleType ? { teacherRoleType: String(parsed.teacherRoleType).toUpperCase() } : {}),
             ...(parsed.whatsappNumber ? { whatsappNumber: String(parsed.whatsappNumber).replace(/\D/g, "").slice(0, 15) } : {}),
             ...(typeof parsed.isGuruKelasSd === "boolean" ? { isGuruKelasSd: parsed.isGuruKelasSd } : {}),
-            ...(Array.isArray(parsed.mataPelajaranDiampu) ? { mataPelajaranDiampu: parsed.mataPelajaranDiampu } : {})
+            ...(Array.isArray(parsed.mataPelajaranDiampu) ? { mataPelajaranDiampu: parsed.mataPelajaranDiampu } : {}),
+            ...(parsed.roleConfirmedLocked === true ? { roleConfirmedLocked: true } : {}),
+            ...(Number(parsed.roleConfirmedAtMs || 0) > 0 ? { roleConfirmedAtMs: Number(parsed.roleConfirmedAtMs) } : {})
           };
         }
       } catch {
@@ -608,6 +613,10 @@ async function refreshAll() {
           subject: String(s.subject || "").trim().slice(0, 80),
           room: String(s.room || "").trim().slice(0, 40)
         })),
+        ...(cloudExtras.roleConfirmedLocked ? {
+          roleConfirmedLocked: true,
+          roleConfirmedAtMs: Number(cloudExtras.roleConfirmedAtMs || 0) || Date.now()
+        } : {}),
         updatedAtMs: Date.now()
       };
       sb.upsert("dsaku_app_settings", {
@@ -616,6 +625,16 @@ async function refreshAll() {
         updated_by: state.user.full_name,
         updated_at_ms: Date.now()
       }, "key").catch(() => {});
+    }
+    const latestExtras = getLocalProfileExtras(uid);
+    if (
+      state.user &&
+      state.user.role_code !== "ADMIN" &&
+      state.user.status_code === "APPROVED" &&
+      !latestExtras.roleConfirmedLocked &&
+      sessionStorage.getItem(`dsaku_role_prompt_dismissed_${uid}`) !== "1"
+    ) {
+      setTimeout(() => openRoleConfirmationModalWeb(state, actions), 250);
     }
     const savedAt = saveOfflineSnapshot(uid, state);
     if (savedAt) state.lastOfflineSnapshotMs = savedAt;
@@ -1201,12 +1220,12 @@ const PAGES_META = {
 function getPageMeta(page, roleCode) {
   if (roleCode === "KEPALA_SEKOLAH") {
     const ksMap = {
-      dashboard: { title: "Beranda Kepala Sekolah", sub: "Monitoring operasional sekolah NPSN" },
-      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "18 Dokumen: RKT, RKAS/BOS, Supervisi, SK, SOP Sekolah, EDS, Sarpras, GTK & MoU" },
-      kelas: { title: "Data Kelas & Rombel", sub: "Daftar rombongan belajar satuan pendidikan" },
-      jadwal: { title: "Kalender & Agenda Sekolah", sub: "Kalender pendidikan, hari libur & agenda kegiatan" },
-      arsip: { title: "Arsip Dokumen Kepsek", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen manajerial sekolah" },
-      portofolio: { title: "Portofolio & Profil Pimpinan", sub: "Link khusus CV pimpinan & kartu QR profil sekolah" }
+      dashboard: { title: "Beranda Kepala Sekolah", sub: "Administrasi individu, SK, Surat Dinas & arsip pribadi" },
+      asisten_ai: { title: "Asisten AI Kepala Sekolah", sub: "18 Dokumen: RKT, RKAS/BOS, Supervisi, SK, Surat Dinas, SOP Sekolah, EDS, Sarpras, GTK & MoU" },
+      kelas: { title: "Data Kelas & Rombel", sub: "Catatan kelas pribadi satuan pendidikan" },
+      jadwal: { title: "Kalender & Agenda Pribadi", sub: "Kalender pendidikan, hari libur & agenda kegiatan" },
+      arsip: { title: "Arsip Dokumen Kepsek", sub: "Baca, cetak A4 & unduh Word (.doc) dokumen pribadi pimpinan" },
+      portofolio: { title: "Portofolio & Profil Pimpinan", sub: "Link khusus CV pimpinan & kartu QR profil" }
     };
     if (ksMap[page]) return ksMap[page];
   }
@@ -1263,10 +1282,9 @@ function renderAppShell() {
   const primaryMenuHtml = isPrincipalOnly
     ? `
         <div class="nav-group-label">Kepala Sekolah</div>
-        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏫</span> Monitoring Sekolah</button>
+        <button class="nav-item ${state.activePage === "dashboard" ? "active" : ""}" data-nav="dashboard"><span class="nav-icon-dot">🏫</span> Beranda Kepsek</button>
         <button class="nav-item ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai"><span class="nav-icon-dot">✨</span> Asisten AI Kepsek</button>
         <button class="nav-item ${state.activePage === "pesan" ? "active" : ""}" data-nav="pesan"><span class="nav-icon-dot">💬</span> Pesan ke Admin</button>
-        <button class="nav-item ${state.activePage === "kelas" ? "active" : ""}" data-nav="kelas"><span class="nav-icon-dot">🏛</span> Data Kelas &amp; Rombel</button>
         <button class="nav-item ${state.activePage === "jadwal" ? "active" : ""}" data-nav="jadwal"><span class="nav-icon-dot">📅</span> Kalender &amp; Agenda</button>
         <button class="nav-item ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip"><span class="nav-icon-dot">📁</span> Arsip Dokumen KS</button>
         <button class="nav-item ${state.activePage === "portofolio" ? "active" : ""}" data-nav="portofolio"><span class="nav-icon-dot">🌐</span> Portofolio Pimpinan</button>
@@ -1530,6 +1548,12 @@ function bindShellEvents() {
         render();
         openNotificationsModal();
       }
+    });
+  });
+
+  document.querySelectorAll("[data-open-role-confirm]").forEach((el) => {
+    el.addEventListener("click", () => {
+      openRoleConfirmationModalWeb(state, actions);
     });
   });
 

@@ -137,6 +137,7 @@ import com.example.ui.components.TeacherLeaveReportDialog
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.components.clayInnerBevel
 import com.example.ui.components.clayPressBounce
+import com.example.ui.components.RoleConfirmationBannerCard
 import com.example.ui.components.claymorphicGlow
 import com.example.ui.components.neumorphicShadow
 import com.example.ui.theme.GoldAccent
@@ -259,6 +260,8 @@ fun WelcomeDashboardScreen(
     onOpenWorkspace: (TeacherWorkspaceDestination) -> Unit,
     onOpenAiAssistant: () -> Unit,
     onOpenProfile: () -> Unit,
+    showRoleConfirmBanner: Boolean = false,
+    onOpenRoleConfirm: () -> Unit = {},
     quickActionsMenu: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -291,26 +294,10 @@ fun WelcomeDashboardScreen(
     var principalStatsError by remember { mutableStateOf<String?>(null) }
 
     fun loadPrincipalOverview() {
-        if (!isPrincipal || !hasValidNpsn) {
-            principalTeachers = emptyList()
-            principalStatsError = null
-            return
-        }
-        dashScope.launch {
-            isLoadingPrincipalStats = true
-            principalStatsError = null
-            val res = SchoolNpsnRepository.loadTeachersForSchoolNpsn(dashContext, cleanNpsn)
-            res.onSuccess { data ->
-                principalTeachers = data.teachers
-            }.onFailure { err ->
-                principalStatsError = err.message ?: "Gagal memuat ringkasan guru sekolah."
-            }
-            isLoadingPrincipalStats = false
-        }
-    }
-
-    LaunchedEffect(isPrincipal, cleanNpsn) {
-        if (isPrincipal) loadPrincipalOverview()
+        // Cross-teacher NPSN monitoring is disabled; all roles manage individual data only.
+        principalTeachers = emptyList()
+        principalStatsError = null
+        isLoadingPrincipalStats = false
     }
 
     var hasSchoolPrincipal by remember(cleanNpsn) { mutableStateOf(false) }
@@ -321,26 +308,10 @@ fun WelcomeDashboardScreen(
     var showSchoolNoticesDialog by remember { mutableStateOf(false) }
 
     fun loadTeacherSchoolCoordination() {
-        if (isPrincipal || !hasValidNpsn) {
-            hasSchoolPrincipal = false
-            schoolNotices = emptyList()
-            schoolLeaves = emptyList()
-            return
-        }
-        dashScope.launch {
-            val principalExists = SchoolNpsnRepository.checkSchoolHasPrincipal(cleanNpsn)
-            hasSchoolPrincipal = principalExists
-            if (principalExists) {
-                SchoolNpsnRepository.loadSchoolLeaves(cleanNpsn).onSuccess { schoolLeaves = it }
-            } else {
-                schoolLeaves = emptyList()
-            }
-            SchoolNpsnRepository.loadSchoolNotices(cleanNpsn).onSuccess { schoolNotices = it }
-        }
-    }
-
-    LaunchedEffect(isPrincipal, currentUser.id, cleanNpsn) {
-        if (!isPrincipal) loadTeacherSchoolCoordination()
+        // Cross-teacher NPSN linking between teachers and Kepala Sekolah is disabled.
+        hasSchoolPrincipal = false
+        schoolNotices = emptyList()
+        schoolLeaves = emptyList()
     }
 
     var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -1293,6 +1264,13 @@ fun WelcomeDashboardScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // One-time role & subject confirmation banner (non-Admin & not yet locked)
+            if (showRoleConfirmBanner && currentUser.role != UserRole.ADMIN) {
+                item(span = { GridItemSpan(columns) }) {
+                    RoleConfirmationBannerCard(onOpenConfirm = onOpenRoleConfirm)
                 }
             }
 

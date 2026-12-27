@@ -962,6 +962,8 @@ export function bindAdminUsersEvents(state, actions) {
                   parsed.teacherRoleType = newRoleType;
                   parsed.isGuruKelasSd = isGuruKelasSd;
                   parsed.jenjangCode = parsed.jenjangCode || effJenjang;
+                  parsed.roleConfirmedLocked = true;
+                  parsed.roleConfirmedAtMs = Number(parsed.roleConfirmedAtMs || 0) || nowMs;
                   parsed.updatedAtMs = nowMs;
                   await sb.upsert("dsaku_app_settings", {
                     key: metaKey,

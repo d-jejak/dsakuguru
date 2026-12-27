@@ -111,6 +111,10 @@ object SchoolNpsnRepository {
                 put("teacherRoleType", if (user.role == UserRole.ADMIN) "" else effectiveRoleType.code)
                 put("selectedSubjects", JSONArray(profile.resolvedSubjects(profile.defaultJenjang, user.role)))
                 put("whatsappNumber", profile.whatsappNumber.filter { it in '0'..'9' }.take(15))
+                if (profile.roleConfirmedLocked) {
+                    put("roleConfirmedLocked", true)
+                    put("roleConfirmedAtMs", profile.roleConfirmedAtMs.takeIf { it > 0L } ?: System.currentTimeMillis())
+                }
                 put("updatedAtMs", System.currentTimeMillis())
 
                 if (classrooms != null) {
@@ -196,7 +200,9 @@ object SchoolNpsnRepository {
         val jenjangCode: String = "",
         val teacherRoleType: String = "",
         val selectedSubjects: List<String> = emptyList(),
-        val whatsappNumber: String = ""
+        val whatsappNumber: String = "",
+        val roleConfirmedLocked: Boolean = false,
+        val roleConfirmedAtMs: Long = 0L
     )
 
     /**
@@ -227,7 +233,9 @@ object SchoolNpsnRepository {
                         jenjangCode = obj.optString("jenjangCode", "").trim(),
                         teacherRoleType = obj.optString("teacherRoleType", "").trim(),
                         selectedSubjects = subjects.distinct(),
-                        whatsappNumber = obj.optString("whatsappNumber", "").filter { it in '0'..'9' }.take(15)
+                        whatsappNumber = obj.optString("whatsappNumber", "").filter { it in '0'..'9' }.take(15),
+                        roleConfirmedLocked = obj.optBoolean("roleConfirmedLocked", false),
+                        roleConfirmedAtMs = obj.optLong("roleConfirmedAtMs", 0L)
                     )
                 }
             }
@@ -279,7 +287,9 @@ object SchoolNpsnRepository {
                     jenjangCode = obj.optString("jenjangCode", "").trim(),
                     teacherRoleType = obj.optString("teacherRoleType", "").trim(),
                     selectedSubjects = subjects.distinct(),
-                    whatsappNumber = obj.optString("whatsappNumber", "").filter { it in '0'..'9' }.take(15)
+                    whatsappNumber = obj.optString("whatsappNumber", "").filter { it in '0'..'9' }.take(15),
+                    roleConfirmedLocked = obj.optBoolean("roleConfirmedLocked", false),
+                    roleConfirmedAtMs = obj.optLong("roleConfirmedAtMs", 0L)
                 )
             }
             result
@@ -359,18 +369,21 @@ object SchoolNpsnRepository {
                     else -> "Guru Kelas"
                 }
             }
+            val nowMs = System.currentTimeMillis()
             obj.put("teacherRoleType", newRoleType)
             obj.put("isGuruKelasSd", isGuruKelasSd)
             obj.put("selectedSubjects", JSONArray(resolvedSubjects))
             obj.put("subjectsSummary", summary.take(120))
-            obj.put("updatedAtMs", System.currentTimeMillis())
+            obj.put("roleConfirmedLocked", true)
+            obj.put("roleConfirmedAtMs", obj.optLong("roleConfirmedAtMs", 0L).takeIf { it > 0L } ?: nowMs)
+            obj.put("updatedAtMs", nowMs)
             api.upsertAppSettings(
                 payload = listOf(
                     SupabaseAppSettingDto(
                         key = key,
                         value = obj.toString(),
                         updatedBy = updatedBy.take(80),
-                        updatedAtMs = System.currentTimeMillis()
+                        updatedAtMs = nowMs
                     )
                 )
             )

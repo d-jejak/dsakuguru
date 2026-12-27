@@ -105,6 +105,7 @@ import com.example.ui.components.AppLockSettingsDialog
 import com.example.ui.components.EditSchoolLetterheadDialog
 import com.example.ui.components.InAppUpdateDialog
 import com.example.ui.components.NotificationSettingsDialog
+import com.example.ui.components.RoleConfirmationBannerCard
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
@@ -160,6 +161,7 @@ fun ProfileSupabaseScreen(
     onSyncNow: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
     onOpenPrincipalDashboard: () -> Unit = {},
+    onOpenRoleConfirm: () -> Unit = {},
     onOpenPortfolio: () -> Unit = {},
     onOpenUpgrade: () -> Unit = {},
     onOpenGuide: () -> Unit,
@@ -377,59 +379,9 @@ fun ProfileSupabaseScreen(
                 }
             }
 
-            // School Monitoring Dashboard Card (Admin only — Kepala Sekolah accesses Dashboard on Beranda)
-            if (currentUser.role == UserRole.ADMIN) {
-                val npsnLabel = teacherProfile.npsn.filter { it in '0'..'9' }.take(8)
-                SoftCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("profile_open_principal_button"),
-                    onClick = onOpenPrincipalDashboard,
-                    contentPadding = 16.dp
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(StatusWarningBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.School,
-                                contentDescription = null,
-                                tint = StatusWarningFg,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Monitoring Sekolah (NPSN)",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (npsnLabel.length == 8) {
-                                    "Total guru, siswa, jadwal & kelas kosong (NPSN: $npsnLabel)"
-                                } else {
-                                    "Lengkapi 8 digit NPSN di Identitas untuk menampilkan sekolah Anda"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (npsnLabel.length == 8) MaterialTheme.colorScheme.onSurfaceVariant else StatusWarningFg
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+            // One-time Role & Subject Confirmation Banner (non-Admin & not yet locked)
+            if (!teacherProfile.roleConfirmedLocked && currentUser.role != UserRole.ADMIN) {
+                RoleConfirmationBannerCard(onOpenConfirm = onOpenRoleConfirm)
             }
 
             // Clean Grouped Menu Actions Card (Zero Clutter)
@@ -895,8 +847,9 @@ private fun EditTeacherIdentityDialog(
             )
         )
     }
+    val isRoleLocked = userRole != UserRole.ADMIN && initialProfile.roleConfirmedLocked
     val waInvalid = whatsappNumber.isNotEmpty() && !WhatsAppHelper.isValid(whatsappNumber)
-    val mapelMissing = roleType == RegistrationRoleType.GURU_MAPEL && selectedSubjects.isEmpty()
+    val mapelMissing = !isRoleLocked && roleType == RegistrationRoleType.GURU_MAPEL && selectedSubjects.isEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -935,15 +888,22 @@ private fun EditTeacherIdentityDialog(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            if (isRoleLocked) {
+                                Text(
+                                    text = "Terkunci otomatis • Hubungi Admin untuk mengubah peran/mapel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = StatusWarningFg
+                                )
+                            }
                         }
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
                             shape = RoundedCornerShape(50)
                         ) {
                             Text(
-                                text = fixedJenjang.code,
+                                text = if (isRoleLocked) "Terkunci" else fixedJenjang.code,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (isRoleLocked) StatusWarningFg else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
@@ -1016,7 +976,9 @@ private fun EditTeacherIdentityDialog(
                                 }
                                 RegistrationRoleType.GURU_MAPEL -> {
                                     Text(
-                                        text = if (fixedJenjang == JenjangPendidikan.SD) {
+                                        text = if (isRoleLocked) {
+                                            "Mata pelajaran yang diampu (terkunci — hubungi Admin untuk mengubah):"
+                                        } else if (fixedJenjang == JenjangPendidikan.SD) {
                                             "Mata pelajaran khusus Guru Mapel SD (Pendidikan Agama / PJOK):"
                                         } else {
                                             "Mata pelajaran ${fixedJenjang.code} yang Anda ampu:"
@@ -1024,34 +986,42 @@ private fun EditTeacherIdentityDialog(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        allowedSubjects.forEach { mapel ->
-                                            val isChecked = selectedSubjects.any { it.equals(mapel, ignoreCase = true) }
-                                            FilterChip(
-                                                selected = isChecked,
-                                                onClick = {
-                                                    selectedSubjects = if (isChecked) {
-                                                        selectedSubjects.filterNot { it.equals(mapel, ignoreCase = true) }
-                                                    } else {
-                                                        selectedSubjects + mapel
-                                                    }
-                                                },
-                                                label = { Text(mapel) },
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("profile_mapel_chip_${mapel.lowercase().replace(" ", "_")}")
+                                    if (isRoleLocked) {
+                                        Text(
+                                            text = selectedSubjects.ifEmpty { allowedSubjects }.joinToString(" • "),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    } else {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            allowedSubjects.forEach { mapel ->
+                                                val isChecked = selectedSubjects.any { it.equals(mapel, ignoreCase = true) }
+                                                FilterChip(
+                                                    selected = isChecked,
+                                                    onClick = {
+                                                        selectedSubjects = if (isChecked) {
+                                                            selectedSubjects.filterNot { it.equals(mapel, ignoreCase = true) }
+                                                        } else {
+                                                            selectedSubjects + mapel
+                                                        }
+                                                    },
+                                                    label = { Text(mapel) },
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .testTag("profile_mapel_chip_${mapel.lowercase().replace(" ", "_")}")
+                                                )
+                                            }
+                                        }
+                                        if (mapelMissing) {
+                                            Text(
+                                                text = "Pilih minimal 1 mata pelajaran.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = StatusErrorFg
                                             )
                                         }
-                                    }
-                                    if (mapelMissing) {
-                                        Text(
-                                            text = "Pilih minimal 1 mata pelajaran.",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = StatusErrorFg
-                                        )
                                     }
                                 }
                                 RegistrationRoleType.KEPALA_SEKOLAH -> Unit
@@ -1107,7 +1077,7 @@ private fun EditTeacherIdentityDialog(
                     placeholder = { Text("cth: 20219876") },
                     supportingText = {
                         Text(
-                            if (npsn.isEmpty()) "Menghubungkan akun Anda dengan Kepala Sekolah satu instansi"
+                            if (npsn.isEmpty()) "Identitas satuan pendidikan untuk kop surat & dokumen resmi"
                             else if (npsn.length == 8) "Format NPSN valid (8 digit)"
                             else "NPSN wajib tepat 8 digit angka (${npsn.length}/8)"
                         )
@@ -1159,11 +1129,15 @@ private fun EditTeacherIdentityDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val finalSubjects = RegistrationRoleType.sanitizeSelectedSubjects(
-                        roleType = roleType,
-                        jenjang = fixedJenjang,
-                        selected = selectedSubjects
-                    )
+                    val finalSubjects = if (isRoleLocked) {
+                        initialProfile.mataPelajaranDiampu
+                    } else {
+                        RegistrationRoleType.sanitizeSelectedSubjects(
+                            roleType = roleType,
+                            jenjang = fixedJenjang,
+                            selected = selectedSubjects
+                        )
+                    }
                     onSave(
                         initialProfile.copy(
                             namaGuru = namaGuru.ifBlank { "Guru SD/SMP/SMA" },
@@ -1174,10 +1148,10 @@ private fun EditTeacherIdentityDialog(
                             kota = kota.ifBlank { "Indonesia" },
                             tahunAjaran = tahunAjaran.ifBlank { "2026/2027" },
                             defaultJenjang = fixedJenjang,
-                            isGuruKelasSd = roleType == RegistrationRoleType.GURU_KELAS && fixedJenjang == JenjangPendidikan.SD,
+                            isGuruKelasSd = if (isRoleLocked) initialProfile.isGuruKelasSd else (roleType == RegistrationRoleType.GURU_KELAS && fixedJenjang == JenjangPendidikan.SD),
                             mataPelajaranDiampu = finalSubjects,
                             npsn = npsn.filter { it in '0'..'9' }.take(8),
-                            teacherRoleType = if (userRole == UserRole.ADMIN) "" else roleType.code,
+                            teacherRoleType = if (isRoleLocked) initialProfile.teacherRoleType else if (userRole == UserRole.ADMIN) "" else roleType.code,
                             whatsappNumber = whatsappNumber.filter { it in '0'..'9' }.take(15)
                         )
                     )
