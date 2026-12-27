@@ -76,6 +76,22 @@ enum class TeacherWorkspaceDestination {
     KEPALA_SEKOLAH
 }
 
+data class RegistrationConfirmationInfo(
+    val fullName: String,
+    val email: String,
+    val schoolName: String,
+    val npsn: String,
+    val roleLabel: String,
+    val jenjangLabel: String,
+    val whatsappNumber: String
+) {
+    companion object {
+        const val ADMIN_CONFIRM_NAME = "Asari S. Ali"
+        const val ADMIN_CONFIRM_WA_DISPLAY = "082311485049"
+        const val ADMIN_CONFIRM_WA_URL_DIGITS = "6282311485049"
+    }
+}
+
 class TeacherSuiteViewModel(
     private val repository: TeacherSuiteRepository,
     private val profileStore: TeacherProfileStore,
@@ -92,6 +108,13 @@ class TeacherSuiteViewModel(
 
     private val _authBannerIsError = MutableStateFlow(false)
     val authBannerIsError: StateFlow<Boolean> = _authBannerIsError.asStateFlow()
+
+    private val _registrationSuccessInfo = MutableStateFlow<RegistrationConfirmationInfo?>(null)
+    val registrationSuccessInfo: StateFlow<RegistrationConfirmationInfo?> = _registrationSuccessInfo.asStateFlow()
+
+    fun clearRegistrationSuccessInfo() {
+        _registrationSuccessInfo.value = null
+    }
 
     private val _workspaceDestination = MutableStateFlow(TeacherWorkspaceDestination.HUB)
     val workspaceDestination: StateFlow<TeacherWorkspaceDestination> = _workspaceDestination.asStateFlow()
@@ -536,6 +559,15 @@ class TeacherSuiteViewModel(
                 is AuthResult.PendingApproval -> {
                     _authBannerIsError.value = false
                     _authBannerMessage.value = result.message
+                    _registrationSuccessInfo.value = RegistrationConfirmationInfo(
+                        fullName = fullName.trim(),
+                        email = email.trim().lowercase(),
+                        schoolName = schoolName.trim(),
+                        npsn = com.example.model.NpsnHelper.normalize(npsn),
+                        roleLabel = requestedRoleType.label,
+                        jenjangLabel = jenjang.code,
+                        whatsappNumber = whatsappNumber.trim()
+                    )
                 }
                 is AuthResult.Error -> {
                     _authBannerIsError.value = true

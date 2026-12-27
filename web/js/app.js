@@ -1218,6 +1218,49 @@ function bindAuthEvents() {
       showToast(`Pendaftaran sebagai ${roleLabel} • ${jenjangCode} (NPSN ${cleanNpsn}) berhasil! Akun menunggu verifikasi Admin.`, "success");
       state.authTab = "login";
       render();
+      const adminConfirmName = "Asari S. Ali";
+      const adminConfirmWaDisplay = "082311485049";
+      const adminConfirmWaUrl = "6282311485049";
+      const waMsg = [
+        `Halo Admin ${adminConfirmName},`,
+        `Saya baru saja berhasil mendaftar akun D'SAKU GURU dan memohon persetujuan pendaftaran akun.`,
+        ``,
+        `Nama : ${fullName}`,
+        `Email : ${email}`,
+        `Peran : ${roleLabel}`,
+        `Jenjang : ${jenjangCode}`,
+        `Sekolah : ${schoolName}`,
+        `NPSN : ${cleanNpsn}`,
+        `No. WA : ${normalizedWa}`,
+        ``,
+        `Terima kasih atas bantuannya.`
+      ].join("\n");
+      const waHref = `https://wa.me/${adminConfirmWaUrl}?text=${encodeURIComponent(waMsg)}`;
+      openModal({
+        title: "✅ Pendaftaran Berhasil!",
+        bodyHtml: `
+          <div class="stack" style="gap:12px;">
+            <div class="muted" style="font-size:13.5px;line-height:1.5;">
+              Akun Anda telah terdaftar dan menunggu persetujuan Admin sebelum dapat digunakan untuk masuk. Silakan hubungi Admin untuk mempercepat verifikasi pendaftaran.
+            </div>
+            <div class="card-soft" style="border:1.5px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.08);padding:12px 14px;">
+              <div style="font-size:11px;font-weight:700;letter-spacing:0.6px;color:#059669;margin-bottom:4px;">KONTAK ADMIN PERSETUJUAN</div>
+              <div style="font-size:14.5px;font-weight:700;">Nama Admin : ${esc(adminConfirmName)}</div>
+              <div style="font-size:14px;font-weight:600;margin-top:2px;">Nomor WA : ${esc(adminConfirmWaDisplay)}</div>
+            </div>
+            <div class="muted" style="font-size:12px;">
+              Klik tombol <strong>Konfirmasi Pendaftaran</strong> di bawah untuk langsung menghubungi Admin melalui WhatsApp dengan data pendaftaran Anda.
+            </div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn-outline" id="reg-success-close">Mengerti / Masuk</button>
+          <a class="btn btn-success" href="${esc(waHref)}" target="_blank" rel="noopener" id="reg-confirm-wa-btn">💬 Konfirmasi Pendaftaran</a>
+        `,
+        onMount: ({ close, root }) => {
+          root.querySelector("#reg-success-close")?.addEventListener("click", close);
+        }
+      });
     } catch (err) {
       showToast(err.message, "error");
     }

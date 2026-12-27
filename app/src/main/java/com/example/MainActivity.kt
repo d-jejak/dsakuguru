@@ -230,6 +230,7 @@ private fun PerangkatAppRoot(
     val authCloudSyncHint by suiteViewModel.cloudSyncHint.collectAsStateWithLifecycle()
     val authBannerMessage by suiteViewModel.authBannerMessage.collectAsStateWithLifecycle()
     val authBannerIsError by suiteViewModel.authBannerIsError.collectAsStateWithLifecycle()
+    val registrationSuccessInfo by suiteViewModel.registrationSuccessInfo.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val suiteStatusMessage by suiteViewModel.statusMessage.collectAsStateWithLifecycle()
     val appLockEnabledLoaded by profileStore.appLockEnabledFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -462,6 +463,8 @@ private fun PerangkatAppRoot(
                             initialSavedPassword = latestCreds?.second.orEmpty(),
                             bannerMessage = authBannerMessage,
                             bannerIsError = authBannerIsError,
+                            registrationSuccessInfo = registrationSuccessInfo,
+                            onDismissRegistrationSuccess = suiteViewModel::clearRegistrationSuccessInfo,
                             onToggleTheme = { viewModel.toggleDayNightMode(isDarkTheme) },
                             onOpenGuide = { showAuthGuide = true },
                             onOpenExamQr = { showExamScanner = true },

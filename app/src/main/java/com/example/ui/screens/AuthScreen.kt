@@ -35,7 +35,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -85,6 +89,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -114,7 +119,9 @@ import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletDeep
 import com.example.ui.theme.VioletPrimary
+import com.example.ui.RegistrationConfirmationInfo
 import com.example.util.SavedLoginAccount
+import java.net.URLEncoder
 
 private enum class AuthTab(val label: String) {
     LOGIN("Masuk"),
@@ -155,6 +162,8 @@ fun AuthScreen(
     onResetTeacherAccount: (String, String, String) -> Unit,
     onClearBanner: () -> Unit,
     onOpenExamQr: () -> Unit = {},
+    registrationSuccessInfo: RegistrationConfirmationInfo? = null,
+    onDismissRegistrationSuccess: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeTab by remember { mutableStateOf(AuthTab.LOGIN) }
@@ -1002,6 +1011,155 @@ fun AuthScreen(
             }
         )
     }
+
+    if (registrationSuccessInfo != null) {
+        RegistrationSuccessConfirmDialog(
+            info = registrationSuccessInfo,
+            onDismiss = {
+                onDismissRegistrationSuccess()
+                activeTab = AuthTab.LOGIN
+            }
+        )
+    }
+}
+
+@Composable
+private fun RegistrationSuccessConfirmDialog(
+    info: RegistrationConfirmationInfo,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val waMessage = remember(info) {
+        buildString {
+            appendLine("Halo Admin ${RegistrationConfirmationInfo.ADMIN_CONFIRM_NAME},")
+            appendLine("Saya baru saja berhasil mendaftar akun D'SAKU GURU dan memohon persetujuan pendaftaran akun.")
+            appendLine()
+            appendLine("Nama : ${info.fullName}")
+            appendLine("Email : ${info.email}")
+            appendLine("Peran : ${info.roleLabel}")
+            appendLine("Jenjang : ${info.jenjangLabel}")
+            appendLine("Sekolah : ${info.schoolName}")
+            if (info.npsn.isNotBlank()) appendLine("NPSN : ${info.npsn}")
+            if (info.whatsappNumber.isNotBlank()) appendLine("No. WA : ${info.whatsappNumber}")
+            appendLine()
+            append("Terima kasih atas bantuannya.")
+        }
+    }
+    val waUrl = remember(waMessage) {
+        "https://wa.me/${RegistrationConfirmationInfo.ADMIN_CONFIRM_WA_URL_DIGITS}?text=" +
+            URLEncoder.encode(waMessage, "UTF-8")
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = StatusSuccessBg
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Pendaftaran berhasil",
+                    tint = StatusSuccessFg,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(28.dp)
+                )
+            }
+        },
+        title = {
+            Text(
+                text = "Pendaftaran Berhasil!",
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Akun Anda telah terdaftar dan menunggu persetujuan Admin sebelum dapat digunakan untuk masuk. Silakan hubungi Admin untuk mempercepat verifikasi pendaftaran.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = StatusSuccessBg,
+                    border = BorderStroke(1.dp, StatusSuccessFg.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "KONTAK ADMIN PERSETUJUAN",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            ),
+                            color = StatusSuccessFg
+                        )
+                        Text(
+                            text = "Nama Admin : ${RegistrationConfirmationInfo.ADMIN_CONFIRM_NAME}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Nomor WA : ${RegistrationConfirmationInfo.ADMIN_CONFIRM_WA_DISPLAY}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                Text(
+                    text = "Tekan tombol Konfirmasi Pendaftaran di bawah untuk langsung menghubungi Admin melalui WhatsApp dengan data pendaftaran Anda.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val opened = runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(waUrl)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    }.isSuccess
+                    if (!opened) {
+                        Toast.makeText(
+                            context,
+                            "Tidak dapat membuka WhatsApp. Hubungi ${RegistrationConfirmationInfo.ADMIN_CONFIRM_WA_DISPLAY}.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("auth_confirm_registration_wa_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Chat,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Konfirmasi Pendaftaran", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("auth_registration_success_close_button")
+            ) {
+                Text("Mengerti / Masuk")
+            }
+        }
+    )
 }
 
 @Composable
