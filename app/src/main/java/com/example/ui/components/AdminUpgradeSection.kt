@@ -95,6 +95,7 @@ fun AdminUpgradeManagementCard(
     var accountHolder by remember { mutableStateOf("") }
     var adminWhatsapp by remember { mutableStateOf("") }
     var paymentNote by remember { mutableStateOf("Sertakan nominal persis (termasuk 3 digit kode unik) agar verifikasi Admin lebih cepat.") }
+    var memberGroupUrl by remember { mutableStateOf(UpgradePaymentConfig.DEFAULT_MEMBER_GROUP_URL) }
     var qrisImageBase64 by remember { mutableStateOf("") }
     var editablePackages by remember { mutableStateOf(UpgradePackage.defaults) }
     var requests by remember { mutableStateOf<List<UpgradePaymentRequest>>(emptyList()) }
@@ -109,6 +110,7 @@ fun AdminUpgradeManagementCard(
             accountHolder = cfg.accountHolder
             adminWhatsapp = cfg.adminWhatsapp
             paymentNote = cfg.note
+            memberGroupUrl = cfg.effectiveMemberGroupUrl
             qrisImageBase64 = cfg.qrisImageBase64
             editablePackages = cfg.packages.ifEmpty { UpgradePackage.defaults }
             val list = UpgradePaymentRepository.loadAllRequestsForAdmin(context)
@@ -274,6 +276,18 @@ fun AdminUpgradeManagementCard(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                OutlinedTextField(
+                    value = memberGroupUrl,
+                    onValueChange = { memberGroupUrl = it },
+                    label = { Text("Link Grup WA Khusus Member (Muncul Setelah Disetujui)") },
+                    placeholder = { Text(UpgradePaymentConfig.DEFAULT_MEMBER_GROUP_URL) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_member_group_url_input")
+                )
+
                 // Editable Upgrade Packages & Prices
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -403,6 +417,7 @@ fun AdminUpgradeManagementCard(
                                     accountHolder = accountHolder,
                                     adminWhatsapp = adminWhatsapp,
                                     qrisImageBase64 = qrisImageBase64,
+                                    memberGroupUrl = memberGroupUrl,
                                     note = paymentNote,
                                     packages = sanitizedPackages
                                 )

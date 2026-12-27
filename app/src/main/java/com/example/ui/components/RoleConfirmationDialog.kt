@@ -134,13 +134,7 @@ fun RoleConfirmationDialog(
     }
     var selectedRole by remember(currentUser.id) { mutableStateOf(initialRoleType) }
     var selectedSubjects by remember(currentUser.id, effectiveJenjang) {
-        mutableStateOf(
-            RegistrationRoleType.sanitizeSelectedSubjects(
-                roleType = RegistrationRoleType.GURU_MAPEL,
-                jenjang = effectiveJenjang,
-                selected = teacherProfile.mataPelajaranDiampu
-            )
-        )
+        mutableStateOf<List<String>>(emptyList())
     }
 
     val allowedGuruKelas = remember(effectiveJenjang) {
@@ -212,7 +206,14 @@ fun RoleConfirmationDialog(
                         }
                         FilterChip(
                             selected = selectedRole == opt,
-                            onClick = { if (!isSubmitting) selectedRole = opt },
+                            onClick = {
+                                if (!isSubmitting) {
+                                    if (selectedRole != opt && opt == RegistrationRoleType.GURU_MAPEL) {
+                                        selectedSubjects = emptyList()
+                                    }
+                                    selectedRole = opt
+                                }
+                            },
                             label = { Text(label) },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)

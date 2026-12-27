@@ -872,8 +872,7 @@ export function openRoleConfirmationModalWeb(state, actions) {
   if (!REGISTRATION_ROLE_OPTIONS.some((o) => o.code === chosenRoleType)) {
     chosenRoleType = "GURU_KELAS";
   }
-  const initialSubjects = Array.isArray(extras.mataPelajaranDiampu) ? extras.mataPelajaranDiampu : [];
-  let selectedSubjects = sanitizeSubjectsForRoleWeb(chosenRoleType, fixedJenjang, initialSubjects);
+  let selectedSubjects = [];
 
   const ROLE_DESCS = {
     GURU_KELAS: fixedJenjang === "SD"
@@ -986,8 +985,11 @@ export function openRoleConfirmationModalWeb(state, actions) {
 
       optionsWrap?.querySelectorAll('input[name="rc_role_type"]').forEach((radio) => {
         radio.addEventListener("change", () => {
+          const prevRole = chosenRoleType;
           chosenRoleType = radio.value;
-          selectedSubjects = sanitizeSubjectsForRoleWeb(chosenRoleType, fixedJenjang, selectedSubjects);
+          selectedSubjects = (chosenRoleType === "GURU_MAPEL" && prevRole !== "GURU_MAPEL")
+            ? []
+            : sanitizeSubjectsForRoleWeb(chosenRoleType, fixedJenjang, selectedSubjects);
           optionsWrap.querySelectorAll("label").forEach((lbl) => {
             const inp = lbl.querySelector('input[name="rc_role_type"]');
             const active = Boolean(inp && inp.checked);

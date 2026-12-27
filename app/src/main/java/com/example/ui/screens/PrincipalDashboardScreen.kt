@@ -25,13 +25,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Button
@@ -62,7 +59,6 @@ import com.example.ui.components.RoleConfirmationBannerCard
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.theme.GoldAccent
-import com.example.ui.theme.StatusSuccessBg
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.VioletBright
 import com.example.ui.theme.VioletPrimary
@@ -339,44 +335,6 @@ fun PrincipalDashboardScreen(
             }
         }
 
-        // Quick Document Creation Shortcuts (SK & Surat Dinas)
-        item {
-            Text(
-                text = "Aksi Cepat Administrasi",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PrincipalQuickActionTile(
-                    icon = Icons.Rounded.Gavel,
-                    title = "Buat SK",
-                    subtitle = "SK Pembagian Tugas",
-                    tint = VioletPrimary,
-                    onClick = { onOpenFeatureGenerator(FeatureType.KS_SK_PEMBAGIAN_TUGAS) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("principal_quick_sk")
-                )
-                PrincipalQuickActionTile(
-                    icon = Icons.Rounded.MailOutline,
-                    title = "Surat Dinas",
-                    subtitle = "Surat Tugas / Resmi",
-                    tint = StatusSuccessFg,
-                    onClick = { onOpenFeatureGenerator(FeatureType.KS_SURAT_DINAS) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("principal_quick_surat")
-                )
-            }
-        }
-
         // Full Individual Management Menu Cards
         item {
             PrincipalMenuCard(
@@ -438,81 +396,6 @@ fun PrincipalDashboardScreen(
             )
         }
 
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = StatusSuccessBg.copy(alpha = 0.65f),
-                border = BorderStroke(1.dp, StatusSuccessFg.copy(alpha = 0.22f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Description,
-                        contentDescription = null,
-                        tint = StatusSuccessFg,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Mode Administrasi Individu: akun Kepala Sekolah kini berdiri sendiri dan tidak terhubung ke akun guru lain, sehingga seluruh dokumen, agenda, dan arsip fokus untuk kebutuhan pimpinan masing-masing.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrincipalQuickActionTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    SoftCard(
-        modifier = modifier,
-        onClick = onClick,
-        contentPadding = 14.dp
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
     }
 }
 

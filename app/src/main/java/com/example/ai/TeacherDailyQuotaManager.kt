@@ -339,6 +339,52 @@ object TeacherDailyQuotaManager {
     }
 
     /**
+     * Automatically assigns the default daily AI quota (2 docs/day) to newly registered users
+     * if they do not already have an entry in `perUserLimits`, ensuring new members always start
+     * at 2/day regardless of any higher legacy global policy value.
+     */
+    suspend fun ensureNewUserDefaultDailyLimit(
+        context: Context,
+        userId: String,
+        initialLimit: Int = DailyAiQuotaPolicy.DEFAULT_DAILY_LIMIT
+    ) = withContext(Dispatchers.IO) {
+        if (!isSafeId(userId)) return@withContext
+        val cleanLimit = initialLimit.coerceIn(
+            DailyAiQuotaPolicy.MIN_DAILY_LIMIT,
+            DailyAiQuotaPolicy.MAX_DAILY_LIMIT
+        )
+        val latest = syncPolicyFromCloud(context)
+        if (latest.perUserLimits.containsKey(userId)) return@withContext
+
+        val updatedOverrides = latest.perUserLimits.toMutableMap().apply {
+            this[userId] = cleanLimit
+        }
+        val now = System.currentTimeMillis()
+        val updatedPolicy = latest.copy(
+            perUserLimits = updatedOverrides,
+            updatedBy = "Sistem (Registrasi Baru)",
+            updatedAtMs = now
+        )
+        savePolicyLocal(context, updatedPolicy)
+
+        val api = SupabaseClientFactory.createSuiteApi() ?: return@withContext
+        runCatching {
+            api.upsertAppSettings(
+                payload = listOf(
+                    SupabaseAppSettingDto(
+                        key = SETTING_KEY_CLOUD,
+                        value = serializePolicyJson(updatedPolicy),
+                        updatedBy = updatedPolicy.updatedBy,
+                        updatedAtMs = now
+                    )
+                )
+            )
+        }.onFailure { err ->
+            Log.d(TAG, "Deferred new-user quota sync: ${err.message}")
+        }
+    }
+
+    /**
      * Queries Cloud Supabase for today's AI generations by this teacher so reinstalling
      * or logging in on another phone cannot bypass the daily limit.
      */

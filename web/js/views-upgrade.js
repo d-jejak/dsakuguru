@@ -12,6 +12,7 @@ import { sb } from "./supabase.js";
 const CLOUD_CONFIG_KEY = "upgrade_payment_config";
 const CLOUD_REQ_PREFIX = "upgrade_req_";
 const QUOTA_POLICY_KEY = "ai_quota_policy";
+const DEFAULT_MEMBER_GROUP_URL = "https://chat.whatsapp.com/CGGzg6OoQZnLnBgmOkmFo9";
 
 export const DEFAULT_UPGRADE_PACKAGES = [
   { id: "HEMAT_5", name: "Paket Hemat", dailyLimit: 5, priceRupiah: 15000, durationLabel: "30 Hari", description: "Cocok untuk kebutuhan harian normal guru." },
@@ -65,6 +66,7 @@ export function getUpgradeConfigFromState(state) {
     accountHolder: "",
     adminWhatsapp: "",
     qrisImageBase64: "",
+    memberGroupUrl: DEFAULT_MEMBER_GROUP_URL,
     note: "Sertakan nominal persis (termasuk 3 digit kode unik) agar verifikasi Admin lebih cepat.",
     packages: DEFAULT_UPGRADE_PACKAGES,
     updatedBy: "",
@@ -81,6 +83,7 @@ export function getUpgradeConfigFromState(state) {
       accountHolder: p.accountHolder || "",
       adminWhatsapp: p.adminWhatsapp || "",
       qrisImageBase64: p.qrisImageBase64 || "",
+      memberGroupUrl: String(p.memberGroupUrl || "").trim() || DEFAULT_MEMBER_GROUP_URL,
       note: p.note || base.note,
       packages: Array.isArray(p.packages) && p.packages.length ? p.packages : DEFAULT_UPGRADE_PACKAGES,
       updatedBy: p.updatedBy || "",
@@ -193,11 +196,22 @@ export async function openUpgradePaymentModal(state, actions) {
     const total = Number(pkg.priceRupiah || 0) + sessionCode;
     const isBriReady = Boolean(config.accountNumber && config.accountHolder);
     const isQrisReady = Boolean(config.qrisImageBase64);
+    const memberUrl = String(config.memberGroupUrl || "").trim() || DEFAULT_MEMBER_GROUP_URL;
     const statusBadge = latestReq
       ? latestReq.status === "APPROVED"
-        ? `<div class="card-soft" style="padding:10px 12px;border:1px solid #16a34a;background:rgba(22,163,74,.08);margin-bottom:12px;">
-             <strong style="color:#15803d;">✅ Pengajuan terakhir disetujui</strong>
-             <div class="muted" style="font-size:12px;">${esc(latestReq.packageName)} (${esc(quotaLabel(latestReq.dailyLimit))}) aktif.</div>
+        ? `<div class="card-soft" style="padding:12px;border:1px solid #16a34a;background:rgba(22,163,74,.08);margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
+             <div>
+               <strong style="color:#15803d;">✅ Pengajuan terakhir disetujui</strong>
+               <div class="muted" style="font-size:12px;">${esc(latestReq.packageName)} (${esc(quotaLabel(latestReq.dailyLimit))}) aktif.</div>
+             </div>
+             <div style="border-top:1px solid rgba(22,163,74,.25);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+               <strong style="color:#15803d;font-size:12.5px;">👥 Grup WhatsApp Khusus Member</strong>
+               <div class="muted" style="font-size:11.5px;">Terima kasih sudah upgrade &amp; disetujui Admin. Gabung ke grup khusus member melalui tautan berikut:</div>
+               <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                 <a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="${esc(memberUrl)}">Gabung Grup Member WA</a>
+                 <button type="button" class="btn btn-outline btn-sm" id="upg-copy-member-group" data-member-url="${esc(memberUrl)}">Salin Link Grup</button>
+               </div>
+             </div>
            </div>`
         : latestReq.status === "REJECTED"
           ? `<div class="card-soft" style="padding:10px 12px;border:1px solid #e11d48;background:rgba(225,29,72,.08);margin-bottom:12px;">
@@ -332,6 +346,11 @@ export async function openUpgradePaymentModal(state, actions) {
           copyText(config.accountNumber.replace(/\s+/g, ""));
           showToast("Nomor rekening disalin!");
         });
+        document.getElementById("upg-copy-member-group")?.addEventListener("click", (e) => {
+          const url = e.currentTarget?.dataset?.memberUrl || DEFAULT_MEMBER_GROUP_URL;
+          copyText(url);
+          showToast("Link Grup WA Khusus Member disalin!");
+        });
       };
 
       bindDynamic();
@@ -429,6 +448,10 @@ export function renderAdminUpgradeTabHtml(state) {
         <div class="field" style="margin-top:10px;">
           <label>Catatan Pembayaran</label>
           <input class="input" id="adm-upg-note" value="${esc(cfg.note)}" />
+        </div>
+        <div class="field" style="margin-top:10px;">
+          <label>Link Grup WA Khusus Member (Tampil Setelah Disetujui)</label>
+          <input class="input" id="adm-upg-member-group" value="${esc(cfg.memberGroupUrl || DEFAULT_MEMBER_GROUP_URL)}" placeholder="${esc(DEFAULT_MEMBER_GROUP_URL)}" />
         </div>
         <div class="field" style="margin-top:10px;">
           <label>Gambar QRIS (Opsional)</label>
@@ -577,6 +600,7 @@ export function bindAdminUpgradeTabEvents(state, actions) {
       accountNumber: (document.getElementById("adm-upg-rek")?.value || "").replace(/[^\d\s-]/g, "").trim(),
       accountHolder: (document.getElementById("adm-upg-holder")?.value || "").trim(),
       adminWhatsapp: (document.getElementById("adm-upg-wa")?.value || "").replace(/\D/g, ""),
+      memberGroupUrl: (document.getElementById("adm-upg-member-group")?.value || "").trim() || DEFAULT_MEMBER_GROUP_URL,
       note: (document.getElementById("adm-upg-note")?.value || "").trim(),
       qrisImageBase64: stripDataUrlPrefix(draftQris),
       packages: editedPackages,
@@ -623,14 +647,14 @@ export function bindAdminUpgradeTabEvents(state, actions) {
       upsertSettingInState(state, key, reqVal, reviewer, now);
 
       if (approve) {
-        let policy = { defaultDailyLimit: 5, adminExempt: true, perUserLimits: {} };
+        let policy = { defaultDailyLimit: 2, adminExempt: true, perUserLimits: {} };
         const polRow = (state.appSettings || []).find((s) => s.key === QUOTA_POLICY_KEY);
         if (polRow?.value) {
           try {
             const p = JSON.parse(polRow.value);
             if (p && typeof p === "object") {
               policy = {
-                defaultDailyLimit: Number(p.defaultDailyLimit) > 0 ? Number(p.defaultDailyLimit) : 5,
+                defaultDailyLimit: Number(p.defaultDailyLimit) > 0 ? Number(p.defaultDailyLimit) : 2,
                 adminExempt: typeof p.adminExempt === "boolean" ? p.adminExempt : true,
                 perUserLimits: p.perUserLimits && typeof p.perUserLimits === "object" ? { ...p.perUserLimits } : {}
               };

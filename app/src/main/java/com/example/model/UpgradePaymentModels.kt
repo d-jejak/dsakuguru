@@ -72,6 +72,7 @@ data class UpgradePaymentConfig(
     val accountHolder: String = "",
     val adminWhatsapp: String = "",
     val qrisImageBase64: String = "",
+    val memberGroupUrl: String = DEFAULT_MEMBER_GROUP_URL,
     val note: String = "Sertakan nominal persis (termasuk 3 digit kode unik) agar verifikasi Admin lebih cepat.",
     val packages: List<UpgradePackage> = UpgradePackage.defaults,
     val updatedBy: String = "",
@@ -80,6 +81,11 @@ data class UpgradePaymentConfig(
     val isBriConfigured: Boolean get() = accountNumber.isNotBlank() && accountHolder.isNotBlank()
     val isQrisConfigured: Boolean get() = qrisImageBase64.isNotBlank()
     val isAnyMethodConfigured: Boolean get() = isBriConfigured || isQrisConfigured
+    val effectiveMemberGroupUrl: String get() = memberGroupUrl.trim().ifBlank { DEFAULT_MEMBER_GROUP_URL }
+
+    companion object {
+        const val DEFAULT_MEMBER_GROUP_URL = "https://chat.whatsapp.com/CGGzg6OoQZnLnBgmOkmFo9"
+    }
 }
 
 data class UpgradePaymentRequest(

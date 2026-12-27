@@ -382,6 +382,8 @@ fun AdminAiLimitCheckCard(
     aiQuotaStatus: AiQuotaStatus?,
     healthCheckState: AiHealthCheckState,
     onCheckLimitNow: () -> Unit,
+    checkingModelId: String? = null,
+    onCheckSingleModel: ((String) -> Unit)? = null,
     onQuotaExpired: () -> Unit,
     users: List<UserAccount> = emptyList(),
     dailyQuotaPolicy: DailyAiQuotaPolicy = DailyAiQuotaPolicy(),
@@ -594,14 +596,16 @@ fun AdminAiLimitCheckCard(
             }
             AdminAiModelStatusCards(
                 modelStatuses = modelStatuses,
-                isChecking = isChecking
+                isChecking = isChecking,
+                checkingModelId = checkingModelId,
+                onCheckModel = onCheckSingleModel
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
             Button(
                 onClick = onCheckLimitNow,
-                enabled = !isChecking,
+                enabled = !isChecking && checkingModelId == null,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -615,7 +619,7 @@ fun AdminAiLimitCheckCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isChecking) "Sedang Mengecek..." else "Cek Limit AI Sekarang",
+                    text = if (isChecking) "Sedang Mengecek..." else "Cek Semua Model Sekarang",
                     fontWeight = FontWeight.Bold
                 )
             }

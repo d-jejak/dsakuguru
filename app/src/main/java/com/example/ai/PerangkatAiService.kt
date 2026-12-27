@@ -390,6 +390,138 @@ class PerangkatAiService {
         }
     }
 
+    /**
+     * Probes a single Firebase AI Logic model on demand (Admin per-model check button),
+     * feeds the result into the adaptive circuit breaker, and preserves the other model's
+     * most recent status so both cards stay coherent.
+     */
+    suspend fun checkSingleModelHealth(
+        modelId: String,
+        previousStatuses: List<AiModelProbeStatus>
+    ): AiHealthCheckState {
+        val isPrimaryTarget = modelId == PRIMARY_MODEL_ID
+        val outcome = if (isPrimaryTarget) {
+            probeSingleModel(
+                roleLabel = "Model Utama",
+                modelId = PRIMARY_MODEL_ID,
+                model = primaryProbeModel,
+                timeoutMs = PRIMARY_PROBE_TIMEOUT_MS,
+                readyDetail = "Prioritas utama generate perangkat ajar."
+            )
+        } else {
+            probeSingleModel(
+                roleLabel = "Model Cadangan",
+                modelId = FALLBACK_MODEL_ID,
+                model = fallbackProbeModel,
+                timeoutMs = FALLBACK_PROBE_TIMEOUT_MS,
+                readyDetail = "Siap saling melengkapi & otomatis aktif saat Model Utama padat/limit."
+            )
+        }
+
+        when (outcome.status.state) {
+            AiModelProbeState.AVAILABLE ->
+                recordModelSuccess(modelId, outcome.status.latencyMs ?: 1L)
+            AiModelProbeState.LIMITED ->
+                recordModelFailure(modelId, isQuotaError = true)
+            AiModelProbeState.ERROR -> {
+                val err = outcome.error
+                if (err == null || err is TimeoutCancellationException || isTransientAiFailure(err)) {
+                    recordModelFailure(modelId, isQuotaError = false)
+                }
+            }
+            AiModelProbeState.UNKNOWN -> Unit
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val prevPrimary = previousStatuses.firstOrNull { it.modelId == PRIMARY_MODEL_ID }
+            ?: AiModelProbeStatus(
+                roleLabel = "Model Utama",
+                modelId = PRIMARY_MODEL_ID,
+                state = AiModelProbeState.UNKNOWN,
+                detail = "Prioritas utama generate perangkat ajar."
+            )
+        val prevFallback = previousStatuses.firstOrNull { it.modelId == FALLBACK_MODEL_ID }
+            ?: AiModelProbeStatus(
+                roleLabel = "Model Cadangan",
+                modelId = FALLBACK_MODEL_ID,
+                state = AiModelProbeState.UNKNOWN,
+                detail = "Siap saling melengkapi & otomatis aktif saat Model Utama padat/limit."
+            )
+
+        val updatedPrimary = if (isPrimaryTarget) outcome.status else prevPrimary
+        val updatedFallback = if (!isPrimaryTarget) outcome.status else prevFallback
+        val displayPrimary = if (
+            updatedPrimary.state != AiModelProbeState.AVAILABLE &&
+            updatedPrimary.state != AiModelProbeState.UNKNOWN &&
+            isModelCoolingDown(PRIMARY_MODEL_ID, nowMs)
+        ) {
+            val cooldownText = remainingCooldownMinutesLabel(PRIMARY_MODEL_ID, nowMs)
+            val baseDetail = updatedPrimary.detail.substringBefore(" Pendinginan ")
+            updatedPrimary.copy(detail = "$baseDetail Pendinginan $cooldownText, lalu dicoba ulang otomatis.")
+        } else {
+            updatedPrimary
+        }
+        val displayFallback = if (
+            updatedFallback.state != AiModelProbeState.AVAILABLE &&
+            updatedFallback.state != AiModelProbeState.UNKNOWN &&
+            isModelCoolingDown(FALLBACK_MODEL_ID, nowMs)
+        ) {
+            val cooldownText = remainingCooldownMinutesLabel(FALLBACK_MODEL_ID, nowMs)
+            val baseDetail = updatedFallback.detail.substringBefore(" Pendinginan ")
+            updatedFallback.copy(detail = "$baseDetail Pendinginan $cooldownText, lalu dicoba ulang otomatis.")
+        } else {
+            updatedFallback
+        }
+        val statuses = listOf(displayPrimary, displayFallback)
+
+        return when {
+            updatedPrimary.state == AiModelProbeState.AVAILABLE -> {
+                AiHealthCheckState.Available(
+                    modelLabel = "Model Utama (Aktif)",
+                    latencyMs = updatedPrimary.latencyMs ?: 1L,
+                    checkedAtMillis = nowMs,
+                    primaryLimitedFallbackActive = false,
+                    note = if (updatedFallback.state == AiModelProbeState.AVAILABLE) {
+                        "Kedua model aktif dan saling melengkapi otomatis saat salah satu padat atau limit."
+                    } else {
+                        "Cek ${outcome.status.roleLabel} selesai: Model Utama siap digunakan."
+                    },
+                    modelStatuses = statuses
+                )
+            }
+            updatedFallback.state == AiModelProbeState.AVAILABLE -> {
+                val primaryLimited = updatedPrimary.state == AiModelProbeState.LIMITED
+                AiHealthCheckState.Available(
+                    modelLabel = "Mode Cadangan (Aktif)",
+                    latencyMs = updatedFallback.latencyMs ?: 1L,
+                    checkedAtMillis = nowMs,
+                    primaryLimitedFallbackActive = primaryLimited,
+                    note = if (updatedPrimary.state == AiModelProbeState.UNKNOWN) {
+                        "Cek Model Cadangan selesai: siap siaga aktif melayani permintaan guru."
+                    } else {
+                        "Model Cadangan aktif melayani langsung tanpa jeda tunggu saat Model Utama gangguan/limit."
+                    },
+                    modelStatuses = statuses
+                )
+            }
+            outcome.isQuotaError && outcome.error != null -> {
+                val quotaEx = AiQuotaHelper.buildQuotaException(outcome.error)
+                AiHealthCheckState.Limited(
+                    status = quotaEx.status,
+                    checkedAtMillis = nowMs,
+                    modelStatuses = statuses
+                )
+            }
+            else -> {
+                AiHealthCheckState.Error(
+                    message = "${outcome.status.roleLabel}: ${outcome.status.detail}",
+                    checkedAtMillis = nowMs,
+                    modelStatuses = statuses
+                )
+            }
+        }
+    }
+
     private fun isTransientAiFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) {
             return true

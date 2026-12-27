@@ -70,6 +70,7 @@ object UpgradePaymentRepository {
             accountNumber = config.accountNumber.filter { it in '0'..'9' || it == ' ' || it == '-' }.take(32),
             accountHolder = config.accountHolder.trim().take(80),
             adminWhatsapp = config.adminWhatsapp.filter { it in '0'..'9' }.take(15),
+            memberGroupUrl = config.memberGroupUrl.trim().ifBlank { UpgradePaymentConfig.DEFAULT_MEMBER_GROUP_URL }.take(240),
             note = config.note.trim().take(240),
             updatedBy = actor.fullName.take(80),
             updatedAtMs = System.currentTimeMillis()
@@ -250,6 +251,7 @@ object UpgradePaymentRepository {
         put("accountHolder", config.accountHolder)
         put("adminWhatsapp", config.adminWhatsapp)
         put("qrisImageBase64", config.qrisImageBase64)
+        put("memberGroupUrl", config.effectiveMemberGroupUrl)
         put("note", config.note)
         put("updatedBy", config.updatedBy)
         put("updatedAtMs", config.updatedAtMs)
@@ -292,6 +294,7 @@ object UpgradePaymentRepository {
             accountHolder = obj.optString("accountHolder", ""),
             adminWhatsapp = obj.optString("adminWhatsapp", ""),
             qrisImageBase64 = obj.optString("qrisImageBase64", ""),
+            memberGroupUrl = obj.optString("memberGroupUrl", "").ifBlank { UpgradePaymentConfig.DEFAULT_MEMBER_GROUP_URL },
             note = obj.optString("note", UpgradePaymentConfig().note),
             packages = if (pkgs.isNotEmpty()) pkgs else UpgradePackage.defaults,
             updatedBy = obj.optString("updatedBy", ""),

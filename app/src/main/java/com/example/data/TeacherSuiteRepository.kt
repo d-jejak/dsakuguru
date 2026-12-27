@@ -15,6 +15,8 @@ import com.example.data.local.TeachingJournalEntity
 import com.example.data.local.TeachingScheduleEntity
 import com.example.data.local.UserAccountEntity
 import com.example.model.AcademicCalendarEvent
+import com.example.ai.DailyAiQuotaPolicy
+import com.example.ai.TeacherDailyQuotaManager
 import com.example.model.AccountStatus
 import com.example.model.AdminActivitySnapshot
 import com.example.model.AttendanceRecord
@@ -226,6 +228,11 @@ class TeacherSuiteRepository(
                     teacherRoleType = requestedRoleType.code,
                     whatsappNumber = cleanWa
                 )
+            )
+            TeacherDailyQuotaManager.ensureNewUserDefaultDailyLimit(
+                context = ctx,
+                userId = entity.id,
+                initialLimit = DailyAiQuotaPolicy.DEFAULT_DAILY_LIMIT
             )
         }
         AuthResult.PendingApproval(

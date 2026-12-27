@@ -21,12 +21,15 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -501,9 +504,12 @@ val defaultAiModelProbePlaceholders: List<AiModelProbeStatus> = listOf(
 fun AdminAiModelStatusCards(
     modelStatuses: List<AiModelProbeStatus>,
     isChecking: Boolean,
+    checkingModelId: String? = null,
+    onCheckModel: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val items = modelStatuses.ifEmpty { defaultAiModelProbePlaceholders }
+    val isAnyChecking = isChecking || checkingModelId != null
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -515,18 +521,19 @@ fun AdminAiModelStatusCards(
         )
         items.forEachIndexed { index, item ->
             val isPrimary = index == 0
+            val isThisModelChecking = isChecking || checkingModelId == item.modelId
             val badgeBg: Color
             val badgeFg: Color
             val badgeLabel: String
             val icon = when {
-                isChecking -> Icons.Rounded.Schedule
+                isThisModelChecking -> Icons.Rounded.Schedule
                 item.state == AiModelProbeState.AVAILABLE -> Icons.Rounded.CheckCircle
                 item.state == AiModelProbeState.LIMITED -> Icons.Rounded.Schedule
                 item.state == AiModelProbeState.ERROR -> Icons.Rounded.ErrorOutline
                 else -> Icons.Rounded.AutoAwesome
             }
             when {
-                isChecking -> {
+                isThisModelChecking -> {
                     badgeBg = MaterialTheme.colorScheme.surfaceVariant
                     badgeFg = MaterialTheme.colorScheme.onSurfaceVariant
                     badgeLabel = "Mengecek..."
@@ -577,7 +584,7 @@ fun AdminAiModelStatusCards(
                     Icon(
                         imageVector = icon,
                         contentDescription = "${item.roleLabel} $badgeLabel",
-                        tint = if (item.state == AiModelProbeState.UNKNOWN || isChecking) {
+                        tint = if (item.state == AiModelProbeState.UNKNOWN || isThisModelChecking) {
                             VioletPrimary
                         } else {
                             badgeFg
@@ -612,6 +619,40 @@ fun AdminAiModelStatusCards(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        if (onCheckModel != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = { onCheckModel(item.modelId) },
+                                enabled = !isAnyChecking,
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                border = BorderStroke(1.dp, VioletPrimary.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_check_model_${item.modelId}")
+                            ) {
+                                if (isThisModelChecking) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = VioletPrimary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = VioletPrimary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isThisModelChecking) "Mengecek..." else "Cek Model Ini",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = VioletPrimary
+                                )
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(
@@ -630,7 +671,7 @@ fun AdminAiModelStatusCards(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
-                        if (!isChecking && item.latencyMs != null) {
+                        if (!isThisModelChecking && item.latencyMs != null) {
                             Text(
                                 text = "${item.latencyMs} ms",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),

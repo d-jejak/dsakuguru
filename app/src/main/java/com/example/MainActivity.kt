@@ -607,6 +607,7 @@ private fun SignedInAppShell(
     val generationState by viewModel.generationState.collectAsStateWithLifecycle()
     val aiQuotaStatus by viewModel.aiQuotaStatus.collectAsStateWithLifecycle()
     val aiHealthCheckState by viewModel.aiHealthCheckState.collectAsStateWithLifecycle()
+    val checkingAiModelId by viewModel.checkingAiModelId.collectAsStateWithLifecycle()
     val dailyQuotaPolicy by viewModel.dailyQuotaPolicy.collectAsStateWithLifecycle()
     val isSavingQuotaPolicy by viewModel.isSavingQuotaPolicy.collectAsStateWithLifecycle()
     val teacherDailyQuota by viewModel.teacherDailyQuota.collectAsStateWithLifecycle()
@@ -887,7 +888,9 @@ private fun SignedInAppShell(
                         onRefreshAnnouncements = { suiteViewModel.syncAllDataWithCloud(silent = true) },
                         aiQuotaStatus = aiQuotaStatus,
                         aiHealthCheckState = aiHealthCheckState,
+                        checkingAiModelId = checkingAiModelId,
                         onCheckAiLimitNow = viewModel::checkAiQuotaHealthNow,
+                        onCheckSingleAiModel = viewModel::checkSingleAiModelNow,
                         onQuotaExpired = viewModel::clearExpiredAiQuota,
                         dailyQuotaPolicy = dailyQuotaPolicy,
                         isSavingQuotaPolicy = isSavingQuotaPolicy,

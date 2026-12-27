@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -245,6 +246,57 @@ fun UpgradePaymentDialog(
                                         Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Kirim Bukti ke WA Admin", color = fg, fontWeight = FontWeight.Bold)
+                                    }
+                                } else if (req.status == UpgradeRequestStatus.APPROVED) {
+                                    val memberUrl = config.effectiveMemberGroupUrl
+                                    HorizontalDivider(color = fg.copy(alpha = 0.25f))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Groups, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+                                        Text(
+                                            text = "Grup WhatsApp Khusus Member",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = fg
+                                        )
+                                    }
+                                    Text(
+                                        text = "Terima kasih telah melakukan pembayaran dan disetujui Admin! Gabung ke grup khusus member di bawah ini:",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = fg.copy(alpha = 0.92f)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(memberUrl)))
+                                            }.onFailure {
+                                                onNotify("Gagal membuka tautan grup WhatsApp. Gunakan tombol Salin Link.")
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = StatusSuccessFg),
+                                        shape = RoundedCornerShape(50),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("upgrade_join_member_group_button")
+                                    ) {
+                                        Icon(Icons.Rounded.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Gabung Grup Member WA", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { copyText("Link Grup Member WA", memberUrl) },
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.dp, fg.copy(alpha = 0.45f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("upgrade_copy_member_group_button")
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Salin Link Grup Member", color = fg, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }

@@ -145,10 +145,6 @@ export function renderPrincipalDashboardView(state) {
           </button>
         </div>
       </div>
-
-      <div class="card-soft" style="border:1px solid rgba(16,185,129,0.28);background:rgba(16,185,129,0.06);font-size:12.5px;line-height:1.55;">
-        ✅ <strong>Mode Administrasi Individu:</strong> Akun Kepala Sekolah kini berdiri sendiri dan tidak lagi terhubung ke akun guru lain melalui NPSN. Seluruh dokumen, SK, Surat Dinas, agenda, dan arsip berfokus penuh untuk kebutuhan administrasi pribadi Kepala Sekolah.
-      </div>
     </div>
   `;
 }

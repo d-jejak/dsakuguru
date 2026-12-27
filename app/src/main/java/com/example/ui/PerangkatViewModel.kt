@@ -140,6 +140,9 @@ class PerangkatViewModel(
     private val _aiHealthCheckState = MutableStateFlow<AiHealthCheckState>(AiHealthCheckState.Idle)
     val aiHealthCheckState: StateFlow<AiHealthCheckState> = _aiHealthCheckState.asStateFlow()
 
+    private val _checkingAiModelId = MutableStateFlow<String?>(null)
+    val checkingAiModelId: StateFlow<String?> = _checkingAiModelId.asStateFlow()
+
     private val _dailyQuotaPolicy = MutableStateFlow(TeacherDailyQuotaManager.loadPolicy(appContext))
     val dailyQuotaPolicy: StateFlow<DailyAiQuotaPolicy> = _dailyQuotaPolicy.asStateFlow()
 
@@ -219,7 +222,7 @@ class PerangkatViewModel(
     }
 
     fun checkAiQuotaHealthNow() {
-        if (_aiHealthCheckState.value is AiHealthCheckState.Checking) return
+        if (_aiHealthCheckState.value is AiHealthCheckState.Checking || _checkingAiModelId.value != null) return
         viewModelScope.launch {
             _aiHealthCheckState.value = AiHealthCheckState.Checking
             val result = aiService.checkAiQuotaHealth()
@@ -248,6 +251,43 @@ class PerangkatViewModel(
                     showMessage(result.message)
                 }
                 else -> Unit
+            }
+        }
+    }
+
+    fun checkSingleAiModelNow(modelId: String) {
+        if (_aiHealthCheckState.value is AiHealthCheckState.Checking || _checkingAiModelId.value != null) return
+        viewModelScope.launch {
+            val previousStatuses = when (val cur = _aiHealthCheckState.value) {
+                is AiHealthCheckState.Available -> cur.modelStatuses
+                is AiHealthCheckState.Limited -> cur.modelStatuses
+                is AiHealthCheckState.Error -> cur.modelStatuses
+                else -> emptyList()
+            }
+            _checkingAiModelId.value = modelId
+            try {
+                val result = aiService.checkSingleModelHealth(
+                    modelId = modelId,
+                    previousStatuses = previousStatuses
+                )
+                _aiHealthCheckState.value = result
+                val probed = when (result) {
+                    is AiHealthCheckState.Available -> result.modelStatuses.firstOrNull { it.modelId == modelId }
+                    is AiHealthCheckState.Limited -> result.modelStatuses.firstOrNull { it.modelId == modelId }
+                    is AiHealthCheckState.Error -> result.modelStatuses.firstOrNull { it.modelId == modelId }
+                    else -> null
+                }
+                val label = probed?.roleLabel ?: modelId
+                val statusText = when (probed?.state) {
+                    com.example.model.AiModelProbeState.AVAILABLE ->
+                        "Aktif (${probed.latencyMs ?: 1L} ms)"
+                    com.example.model.AiModelProbeState.LIMITED -> "Limit sementara"
+                    com.example.model.AiModelProbeState.ERROR -> "Gangguan / lambat"
+                    else -> "Selesai"
+                }
+                showMessage("Cek $label ($modelId): $statusText.")
+            } finally {
+                _checkingAiModelId.value = null
             }
         }
     }

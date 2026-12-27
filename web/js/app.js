@@ -1189,6 +1189,32 @@ function bindAuthEvents() {
           updated_at_ms: nowMs
         }, "key").catch(() => {})
       ]);
+      // Automatically assign 2/day AI daily quota to newly registered accounts
+      try {
+        const polRows = await sb.select("dsaku_app_settings", { key: "eq.ai_quota_policy", limit: "1" });
+        let policy = { defaultDailyLimit: 2, adminExempt: true, perUserLimits: {} };
+        if (Array.isArray(polRows) && polRows[0]?.value) {
+          const parsed = JSON.parse(polRows[0].value);
+          if (parsed && typeof parsed === "object") {
+            policy = {
+              defaultDailyLimit: Number(parsed.defaultDailyLimit) > 0 ? Number(parsed.defaultDailyLimit) : 2,
+              adminExempt: typeof parsed.adminExempt === "boolean" ? parsed.adminExempt : true,
+              perUserLimits: parsed.perUserLimits && typeof parsed.perUserLimits === "object" ? { ...parsed.perUserLimits } : {}
+            };
+          }
+        }
+        if (policy.perUserLimits[newUserId] == null) {
+          policy.perUserLimits[newUserId] = 2;
+          await sb.upsert("dsaku_app_settings", {
+            key: "ai_quota_policy",
+            value: JSON.stringify(policy),
+            updated_by: "Sistem (Registrasi Baru)",
+            updated_at_ms: nowMs
+          }, "key");
+        }
+      } catch {
+        // ignore offline fallback
+      }
       showToast(`Pendaftaran sebagai ${roleLabel} • ${jenjangCode} (NPSN ${cleanNpsn}) berhasil! Akun menunggu verifikasi Admin.`, "success");
       state.authTab = "login";
       render();
