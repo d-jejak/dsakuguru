@@ -739,7 +739,7 @@ function openNotificationsModal() {
 function renderAuthScreen() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const savedAccounts = getSavedLoginAccounts();
-  const androidApkDownloadUrl = "https://drive.usercontent.google.com/download?id=15ZoB56e-MgejO1sKfXZnXYNK5VhyfqVV&export=download&confirm=t";
+  const androidApkDownloadUrl = "https://drive.usercontent.google.com/download?id=1hkDcjOREuT0JoandIRH10N27Xhupeb16&export=download&confirm=t";
 
   return `
     <div class="auth-page">
