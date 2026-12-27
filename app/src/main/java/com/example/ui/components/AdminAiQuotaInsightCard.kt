@@ -642,7 +642,7 @@ fun AdminAiModelStatusCards(
             }
         }
         Text(
-            text = "Android memakai Firebase AI Logic (tanpa API Key manual). Jika Model Utama padat/limit, aplikasi otomatis beralih ke Model Cadangan.",
+            text = "Android memakai Firebase AI Logic (tanpa API Key manual) dengan mode adaptif saling melengkapi: jika salah satu model lambat/limit, sistem otomatis mengalihkan permintaan ke model yang sehat tanpa jeda tunggu lalu mencoba ulang model sebelumnya setelah masa pendinginan selesai.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

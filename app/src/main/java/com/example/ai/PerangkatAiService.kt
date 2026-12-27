@@ -27,10 +27,15 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "PerangkatAiService"
+private const val PRIMARY_MODEL_ID = "gemini-4-hydrogen"
+private const val FALLBACK_MODEL_ID = "gemini-3.5-flash-lite"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 private const val PRIMARY_PROBE_TIMEOUT_MS = 25_000L
 private const val FALLBACK_PROBE_TIMEOUT_MS = 15_000L
+private const val TRANSIENT_COOLDOWN_MS = 120_000L
+private const val QUOTA_COOLDOWN_MS = 180_000L
+private const val MAX_COOLDOWN_MS = 300_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -76,11 +81,11 @@ class PerangkatAiService {
         )
 
     private val primaryModel by lazy {
-        createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
+        createModel(modelName = PRIMARY_MODEL_ID, level = ThinkingLevel.LOW)
     }
 
     private val fallbackModel by lazy {
-        createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
+        createModel(modelName = FALLBACK_MODEL_ID, level = ThinkingLevel.MINIMAL)
     }
 
     private fun createHealthProbeModel(modelName: String, level: ThinkingLevel): GenerativeModel =
@@ -96,10 +101,64 @@ class PerangkatAiService {
         )
 
     private val primaryProbeModel by lazy {
-        createHealthProbeModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+        createHealthProbeModel(PRIMARY_MODEL_ID, ThinkingLevel.LOW)
     }
     private val fallbackProbeModel by lazy {
-        createHealthProbeModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
+        createHealthProbeModel(FALLBACK_MODEL_ID, ThinkingLevel.MINIMAL)
+    }
+
+    private data class ModelHealthRecord(
+        val consecutiveFailures: Int = 0,
+        val cooldownUntilMs: Long = 0L,
+        val lastLatencyMs: Long? = null,
+        val lastErrorWasQuota: Boolean = false
+    )
+
+    private val healthLock = Any()
+    private val modelHealthMap = mutableMapOf<String, ModelHealthRecord>()
+
+    private fun recordModelSuccess(modelId: String, latencyMs: Long) {
+        synchronized(healthLock) {
+            modelHealthMap[modelId] = ModelHealthRecord(
+                consecutiveFailures = 0,
+                cooldownUntilMs = 0L,
+                lastLatencyMs = latencyMs.coerceAtLeast(1L),
+                lastErrorWasQuota = false
+            )
+        }
+    }
+
+    private fun recordModelFailure(modelId: String, isQuotaError: Boolean) {
+        val now = System.currentTimeMillis()
+        synchronized(healthLock) {
+            val prev = modelHealthMap[modelId] ?: ModelHealthRecord()
+            val failures = prev.consecutiveFailures + 1
+            val baseCooldown = if (isQuotaError) QUOTA_COOLDOWN_MS else TRANSIENT_COOLDOWN_MS
+            val multiplier = failures.coerceAtMost(3)
+            val cooldownMs = (baseCooldown * multiplier / 2L).coerceIn(baseCooldown, MAX_COOLDOWN_MS)
+            modelHealthMap[modelId] = ModelHealthRecord(
+                consecutiveFailures = failures,
+                cooldownUntilMs = now + cooldownMs,
+                lastLatencyMs = prev.lastLatencyMs,
+                lastErrorWasQuota = isQuotaError
+            )
+        }
+    }
+
+    private fun isModelCoolingDown(modelId: String, nowMs: Long = System.currentTimeMillis()): Boolean =
+        synchronized(healthLock) {
+            val record = modelHealthMap[modelId] ?: return@synchronized false
+            record.cooldownUntilMs > nowMs
+        }
+
+    private fun remainingCooldownMinutesLabel(modelId: String, nowMs: Long = System.currentTimeMillis()): String {
+        val remainingMs = synchronized(healthLock) {
+            val record = modelHealthMap[modelId] ?: return@synchronized 0L
+            (record.cooldownUntilMs - nowMs).coerceAtLeast(0L)
+        }
+        val seconds = (remainingMs / 1000L).coerceAtLeast(0L)
+        val minutes = ((seconds + 59L) / 60L).coerceAtLeast(1L)
+        return "~$minutes menit"
     }
 
     private data class SingleProbeOutcome(
@@ -190,28 +249,91 @@ class PerangkatAiService {
     suspend fun checkAiQuotaHealth(): AiHealthCheckState {
         val fallback = probeSingleModel(
             roleLabel = "Model Cadangan",
-            modelId = "gemini-3.5-flash-lite",
+            modelId = FALLBACK_MODEL_ID,
             model = fallbackProbeModel,
             timeoutMs = FALLBACK_PROBE_TIMEOUT_MS,
-            readyDetail = "Otomatis aktif saat Model Utama padat/limit."
+            readyDetail = "Siap saling melengkapi & otomatis aktif saat Model Utama padat/limit."
         )
         val primary = probeSingleModel(
             roleLabel = "Model Utama",
-            modelId = "gemini-4-hydrogen",
+            modelId = PRIMARY_MODEL_ID,
             model = primaryProbeModel,
             timeoutMs = PRIMARY_PROBE_TIMEOUT_MS,
             readyDetail = "Prioritas utama generate perangkat ajar."
         )
-        val statuses = listOf(primary.status, fallback.status)
-        val checkedAt = System.currentTimeMillis()
+
+        // Feed explicit Admin probe results directly into the adaptive circuit breaker
+        // so teacher generation immediately skips a slow/unavailable model with zero wasted wait.
+        when (fallback.status.state) {
+            AiModelProbeState.AVAILABLE ->
+                recordModelSuccess(FALLBACK_MODEL_ID, fallback.status.latencyMs ?: 1L)
+            AiModelProbeState.LIMITED ->
+                recordModelFailure(FALLBACK_MODEL_ID, isQuotaError = true)
+            AiModelProbeState.ERROR -> {
+                val err = fallback.error
+                if (err == null || err is TimeoutCancellationException || isTransientAiFailure(err)) {
+                    recordModelFailure(FALLBACK_MODEL_ID, isQuotaError = false)
+                }
+            }
+            AiModelProbeState.UNKNOWN -> Unit
+        }
+        when (primary.status.state) {
+            AiModelProbeState.AVAILABLE ->
+                recordModelSuccess(PRIMARY_MODEL_ID, primary.status.latencyMs ?: 1L)
+            AiModelProbeState.LIMITED ->
+                recordModelFailure(PRIMARY_MODEL_ID, isQuotaError = true)
+            AiModelProbeState.ERROR -> {
+                val err = primary.error
+                if (err == null || err is TimeoutCancellationException || isTransientAiFailure(err)) {
+                    recordModelFailure(PRIMARY_MODEL_ID, isQuotaError = false)
+                }
+            }
+            AiModelProbeState.UNKNOWN -> Unit
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val displayPrimary = if (
+            primary.status.state != AiModelProbeState.AVAILABLE &&
+            fallback.status.state == AiModelProbeState.AVAILABLE &&
+            isModelCoolingDown(PRIMARY_MODEL_ID, nowMs)
+        ) {
+            val cooldownText = remainingCooldownMinutesLabel(PRIMARY_MODEL_ID, nowMs)
+            primary.status.copy(
+                detail = "${primary.status.detail} Pendinginan $cooldownText, lalu dicoba ulang otomatis."
+            )
+        } else {
+            primary.status
+        }
+        val displayFallback = if (
+            fallback.status.state == AiModelProbeState.AVAILABLE &&
+            primary.status.state != AiModelProbeState.AVAILABLE
+        ) {
+            fallback.status.copy(
+                detail = "Mode adaptif aktif: melayani langsung tanpa menunggu Model Utama."
+            )
+        } else if (
+            fallback.status.state != AiModelProbeState.AVAILABLE &&
+            primary.status.state == AiModelProbeState.AVAILABLE &&
+            isModelCoolingDown(FALLBACK_MODEL_ID, nowMs)
+        ) {
+            val cooldownText = remainingCooldownMinutesLabel(FALLBACK_MODEL_ID, nowMs)
+            fallback.status.copy(
+                detail = "${fallback.status.detail} Pendinginan $cooldownText, lalu dicoba ulang otomatis."
+            )
+        } else {
+            fallback.status
+        }
+
+        val statuses = listOf(displayPrimary, displayFallback)
+        val checkedAt = nowMs
 
         return when {
             primary.status.state == AiModelProbeState.AVAILABLE -> {
                 val note = when (fallback.status.state) {
                     AiModelProbeState.AVAILABLE ->
-                        "Model utama & model cadangan sama-sama siap melayani guru."
+                        "Kedua model aktif dan saling melengkapi otomatis saat salah satu padat atau limit."
                     AiModelProbeState.LIMITED ->
-                        "Model utama normal dan aktif. Namun model cadangan sedang terkena limit sementara."
+                        "Model utama normal dan aktif. Model cadangan sedang pendinginan limit sementara."
                     else ->
                         "Model utama normal dan aktif. Model cadangan sedang gangguan/lambat saat dicek."
                 }
@@ -226,15 +348,16 @@ class PerangkatAiService {
             }
             fallback.status.state == AiModelProbeState.AVAILABLE -> {
                 val primaryLimited = primary.isQuotaError
+                val cooldownText = remainingCooldownMinutesLabel(PRIMARY_MODEL_ID, nowMs)
                 AiHealthCheckState.Available(
                     modelLabel = "Mode Cadangan (Aktif)",
                     latencyMs = fallback.status.latencyMs ?: 1L,
                     checkedAtMillis = checkedAt,
                     primaryLimitedFallbackActive = primaryLimited,
                     note = if (primaryLimited) {
-                        "Model utama sedang penuh/limit, namun model cadangan otomatis aktif sehingga guru tetap bisa membuat perangkat ajar."
+                        "Model utama sedang penuh/limit, permintaan guru otomatis langsung dilayani Model Cadangan. Model utama dicoba ulang otomatis setelah $cooldownText."
                     } else {
-                        "Model utama sedang gangguan/lambat, sehingga model cadangan siap mengambil alih."
+                        "Model utama sedang gangguan/lambat, permintaan guru otomatis langsung dilayani Model Cadangan tanpa jeda tunggu. Model utama dicoba ulang otomatis setelah $cooldownText."
                     },
                     modelStatuses = statuses
                 )
@@ -282,6 +405,12 @@ class PerangkatAiService {
         return false
     }
 
+    private data class RoutedModelAttempt(
+        val modelId: String,
+        val model: GenerativeModel,
+        val timeoutMs: Long
+    )
+
     suspend fun generatePerangkatStreaming(
         request: GenerationRequest,
         onReset: () -> Unit,
@@ -290,49 +419,89 @@ class PerangkatAiService {
         val preflightDiagnostic = checkAppCheckTokenNonBlocking()
 
         val prompt = buildPrompt(request)
-        var primaryQuotaError: Exception? = null
-        try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) {
-                streamWithModel(primaryModel, prompt, onReset, onChunk)
-            }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (AiQuotaHelper.isQuotaOrRateLimitError(e)) {
-                primaryQuotaError = e
-            }
-            if (!isTransientAiFailure(e)) {
-                val msg = e.message.orEmpty()
-                if (msg.contains("app check", ignoreCase = true)) {
-                    val detail = preflightDiagnostic ?: "[$activeAppCheckProviderSummary] $msg"
-                    throw IllegalStateException(
-                        "Verifikasi keamanan Firebase App Check gagal. $detail",
-                        e
-                    )
-                }
-                throw e
-            }
-            Log.w(TAG, "Primary model hit transient error; falling back", e)
+        val nowMs = System.currentTimeMillis()
+        val primaryCoolingDown = isModelCoolingDown(PRIMARY_MODEL_ID, nowMs)
+        val fallbackCoolingDown = isModelCoolingDown(FALLBACK_MODEL_ID, nowMs)
+
+        // Adaptive mutual failover:
+        // - Normally tries gemini-4-hydrogen (25s) -> gemini-3.5-flash-lite (35s).
+        // - If gemini-4-hydrogen is cooling down and gemini-3.5-flash-lite is healthy,
+        //   routes directly to gemini-3.5-flash-lite (35s) with zero wasted 25s wait,
+        //   keeping gemini-4-hydrogen (25s) as the mutual backup.
+        val attempts = if (primaryCoolingDown && !fallbackCoolingDown) {
+            Log.i(TAG, "Primary model in cooldown; routing directly to $FALLBACK_MODEL_ID first")
+            listOf(
+                RoutedModelAttempt(FALLBACK_MODEL_ID, fallbackModel, FALLBACK_TIMEOUT_MS),
+                RoutedModelAttempt(PRIMARY_MODEL_ID, primaryModel, PRIMARY_TIMEOUT_MS)
+            )
+        } else {
+            listOf(
+                RoutedModelAttempt(PRIMARY_MODEL_ID, primaryModel, PRIMARY_TIMEOUT_MS),
+                RoutedModelAttempt(FALLBACK_MODEL_ID, fallbackModel, FALLBACK_TIMEOUT_MS)
+            )
         }
 
-        return try {
-            withTimeout(FALLBACK_TIMEOUT_MS) {
-                streamWithModel(fallbackModel, prompt, onReset, onChunk)
+        var firstQuotaError: Exception? = null
+        var lastError: Exception? = null
+
+        attempts.forEachIndexed { index, attempt ->
+            val isLastAttempt = index == attempts.lastIndex
+            val startMs = System.currentTimeMillis()
+            try {
+                val result = withTimeout(attempt.timeoutMs) {
+                    streamWithModel(attempt.model, prompt, onReset, onChunk)
+                }
+                if (result.isNotBlank()) {
+                    recordModelSuccess(attempt.modelId, System.currentTimeMillis() - startMs)
+                }
+                return result
+            } catch (e: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                recordModelFailure(attempt.modelId, isQuotaError = false)
+                lastError = e
+                if (isLastAttempt) {
+                    if (firstQuotaError != null) {
+                        throw AiQuotaHelper.buildQuotaException(firstQuotaError!!)
+                    }
+                    throw e
+                }
+                Log.w(TAG, "${attempt.modelId} timed out after ${attempt.timeoutMs}ms; switching to backup model", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val isQuota = AiQuotaHelper.isQuotaOrRateLimitError(e)
+                if (isQuota && firstQuotaError == null) {
+                    firstQuotaError = e
+                }
+                val isTransient = isQuota || isTransientAiFailure(e)
+                if (isTransient) {
+                    recordModelFailure(attempt.modelId, isQuotaError = isQuota)
+                } else {
+                    val msg = e.message.orEmpty()
+                    if (msg.contains("app check", ignoreCase = true)) {
+                        val detail = preflightDiagnostic ?: "[$activeAppCheckProviderSummary] $msg"
+                        throw IllegalStateException(
+                            "Verifikasi keamanan Firebase App Check gagal. $detail",
+                            e
+                        )
+                    }
+                    throw e
+                }
+                lastError = e
+                if (isLastAttempt) {
+                    if (isQuota) {
+                        throw AiQuotaHelper.buildQuotaException(e)
+                    }
+                    if (firstQuotaError != null) {
+                        throw AiQuotaHelper.buildQuotaException(firstQuotaError!!)
+                    }
+                    throw e
+                }
+                Log.w(TAG, "${attempt.modelId} hit transient error; switching to backup model", e)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (AiQuotaHelper.isQuotaOrRateLimitError(e)) {
-                throw AiQuotaHelper.buildQuotaException(e)
-            }
-            if (primaryQuotaError != null) {
-                throw AiQuotaHelper.buildQuotaException(primaryQuotaError)
-            }
-            throw e
         }
+
+        throw lastError ?: IllegalStateException("Gagal menghasilkan perangkat ajar.")
     }
 
     private suspend fun streamWithModel(

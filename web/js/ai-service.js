@@ -17,6 +17,34 @@ const GEMINI_MODELS = [
   { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Cadangan 3)" }
 ];
 
+const modelCooldowns = new Map();
+
+function recordWebModelSuccess(modelId) {
+  if (!modelId) return;
+  modelCooldowns.delete(modelId);
+}
+
+function recordWebModelFailure(modelId, isQuota = false) {
+  if (!modelId) return;
+  const prev = modelCooldowns.get(modelId) || { failures: 0, untilMs: 0 };
+  const failures = prev.failures + 1;
+  const baseMs = isQuota ? 180000 : 120000;
+  const cooldownMs = Math.min(300000, Math.max(baseMs, Math.round((baseMs * Math.min(failures, 3)) / 2)));
+  modelCooldowns.set(modelId, { failures, untilMs: Date.now() + cooldownMs });
+}
+
+function buildAdaptiveModelQueue(models) {
+  const now = Date.now();
+  const healthy = [];
+  const cooling = [];
+  for (const m of models) {
+    const rec = modelCooldowns.get(m.id);
+    if (rec && rec.untilMs > now) cooling.push(m);
+    else healthy.push(m);
+  }
+  return [...healthy, ...cooling];
+}
+
 const SYSTEM_PROMPT = `Anda adalah pakar kurikulum pendidikan dasar dan menengah Indonesia (Kurikulum Merdeka SD, SMP & SMA standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
 Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP), Guru SMP (Kelas 7-9, Fase D, 40 menit/JP), dan Guru SMA (Kelas 10-12, Fase E/F, 45 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .doc dan PDF A4):
 1. Mulai langsung dari isi dokumen resmi tanpa kata pengantar percakapan (jangan tulis "Halo", "Berikut ini...", atau emoji).
@@ -1054,7 +1082,7 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
     const activeKey = keyPool[kIdx];
     const keyTag = keyPool.length > 1 ? ` • API #${kIdx + 1}` : "";
     const triedIds = new Set();
-    const queue = [...GEMINI_MODELS];
+    const queue = buildAdaptiveModelQueue(GEMINI_MODELS);
     let discovered = false;
 
     while (queue.length > 0) {
@@ -1072,6 +1100,7 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
           onChunk,
           signal
         });
+        recordWebModelSuccess(model.id);
         return { text, modelLabel: `${model.label}${keyTag}` };
       } catch (err) {
         if (err.name === "AbortError") throw err;
@@ -1083,8 +1112,12 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
           invalidKeyCount += 1;
           break;
         }
-        if (status === 429 || /quota|rate limit|resource_exhausted/.test(msg)) {
+        const isQuota = status === 429 || /quota|rate limit|resource_exhausted/.test(msg);
+        if (isQuota) {
           quotaError = err;
+        }
+        if (isQuota || status === 503 || status === 504 || /timeout|overloaded|unavailable|high demand/.test(msg)) {
+          recordWebModelFailure(model.id, isQuota);
         }
         if (queue.length === 0 && !discovered && !cfg.proxyUrl && activeKey) {
           discovered = true;
