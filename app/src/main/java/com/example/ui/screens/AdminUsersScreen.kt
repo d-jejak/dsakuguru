@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -95,10 +97,14 @@ import com.example.model.AccountStatus
 import com.example.model.AdminActivitySnapshot
 import com.example.model.AiHealthCheckState
 import com.example.model.AnnouncementCategory
+import com.example.model.JenjangHelper
+import com.example.model.JenjangPendidikan
+import com.example.model.RegistrationRoleType
 import com.example.model.SchoolAnnouncement
 import com.example.model.UserAccount
 import com.example.model.UserActivityType
 import com.example.model.UserRole
+import com.example.util.SchoolNpsnRepository
 import com.example.ui.components.AdminActivityFilter
 import com.example.ui.components.AdminActivityFilterBar
 import com.example.ui.components.AdminActivityKpiHeader
@@ -142,7 +148,9 @@ fun AdminUsersScreen(
     onApprove: (String) -> Unit,
     onReject: (String) -> Unit,
     onSuspend: (String) -> Unit,
-    onToggleRole: (String, UserRole) -> Unit,
+    onToggleRole: (userId: String, role: UserRole, explicitRoleType: String, selectedSubjects: List<String>) -> Unit,
+    userRoleMetaMap: Map<String, SchoolNpsnRepository.CloudUserProfileMeta> = emptyMap(),
+    onRefreshRoleMeta: () -> Unit = {},
     onResetUserAccount: (targetUserId: String, newPassword: String?, restoreApproved: Boolean) -> Unit,
     onResetAllTeacherAccounts: () -> Unit = {},
     onDelete: (String) -> Unit,
@@ -177,11 +185,18 @@ fun AdminUsersScreen(
     var resetTargetUser by remember { mutableStateOf<UserAccount?>(null) }
     var deleteTargetUser by remember { mutableStateOf<UserAccount?>(null) }
 
+    LaunchedEffect(Unit) {
+        onRefreshRoleMeta()
+    }
+
     LaunchedEffect(section) {
         if ((section == AdminDashboardSection.ACTIVITY || section == AdminDashboardSection.AI_LIMIT) &&
             activitySnapshot.lastRefreshedAt == 0L
         ) {
             onRefreshActivities()
+        }
+        if (section == AdminDashboardSection.USERS) {
+            onRefreshRoleMeta()
         }
     }
 
@@ -557,6 +572,7 @@ fun AdminUsersScreen(
                         }
                         AdminUserListRow(
                             user = user,
+                            roleMeta = userRoleMetaMap[user.id],
                             isSelf = user.id == currentUser.id,
                             customQuotaLabel = customQuotaPill,
                             onQuickApprove = { onApprove(user.id) },
@@ -571,8 +587,10 @@ fun AdminUsersScreen(
     // Per-User Detail & Actions Dialog
     selectedManageUser?.let { target ->
         val latestTarget = users.firstOrNull { it.id == target.id } ?: target
+        val targetMeta = userRoleMetaMap[latestTarget.id]
         AdminUserManageDialog(
             user = latestTarget,
+            roleMeta = targetMeta,
             isSelf = latestTarget.id == currentUser.id,
             quotaDescription = dailyQuotaPolicy.describeLimitFor(latestTarget),
             onDismiss = { selectedManageUser = null },
@@ -588,11 +606,9 @@ fun AdminUsersScreen(
                 selectedManageUser = null
                 onSuspend(latestTarget.id)
             },
-            onSelectRole = { nextRole ->
-                if (nextRole != latestTarget.role) {
-                    selectedManageUser = null
-                    onToggleRole(latestTarget.id, nextRole)
-                }
+            onSaveRole = { nextRole, explicitRoleType, selectedSubjects ->
+                selectedManageUser = null
+                onToggleRole(latestTarget.id, nextRole, explicitRoleType, selectedSubjects)
             },
             onOpenCustomQuota = {
                 selectedManageUser = null
@@ -709,9 +725,37 @@ private fun AdminCompactStat(
  * Compact, spacious single-row list item for each user account so Admin can scan
  * dozens or hundreds of accounts comfortably without visual clutter.
  */
+private enum class AdminSelectableRole(
+    val code: String,
+    val label: String,
+    val shortLabel: String,
+    val userRole: UserRole
+) {
+    GURU_KELAS("GURU_KELAS", "Guru Kelas", "Guru Kelas", UserRole.GURU),
+    GURU_MAPEL("GURU_MAPEL", "Guru Mata Pelajaran", "Guru Mapel", UserRole.GURU),
+    GURU_BK("GURU_BK", "Guru BK", "Guru BK", UserRole.GURU_BK),
+    KEPALA_SEKOLAH("KEPALA_SEKOLAH", "Kepala Sekolah", "Kepsek", UserRole.KEPALA_SEKOLAH),
+    ADMIN("ADMIN", "Admin", "Admin", UserRole.ADMIN);
+
+    companion object {
+        fun from(user: UserAccount, meta: SchoolNpsnRepository.CloudUserProfileMeta?): AdminSelectableRole =
+            when (user.role) {
+                UserRole.ADMIN -> ADMIN
+                UserRole.KEPALA_SEKOLAH -> KEPALA_SEKOLAH
+                UserRole.GURU_BK -> GURU_BK
+                UserRole.GURU -> if (meta?.teacherRoleType.equals("GURU_MAPEL", ignoreCase = true)) {
+                    GURU_MAPEL
+                } else {
+                    GURU_KELAS
+                }
+            }
+    }
+}
+
 @Composable
 private fun AdminUserListRow(
     user: UserAccount,
+    roleMeta: SchoolNpsnRepository.CloudUserProfileMeta? = null,
     isSelf: Boolean,
     customQuotaLabel: String? = null,
     onQuickApprove: () -> Unit,
@@ -722,11 +766,12 @@ private fun AdminUserListRow(
         AccountStatus.PENDING -> StatusWarningBg to StatusWarningFg
         AccountStatus.REJECTED, AccountStatus.SUSPENDED -> StatusErrorBg to StatusErrorFg
     }
+    val resolvedRole = AdminSelectableRole.from(user, roleMeta)
     val avatarColor = when (user.role) {
         UserRole.ADMIN -> VioletPrimary
         UserRole.KEPALA_SEKOLAH -> StatusWarningFg
         UserRole.GURU_BK -> MaterialTheme.colorScheme.tertiary
-        UserRole.GURU -> badgeFg
+        UserRole.GURU -> if (resolvedRole == AdminSelectableRole.GURU_MAPEL) MaterialTheme.colorScheme.secondary else badgeFg
     }
 
     Surface(
@@ -793,43 +838,74 @@ private fun AdminUserListRow(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
-                    if (user.role == UserRole.ADMIN) {
-                        Surface(
-                            color = VioletPrimary.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = "Admin",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = VioletPrimary,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
+                    when (resolvedRole) {
+                        AdminSelectableRole.ADMIN -> {
+                            Surface(
+                                color = VioletPrimary.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Admin",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = VioletPrimary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
-                    } else if (user.role == UserRole.KEPALA_SEKOLAH) {
-                        Surface(
-                            color = StatusWarningBg,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = "Kepsek",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = StatusWarningFg,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
+                        AdminSelectableRole.KEPALA_SEKOLAH -> {
+                            Surface(
+                                color = StatusWarningBg,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Kepsek",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = StatusWarningFg,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
-                    } else if (user.role == UserRole.GURU_BK) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = "Guru BK",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
+                        AdminSelectableRole.GURU_BK -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Guru BK",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
                         }
-                    } else if (!customQuotaLabel.isNullOrBlank()) {
+                        AdminSelectableRole.GURU_MAPEL -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Guru Mapel",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        AdminSelectableRole.GURU_KELAS -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "Guru Kelas",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (!customQuotaLabel.isNullOrBlank() && user.role == UserRole.GURU) {
                         Surface(
                             color = GoldAccent.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(50)
@@ -850,6 +926,10 @@ private fun AdminUserListRow(
                         if (user.schoolName.isNotBlank()) {
                             append(" • ")
                             append(user.schoolName)
+                        }
+                        if (resolvedRole == AdminSelectableRole.GURU_MAPEL && !roleMeta?.selectedSubjects.isNullOrEmpty()) {
+                            append(" • ")
+                            append(roleMeta?.selectedSubjects.orEmpty().joinToString(", "))
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -892,13 +972,14 @@ private fun AdminUserListRow(
 @Composable
 private fun AdminUserManageDialog(
     user: UserAccount,
+    roleMeta: SchoolNpsnRepository.CloudUserProfileMeta?,
     isSelf: Boolean,
     quotaDescription: String,
     onDismiss: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onSuspend: () -> Unit,
-    onSelectRole: (UserRole) -> Unit,
+    onSaveRole: (UserRole, String, List<String>) -> Unit,
     onOpenCustomQuota: () -> Unit,
     onOpenReset: () -> Unit,
     onOpenDelete: () -> Unit
@@ -908,6 +989,39 @@ private fun AdminUserManageDialog(
         AccountStatus.PENDING -> StatusWarningBg to StatusWarningFg
         AccountStatus.REJECTED, AccountStatus.SUSPENDED -> StatusErrorBg to StatusErrorFg
     }
+    val effectiveJenjang = remember(user.schoolName, user.jenjang, roleMeta?.jenjangCode) {
+        val baseJenjang = if (!roleMeta?.jenjangCode.isNullOrBlank()) {
+            JenjangPendidikan.fromCode(roleMeta?.jenjangCode)
+        } else {
+            user.jenjang
+        }
+        JenjangHelper.resolveEffectiveJenjang(user.schoolName, baseJenjang)
+    }
+    val initialRoleOpt = remember(user.id, user.role, roleMeta?.teacherRoleType) {
+        AdminSelectableRole.from(user, roleMeta)
+    }
+    val initialMapelSubjects = remember(user.id, roleMeta?.selectedSubjects, effectiveJenjang) {
+        RegistrationRoleType.sanitizeSelectedSubjects(
+            roleType = RegistrationRoleType.GURU_MAPEL,
+            jenjang = effectiveJenjang,
+            selected = roleMeta?.selectedSubjects.orEmpty()
+        )
+    }
+    var selectedRoleOpt by remember(user.id, initialRoleOpt) { mutableStateOf(initialRoleOpt) }
+    var selectedMapelSubjects by remember(user.id, initialMapelSubjects) { mutableStateOf(initialMapelSubjects) }
+
+    val allowedGuruKelasSubjects = remember(effectiveJenjang) {
+        RegistrationRoleType.allowedSubjectsFor(RegistrationRoleType.GURU_KELAS, effectiveJenjang)
+    }
+    val allowedGuruMapelSubjects = remember(effectiveJenjang) {
+        RegistrationRoleType.allowedSubjectsFor(RegistrationRoleType.GURU_MAPEL, effectiveJenjang)
+    }
+    val roleHasChanges = selectedRoleOpt != initialRoleOpt ||
+        (selectedRoleOpt == AdminSelectableRole.GURU_MAPEL &&
+            selectedMapelSubjects.sorted() != initialMapelSubjects.sorted()) ||
+        (roleMeta == null && selectedRoleOpt.userRole == UserRole.GURU)
+    val roleSelectionValid = selectedRoleOpt != AdminSelectableRole.GURU_MAPEL ||
+        selectedMapelSubjects.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -931,7 +1045,7 @@ private fun AdminUserManageDialog(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = user.role.label,
+                            text = initialRoleOpt.label,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -941,7 +1055,10 @@ private fun AdminUserManageDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = "Email: ${user.email}",
@@ -950,7 +1067,7 @@ private fun AdminUserManageDialog(
                     )
                     if (user.schoolName.isNotBlank()) {
                         Text(
-                            text = "Sekolah: ${user.schoolName}",
+                            text = "Sekolah: ${user.schoolName} (${effectiveJenjang.label})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -960,6 +1077,13 @@ private fun AdminUserManageDialog(
                             text = "NIP: ${user.nip}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (initialRoleOpt == AdminSelectableRole.GURU_MAPEL && initialMapelSubjects.isNotEmpty()) {
+                        Text(
+                            text = "Mapel diampu: ${initialMapelSubjects.joinToString(", ")}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
                     Text(
@@ -1045,20 +1169,123 @@ private fun AdminUserManageDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            listOf(
-                                UserRole.GURU to "Guru",
-                                UserRole.GURU_BK to "Guru BK",
-                                UserRole.KEPALA_SEKOLAH to "Kepala Sekolah",
-                                UserRole.ADMIN to "Admin"
-                            ).forEach { (roleOpt, labelOpt) ->
+                            AdminSelectableRole.entries.forEach { opt ->
                                 FilterChip(
-                                    selected = user.role == roleOpt,
-                                    onClick = { onSelectRole(roleOpt) },
-                                    label = { Text(labelOpt) },
+                                    selected = selectedRoleOpt == opt,
+                                    onClick = {
+                                        selectedRoleOpt = opt
+                                        if (opt == AdminSelectableRole.GURU_MAPEL && selectedMapelSubjects.isEmpty()) {
+                                            selectedMapelSubjects = initialMapelSubjects
+                                        }
+                                    },
+                                    label = { Text(opt.label) },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
-                                        .testTag("admin_role_${roleOpt.code}_${user.id}")
+                                        .testTag("admin_role_${opt.code}_${user.id}")
                                 )
+                            }
+                        }
+
+                        if (selectedRoleOpt == AdminSelectableRole.GURU_MAPEL) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "Pilih Mata Pelajaran (${effectiveJenjang.label}):",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        allowedGuruMapelSubjects.forEach { subject ->
+                                            val isSelected = selectedMapelSubjects.any { it.equals(subject, ignoreCase = true) }
+                                            FilterChip(
+                                                selected = isSelected,
+                                                onClick = {
+                                                    selectedMapelSubjects = if (isSelected) {
+                                                        selectedMapelSubjects.filterNot { it.equals(subject, ignoreCase = true) }
+                                                    } else {
+                                                        (selectedMapelSubjects + subject).distinct()
+                                                    }
+                                                },
+                                                label = { Text(subject) },
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("admin_mapel_${subject.lowercase().replace(' ', '_')}_${user.id}")
+                                            )
+                                        }
+                                    }
+                                    if (selectedMapelSubjects.isEmpty()) {
+                                        Text(
+                                            text = "Pilih minimal 1 mata pelajaran sebelum menyimpan.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = StatusErrorFg
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (selectedRoleOpt == AdminSelectableRole.GURU_KELAS) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = if (effectiveJenjang == JenjangPendidikan.SD) {
+                                            "Otomatis seluruh mata pelajaran kelas SD kecuali Pendidikan Agama & PJOK:"
+                                        } else {
+                                            "Otomatis seluruh mata pelajaran ${effectiveJenjang.label}:"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = allowedGuruKelasSubjects.joinToString(", "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        if (roleHasChanges) {
+                            Button(
+                                onClick = {
+                                    val subjectsToSave = when (selectedRoleOpt) {
+                                        AdminSelectableRole.GURU_KELAS -> allowedGuruKelasSubjects
+                                        AdminSelectableRole.GURU_MAPEL -> selectedMapelSubjects
+                                        AdminSelectableRole.GURU_BK -> listOf(RegistrationRoleType.SUBJECT_BK)
+                                        AdminSelectableRole.KEPALA_SEKOLAH,
+                                        AdminSelectableRole.ADMIN -> emptyList()
+                                    }
+                                    val roleTypeCode = if (selectedRoleOpt == AdminSelectableRole.ADMIN) "" else selectedRoleOpt.code
+                                    onSaveRole(selectedRoleOpt.userRole, roleTypeCode, subjectsToSave)
+                                },
+                                enabled = roleSelectionValid,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("admin_save_role_${user.id}")
+                            ) {
+                                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Simpan Peran (${selectedRoleOpt.shortLabel})")
                             }
                         }
 
@@ -1106,7 +1333,7 @@ private fun AdminUserManageDialog(
                 } else {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     Text(
-                        text = "Peran akun Anda saat ini adalah ${user.role.label}. Demi keamanan, peran Admin aktif tidak dapat diturunkan sendiri dari perangkat ini. Gunakan menu di akun guru lain untuk mengubah peran mereka.",
+                        text = "Peran akun Anda saat ini adalah ${initialRoleOpt.label}. Demi keamanan, peran Admin aktif tidak dapat diturunkan sendiri dari perangkat ini. Gunakan menu di akun guru lain untuk mengubah peran mereka.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

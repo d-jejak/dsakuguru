@@ -250,29 +250,119 @@ object SchoolNpsnRepository {
     }
 
     /**
-     * Synchronizes roleCode and teacherRoleType in cloud NPSN metadata when an Admin changes a user's role
-     * so stale teacherRoleType (e.g. GURU_BK) never overrides the new authoritative role on next login.
+     * Loads a lightweight map of userId -> CloudUserProfileMeta (role type & subjects) for Admin management.
      */
-    suspend fun syncUserRoleInNpsnMeta(userId: String, newRole: UserRole, updatedBy: String) = withContext(Dispatchers.IO) {
+    suspend fun loadUserRoleMetaMap(): Map<String, CloudUserProfileMeta> = withContext(Dispatchers.IO) {
+        val api = SupabaseClientFactory.createSuiteApi() ?: return@withContext emptyMap()
+        return@withContext try {
+            val resp = api.getAppSettings(
+                keyFilter = "like.${NPSN_USER_PREFIX}*",
+                limit = 500
+            )
+            if (!resp.isSuccessful) return@withContext emptyMap()
+            val result = mutableMapOf<String, CloudUserProfileMeta>()
+            for (row in resp.body().orEmpty()) {
+                val obj = runCatching { JSONObject(row.value) }.getOrNull() ?: continue
+                val uid = obj.optString("userId").trim()
+                    .ifBlank { row.key.removePrefix(NPSN_USER_PREFIX).trim() }
+                if (uid.isBlank()) continue
+                val arr = obj.optJSONArray("selectedSubjects")
+                val subjects = mutableListOf<String>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val s = arr.optString(i, "").trim()
+                        if (s.isNotBlank()) subjects += s
+                    }
+                }
+                result[uid] = CloudUserProfileMeta(
+                    npsn = NpsnHelper.normalize(obj.optString("npsn", "")),
+                    jenjangCode = obj.optString("jenjangCode", "").trim(),
+                    teacherRoleType = obj.optString("teacherRoleType", "").trim(),
+                    selectedSubjects = subjects.distinct(),
+                    whatsappNumber = obj.optString("whatsappNumber", "").filter { it in '0'..'9' }.take(15)
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    /**
+     * Synchronizes roleCode, teacherRoleType, isGuruKelasSd, selectedSubjects, and subjectsSummary
+     * in cloud metadata when an Admin changes a user's role. Creates a minimal metadata row if one
+     * does not yet exist (with blank npsn so Principal NPSN matching remains unaffected).
+     */
+    suspend fun syncUserRoleInNpsnMeta(
+        userId: String,
+        newRole: UserRole,
+        updatedBy: String,
+        explicitRoleType: String = "",
+        selectedSubjects: List<String> = emptyList(),
+        jenjangCode: String = ""
+    ) = withContext(Dispatchers.IO) {
         val api = SupabaseClientFactory.createSuiteApi() ?: return@withContext
         runCatching {
             val key = npsnUserKey(userId)
             val resp = api.getAppSettings(keyFilter = "eq.$key", limit = 1)
-            if (!resp.isSuccessful) return@withContext
-            val raw = resp.body().orEmpty().firstOrNull()?.value.orEmpty()
-            if (raw.isBlank()) return@withContext
-            val obj = JSONObject(raw)
+            val raw = if (resp.isSuccessful) resp.body().orEmpty().firstOrNull()?.value.orEmpty() else ""
+            val obj = if (raw.isNotBlank()) {
+                runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            } else {
+                JSONObject().put("userId", userId.trim())
+            }
+            if (!obj.has("userId") || obj.optString("userId").isBlank()) {
+                obj.put("userId", userId.trim())
+            }
             obj.put("roleCode", newRole.code)
+            if (jenjangCode.isNotBlank() && obj.optString("jenjangCode").isBlank()) {
+                obj.put("jenjangCode", jenjangCode.trim().uppercase())
+            }
+            val effectiveJenjang = com.example.model.JenjangPendidikan.fromCode(
+                jenjangCode.ifBlank { obj.optString("jenjangCode", "SD") }
+            )
             val newRoleType = when (newRole) {
                 UserRole.KEPALA_SEKOLAH -> "KEPALA_SEKOLAH"
                 UserRole.GURU_BK -> "GURU_BK"
                 UserRole.ADMIN -> ""
+                UserRole.GURU -> when {
+                    explicitRoleType.equals("GURU_MAPEL", ignoreCase = true) -> "GURU_MAPEL"
+                    explicitRoleType.equals("GURU_KELAS", ignoreCase = true) -> "GURU_KELAS"
+                    obj.optString("teacherRoleType").equals("GURU_MAPEL", ignoreCase = true) -> "GURU_MAPEL"
+                    else -> "GURU_KELAS"
+                }
+            }
+            val resolvedSubjects = when (newRole) {
+                UserRole.ADMIN, UserRole.KEPALA_SEKOLAH -> emptyList()
+                UserRole.GURU_BK -> listOf(com.example.model.RegistrationRoleType.SUBJECT_BK)
                 UserRole.GURU -> {
-                    val prev = obj.optString("teacherRoleType", "")
-                    if (prev.equals("GURU_MAPEL", ignoreCase = true)) "GURU_MAPEL" else "GURU_KELAS"
+                    val regType = com.example.model.RegistrationRoleType.fromCode(newRoleType, newRole)
+                    com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(
+                        roleType = regType,
+                        jenjang = effectiveJenjang,
+                        selected = selectedSubjects
+                    )
+                }
+            }
+            val isGuruKelasSd = newRole == UserRole.GURU &&
+                newRoleType == "GURU_KELAS" &&
+                effectiveJenjang == com.example.model.JenjangPendidikan.SD
+            val summary = when (newRole) {
+                UserRole.ADMIN -> "Administrator"
+                UserRole.KEPALA_SEKOLAH -> "Kepala Sekolah"
+                UserRole.GURU_BK -> com.example.model.RegistrationRoleType.SUBJECT_BK
+                UserRole.GURU -> when {
+                    newRoleType == "GURU_MAPEL" && resolvedSubjects.isNotEmpty() ->
+                        "Guru Mapel • ${resolvedSubjects.joinToString(", ")}"
+                    newRoleType == "GURU_MAPEL" -> "Guru Mata Pelajaran"
+                    isGuruKelasSd -> "Guru Kelas SD (Tematik & Mapel Umum)"
+                    else -> "Guru Kelas"
                 }
             }
             obj.put("teacherRoleType", newRoleType)
+            obj.put("isGuruKelasSd", isGuruKelasSd)
+            obj.put("selectedSubjects", JSONArray(resolvedSubjects))
+            obj.put("subjectsSummary", summary.take(120))
             obj.put("updatedAtMs", System.currentTimeMillis())
             api.upsertAppSettings(
                 payload = listOf(

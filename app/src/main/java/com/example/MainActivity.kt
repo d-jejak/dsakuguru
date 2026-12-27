@@ -641,6 +641,7 @@ private fun SignedInAppShell(
     val unreadAnnouncementsCount by suiteViewModel.unreadAnnouncementsCount.collectAsStateWithLifecycle()
     val adminActivitySnapshot by suiteViewModel.adminActivitySnapshot.collectAsStateWithLifecycle()
     val isLoadingAdminActivity by suiteViewModel.isLoadingAdminActivity.collectAsStateWithLifecycle()
+    val userRoleMetaMap by suiteViewModel.userRoleMetaMap.collectAsStateWithLifecycle()
     val isAdmin = currentUser.role == UserRole.ADMIN
     var showUpgradeDialog by remember { mutableStateOf(false) }
 
@@ -859,6 +860,8 @@ private fun SignedInAppShell(
                         onReject = { suiteViewModel.setUserStatus(it, AccountStatus.REJECTED) },
                         onSuspend = { suiteViewModel.setUserStatus(it, AccountStatus.SUSPENDED) },
                         onToggleRole = suiteViewModel::setUserRole,
+                        userRoleMetaMap = userRoleMetaMap,
+                        onRefreshRoleMeta = suiteViewModel::refreshUserRoleMetaMap,
                         onResetUserAccount = suiteViewModel::adminResetUserAccount,
                         onResetAllTeacherAccounts = suiteViewModel::adminResetAllTeacherAccounts,
                         onDelete = suiteViewModel::deleteUser,

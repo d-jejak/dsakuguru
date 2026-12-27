@@ -1,4 +1,15 @@
-import { copyText, esc, formatShortDate, openModal, showToast } from "./helpers.js";
+import {
+  allowedSubjectsForRoleWeb,
+  copyText,
+  esc,
+  formatShortDate,
+  jenjangDisplayLabel,
+  openModal,
+  resolveEffectiveJenjangWeb,
+  sanitizeSubjectsForRoleWeb,
+  showToast,
+  SUBJECT_BK
+} from "./helpers.js";
 import { generateUuid, hashPassword } from "./crypto.js";
 import { sb } from "./supabase.js";
 import { getAiConfig } from "./ai-service.js";
@@ -21,6 +32,66 @@ function generateTempPasswordWeb() {
 }
 
 const PERF_ACTION_TYPES = new Set(["KELAS", "SISWA", "JADWAL", "PRESENSI", "JURNAL", "PENILAIAN"]);
+
+const ADMIN_ROLE_OPTIONS = [
+  { code: "GURU_KELAS", label: "Guru Kelas", shortLabel: "Guru Kelas", roleCode: "GURU", pillClass: "pill-primary" },
+  { code: "GURU_MAPEL", label: "Guru Mata Pelajaran", shortLabel: "Guru Mapel", roleCode: "GURU", pillClass: "pill-teal" },
+  { code: "GURU_BK", label: "Guru BK", shortLabel: "Guru BK", roleCode: "GURU_BK", pillClass: "pill-blue" },
+  { code: "KEPALA_SEKOLAH", label: "Kepala Sekolah", shortLabel: "Kepsek", roleCode: "KEPALA_SEKOLAH", pillClass: "pill-amber" },
+  { code: "ADMIN", label: "Admin", shortLabel: "Admin", roleCode: "ADMIN", pillClass: "pill-rose" }
+];
+
+function safeParseJsonObj(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveAdminUserRoleMetaWeb(user, appSettings = []) {
+  const rows = Array.isArray(appSettings) ? appSettings : [];
+  const npsnObj = safeParseJsonObj(rows.find((s) => s.key === `school_npsn_user_${user.id}`)?.value);
+  const metaObj = safeParseJsonObj(rows.find((s) => s.key === `profile_meta_${user.id}`)?.value);
+  const npsnTs = Number(npsnObj?.updatedAtMs || 0);
+  const metaTs = Number(metaObj?.updatedAtMs || 0);
+  const primary = metaTs > npsnTs ? metaObj : npsnObj;
+  const secondary = metaTs > npsnTs ? npsnObj : metaObj;
+
+  const effJenjang = resolveEffectiveJenjangWeb({
+    ...user,
+    jenjang_code: primary?.jenjangCode || secondary?.jenjangCode || user.jenjang_code || "SD"
+  });
+  const roleCode = String(user.role_code || "GURU").toUpperCase();
+  const explicitType = String(primary?.teacherRoleType || secondary?.teacherRoleType || "").toUpperCase();
+  let selectableCode = "GURU_KELAS";
+  if (roleCode === "ADMIN") selectableCode = "ADMIN";
+  else if (roleCode === "KEPALA_SEKOLAH") selectableCode = "KEPALA_SEKOLAH";
+  else if (roleCode === "GURU_BK") selectableCode = "GURU_BK";
+  else if (explicitType === "GURU_MAPEL") selectableCode = "GURU_MAPEL";
+  else if (explicitType === "GURU_KELAS") selectableCode = "GURU_KELAS";
+  else if (primary?.isGuruKelasSd === false || secondary?.isGuruKelasSd === false) selectableCode = "GURU_MAPEL";
+
+  const rawSubjects = Array.isArray(primary?.selectedSubjects) && primary.selectedSubjects.length
+    ? primary.selectedSubjects
+    : Array.isArray(primary?.mataPelajaranDiampu) && primary.mataPelajaranDiampu.length
+    ? primary.mataPelajaranDiampu
+    : Array.isArray(secondary?.selectedSubjects) && secondary.selectedSubjects.length
+    ? secondary.selectedSubjects
+    : Array.isArray(secondary?.mataPelajaranDiampu)
+    ? secondary.mataPelajaranDiampu
+    : [];
+
+  const opt = ADMIN_ROLE_OPTIONS.find((o) => o.code === selectableCode) || ADMIN_ROLE_OPTIONS[0];
+  const subjects = roleCode === "GURU"
+    ? sanitizeSubjectsForRoleWeb(selectableCode, effJenjang, rawSubjects)
+    : roleCode === "GURU_BK"
+    ? [SUBJECT_BK]
+    : [];
+  return { opt, effJenjang, subjects, explicitType };
+}
 
 function normalizeLogType(log) {
   const raw = String(log.action_type || log.action_code || "AKTIVITAS").toUpperCase();
@@ -498,28 +569,28 @@ export function renderAdminUsersView(state) {
               ${filtered.map((u) => {
                 const badge = u.status_code === "APPROVED" ? "pill-green" : u.status_code === "PENDING" ? "pill-amber" : "pill-rose";
                 const isSelf = u.id === state.user.id;
+                const roleInfo = resolveAdminUserRoleMetaWeb(u, state.appSettings);
                 return `
                   <tr>
-                    <td><strong>${esc(u.full_name)}</strong><div class="muted">${esc(u.school_name || "-")} • ${esc(u.jenjang_code || "SD")}</div></td>
+                    <td><strong>${esc(u.full_name)}</strong><div class="muted">${esc(u.school_name || "-")} • ${esc(roleInfo.effJenjang)}</div></td>
                     <td>
                       <div>${esc(u.email)}</div>
                       <div class="muted" style="font-size:11px;">🔒 Sandi terenkripsi (PBKDF2)</div>
                     </td>
                     <td>
-                      ${isSelf ? `
-                        <span class="pill pill-primary">${esc(u.role_code === "ADMIN" ? "Admin" : u.role_code === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : u.role_code === "GURU_BK" ? "Guru BK" : "Guru")}</span>
-                      ` : `
-                        <select class="select" style="padding:5px 8px;font-size:12px;min-width:130px;" data-u-role="${esc(u.id)}">
-                          <option value="GURU" ${u.role_code === "GURU" ? "selected" : ""}>Guru</option>
-                          <option value="GURU_BK" ${u.role_code === "GURU_BK" ? "selected" : ""}>Guru BK</option>
-                          <option value="KEPALA_SEKOLAH" ${u.role_code === "KEPALA_SEKOLAH" ? "selected" : ""}>Kepala Sekolah</option>
-                          <option value="ADMIN" ${u.role_code === "ADMIN" ? "selected" : ""}>Admin</option>
-                        </select>
-                      `}
+                      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+                        <span class="pill ${roleInfo.opt.pillClass}">${esc(roleInfo.opt.shortLabel)}</span>
+                        ${roleInfo.opt.code === "GURU_MAPEL" && roleInfo.subjects.length
+                          ? `<div class="muted" style="font-size:11px;line-height:1.3;">${esc(roleInfo.subjects.join(", "))}</div>`
+                          : roleInfo.opt.code === "GURU_KELAS" && roleInfo.effJenjang === "SD"
+                          ? `<div class="muted" style="font-size:11px;">Non-Agama &amp; Non-PJOK</div>`
+                          : ""}
+                      </div>
                     </td>
                     <td><span class="pill ${badge}">${esc(u.status_code)}</span></td>
                     <td>
                       <div class="toolbar-group">
+                        ${!isSelf ? `<button class="btn btn-outline btn-sm" data-u-edit-role="${esc(u.id)}">Ubah Peran</button>` : ""}
                         ${u.status_code !== "APPROVED" ? `<button class="btn btn-success btn-sm" data-u-status="${esc(u.id)}" data-val="APPROVED">Setujui</button>` : ""}
                         ${!isSelf && u.status_code === "APPROVED" ? `<button class="btn btn-outline btn-sm" data-u-status="${esc(u.id)}" data-val="SUSPENDED">Nonaktifkan</button>` : ""}
                         <button class="btn btn-outline btn-sm" data-u-reset="${esc(u.id)}">Reset Sandi</button>
@@ -714,52 +785,210 @@ export function bindAdminUsersEvents(state, actions) {
     }
   });
 
-  document.querySelectorAll("[data-u-role]").forEach((sel) => {
-    sel.addEventListener("change", async () => {
+  document.querySelectorAll("[data-u-edit-role]").forEach((btn) => {
+    btn.addEventListener("click", () => {
       if (state.user?.role_code !== "ADMIN") return;
-      const nextRole = String(sel.value || "GURU").toUpperCase();
-      if (!["GURU", "GURU_BK", "KEPALA_SEKOLAH", "ADMIN"].includes(nextRole)) return;
-      try {
-        const targetId = sel.dataset.uRole;
-        await sb.patchEq("dsaku_users", "id", targetId, { role_code: nextRole });
-        // Also keep profile_meta & school_npsn_user teacherRoleType aligned with new authoritative role
-        const newRoleType = nextRole === "KEPALA_SEKOLAH"
-          ? "KEPALA_SEKOLAH"
-          : nextRole === "GURU_BK"
-          ? "GURU_BK"
-          : nextRole === "ADMIN"
-          ? ""
-          : "GURU_KELAS";
-        for (const metaKey of [`profile_meta_${targetId}`, `school_npsn_user_${targetId}`]) {
-          try {
-            const rows = await sb.select("dsaku_app_settings", { key: `eq.${metaKey}`, limit: "1" });
-            const raw = rows?.[0]?.value;
-            if (!raw) continue;
-            const parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== "object") continue;
-            if (metaKey.startsWith("school_npsn_user_")) parsed.roleCode = nextRole;
-            if (nextRole === "GURU" && String(parsed.teacherRoleType || "").toUpperCase() === "GURU_MAPEL") {
-              parsed.teacherRoleType = "GURU_MAPEL";
-            } else {
-              parsed.teacherRoleType = newRoleType;
-            }
-            parsed.updatedAtMs = Date.now();
-            await sb.upsert("dsaku_app_settings", {
-              key: metaKey,
-              value: JSON.stringify(parsed),
-              updated_by: state.user.full_name,
-              updated_at_ms: Date.now()
-            }, "key");
-          } catch {
-            // Non-blocking metadata sync
-          }
+      const targetId = btn.dataset.uEditRole;
+      const target = state.allUsers.find((u) => u.id === targetId);
+      if (!target || target.id === state.user.id) return;
+
+      const roleInfo = resolveAdminUserRoleMetaWeb(target, state.appSettings);
+      const effJenjang = roleInfo.effJenjang;
+      const allowedKelas = allowedSubjectsForRoleWeb("GURU_KELAS", effJenjang);
+      const allowedMapel = allowedSubjectsForRoleWeb("GURU_MAPEL", effJenjang);
+      let chosenRoleCode = roleInfo.opt.code;
+      let chosenMapelSubjects = sanitizeSubjectsForRoleWeb("GURU_MAPEL", effJenjang, roleInfo.subjects);
+
+      const renderRoleModalContent = (container, saveBtn) => {
+        container.querySelectorAll("[data-pick-role]").forEach((card) => {
+          const active = card.dataset.pickRole === chosenRoleCode;
+          card.style.borderColor = active ? "var(--primary)" : "var(--border)";
+          card.style.background = active ? "rgba(108, 71, 255, 0.08)" : "var(--surface)";
+          const radio = card.querySelector("input[type='radio']");
+          if (radio) radio.checked = active;
+        });
+
+        const detailBox = container.querySelector("#admin-role-subject-panel");
+        if (!detailBox) return;
+        if (chosenRoleCode === "GURU_MAPEL") {
+          detailBox.innerHTML = `
+            <div class="card-soft" style="border:1px solid rgba(108,71,255,0.25);background:rgba(108,71,255,0.05);">
+              <div style="font-size:12.5px;font-weight:800;margin-bottom:8px;">Pilih Mata Pelajaran (${esc(jenjangDisplayLabel(effJenjang))}):</div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${allowedMapel.map((subj) => {
+                  const checked = chosenMapelSubjects.some((s) => s.toLowerCase() === subj.toLowerCase());
+                  return `
+                    <label style="display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;border:1px solid ${checked ? "var(--primary)" : "var(--border)"};background:${checked ? "rgba(108,71,255,0.14)" : "var(--surface)"};cursor:pointer;font-size:12.5px;font-weight:${checked ? "700" : "500"};">
+                      <input type="checkbox" data-pick-mapel="${esc(subj)}" ${checked ? "checked" : ""} />
+                      <span>${esc(subj)}</span>
+                    </label>
+                  `;
+                }).join("")}
+              </div>
+              ${chosenMapelSubjects.length === 0
+                ? `<div style="color:#dc2626;font-size:12px;margin-top:8px;font-weight:600;">Pilih minimal 1 mata pelajaran sebelum menyimpan.</div>`
+                : ""}
+            </div>
+          `;
+          detailBox.querySelectorAll("[data-pick-mapel]").forEach((chk) => {
+            chk.addEventListener("change", () => {
+              const subj = chk.dataset.pickMapel;
+              if (chk.checked) {
+                if (!chosenMapelSubjects.some((s) => s.toLowerCase() === subj.toLowerCase())) {
+                  chosenMapelSubjects = [...chosenMapelSubjects, subj];
+                }
+              } else {
+                chosenMapelSubjects = chosenMapelSubjects.filter((s) => s.toLowerCase() !== subj.toLowerCase());
+              }
+              renderRoleModalContent(container, saveBtn);
+            });
+          });
+        } else if (chosenRoleCode === "GURU_KELAS") {
+          detailBox.innerHTML = `
+            <div class="card-soft" style="border:1px solid rgba(16,185,129,0.28);background:rgba(16,185,129,0.06);">
+              <div style="font-size:12.5px;font-weight:800;color:#047857;margin-bottom:4px;">
+                ${effJenjang === "SD"
+                  ? "Otomatis seluruh mata pelajaran kelas SD kecuali Pendidikan Agama &amp; PJOK:"
+                  : `Otomatis seluruh mata pelajaran ${esc(jenjangDisplayLabel(effJenjang))}:`}
+              </div>
+              <div style="font-size:12.5px;line-height:1.5;color:var(--text-muted);">${esc(allowedKelas.join(", "))}</div>
+            </div>
+          `;
+        } else {
+          detailBox.innerHTML = "";
         }
-        const roleLabel = nextRole === "KEPALA_SEKOLAH" ? "Kepala Sekolah" : nextRole === "GURU_BK" ? "Guru BK" : nextRole === "ADMIN" ? "Admin" : "Guru";
-        showToast(`Peran pengguna diubah menjadi ${roleLabel}.`, "success");
-        await actions.refreshAll();
-      } catch (err) {
-        showToast(err.message, "error");
-      }
+
+        if (saveBtn) {
+          saveBtn.disabled = chosenRoleCode === "GURU_MAPEL" && chosenMapelSubjects.length === 0;
+        }
+      };
+
+      openModal({
+        title: `Ubah Peran: ${target.full_name}`,
+        bodyHtml: `
+          <div id="admin-role-modal-body" class="stack" style="gap:10px;">
+            <div class="muted" style="font-size:12.5px;">
+              ${esc(target.school_name || "-")} • <strong>${esc(jenjangDisplayLabel(effJenjang))}</strong>
+            </div>
+            <div class="stack" style="gap:8px;">
+              ${ADMIN_ROLE_OPTIONS.map((opt) => `
+                <label data-pick-role="${opt.code}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--border);cursor:pointer;transition:all 0.15s;">
+                  <input type="radio" name="admin-role-opt" value="${opt.code}" ${chosenRoleCode === opt.code ? "checked" : ""} />
+                  <div>
+                    <div style="font-size:13.5px;font-weight:700;">${esc(opt.label)}</div>
+                    <div class="muted" style="font-size:11.5px;">
+                      ${opt.code === "GURU_KELAS"
+                        ? (effJenjang === "SD" ? "Otomatis semua mapel SD kecuali Pendidikan Agama & PJOK" : `Wali / guru kelas (${jenjangDisplayLabel(effJenjang)})`)
+                        : opt.code === "GURU_MAPEL"
+                        ? "Pilih mata pelajaran yang diampu guru ini"
+                        : opt.code === "GURU_BK"
+                        ? "Layanan Bimbingan & Konseling"
+                        : opt.code === "KEPALA_SEKOLAH"
+                        ? "Monitoring sekolah, SK, & Surat Dinas"
+                        : "Akses penuh pengelola sistem"}
+                    </div>
+                  </div>
+                </label>
+              `).join("")}
+            </div>
+            <div id="admin-role-subject-panel"></div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn-outline" id="admin-role-cancel-btn">Batal</button>
+          <button type="button" class="btn btn-primary" id="admin-role-save-btn">Simpan Peran</button>
+        `,
+        onMount: ({ close }) => {
+          const container = document.getElementById("admin-role-modal-body");
+          const saveBtn = document.getElementById("admin-role-save-btn");
+          document.getElementById("admin-role-cancel-btn")?.addEventListener("click", close);
+
+          container.querySelectorAll("[data-pick-role]").forEach((card) => {
+            card.addEventListener("click", () => {
+              chosenRoleCode = card.dataset.pickRole;
+              renderRoleModalContent(container, saveBtn);
+            });
+          });
+          renderRoleModalContent(container, saveBtn);
+
+          saveBtn?.addEventListener("click", async () => {
+            const opt = ADMIN_ROLE_OPTIONS.find((o) => o.code === chosenRoleCode);
+            if (!opt) return;
+            if (chosenRoleCode === "GURU_MAPEL" && chosenMapelSubjects.length === 0) {
+              showToast("Pilih minimal 1 mata pelajaran untuk Guru Mata Pelajaran.", "error");
+              return;
+            }
+            const nextRole = opt.roleCode;
+            const newRoleType = nextRole === "ADMIN" ? "" : opt.code;
+            const finalSubjects = chosenRoleCode === "GURU_KELAS"
+              ? allowedKelas
+              : chosenRoleCode === "GURU_MAPEL"
+              ? sanitizeSubjectsForRoleWeb("GURU_MAPEL", effJenjang, chosenMapelSubjects)
+              : chosenRoleCode === "GURU_BK"
+              ? [SUBJECT_BK]
+              : [];
+            const isGuruKelasSd = chosenRoleCode === "GURU_KELAS" && effJenjang === "SD";
+            const summary = nextRole === "ADMIN"
+              ? "Administrator"
+              : nextRole === "KEPALA_SEKOLAH"
+              ? "Kepala Sekolah"
+              : nextRole === "GURU_BK"
+              ? SUBJECT_BK
+              : chosenRoleCode === "GURU_MAPEL"
+              ? `Guru Mapel • ${finalSubjects.join(", ")}`
+              : isGuruKelasSd
+              ? "Guru Kelas SD (Tematik & Mapel Umum)"
+              : "Guru Kelas";
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = "Menyimpan...";
+            try {
+              await sb.patchEq("dsaku_users", "id", targetId, { role_code: nextRole });
+              const nowMs = Date.now();
+              for (const metaKey of [`profile_meta_${targetId}`, `school_npsn_user_${targetId}`]) {
+                try {
+                  const rows = await sb.select("dsaku_app_settings", { key: `eq.${metaKey}`, limit: "1" });
+                  const raw = rows?.[0]?.value;
+                  const parsed = safeParseJsonObj(raw) || { userId: targetId };
+                  if (metaKey.startsWith("school_npsn_user_")) {
+                    parsed.userId = parsed.userId || targetId;
+                    parsed.roleCode = nextRole;
+                    parsed.selectedSubjects = finalSubjects;
+                    parsed.subjectsSummary = summary.slice(0, 120);
+                  } else {
+                    parsed.mataPelajaranDiampu = finalSubjects;
+                    parsed.selectedSubjects = finalSubjects;
+                  }
+                  parsed.teacherRoleType = newRoleType;
+                  parsed.isGuruKelasSd = isGuruKelasSd;
+                  parsed.jenjangCode = parsed.jenjangCode || effJenjang;
+                  parsed.updatedAtMs = nowMs;
+                  await sb.upsert("dsaku_app_settings", {
+                    key: metaKey,
+                    value: JSON.stringify(parsed),
+                    updated_by: state.user.full_name,
+                    updated_at_ms: nowMs
+                  }, "key");
+                } catch {
+                  // Non-blocking metadata sync
+                }
+              }
+              close();
+              const msgLabel = chosenRoleCode === "GURU_MAPEL"
+                ? `Guru Mata Pelajaran (${finalSubjects.join(", ")})`
+                : chosenRoleCode === "GURU_KELAS" && effJenjang === "SD"
+                ? "Guru Kelas SD"
+                : opt.label;
+              showToast(`Peran pengguna diubah menjadi ${msgLabel}.`, "success");
+              await actions.refreshAll();
+            } catch (err) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = "Simpan Peran";
+              showToast(err.message || "Gagal memperbarui peran.", "error");
+            }
+          });
+        }
+      });
     });
   });
 

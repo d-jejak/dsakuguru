@@ -512,7 +512,13 @@ class TeacherSuiteRepository(
             Result.success("Status pengguna diubah menjadi ${newStatus.label}.")
         }
 
-    suspend fun updateUserRole(actor: UserAccount, targetUserId: String, newRole: UserRole): Result<String> =
+    suspend fun updateUserRole(
+        actor: UserAccount,
+        targetUserId: String,
+        newRole: UserRole,
+        explicitRoleType: String = "",
+        selectedSubjects: List<String> = emptyList()
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             if (actor.role != UserRole.ADMIN || actor.status != AccountStatus.APPROVED) {
                 return@withContext Result.failure(IllegalAccessException("Hanya Admin aktif yang berwenang."))
@@ -520,14 +526,53 @@ class TeacherSuiteRepository(
             if (actor.id == targetUserId && newRole != UserRole.ADMIN) {
                 return@withContext Result.failure(IllegalArgumentException("Admin tidak dapat menurunkan peran diri sendiri."))
             }
+            val targetEntity = dao.findUserById(targetUserId)
+            val effectiveJenjang = com.example.model.JenjangHelper.resolveEffectiveJenjang(
+                schoolName = targetEntity?.schoolName,
+                storedJenjang = com.example.model.JenjangPendidikan.fromCode(targetEntity?.jenjangCode)
+            )
+            val normalizedRoleType = when (newRole) {
+                UserRole.KEPALA_SEKOLAH -> "KEPALA_SEKOLAH"
+                UserRole.GURU_BK -> "GURU_BK"
+                UserRole.ADMIN -> ""
+                UserRole.GURU -> if (explicitRoleType.equals("GURU_MAPEL", ignoreCase = true)) "GURU_MAPEL" else "GURU_KELAS"
+            }
+            val sanitizedSubjects = when (newRole) {
+                UserRole.ADMIN, UserRole.KEPALA_SEKOLAH -> emptyList()
+                UserRole.GURU_BK -> listOf(com.example.model.RegistrationRoleType.SUBJECT_BK)
+                UserRole.GURU -> {
+                    val regType = com.example.model.RegistrationRoleType.fromCode(normalizedRoleType, newRole)
+                    com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(
+                        roleType = regType,
+                        jenjang = effectiveJenjang,
+                        selected = selectedSubjects
+                    )
+                }
+            }
+            if (newRole == UserRole.GURU && normalizedRoleType == "GURU_MAPEL" && sanitizedSubjects.isEmpty()) {
+                return@withContext Result.failure(
+                    IllegalArgumentException("Pilih minimal 1 mata pelajaran untuk Guru Mata Pelajaran.")
+                )
+            }
             dao.updateUserRole(targetUserId, newRole.code)
             dao.findUserById(targetUserId)?.let { cloudSync.pushUser(it) }
             com.example.util.SchoolNpsnRepository.syncUserRoleInNpsnMeta(
                 userId = targetUserId,
                 newRole = newRole,
-                updatedBy = actor.fullName
+                updatedBy = actor.fullName,
+                explicitRoleType = normalizedRoleType,
+                selectedSubjects = sanitizedSubjects,
+                jenjangCode = effectiveJenjang.code
             )
-            Result.success("Peran pengguna diperbarui menjadi ${newRole.label}.")
+            val label = when {
+                newRole == UserRole.ADMIN -> "Admin"
+                newRole == UserRole.KEPALA_SEKOLAH -> "Kepala Sekolah"
+                newRole == UserRole.GURU_BK -> "Guru BK"
+                normalizedRoleType == "GURU_MAPEL" -> "Guru Mata Pelajaran (${sanitizedSubjects.joinToString(", ")})"
+                effectiveJenjang == com.example.model.JenjangPendidikan.SD -> "Guru Kelas SD"
+                else -> "Guru Kelas"
+            }
+            Result.success("Peran pengguna diperbarui menjadi $label.")
         }
 
     suspend fun deleteUser(actor: UserAccount, targetUserId: String): Result<String> =

@@ -127,6 +127,20 @@ class TeacherSuiteViewModel(
         }
     }
 
+    private val _userRoleMetaMap = MutableStateFlow<Map<String, com.example.util.SchoolNpsnRepository.CloudUserProfileMeta>>(emptyMap())
+    val userRoleMetaMap: StateFlow<Map<String, com.example.util.SchoolNpsnRepository.CloudUserProfileMeta>> = _userRoleMetaMap.asStateFlow()
+
+    fun refreshUserRoleMetaMap() {
+        val user = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
+        if (user.role != UserRole.ADMIN || user.status != AccountStatus.APPROVED) return
+        viewModelScope.launch {
+            val loaded = com.example.util.SchoolNpsnRepository.loadUserRoleMetaMap()
+            if (loaded.isNotEmpty()) {
+                _userRoleMetaMap.value = loaded
+            }
+        }
+    }
+
     private fun logCurrentUserActivity(
         type: UserActivityType,
         title: String,
@@ -699,10 +713,44 @@ class TeacherSuiteViewModel(
         }
     }
 
-    fun setUserRole(targetUserId: String, role: UserRole) {
+    fun setUserRole(
+        targetUserId: String,
+        role: UserRole,
+        explicitRoleType: String = "",
+        selectedSubjects: List<String> = emptyList()
+    ) {
         val actor = (_sessionState.value as? SessionState.SignedIn)?.user ?: return
         viewModelScope.launch {
-            val res = repository.updateUserRole(actor, targetUserId, role)
+            val res = repository.updateUserRole(actor, targetUserId, role, explicitRoleType, selectedSubjects)
+            if (res.isSuccess) {
+                val targetUser = allUsers.value.firstOrNull { it.id == targetUserId }
+                val effJenjang = com.example.model.JenjangHelper.resolveEffectiveJenjang(
+                    schoolName = targetUser?.schoolName,
+                    storedJenjang = targetUser?.jenjang ?: JenjangPendidikan.SD
+                )
+                val normalizedType = when (role) {
+                    UserRole.KEPALA_SEKOLAH -> "KEPALA_SEKOLAH"
+                    UserRole.GURU_BK -> "GURU_BK"
+                    UserRole.ADMIN -> ""
+                    UserRole.GURU -> if (explicitRoleType.equals("GURU_MAPEL", ignoreCase = true)) "GURU_MAPEL" else "GURU_KELAS"
+                }
+                val regType = com.example.model.RegistrationRoleType.fromCode(normalizedType, role)
+                val sanitized = when (role) {
+                    UserRole.ADMIN, UserRole.KEPALA_SEKOLAH -> emptyList()
+                    UserRole.GURU_BK -> listOf(com.example.model.RegistrationRoleType.SUBJECT_BK)
+                    UserRole.GURU -> com.example.model.RegistrationRoleType.sanitizeSelectedSubjects(regType, effJenjang, selectedSubjects)
+                }
+                val prev = _userRoleMetaMap.value[targetUserId]
+                _userRoleMetaMap.value = _userRoleMetaMap.value + (
+                    targetUserId to com.example.util.SchoolNpsnRepository.CloudUserProfileMeta(
+                        npsn = prev?.npsn.orEmpty(),
+                        jenjangCode = effJenjang.code,
+                        teacherRoleType = normalizedType,
+                        selectedSubjects = sanitized,
+                        whatsappNumber = prev?.whatsappNumber.orEmpty()
+                    )
+                )
+            }
             _statusMessage.value = res.getOrElse { it.message ?: "Gagal memperbarui peran." }
         }
     }
