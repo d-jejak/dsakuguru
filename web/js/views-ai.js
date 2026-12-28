@@ -513,7 +513,6 @@ function renderAiLiquidOrbHtml(ai, feat) {
       <div class="ai-orb-metrics">
         <span class="ai-metric-chip">⏱ <span id="ai-orb-elapsed">${elapsed} dtk</span></span>
         <span class="ai-metric-chip">📝 <span id="ai-orb-words">${words} kata</span></span>
-        <span class="ai-metric-chip">✨ <span id="ai-orb-model">${esc(ai.activeModelLabel || "Gemini AI")}</span></span>
       </div>
 
       <div class="ai-stage-list" id="ai-orb-stages">
@@ -578,9 +577,6 @@ function syncAiOrbDom(ai, feat) {
 
   const wordsEl = document.getElementById("ai-orb-words");
   if (wordsEl) wordsEl.textContent = `${words} kata`;
-
-  const modelEl = document.getElementById("ai-orb-model");
-  if (modelEl) modelEl.textContent = ai.activeModelLabel || "Gemini AI";
 
   const stagesEl = document.getElementById("ai-orb-stages");
   if (stagesEl) stagesEl.innerHTML = renderStagesHtml(meta.steps);
