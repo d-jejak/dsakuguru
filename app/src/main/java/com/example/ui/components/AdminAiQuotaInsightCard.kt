@@ -497,6 +497,12 @@ val defaultAiModelProbePlaceholders: List<AiModelProbeStatus> = listOf(
         modelId = "gemini-3.5-flash-lite",
         state = AiModelProbeState.UNKNOWN,
         detail = "Otomatis aktif saat Model Utama padat/limit."
+    ),
+    AiModelProbeStatus(
+        roleLabel = "Cadangan Cloud",
+        modelId = "cloud-api-pool",
+        state = AiModelProbeState.UNKNOWN,
+        detail = "Memutar API Key dari Cloud (Admin Web) otomatis saat kedua model Firebase limit."
     )
 )
 
@@ -593,23 +599,18 @@ fun AdminAiModelStatusCards(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = item.roleLabel,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "(${item.modelId})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = item.roleLabel,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = item.modelId,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = VioletPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (item.detail.isNotBlank()) {
                             Text(
                                 text = item.detail,
@@ -683,7 +684,7 @@ fun AdminAiModelStatusCards(
             }
         }
         Text(
-            text = "Android memakai Firebase AI Logic (tanpa API Key manual) dengan mode adaptif saling melengkapi: jika salah satu model lambat/limit, sistem otomatis mengalihkan permintaan ke model yang sehat tanpa jeda tunggu lalu mencoba ulang model sebelumnya setelah masa pendinginan selesai.",
+            text = "Android memakai Firebase AI Logic (Model Utama & Cadangan) sebagai prioritas utama. Jika kedua model Firebase limit/gangguan, sistem otomatis ikut memutar seluruh API Key cadangan dari Cloud (yang diatur di Admin Web) sehingga generate tetap lancar.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

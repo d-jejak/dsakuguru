@@ -53,19 +53,19 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
 
 class PerangkatAiService {
 
+    private val systemPromptText = """
+        Anda adalah pakar kurikulum pendidikan dasar dan menengah Indonesia (Kurikulum Merdeka SD, SMP & SMA standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
+        Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP), Guru SMP (Kelas 7-9, Fase D, 40 menit/JP), dan Guru SMA (Kelas 10-12, Fase E/F, 45 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .docx dan PDF A4):
+        1. Mulai langsung dari isi dokumen resmi tanpa kata pengantar percakapan (jangan tulis "Halo", "Berikut ini...", atau emoji).
+        2. Gunakan struktur hierarki resmi yang rapi dengan Markdown murni: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin (-) yang sistematis.
+        3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM.
+        4. DILARANG KERAS menggunakan tag atau kode HTML apa pun di seluruh dokumen (JANGAN pernah menulis <br>, <br/>, <p>, <b>, <i>, <u>, <ul>, <li>, <ol>, <table>, <tr>, <td>, <div>, <span>, <hr>, <h1>-<h6>, <sup>, <sub>, maupun entitas HTML seperti &nbsp; atau &amp;). Di dalam sel tabel Markdown, pisahkan poin dengan tanda titik koma (;) atau penomoran biasa dalam satu baris tanpa <br>.
+        5. Khusus PERANGKAT PEMBELAJARAN (RPP, Modul Ajar, Silabus, ATP, LKPD, Soal, dll.): JANGAN menulis ulang kop surat atau blok tanda tangan ASCII karena sistem ekspor otomatis menempelkannya. Khusus DOKUMEN TATA NASKAH DINAS KEPALA SEKOLAH (SK Sekolah, Surat Dinas, Surat Tugas, Surat Keterangan, SKL, Dispensasi, Kuasa, Berita Acara): JANGAN menulis kop surat sekolah di baris paling atas (sistem cetak akan menempelkan Kop Surat resmi otomatis), tetapi WAJIB menyusun judul resmi, konsideran/metadata surat, diktum/isi, blok penetapan tanggal, tanda tangan Kepala Sekolah tunggal (atau kedua pihak khusus Kuasa/Berita Acara), tembusan, dan Lampiran sesuai Tata Naskah Dinas yang diminta pada instruksi.
+        6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif; SMA kritis mendalam, berbasis riset/bukti, dan berorientasi kesiapan studi lanjut/dunia kerja).
+    """.trimIndent()
+
     private val systemPrompt = content {
-        text(
-            """
-            Anda adalah pakar kurikulum pendidikan dasar dan menengah Indonesia (Kurikulum Merdeka SD, SMP & SMA standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
-            Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP), Guru SMP (Kelas 7-9, Fase D, 40 menit/JP), dan Guru SMA (Kelas 10-12, Fase E/F, 45 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .docx dan PDF A4):
-            1. Mulai langsung dari isi dokumen resmi tanpa kata pengantar percakapan (jangan tulis "Halo", "Berikut ini...", atau emoji).
-            2. Gunakan struktur hierarki resmi yang rapi dengan Markdown murni: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin (-) yang sistematis.
-            3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM.
-            4. DILARANG KERAS menggunakan tag atau kode HTML apa pun di seluruh dokumen (JANGAN pernah menulis <br>, <br/>, <p>, <b>, <i>, <u>, <ul>, <li>, <ol>, <table>, <tr>, <td>, <div>, <span>, <hr>, <h1>-<h6>, <sup>, <sub>, maupun entitas HTML seperti &nbsp; atau &amp;). Di dalam sel tabel Markdown, pisahkan poin dengan tanda titik koma (;) atau penomoran biasa dalam satu baris tanpa <br>.
-            5. Khusus PERANGKAT PEMBELAJARAN (RPP, Modul Ajar, Silabus, ATP, LKPD, Soal, dll.): JANGAN menulis ulang kop surat atau blok tanda tangan ASCII karena sistem ekspor otomatis menempelkannya. Khusus DOKUMEN TATA NASKAH DINAS KEPALA SEKOLAH (SK Sekolah, Surat Dinas, Surat Tugas, Surat Keterangan, SKL, Dispensasi, Kuasa, Berita Acara): JANGAN menulis kop surat sekolah di baris paling atas (sistem cetak akan menempelkan Kop Surat resmi otomatis), tetapi WAJIB menyusun judul resmi, konsideran/metadata surat, diktum/isi, blok penetapan tanggal, tanda tangan Kepala Sekolah tunggal (atau kedua pihak khusus Kuasa/Berita Acara), tembusan, dan Lampiran sesuai Tata Naskah Dinas yang diminta pada instruksi.
-            6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif; SMA kritis mendalam, berbasis riset/bukti, dan berorientasi kesiapan studi lanjut/dunia kerja).
-            """.trimIndent()
-        )
+        text(systemPromptText)
     }
 
     private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
@@ -324,18 +324,29 @@ class PerangkatAiService {
             fallback.status
         }
 
-        val statuses = listOf(displayPrimary, displayFallback)
+        val cloudPool = CloudApiKeyFallbackPool.probePoolStatus(forceRefresh = true)
+        val cloudSuffix = when {
+            cloudPool.isAvailable && cloudPool.hasProxy -> " Cadangan Proxy AI Cloud juga siap aktif."
+            cloudPool.isAvailable -> " Cadangan ${cloudPool.keyCount} API Key Cloud siap memutar otomatis."
+            cloudPool.isConfigured -> " Cadangan ${cloudPool.keyCount} API Key Cloud terdeteksi namun sedang gangguan/limit."
+            else -> ""
+        }
+        val statuses = buildList {
+            add(displayPrimary)
+            add(displayFallback)
+            add(cloudPool.status)
+        }
         val checkedAt = nowMs
 
         return when {
             primary.status.state == AiModelProbeState.AVAILABLE -> {
                 val note = when (fallback.status.state) {
                     AiModelProbeState.AVAILABLE ->
-                        "Kedua model aktif dan saling melengkapi otomatis saat salah satu padat atau limit."
+                        "Kedua model aktif dan saling melengkapi otomatis saat salah satu padat atau limit.$cloudSuffix"
                     AiModelProbeState.LIMITED ->
-                        "Model utama normal dan aktif. Model cadangan sedang pendinginan limit sementara."
+                        "Model utama normal dan aktif. Model cadangan sedang pendinginan limit sementara.$cloudSuffix"
                     else ->
-                        "Model utama normal dan aktif. Model cadangan sedang gangguan/lambat saat dicek."
+                        "Model utama normal dan aktif. Model cadangan sedang gangguan/lambat saat dicek.$cloudSuffix"
                 }
                 AiHealthCheckState.Available(
                     modelLabel = "Model Utama (Aktif)",
@@ -355,10 +366,21 @@ class PerangkatAiService {
                     checkedAtMillis = checkedAt,
                     primaryLimitedFallbackActive = primaryLimited,
                     note = if (primaryLimited) {
-                        "Model utama sedang penuh/limit, permintaan guru otomatis langsung dilayani Model Cadangan. Model utama dicoba ulang otomatis setelah $cooldownText."
+                        "Model utama sedang penuh/limit, permintaan guru otomatis langsung dilayani Model Cadangan.$cloudSuffix Model utama dicoba ulang otomatis setelah $cooldownText."
                     } else {
-                        "Model utama sedang gangguan/lambat, permintaan guru otomatis langsung dilayani Model Cadangan tanpa jeda tunggu. Model utama dicoba ulang otomatis setelah $cooldownText."
+                        "Model utama sedang gangguan/lambat, permintaan guru otomatis langsung dilayani Model Cadangan tanpa jeda tunggu.$cloudSuffix Model utama dicoba ulang otomatis setelah $cooldownText."
                     },
+                    modelStatuses = statuses
+                )
+            }
+            cloudPool.isAvailable -> {
+                val poolLabel = if (cloudPool.hasProxy) "Cadangan Cloud (Proxy AI)" else "Cadangan Cloud (${cloudPool.keyCount} API Key)"
+                AiHealthCheckState.Available(
+                    modelLabel = poolLabel,
+                    latencyMs = cloudPool.latencyMs ?: 1L,
+                    checkedAtMillis = checkedAt,
+                    primaryLimitedFallbackActive = true,
+                    note = "Kedua model Firebase sedang penuh/limit, sehingga Android otomatis beralih memutar ${if (cloudPool.hasProxy) "Proxy AI Cloud" else "${cloudPool.keyCount} API Key dari Cloud"}.",
                     modelStatuses = statuses
                 )
             }
@@ -399,8 +421,19 @@ class PerangkatAiService {
         modelId: String,
         previousStatuses: List<AiModelProbeStatus>
     ): AiHealthCheckState {
+        val isCloudPoolTarget = modelId == CloudApiKeyFallbackPool.CLOUD_POOL_MODEL_ID ||
+            previousStatuses.any { it.roleLabel == "Cadangan Cloud" && it.modelId == modelId }
         val isPrimaryTarget = modelId == PRIMARY_MODEL_ID
-        val outcome = if (isPrimaryTarget) {
+        val outcome = if (isCloudPoolTarget) {
+            SingleProbeOutcome(
+                status = AiModelProbeStatus(
+                    roleLabel = "Cadangan Cloud",
+                    modelId = modelId,
+                    state = AiModelProbeState.UNKNOWN,
+                    detail = ""
+                )
+            )
+        } else if (isPrimaryTarget) {
             probeSingleModel(
                 roleLabel = "Model Utama",
                 modelId = PRIMARY_MODEL_ID,
@@ -418,18 +451,20 @@ class PerangkatAiService {
             )
         }
 
-        when (outcome.status.state) {
-            AiModelProbeState.AVAILABLE ->
-                recordModelSuccess(modelId, outcome.status.latencyMs ?: 1L)
-            AiModelProbeState.LIMITED ->
-                recordModelFailure(modelId, isQuotaError = true)
-            AiModelProbeState.ERROR -> {
-                val err = outcome.error
-                if (err == null || err is TimeoutCancellationException || isTransientAiFailure(err)) {
-                    recordModelFailure(modelId, isQuotaError = false)
+        if (!isCloudPoolTarget) {
+            when (outcome.status.state) {
+                AiModelProbeState.AVAILABLE ->
+                    recordModelSuccess(modelId, outcome.status.latencyMs ?: 1L)
+                AiModelProbeState.LIMITED ->
+                    recordModelFailure(modelId, isQuotaError = true)
+                AiModelProbeState.ERROR -> {
+                    val err = outcome.error
+                    if (err == null || err is TimeoutCancellationException || isTransientAiFailure(err)) {
+                        recordModelFailure(modelId, isQuotaError = false)
+                    }
                 }
+                AiModelProbeState.UNKNOWN -> Unit
             }
-            AiModelProbeState.UNKNOWN -> Unit
         }
 
         val nowMs = System.currentTimeMillis()
@@ -445,8 +480,34 @@ class PerangkatAiService {
                 roleLabel = "Model Cadangan",
                 modelId = FALLBACK_MODEL_ID,
                 state = AiModelProbeState.UNKNOWN,
-                detail = "Siap saling melengkapi & otomatis aktif saat Model Utama padat/limit."
+                detail = "Otomatis aktif saat Model Utama padat/limit."
             )
+        val prevCloud = previousStatuses.firstOrNull { it.roleLabel == "Cadangan Cloud" }
+
+        if (modelId == CloudApiKeyFallbackPool.CLOUD_POOL_MODEL_ID || modelId == prevCloud?.modelId) {
+            val cloudPool = CloudApiKeyFallbackPool.probePoolStatus(forceRefresh = true)
+            val statuses = listOf(prevPrimary, prevFallback, cloudPool.status)
+            return when {
+                cloudPool.isAvailable -> AiHealthCheckState.Available(
+                    modelLabel = if (cloudPool.hasProxy) "Cadangan Cloud (Proxy AI)" else "Cadangan Cloud (${cloudPool.keyCount} API Key)",
+                    latencyMs = cloudPool.latencyMs ?: 1L,
+                    checkedAtMillis = nowMs,
+                    primaryLimitedFallbackActive = prevPrimary.state != AiModelProbeState.AVAILABLE,
+                    note = cloudPool.status.detail,
+                    modelStatuses = statuses
+                )
+                !cloudPool.isConfigured -> AiHealthCheckState.Error(
+                    message = cloudPool.status.detail,
+                    checkedAtMillis = nowMs,
+                    modelStatuses = statuses
+                )
+                else -> AiHealthCheckState.Error(
+                    message = cloudPool.status.detail,
+                    checkedAtMillis = nowMs,
+                    modelStatuses = statuses
+                )
+            }
+        }
 
         val updatedPrimary = if (isPrimaryTarget) outcome.status else prevPrimary
         val updatedFallback = if (!isPrimaryTarget) outcome.status else prevFallback
@@ -472,7 +533,11 @@ class PerangkatAiService {
         } else {
             updatedFallback
         }
-        val statuses = listOf(displayPrimary, displayFallback)
+        val statuses = buildList {
+            add(displayPrimary)
+            add(displayFallback)
+            if (prevCloud != null) add(prevCloud)
+        }
 
         return when {
             updatedPrimary.state == AiModelProbeState.AVAILABLE -> {
@@ -592,6 +657,20 @@ class PerangkatAiService {
                 recordModelFailure(attempt.modelId, isQuotaError = false)
                 lastError = e
                 if (isLastAttempt) {
+                    val cloudFallbackText = runCatching {
+                        CloudApiKeyFallbackPool.streamFallbackOrNull(
+                            systemPrompt = systemPromptText,
+                            userPrompt = prompt,
+                            onReset = onReset,
+                            onChunk = onChunk
+                        )
+                    }.getOrElse { cloudErr ->
+                        Log.w(TAG, "Cloud API key backup failed after Firebase timeout: ${cloudErr.message}")
+                        null
+                    }
+                    if (!cloudFallbackText.isNullOrBlank()) {
+                        return cloudFallbackText
+                    }
                     if (firstQuotaError != null) {
                         throw AiQuotaHelper.buildQuotaException(firstQuotaError)
                     }
@@ -611,6 +690,17 @@ class PerangkatAiService {
                 } else {
                     val msg = e.message.orEmpty()
                     if (msg.contains("app check", ignoreCase = true)) {
+                        val cloudFallbackText = runCatching {
+                            CloudApiKeyFallbackPool.streamFallbackOrNull(
+                                systemPrompt = systemPromptText,
+                                userPrompt = prompt,
+                                onReset = onReset,
+                                onChunk = onChunk
+                            )
+                        }.getOrNull()
+                        if (!cloudFallbackText.isNullOrBlank()) {
+                            return cloudFallbackText
+                        }
                         val detail = preflightDiagnostic ?: "[$activeAppCheckProviderSummary] $msg"
                         throw IllegalStateException(
                             "Verifikasi keamanan Firebase App Check gagal. $detail",
@@ -621,6 +711,23 @@ class PerangkatAiService {
                 }
                 lastError = e
                 if (isLastAttempt) {
+                    Log.i(TAG, "All Firebase models hit limit/transient error; attempting Cloud API Key backup pool")
+                    val cloudFallbackText = try {
+                        CloudApiKeyFallbackPool.streamFallbackOrNull(
+                            systemPrompt = systemPromptText,
+                            userPrompt = prompt,
+                            onReset = onReset,
+                            onChunk = onChunk
+                        )
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (cloudErr: Exception) {
+                        Log.w(TAG, "Cloud API key backup pool failed: ${cloudErr.message}")
+                        null
+                    }
+                    if (!cloudFallbackText.isNullOrBlank()) {
+                        return cloudFallbackText
+                    }
                     if (isQuota) {
                         throw AiQuotaHelper.buildQuotaException(e)
                     }
