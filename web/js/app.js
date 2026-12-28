@@ -64,6 +64,10 @@ import {
   renderProfilView
 } from "./views-profile.js";
 import {
+  clearCloudAiConfigCache,
+  syncWebAiConfigFromSettings
+} from "./ai-service.js";
+import {
   bindAsistenAiEvents,
   openAiConfigModal,
   renderAsistenAiView
@@ -200,6 +204,7 @@ function clearLoadedData() {
   state.activityLogs = [];
   state.allUsers = [];
   state.appSettings = [];
+  clearCloudAiConfigCache();
   state.ai = null;
   state.portfolioDraft = null;
   state.pendingSyncCount = 0;
@@ -224,6 +229,7 @@ function applyOfflineSnapshot(uid) {
   state.announcements = Array.isArray(snap.announcements) ? snap.announcements : [];
   state.allUsers = Array.isArray(snap.allUsers) ? snap.allUsers : [];
   state.appSettings = Array.isArray(snap.appSettings) ? snap.appSettings : [];
+  syncWebAiConfigFromSettings(state.appSettings);
   state.activityLogs = Array.isArray(snap.activityLogs) ? snap.activityLogs : [];
   state.lastOfflineSnapshotMs = Number(snap.savedAtMs) || 0;
   if (!state.selectedClassId || !state.classrooms.some((c) => c.id === state.selectedClassId)) {
@@ -464,6 +470,7 @@ async function refreshAll() {
     state.readAnnouncementIds = loadReadAnnouncementIds(uid);
     state.allUsers = Array.isArray(allUsers) ? allUsers : [];
     state.appSettings = Array.isArray(settings) ? settings : [];
+    syncWebAiConfigFromSettings(state.appSettings);
     state.activityLogs = Array.isArray(activityLogs) ? activityLogs : [];
 
     const classIdSet = new Set(state.classrooms.map((c) => c.id));

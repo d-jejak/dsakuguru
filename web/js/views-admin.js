@@ -509,7 +509,7 @@ export function renderAdminUsersView(state) {
   }
   const quotaSetting = state.appSettings.find((s) => s.key === "daily_ai_quota_per_teacher");
   const currentQuota = policyQuota || quotaSetting?.value || "2";
-  const aiCfg = getAiConfig();
+  const aiCfg = getAiConfig(state);
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
   const approvedCount = state.allUsers.filter((u) => u.status_code === "APPROVED").length;
   const pendingUpgradeCount = getUpgradeRequestsFromState(state).filter((r) => r.status === "PENDING").length;
@@ -548,7 +548,7 @@ export function renderAdminUsersView(state) {
           </div>
           <div class="toolbar-group">
             <span class="pill ${aiCfg.configured ? "pill-green" : "pill-amber"}">
-              ${aiCfg.source === "deploy" ? "● Aktif (GitHub Secrets)" : aiCfg.source === "browser" ? "● Aktif (Perangkat Admin)" : "⚠ Belum Diatur"}
+              ${aiCfg.source === "deploy" ? "● Aktif (GitHub Secrets)" : aiCfg.source === "cloud" ? "● Aktif (Cloud • Semua Guru)" : aiCfg.source === "browser" ? "● Aktif (Perangkat Admin)" : "⚠ Belum Diatur"}
             </span>
             <button class="btn btn-outline" id="btn-admin-open-ai-cfg">⚙ Atur Kunci API</button>
           </div>

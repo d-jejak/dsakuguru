@@ -6,12 +6,15 @@
  * auto-saves to Cloud Supabase `perangkat_ajar` so it syncs straight to Android!
  */
 import {
+  AI_CLOUD_SETTINGS_KEY,
   generatePerangkatStream,
   getAiConfig,
   getDailyQuotaSummary,
   markdownToHtml,
   recordLocalDailyUsage,
-  saveAiConfigOverride
+  saveAiConfigOverride,
+  syncWebAiConfigFromSettings,
+  testAiConnection
 } from "./ai-service.js";
 import { generateUuid } from "./crypto.js";
 import {
@@ -744,20 +747,56 @@ export function openAiConfigModal(state, onSaved = null) {
     showToast("Pengaturan Kunci API Asisten AI hanya dapat diakses oleh Admin.", "error");
     return;
   }
-  const cfg = getAiConfig();
+  const cfg = getAiConfig(state);
   const isDeployKey = cfg.source === "deploy";
+  const initialKeys = cfg.localConfigured ? cfg.apiKeys : cfg.cloudConfigured ? cfg.cloudKeys : [];
+  const initialProxy = cfg.localConfigured ? cfg.proxyUrl : cfg.cloudConfigured ? cfg.cloudProxyUrl : "";
+  const defaultCloudChecked = cfg.cloudConfigured || !cfg.localConfigured;
   const keyCount = Array.isArray(cfg.apiKeys) ? cfg.apiKeys.length : (cfg.apiKey ? 1 : 0);
+
+  const upsertCloudSetting = async (apiKeysArr, proxyStr) => {
+    const nowMs = Date.now();
+    const payload = {
+      GEMINI_API_KEY: apiKeysArr[0] || "",
+      GEMINI_API_KEYS: apiKeysArr,
+      AI_PROXY_URL: proxyStr,
+      updatedBy: state.user?.full_name || "Admin",
+      updatedAtMs: nowMs
+    };
+    await sb.upsert("dsaku_app_settings", {
+      key: AI_CLOUD_SETTINGS_KEY,
+      value: JSON.stringify(payload),
+      updated_by: state.user?.full_name || "Admin",
+      updated_at_ms: nowMs
+    }, "key");
+    const nextRows = Array.isArray(state.appSettings)
+      ? state.appSettings.filter((s) => s.key !== AI_CLOUD_SETTINGS_KEY)
+      : [];
+    nextRows.push({
+      key: AI_CLOUD_SETTINGS_KEY,
+      value: JSON.stringify(payload),
+      updated_by: state.user?.full_name || "Admin",
+      updated_at_ms: nowMs
+    });
+    state.appSettings = nextRows;
+    syncWebAiConfigFromSettings(state.appSettings);
+  };
+
   openModal({
     title: "🔑 Pengaturan Kunci API Asisten AI (Khusus Admin)",
     bodyHtml: `
       <form id="ai-cfg-form" class="stack" style="gap:12px;">
         <div class="card-soft" style="font-size:12.5px;line-height:1.55;">
-          <strong>Panduan Multi-API Key (Cadangan Token):</strong>
-          <ol style="margin:6px 0 0;padding-left:18px;">
+          <strong>Status Aktif Saat Ini:</strong>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+            ${cfg.deployConfigured ? `<span class="pill pill-green">● GitHub Secrets Aktif</span>` : ""}
+            ${cfg.cloudConfigured ? `<span class="pill pill-green">● Cloud Aktif (${cfg.cloudProxyUrl ? "Proxy AI" : `${cfg.cloudKeyCount} API Key`})</span>` : `<span class="pill pill-amber">● Cloud Belum Diatur</span>`}
+            ${cfg.localConfigured ? `<span class="pill pill-primary">● Lokal Browser Admin</span>` : ""}
+          </div>
+          <ol style="margin:8px 0 0;padding-left:18px;">
             <li>Dapatkan kunci di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--primary);font-weight:800;text-decoration:underline;">aistudio.google.com/apikey</a> → klik <strong>Create API Key</strong>.</li>
-            <li>Anda dapat memasukkan <strong>beberapa API Key sekaligus</strong> (1 kunci per baris). Saat API Key #1 mencapai limit token/rate (429), sistem otomatis beralih ke API Key #2, #3, dst.</li>
-            <li>Untuk produksi multi-pengguna Web, disarankan memasang kunci di <strong>GitHub Repository Secrets → <code>GEMINI_API_KEY</code></strong> (bisa dipisah koma) atau <code>AI_PROXY_URL</code>.</li>
-            <li>Pada aplikasi <strong>Android</strong>, AI berjalan via <em>Firebase AI Logic</em> — peningkatan kuota dilakukan melalui Firebase / Google Cloud Console.</li>
+            <li>Centang <strong>Aktifkan untuk seluruh guru (sinkron Cloud)</strong> agar seluruh akun guru, Kepala Sekolah, dan BK di versi Web bisa langsung generate perangkat ajar tanpa muncul pesan <em>"belum diaktifkan oleh Admin"</em>.</li>
+            <li>Untuk keamanan produksi terbaik, gunakan <strong>URL Proxy AI</strong> atau <strong>GitHub Repository Secrets → <code>GEMINI_API_KEY</code></strong>.</li>
           </ol>
         </div>
         <div class="field" style="margin:0;">
@@ -769,34 +808,110 @@ export function openAiConfigModal(state, onSaved = null) {
                 ? `<span class="pill pill-primary" style="margin-left:6px;">${keyCount} Kunci Aktif</span>`
                 : ""}
           </label>
-          <textarea class="input" rows="4" name="apiKey" id="ai-key-input" autocomplete="off" spellcheck="false" style="font-family:monospace;font-size:12px;" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa di browser Admin)" : "AIzaSy... (API Key utama)\nAIzaSy... (API Key cadangan 1)\nAIzaSy... (API Key cadangan 2)"}">${isDeployKey ? "" : esc((cfg.apiKeys || []).join("\n"))}</textarea>
-          <div class="muted" style="font-size:11.5px;margin-top:4px;">Disimpan lokal di browser Admin (tidak dikirim ke publik atau akun guru).</div>
+          <textarea class="input" rows="3" name="apiKey" id="ai-key-input" autocomplete="off" spellcheck="false" style="font-family:monospace;font-size:12px;" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa)" : "AIzaSy... (API Key utama)\nAIzaSy... (API Key cadangan 1)"}">${isDeployKey ? "" : esc(initialKeys.join("\n"))}</textarea>
         </div>
         <div class="field" style="margin:0;">
-          <label>URL Proxy AI (Opsional — direkomendasikan untuk produksi)</label>
-          <input class="input" name="proxyUrl" autocomplete="off" placeholder="https://..." value="${isDeployKey ? "" : esc(cfg.proxyUrl)}" />
+          <label>URL Proxy AI (Opsional — paling aman untuk multi-pengguna Web)</label>
+          <input class="input" name="proxyUrl" id="ai-proxy-input" autocomplete="off" placeholder="https://..." value="${isDeployKey ? "" : esc(initialProxy)}" />
         </div>
+        <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface-alt);border:1px solid var(--border);cursor:pointer;">
+          <input type="checkbox" name="syncToCloud" id="ai-sync-cloud-chk" style="margin-top:3px;" ${defaultCloudChecked ? "checked" : ""} />
+          <span style="font-size:12.5px;line-height:1.45;">
+            <strong>Aktifkan untuk seluruh guru (sinkron ke Cloud Database)</strong><br />
+            <span class="muted" style="font-size:11.5px;">Mengaktifkan layanan Asisten AI Web di semua browser &amp; akun guru yang sudah login. (Jika menggunakan API Key langsung, kunci akan terbaca oleh browser pengguna yang masuk; gunakan URL Proxy AI bila ingin kunci tetap tersembunyi.)</span>
+          </span>
+        </label>
+        <div id="ai-cfg-test-result" style="display:none;font-size:12.5px;padding:9px 12px;border-radius:10px;"></div>
       </form>
     `,
     footerHtml: `
-      ${cfg.source === "browser" ? `<button type="button" class="btn btn-danger" id="ai-cfg-clear">Hapus Kunci Lokal</button>` : ""}
+      ${cfg.cloudConfigured ? `<button type="button" class="btn btn-danger btn-sm" id="ai-cfg-clear-cloud">Hapus Cloud</button>` : ""}
+      ${cfg.localConfigured ? `<button type="button" class="btn btn-outline btn-sm" id="ai-cfg-clear">Hapus Lokal</button>` : ""}
+      <button type="button" class="btn btn-outline" id="ai-cfg-test-btn">🔌 Tes Koneksi</button>
       <button type="button" class="btn btn-outline" id="ai-cfg-cancel">Batal</button>
-      <button type="submit" form="ai-cfg-form" class="btn btn-primary">💾 Simpan Kunci AI</button>
+      <button type="submit" form="ai-cfg-form" class="btn btn-primary" id="ai-cfg-save-btn">💾 Simpan &amp; Aktifkan</button>
     `,
     onMount: ({ close }) => {
       document.getElementById("ai-cfg-cancel")?.addEventListener("click", close);
+      document.getElementById("ai-cfg-test-btn")?.addEventListener("click", async () => {
+        const resEl = document.getElementById("ai-cfg-test-result");
+        const keyVal = document.getElementById("ai-key-input")?.value || "";
+        const proxyVal = document.getElementById("ai-proxy-input")?.value || "";
+        if (resEl) {
+          resEl.style.display = "block";
+          resEl.style.background = "var(--surface-alt)";
+          resEl.style.color = "var(--text)";
+          resEl.textContent = "⏳ Menguji koneksi ke layanan AI...";
+        }
+        try {
+          const out = await testAiConnection(keyVal, proxyVal);
+          if (resEl) {
+            resEl.style.background = "rgba(16,185,129,0.12)";
+            resEl.style.color = "#059669";
+            resEl.textContent = `✅ ${out.detail}`;
+          }
+        } catch (err) {
+          if (resEl) {
+            resEl.style.background = "rgba(225,29,72,0.12)";
+            resEl.style.color = "#BE123C";
+            resEl.textContent = `❌ ${err.message || "Gagal terhubung ke layanan AI."}`;
+          }
+        }
+      });
       document.getElementById("ai-cfg-clear")?.addEventListener("click", () => {
         saveAiConfigOverride("", "");
-        showToast("Kunci AI lokal dihapus.", "info");
+        showToast("Kunci AI lokal browser dihapus.", "info");
         close();
         if (onSaved) onSaved();
       });
-      document.getElementById("ai-cfg-form")?.addEventListener("submit", (e) => {
+      document.getElementById("ai-cfg-clear-cloud")?.addEventListener("click", async () => {
+        try {
+          await upsertCloudSetting([], "");
+          showToast("Konfigurasi AI Cloud dinonaktifkan untuk akun guru.", "info");
+          close();
+          if (onSaved) onSaved();
+        } catch (err) {
+          showToast(`Gagal menghapus dari Cloud: ${err.message}`, "error");
+        }
+      });
+      document.getElementById("ai-cfg-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        saveAiConfigOverride(fd.get("apiKey"), fd.get("proxyUrl"));
-        const updated = getAiConfig();
-        showToast(`Pengaturan Asisten AI disimpan (${updated.apiKeys.length} API Key aktif)!`, "success");
+        const rawKey = String(fd.get("apiKey") || "");
+        const rawProxy = String(fd.get("proxyUrl") || "");
+        const shouldSyncCloud = Boolean(document.getElementById("ai-sync-cloud-chk")?.checked);
+        const saveBtn = document.getElementById("ai-cfg-save-btn");
+
+        saveAiConfigOverride(rawKey, rawProxy);
+        const localUpdated = getAiConfig(state);
+        const parsedKeys = Array.from(new Set(
+          rawKey.split(/[\r\n,;]+/).map((s) => s.trim().replace(/^GEMINI_API_KEY=/i, "").trim().replace(/^["']|["']$/g, "")).filter(Boolean)
+        ));
+        const cleanProxy = rawProxy.trim().replace(/^AI_PROXY_URL=/i, "").trim().replace(/^["']|["']$/g, "").replace(/\/+$/, "");
+
+        if (shouldSyncCloud && (parsedKeys.length > 0 || cleanProxy)) {
+          if (saveBtn) saveBtn.disabled = true;
+          try {
+            await upsertCloudSetting(parsedKeys, cleanProxy);
+            showToast(
+              cleanProxy
+                ? "Asisten AI Web aktif di Cloud untuk seluruh guru (Proxy AI)!"
+                : `Asisten AI Web aktif di Cloud untuk seluruh guru (${parsedKeys.length} API Key)!`,
+              "success"
+            );
+          } catch (err) {
+            showToast(`Tersimpan lokal, namun gagal sinkron ke Cloud: ${err.message}`, "error");
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+          }
+        } else {
+          showToast(
+            localUpdated.configured
+              ? `Pengaturan Asisten AI disimpan lokal (${localUpdated.apiKeys.length || 1} konfigurasi aktif)!`
+              : "Pengaturan Asisten AI diperbarui.",
+            localUpdated.configured ? "success" : "info"
+          );
+        }
         close();
         if (onSaved) onSaved();
       });
@@ -1530,7 +1645,7 @@ function renderKsSpecificFieldsHtml(ai) {
 
 export function renderAsistenAiView(state) {
   const ai = ensureAiState(state);
-  const cfg = getAiConfig();
+  const cfg = getAiConfig(state);
   const quota = getDailyQuotaSummary(state);
   const isAdmin = state.user?.role_code === "ADMIN";
 
@@ -2285,7 +2400,23 @@ export function bindAsistenAiEvents(state, actions) {
       return;
     }
 
-    const cfg = getAiConfig();
+    let cfg = getAiConfig(state);
+    if (!cfg.configured && typeof navigator !== "undefined" && navigator.onLine !== false) {
+      try {
+        const rows = await sb.select("dsaku_app_settings", { key: `eq.${AI_CLOUD_SETTINGS_KEY}`, limit: "1" });
+        if (Array.isArray(rows) && rows[0]) {
+          const nextRows = Array.isArray(state.appSettings)
+            ? state.appSettings.filter((s) => s.key !== AI_CLOUD_SETTINGS_KEY)
+            : [];
+          nextRows.push(rows[0]);
+          state.appSettings = nextRows;
+          syncWebAiConfigFromSettings(state.appSettings);
+          cfg = getAiConfig(state);
+        }
+      } catch {
+        // ignore network fallback
+      }
+    }
     if (!cfg.configured) {
       if (isAdmin) {
         openCfg();
@@ -2372,6 +2503,7 @@ export function bindAsistenAiEvents(state, actions) {
         },
         {
           isAdmin,
+          state,
           signal: activeAbortController.signal,
           onModelSwitch: (modelLabel) => {
             ai.activeModelLabel = modelLabel;

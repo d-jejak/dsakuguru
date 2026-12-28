@@ -9,6 +9,14 @@ import { esc } from "./helpers.js";
 
 const LS_AI_CFG_KEY = "dsaku_web_ai_cfg";
 const LS_AI_USAGE_KEY = "dsaku_web_ai_daily_usage";
+export const AI_CLOUD_SETTINGS_KEY = "web_ai_service_config";
+
+let cloudAiConfigCache = {
+  apiKeys: [],
+  proxyUrl: "",
+  updatedBy: "",
+  updatedAtMs: 0
+};
 
 const GEMINI_MODELS = [
   { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Utama)" },
@@ -70,7 +78,48 @@ function parseApiKeyList(raw) {
   return Array.from(new Set(parts));
 }
 
-export function getAiConfig() {
+function extractCloudAiConfig(appSettings) {
+  if (!Array.isArray(appSettings)) return null;
+  const row = appSettings.find((s) => s.key === AI_CLOUD_SETTINGS_KEY);
+  if (!row?.value) {
+    return { apiKeys: [], proxyUrl: "", updatedBy: "", updatedAtMs: 0 };
+  }
+  try {
+    const parsed = JSON.parse(row.value);
+    if (!parsed || typeof parsed !== "object") {
+      return { apiKeys: [], proxyUrl: "", updatedBy: "", updatedAtMs: 0 };
+    }
+    const apiKeys = Array.from(new Set([
+      ...parseApiKeyList(parsed.GEMINI_API_KEY),
+      ...(Array.isArray(parsed.GEMINI_API_KEYS) ? parseApiKeyList(parsed.GEMINI_API_KEYS.join("\n")) : []),
+      ...parseApiKeyList(parsed.apiKey),
+      ...(Array.isArray(parsed.apiKeys) ? parseApiKeyList(parsed.apiKeys.join("\n")) : [])
+    ]));
+    const proxyUrl = cleanSecret(parsed.AI_PROXY_URL || parsed.proxyUrl || "", "AI_PROXY_URL").replace(/\/+$/, "");
+    return {
+      apiKeys,
+      proxyUrl,
+      updatedBy: String(parsed.updatedBy || row.updated_by || ""),
+      updatedAtMs: Number(parsed.updatedAtMs || row.updated_at_ms || 0)
+    };
+  } catch {
+    return { apiKeys: [], proxyUrl: "", updatedBy: "", updatedAtMs: 0 };
+  }
+}
+
+export function syncWebAiConfigFromSettings(appSettings) {
+  const parsed = extractCloudAiConfig(appSettings);
+  if (parsed) {
+    cloudAiConfigCache = parsed;
+  }
+  return cloudAiConfigCache;
+}
+
+export function clearCloudAiConfigCache() {
+  cloudAiConfigCache = { apiKeys: [], proxyUrl: "", updatedBy: "", updatedAtMs: 0 };
+}
+
+export function getAiConfig(state = null) {
   const fromWindow = window.DSAKU_CONFIG || {};
   let fromLocal = {};
   try {
@@ -78,24 +127,56 @@ export function getAiConfig() {
   } catch {
     fromLocal = {};
   }
+  if (state?.appSettings) {
+    syncWebAiConfigFromSettings(state.appSettings);
+  }
   const localKeys = [
     ...parseApiKeyList(fromLocal.GEMINI_API_KEY),
     ...(Array.isArray(fromLocal.GEMINI_API_KEYS) ? parseApiKeyList(fromLocal.GEMINI_API_KEYS.join("\n")) : [])
   ];
+  const localProxy = cleanSecret(fromLocal.AI_PROXY_URL || "", "AI_PROXY_URL").replace(/\/+$/, "");
   const deployKeys = [
     ...parseApiKeyList(fromWindow.GEMINI_API_KEY),
     ...(Array.isArray(fromWindow.GEMINI_API_KEYS) ? parseApiKeyList(fromWindow.GEMINI_API_KEYS.join("\n")) : [])
   ];
-  const apiKeys = Array.from(new Set(localKeys.length ? localKeys : deployKeys));
+  const deployProxy = cleanSecret(fromWindow.AI_PROXY_URL || "", "AI_PROXY_URL").replace(/\/+$/, "");
+  const cloudKeys = Array.isArray(cloudAiConfigCache.apiKeys) ? cloudAiConfigCache.apiKeys : [];
+  const cloudProxy = cleanSecret(cloudAiConfigCache.proxyUrl || "", "AI_PROXY_URL").replace(/\/+$/, "");
+
+  const hasLocal = Boolean(localKeys.length || localProxy);
+  const hasDeploy = Boolean(deployKeys.length || deployProxy);
+  const hasCloud = Boolean(cloudKeys.length || cloudProxy);
+
+  const apiKeys = Array.from(new Set(
+    hasLocal
+      ? localKeys
+      : hasDeploy
+        ? deployKeys
+        : cloudKeys
+  ));
+  const proxyUrl = hasLocal
+    ? localProxy
+    : hasDeploy
+      ? deployProxy
+      : cloudProxy;
   const apiKey = apiKeys[0] || "";
-  const proxyUrl = cleanSecret(fromLocal.AI_PROXY_URL || fromWindow.AI_PROXY_URL || "", "AI_PROXY_URL").replace(/\/+$/, "");
   const configured = Boolean(apiKeys.length || proxyUrl);
+  const source = hasLocal ? "browser" : hasDeploy ? "deploy" : hasCloud ? "cloud" : "none";
+
   return {
     apiKey,
     apiKeys,
     proxyUrl,
     configured,
-    source: localKeys.length || fromLocal.AI_PROXY_URL ? "browser" : configured ? "deploy" : "none"
+    source,
+    localConfigured: hasLocal,
+    deployConfigured: hasDeploy,
+    cloudConfigured: hasCloud,
+    cloudKeyCount: cloudKeys.length,
+    cloudProxyUrl: cloudProxy,
+    cloudKeys,
+    cloudUpdatedBy: cloudAiConfigCache.updatedBy || "",
+    cloudUpdatedAtMs: cloudAiConfigCache.updatedAtMs || 0
   };
 }
 
@@ -111,6 +192,42 @@ export function saveAiConfigOverride(apiKeyOrList, proxyUrl = "") {
     GEMINI_API_KEYS: keys,
     AI_PROXY_URL: p
   }));
+}
+
+export async function testAiConnection(apiKeyOrList, proxyUrl = "") {
+  const keys = parseApiKeyList(apiKeyOrList);
+  const cleanProxy = cleanSecret(proxyUrl, "AI_PROXY_URL").replace(/\/+$/, "");
+  if (!keys.length && !cleanProxy) {
+    throw new Error("Isi minimal 1 Gemini API Key atau URL Proxy AI terlebih dahulu.");
+  }
+  if (cleanProxy) {
+    const res = await fetch(`${cleanProxy}/v1beta/models/gemini-2.5-flash:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "Balas satu kata: OK" }] }],
+        generationConfig: { maxOutputTokens: 8 }
+      })
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      throw new Error(`Proxy AI merespons HTTP ${res.status}. ${txt.slice(0, 120)}`);
+    }
+    return { ok: true, mode: "proxy", detail: "Proxy AI aktif dan siap digunakan oleh seluruh guru." };
+  }
+  const activeKey = keys[0];
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=20", {
+    method: "GET",
+    headers: { "x-goog-api-key": activeKey }
+  });
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    const msg = errJson?.error?.message || `HTTP ${res.status}`;
+    throw new Error(`API Key ditolak oleh Gemini: ${msg}`);
+  }
+  const data = await res.json();
+  const count = Array.isArray(data?.models) ? data.models.length : 0;
+  return { ok: true, mode: "apikey", detail: `API Key valid! Terhubung ke layanan Gemini (${count} model tersedia).` };
 }
 
 /* ==========================================================================
@@ -1060,8 +1177,8 @@ async function discoverAvailableGeminiModels(apiKey, signal) {
   }
 }
 
-export async function generatePerangkatStream(req, { onChunk, onModelSwitch, signal, isAdmin = false } = {}) {
-  const cfg = getAiConfig();
+export async function generatePerangkatStream(req, { onChunk, onModelSwitch, signal, isAdmin = false, state = null } = {}) {
+  const cfg = getAiConfig(state);
   if (!cfg.configured) {
     const err = new Error(
       isAdmin
