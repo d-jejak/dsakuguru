@@ -593,7 +593,7 @@ class PerangkatAiService {
                 lastError = e
                 if (isLastAttempt) {
                     if (firstQuotaError != null) {
-                        throw AiQuotaHelper.buildQuotaException(firstQuotaError!!)
+                        throw AiQuotaHelper.buildQuotaException(firstQuotaError)
                     }
                     throw e
                 }
@@ -625,7 +625,7 @@ class PerangkatAiService {
                         throw AiQuotaHelper.buildQuotaException(e)
                     }
                     if (firstQuotaError != null) {
-                        throw AiQuotaHelper.buildQuotaException(firstQuotaError!!)
+                        throw AiQuotaHelper.buildQuotaException(firstQuotaError)
                     }
                     throw e
                 }
