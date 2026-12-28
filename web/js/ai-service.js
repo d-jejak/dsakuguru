@@ -983,6 +983,87 @@ ${tugasSpesifik}`;
 /* ==========================================================================
    GEMINI API SSE STREAMING WITH AUTOMATIC MODEL FALLBACK
    ========================================================================== */
+const FIRST_RESPONSE_TIMEOUT_MS = 18000;
+const IDLE_CHUNK_TIMEOUT_MS = 20000;
+const NONSTREAM_TIMEOUT_MS = 35000;
+const DISCOVER_MODELS_TIMEOUT_MS = 6000;
+
+function createLinkedTimeoutController(externalSignal, timeoutMs) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timer);
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    reset: (newMs) => {
+      clearTimeout(timer);
+      if (!controller.signal.aborted && newMs > 0) {
+        return setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, newMs);
+      }
+      return null;
+    },
+    cleanup: () => {
+      clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener("abort", onExternalAbort);
+      }
+    }
+  };
+}
+
+function makeTimeoutError(message) {
+  const err = new Error(message);
+  err.isTimeout = true;
+  err.status = 504;
+  return err;
+}
+
+async function readWithTimeout(reader, timeoutMs, externalSignal) {
+  let timer = null;
+  let onAbort = null;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(makeTimeoutError(`Model terlalu lama merespons (${Math.round(timeoutMs / 1000)} dtk).`));
+        }, timeoutMs);
+        if (externalSignal) {
+          onAbort = () => {
+            const abortErr = new Error("Dibatalkan oleh pengguna.");
+            abortErr.name = "AbortError";
+            reject(abortErr);
+          };
+          if (externalSignal.aborted) onAbort();
+          else externalSignal.addEventListener("abort", onAbort, { once: true });
+        }
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (externalSignal && onAbort) {
+      externalSignal.removeEventListener("abort", onAbort);
+    }
+  }
+}
+
 async function generateNonStreamingGemini({ apiKey, proxyUrl, modelId, body, signal }) {
   const endpoint = proxyUrl
     ? `${proxyUrl}`
@@ -993,30 +1074,44 @@ async function generateNonStreamingGemini({ apiKey, proxyUrl, modelId, body, sig
     headers["x-goog-api-key"] = apiKey;
   }
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
-    signal
-  });
+  const linked = createLinkedTimeoutController(signal, NONSTREAM_TIMEOUT_MS);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
+      signal: linked.signal
+    });
 
-  if (!res.ok) {
-    let errMsg = `HTTP ${res.status}`;
-    try {
-      const j = await res.json();
-      errMsg = j?.error?.message || j?.message || errMsg;
-    } catch {
-      const txt = await res.text().catch(() => "");
-      if (txt) errMsg = txt.slice(0, 200);
+    if (!res.ok) {
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const j = await res.json();
+        errMsg = j?.error?.message || j?.message || errMsg;
+      } catch {
+        const txt = await res.text().catch(() => "");
+        if (txt) errMsg = txt.slice(0, 200);
+      }
+      const err = new Error(errMsg);
+      err.status = res.status;
+      throw err;
     }
-    const err = new Error(errMsg);
-    err.status = res.status;
-    throw err;
-  }
 
-  const data = await res.json();
-  const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  return sanitizeMarkdownHtml(txt);
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const txt = parts
+      .filter((p) => !p?.thought && typeof p?.text === "string")
+      .map((p) => p.text)
+      .join("");
+    return sanitizeMarkdownHtml(txt);
+  } catch (err) {
+    if (linked.didTimeout()) {
+      throw makeTimeoutError(`Model ${modelId} melewati batas waktu (${Math.round(NONSTREAM_TIMEOUT_MS / 1000)} dtk).`);
+    }
+    throw err;
+  } finally {
+    linked.cleanup();
+  }
 }
 
 async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onChunk, signal }) {
@@ -1035,15 +1130,21 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
     generationConfig: { temperature: 0.65 }
   };
 
+  const linked = createLinkedTimeoutController(signal, FIRST_RESPONSE_TIMEOUT_MS);
   let res;
   try {
     res = await fetch(endpoint, {
       method: "POST",
       headers,
       body: JSON.stringify(proxyUrl ? { model: modelId, ...body } : body),
-      signal
+      signal: linked.signal
     });
   } catch (fetchErr) {
+    const timedOut = linked.didTimeout();
+    linked.cleanup();
+    if (timedOut) {
+      throw makeTimeoutError(`Model ${modelId} tidak merespons dalam ${Math.round(FIRST_RESPONSE_TIMEOUT_MS / 1000)} dtk; beralih ke model cadangan.`);
+    }
     if (fetchErr.name === "AbortError") throw fetchErr;
     // Fallback to standard non-streaming POST if SSE fetch fails on school Wi-Fi / proxy
     if (!proxyUrl) {
@@ -1055,6 +1156,7 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
     }
     throw fetchErr;
   }
+  linked.cleanup();
 
   if (!res.ok) {
     let errMsg = `HTTP ${res.status}`;
@@ -1094,7 +1196,7 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
         const parts = chunk?.candidates?.[0]?.content?.parts || [];
         let delta = "";
         for (const p of parts) {
-          if (typeof p.text === "string") delta += p.text;
+          if (!p?.thought && typeof p?.text === "string") delta += p.text;
         }
         if (delta) {
           accumulated += delta;
@@ -1108,7 +1210,8 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
 
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const waitMs = accumulated ? IDLE_CHUNK_TIMEOUT_MS : FIRST_RESPONSE_TIMEOUT_MS;
+      const { value, done } = await readWithTimeout(reader, waitMs, signal);
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
@@ -1117,12 +1220,21 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
     }
     if (buffer.trim()) processLines([buffer]);
   } catch (streamErr) {
+    try {
+      reader.cancel().catch(() => {});
+    } catch {
+      // ignore
+    }
     if (streamErr.name === "AbortError") throw streamErr;
     // If substantial content was already streamed before HTTP/2 stream closed, keep it!
     const partialClean = sanitizeMarkdownHtml(accumulated);
     if (partialClean.length >= 200) {
       if (onChunk) onChunk(partialClean);
       return partialClean;
+    }
+    // If model stalled with 0 text (timeout), fail over immediately to backup model
+    if (streamErr.isTimeout && !accumulated) {
+      throw streamErr;
     }
     // Otherwise try non-streaming fallback once
     if (!proxyUrl) {
@@ -1144,11 +1256,12 @@ async function streamSingleGeminiModel({ apiKey, proxyUrl, modelId, prompt, onCh
 
 async function discoverAvailableGeminiModels(apiKey, signal) {
   if (!apiKey) return [];
+  const linked = createLinkedTimeoutController(signal, DISCOVER_MODELS_TIMEOUT_MS);
   try {
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=50", {
       method: "GET",
       headers: { "x-goog-api-key": apiKey },
-      signal
+      signal: linked.signal
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -1174,6 +1287,8 @@ async function discoverAvailableGeminiModels(apiKey, signal) {
     return candidates.slice(0, 3).map((id) => ({ id, label: `${id} (Auto)` }));
   } catch {
     return [];
+  } finally {
+    linked.cleanup();
   }
 }
 
@@ -1233,7 +1348,7 @@ export async function generatePerangkatStream(req, { onChunk, onModelSwitch, sig
         if (isQuota) {
           quotaError = err;
         }
-        if (isQuota || status === 503 || status === 504 || /timeout|overloaded|unavailable|high demand/.test(msg)) {
+        if (err.isTimeout || isQuota || status === 503 || status === 504 || /timeout|terlalu lama|tidak merespons|overloaded|unavailable|high demand/.test(msg)) {
           recordWebModelFailure(model.id, isQuota);
         }
         if (queue.length === 0 && !discovered && !cfg.proxyUrl && activeKey) {

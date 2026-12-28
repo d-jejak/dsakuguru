@@ -808,7 +808,8 @@ export function openAiConfigModal(state, onSaved = null) {
                 ? `<span class="pill pill-primary" style="margin-left:6px;">${keyCount} Kunci Aktif</span>`
                 : ""}
           </label>
-          <textarea class="input" rows="3" name="apiKey" id="ai-key-input" autocomplete="off" spellcheck="false" style="font-family:monospace;font-size:12px;" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa)" : "AIzaSy... (API Key utama)\nAIzaSy... (API Key cadangan 1)"}">${isDeployKey ? "" : esc(initialKeys.join("\n"))}</textarea>
+          <textarea class="input" rows="3" name="apiKey" id="ai-key-input" autocomplete="off" spellcheck="false" style="font-family:monospace;font-size:12px;" placeholder="${isDeployKey ? "Sudah aktif dari GitHub Secrets (isi untuk menimpa)" : "AQ... atau AIzaSy... (API Key utama)\nAQ... atau AIzaSy... (API Key cadangan 1)"}">${isDeployKey ? "" : esc(initialKeys.join("\n"))}</textarea>
+          <div class="muted" style="font-size:11px;margin-top:4px;">Mendukung API Key Gemini terbaru berawalan <code>AQ.</code> maupun format lama <code>AIza...</code>.</div>
         </div>
         <div class="field" style="margin:0;">
           <label>URL Proxy AI (Opsional — paling aman untuk multi-pengguna Web)</label>
