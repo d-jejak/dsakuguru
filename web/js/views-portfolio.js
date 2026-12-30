@@ -3,6 +3,7 @@ import { generateUuid, sha256Hex } from "./crypto.js";
 import {
   MAPEL_SD_ALL,
   MAPEL_SMA_ALL,
+  MAPEL_SMK_ALL,
   MAPEL_SMP_ALL,
   copyText,
   downloadWordDoc,
@@ -864,7 +865,7 @@ export function renderPortofolioManagerView(state) {
   const tab = draft.tab || "link";
   const allSubjectChoices = Array.from(
     new Set([
-      ...(draft.jenjangCode === "SMA" ? MAPEL_SMA_ALL : draft.jenjangCode === "SMP" ? MAPEL_SMP_ALL : MAPEL_SD_ALL),
+      ...(draft.jenjangCode === "SMK" ? MAPEL_SMK_ALL : draft.jenjangCode === "SMA" ? MAPEL_SMA_ALL : draft.jenjangCode === "SMP" ? MAPEL_SMP_ALL : MAPEL_SD_ALL),
       ...(draft.subjectsTaught || [])
     ])
   );
@@ -996,6 +997,7 @@ export function renderPortofolioManagerView(state) {
                   <option value="SD" ${draft.jenjangCode === "SD" ? "selected" : ""}>SD / MI</option>
                   <option value="SMP" ${draft.jenjangCode === "SMP" ? "selected" : ""}>SMP / MTs</option>
                   <option value="SMA" ${draft.jenjangCode === "SMA" ? "selected" : ""}>SMA / MA</option>
+                  <option value="SMK" ${draft.jenjangCode === "SMK" ? "selected" : ""}>SMK / MAK</option>
                 </select>
               </div>
               <div class="field" style="margin:0;">

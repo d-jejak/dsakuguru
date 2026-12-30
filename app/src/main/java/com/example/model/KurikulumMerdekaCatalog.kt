@@ -18,6 +18,7 @@ object KurikulumMerdekaCatalog {
             JenjangPendidikan.SD -> KurikulumMerdekaSdCatalog.topicsFor(kelas, mapel, sem1)
             JenjangPendidikan.SMP -> KurikulumMerdekaSmpCatalog.topicsFor(kelas, mapel, sem1)
             JenjangPendidikan.SMA -> KurikulumMerdekaSmaCatalog.topicsFor(kelas, mapel, sem1)
+            JenjangPendidikan.SMK -> KurikulumMerdekaSmkCatalog.topicsFor(kelas, mapel, sem1)
         }
     }
 
@@ -59,6 +60,12 @@ object KurikulumMerdekaCatalog {
                     "Kampanye Advokasi Perubahan Iklim & Krisis Air Berbasis Riset",
                     "Smart Vertical Farming & Ketahanan Pangan Kampus Sekolah"
                 )
+                JenjangPendidikan.SMK -> listOf(
+                    "Eco-Workshop: Pengelolaan Limbah Bengkel & Daur Ulang Industri",
+                    "Audit Efisiensi Energi, K3LH & Bengkel Hijau (Green Factory)",
+                    "Pengembangan Produk Ramah Lingkungan Berbasis Teaching Factory",
+                    "Kampanye Energi Terbarukan & Ekonomi Sirkular di Lingkungan SMK"
+                )
             }
 
             temaP5.contains("Kearifan Lokal", ignoreCase = true) -> when (jenjang) {
@@ -80,6 +87,11 @@ object KurikulumMerdekaCatalog {
                     "Film Dokumenter Pendek Sejarah & Tradisi Masyarakat Lokal",
                     "Kajian Kearifan Ekologis Tradisional & Pelestarian Lingkungan"
                 )
+                JenjangPendidikan.SMK -> listOf(
+                    "Digitalisasi & Branding Kemasan Produk Unggulan Daerah",
+                    "Inovasi Kuliner, Kriya & Busana Berbasis Motif Kearifan Lokal",
+                    "Video Promosi & Konten Wisata Budaya Lokal untuk UMKM"
+                )
             }
 
             temaP5.contains("Bhinneka", ignoreCase = true) -> when (jenjang) {
@@ -97,6 +109,11 @@ object KurikulumMerdekaCatalog {
                     "Forum Debat & Moderasi Beragama Generasi Muda di Era Digital",
                     "Riset Harmoni Sosial & Pencegahan Ujaran Kebencian di Media Sosial",
                     "Kolaborasi Lintas Sekolah: Festival Inklusi & Kebinekaan"
+                )
+                JenjangPendidikan.SMK -> listOf(
+                    "Etika Kerja Multikultural & Inklusi di Dunia Usaha / Industri",
+                    "Kampanye Toleransi & Kolaborasi Tim Lintas Latar Belakang",
+                    "Festival Karya Keberagaman & Budaya Kerja Profesional SMK"
                 )
             }
 
@@ -116,6 +133,11 @@ object KurikulumMerdekaCatalog {
                     "Riset Gaya Hidup Sehat, Nutrisi & Manajemen Stres Akademik",
                     "Kampanye Keselamatan Digital, Anti-Bullying & Pencegahan NAPZA"
                 )
+                JenjangPendidikan.SMK -> listOf(
+                    "Budaya Kerja Sehat, Keselamatan K3LH & Pencegahan Kecelakaan Kerja",
+                    "Manajemen Stres, Resiliensi & Kesiapan Mental Memasuki Dunia Kerja",
+                    "Kampanye Anti-Perundungan & Ergonomi Praktik di Bengkel/Lab"
+                )
             }
 
             temaP5.contains("Kewirausahaan", ignoreCase = true) -> when (jenjang) {
@@ -133,6 +155,11 @@ object KurikulumMerdekaCatalog {
                     "Inkubasi Startup SMA: Business Model Canvas & Pitch Deck",
                     "Digital Marketing & E-Commerce untuk UMKM Lokal",
                     "Sociopreneurship: Solusi Ekonomi Berkelanjutan Berbasis Riset"
+                )
+                JenjangPendidikan.SMK -> listOf(
+                    "Inkubasi Teaching Factory (TeFa): Produksi & Penjualan Produk Keahlian",
+                    "Digital Marketing, Marketplace & Layanan Pelanggan UMKM Mitra",
+                    "Business Model Canvas & Pitch Deck Wirausaha Muda SMK"
                 )
             }
 
@@ -152,6 +179,11 @@ object KurikulumMerdekaCatalog {
                     "Pengembangan Aplikasi / Solusi AI Sederhana Berdampak Sosial",
                     "Riset Rekayasa Material Ramah Lingkungan & Teknologi Tepat Guna"
                 )
+                JenjangPendidikan.SMK -> listOf(
+                    "Otomasi Industri, IoT & Sistem Pemantauan Bengkel Cerdas",
+                    "Perancangan Aplikasi / Layanan Digital untuk Efisiensi UMKM",
+                    "Inovasi Alat Tepat Guna & Perbaikan Peralatan Berstandar K3LH"
+                )
             }
 
             else -> when (jenjang) {
@@ -169,6 +201,11 @@ object KurikulumMerdekaCatalog {
                     "Kepemimpinan & 7 Kebiasaan Pelajar Indonesia Hebat di SMA",
                     "Aksi Sosial & Pengabdian Masyarakat Berbasis Kebiasaan Positif",
                     "Refleksi Karakter & Manajemen Diri Menuju Perguruan Tinggi"
+                )
+                JenjangPendidikan.SMK -> listOf(
+                    "Budaya Kerja 5R & Kebekerjaan: 7 Kebiasaan Pelajar SMK Hebat",
+                    "Disiplin Waktu, Tanggung Jawab & Etos Kerja Siap Industri (BMW)",
+                    "Aksi Sosial & Pelayanan Masyarakat Berbasis Kompetensi Keahlian"
                 )
             }
         }

@@ -120,8 +120,9 @@ object PortfolioCvPdfExporter {
 
         // 3. Nama Sekolah + Jenjang
         val jenjangLabel = when (config.jenjangCode.uppercase()) {
-            "SMA" -> "SMA / MA"
-            "SMP" -> "SMP / MTs"
+            "SMK", "MAK" -> "SMK / MAK"
+            "SMA", "MA" -> "SMA / MA"
+            "SMP", "MTS" -> "SMP / MTs"
             else -> "SD / MI"
         }
         val schoolLine = listOf(config.schoolName.ifBlank { "Satuan Pendidikan" }, jenjangLabel)

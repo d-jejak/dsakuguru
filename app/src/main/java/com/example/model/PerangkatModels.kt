@@ -74,6 +74,13 @@ enum class JenjangPendidikan(
         fullLabel = "Sekolah Menengah Atas (SMA/MA)",
         faseSummary = "Fase E–F • Kelas 10–12",
         jpMinutes = 45
+    ),
+    SMK(
+        code = "SMK",
+        label = "SMK / MAK",
+        fullLabel = "Sekolah Menengah Kejuruan (SMK/MAK)",
+        faseSummary = "Fase E–F • Kelas 10–12",
+        jpMinutes = 45
     );
 
     companion object {
@@ -656,7 +663,12 @@ enum class KelasJenjang(
     // SMA (Fase E - F)
     KELAS_10(JenjangPendidikan.SMA, "Kelas 10 SMA", "Fase E"),
     KELAS_11(JenjangPendidikan.SMA, "Kelas 11 SMA", "Fase F"),
-    KELAS_12(JenjangPendidikan.SMA, "Kelas 12 SMA", "Fase F");
+    KELAS_12(JenjangPendidikan.SMA, "Kelas 12 SMA", "Fase F"),
+
+    // SMK (Fase E - F)
+    KELAS_10_SMK(JenjangPendidikan.SMK, "Kelas 10 SMK", "Fase E"),
+    KELAS_11_SMK(JenjangPendidikan.SMK, "Kelas 11 SMK", "Fase F"),
+    KELAS_12_SMK(JenjangPendidikan.SMK, "Kelas 12 SMK", "Fase F");
 
     companion object {
         fun forJenjang(jenjang: JenjangPendidikan): List<KelasJenjang> =
@@ -709,6 +721,24 @@ object CurriculumData {
         "Pendidikan Agama"
     )
 
+    val mapelSmk: List<String> = listOf(
+        "Dasar-Dasar Program Keahlian",
+        "Konsentrasi Keahlian (Produktif)",
+        "Projek Kreatif dan Kewirausahaan (PKK)",
+        "Projek IPAS",
+        "Mata Pelajaran Pilihan Kejuruan",
+        "Praktik Kerja Lapangan (PKL)",
+        "Matematika",
+        "Bahasa Indonesia",
+        "Bahasa Inggris",
+        "Informatika",
+        "Sejarah",
+        "Pendidikan Pancasila",
+        "Seni Budaya",
+        "PJOK",
+        "Pendidikan Agama"
+    )
+
     /** Mapel default untuk Guru Kelas SD (semua mapel kelas kecuali Pendidikan Agama & PJOK). */
     val mapelGuruKelasSd: List<String> = listOf(
         "Matematika",
@@ -723,6 +753,7 @@ object CurriculumData {
         JenjangPendidikan.SD -> mapelSd
         JenjangPendidikan.SMP -> mapelSmp
         JenjangPendidikan.SMA -> mapelSma
+        JenjangPendidikan.SMK -> mapelSmk
     }
 
     val semesterList: List<String> = listOf(
@@ -747,6 +778,12 @@ object CurriculumData {
             "3 x 45 Menit (1 Pertemuan)",
             "4 x 45 Menit (2 Pertemuan)",
             "5 x 45 Menit (2 Pertemuan)"
+        )
+        JenjangPendidikan.SMK -> listOf(
+            "2 x 45 Menit (1 Pertemuan)",
+            "3 x 45 Menit (1 Pertemuan)",
+            "4 x 45 Menit (2 Pertemuan)",
+            "6 x 45 Menit (Blok Praktik / Kejuruan)"
         )
     }
 

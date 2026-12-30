@@ -268,18 +268,20 @@ object DocumentExporter {
             val marginBottom = 46f
             val contentWidth = pageWidth - marginLeft - marginRight
 
-            val isSma = document.kelas.contains("SMA", ignoreCase = true) ||
-                document.kelas.contains("SMK", ignoreCase = true) ||
+            val isSmk = document.kelas.contains("SMK", ignoreCase = true) ||
+                document.kelas.contains("MAK", ignoreCase = true)
+            val isSma = !isSmk && (document.kelas.contains("SMA", ignoreCase = true) ||
                 document.fase.contains("E", ignoreCase = true) ||
-                document.fase.contains("F", ignoreCase = true)
-            val isSmp = !isSma && (document.kelas.contains("SMP", ignoreCase = true) ||
+                document.fase.contains("F", ignoreCase = true))
+            val isSmp = !isSmk && !isSma && (document.kelas.contains("SMP", ignoreCase = true) ||
                 document.fase.contains("D", ignoreCase = true))
             val jenjangHeader = when {
+                isSmk -> "SEKOLAH MENENGAH KEJURUAN"
                 isSma -> "SEKOLAH MENENGAH ATAS"
                 isSmp -> "SEKOLAH MENENGAH PERTAMA"
                 else -> "SEKOLAH DASAR"
             }
-            val peranGuru = if (isSma || isSmp) "Guru Mata Pelajaran" else "Guru Kelas"
+            val peranGuru = if (isSmk || isSma || isSmp) "Guru Mata Pelajaran" else "Guru Kelas"
             val tanggal = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
                 .format(Date(document.createdAt))
 

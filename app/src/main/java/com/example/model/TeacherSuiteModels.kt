@@ -20,8 +20,12 @@ object NpsnHelper {
 }
 
 object JenjangHelper {
+    private val SMK_REGEX = Regex(
+        "\\b(smk|smkn|smks|smkit|smki|smkk|smkm|mak|makn|maks)\\d*\\b|\\bsekolah\\s+menengah\\s+kejuruan\\b|\\bmadrasah\\s+aliyah\\s+kejuruan\\b",
+        RegexOption.IGNORE_CASE
+    )
     private val SMA_REGEX = Regex(
-        "\\b(sma|sman|smas|smait|smai|smak|smam|ma|man|mas|mam|smk|smkn|smks)\\d*\\b|\\bsekolah\\s+menengah\\s+atas\\b|\\bmadrasah\\s+aliyah\\b|\\bsekolah\\s+menengah\\s+kejuruan\\b",
+        "\\b(sma|sman|smas|smait|smai|smak|smam|ma|man|mas|mam)\\d*\\b|\\bsekolah\\s+menengah\\s+atas\\b|\\bmadrasah\\s+aliyah\\b",
         RegexOption.IGNORE_CASE
     )
     private val SMP_REGEX = Regex(
@@ -36,13 +40,15 @@ object JenjangHelper {
     fun inferFromSchoolName(schoolName: String?): JenjangPendidikan? {
         val text = schoolName.orEmpty().trim()
         if (text.isBlank()) return null
+        val isSmk = SMK_REGEX.containsMatchIn(text)
         val isSma = SMA_REGEX.containsMatchIn(text)
         val isSmp = SMP_REGEX.containsMatchIn(text)
         val isSd = SD_REGEX.containsMatchIn(text)
         return when {
-            isSma && !isSmp && !isSd -> JenjangPendidikan.SMA
-            isSmp && !isSd && !isSma -> JenjangPendidikan.SMP
-            isSd && !isSmp && !isSma -> JenjangPendidikan.SD
+            isSmk && !isSma && !isSmp && !isSd -> JenjangPendidikan.SMK
+            isSma && !isSmk && !isSmp && !isSd -> JenjangPendidikan.SMA
+            isSmp && !isSd && !isSma && !isSmk -> JenjangPendidikan.SMP
+            isSd && !isSmp && !isSma && !isSmk -> JenjangPendidikan.SD
             else -> null
         }
     }
@@ -87,11 +93,13 @@ enum class RegistrationRoleType(
                     JenjangPendidikan.SD -> CurriculumData.mapelGuruKelasSd
                     JenjangPendidikan.SMP -> CurriculumData.mapelSmp
                     JenjangPendidikan.SMA -> CurriculumData.mapelSma
+                    JenjangPendidikan.SMK -> CurriculumData.mapelSmk
                 }
                 GURU_MAPEL -> when (jenjang) {
                     JenjangPendidikan.SD -> MAPEL_GURU_MAPEL_SD
                     JenjangPendidikan.SMP -> CurriculumData.mapelSmp
                     JenjangPendidikan.SMA -> CurriculumData.mapelSma
+                    JenjangPendidikan.SMK -> CurriculumData.mapelSmk
                 }
                 GURU_BK -> listOf(SUBJECT_BK)
                 KEPALA_SEKOLAH -> emptyList()

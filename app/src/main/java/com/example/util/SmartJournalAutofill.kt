@@ -62,6 +62,12 @@ object SmartJournalAutofill {
                 12 -> KelasJenjang.KELAS_12
                 else -> KelasJenjang.KELAS_10
             }
+            JenjangPendidikan.SMK -> when (digit) {
+                10 -> KelasJenjang.KELAS_10_SMK
+                11 -> KelasJenjang.KELAS_11_SMK
+                12 -> KelasJenjang.KELAS_12_SMK
+                else -> KelasJenjang.KELAS_10_SMK
+            }
         }
     }
 

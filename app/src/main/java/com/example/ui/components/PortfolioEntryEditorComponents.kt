@@ -100,8 +100,9 @@ fun PortfolioIdentityProfileCard(
     }
     val suggestedSubjects = remember(config.jenjangCode) {
         when (config.jenjangCode.uppercase()) {
-            "SMA" -> CurriculumData.mapelSma
-            "SMP" -> CurriculumData.mapelSmp
+            "SMK", "MAK" -> CurriculumData.mapelSmk
+            "SMA", "MA" -> CurriculumData.mapelSma
+            "SMP", "MTS" -> CurriculumData.mapelSmp
             else -> CurriculumData.mapelSd
         }
     }
@@ -281,28 +282,40 @@ fun PortfolioIdentityProfileCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 5. Jenjang Pendidikan SD / SMP / SMA
+        // 5. Jenjang Pendidikan SD / SMP / SMA / SMK
         Text(
             text = "5. Jenjang Pendidikan",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(6.dp))
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("SD" to "SD / MI", "SMP" to "SMP / MTs", "SMA" to "SMA / MA").forEach { (code, label) ->
-                val selected = config.jenjangCode.equals(code, ignoreCase = true)
-                FilterChip(
-                    selected = selected,
-                    onClick = { onUpdateConfig(config.copy(jenjangCode = code)) },
-                    label = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("portfolio_jenjang_$code")
-                )
+            listOf(
+                "SD" to "SD / MI",
+                "SMP" to "SMP / MTs",
+                "SMA" to "SMA / MA",
+                "SMK" to "SMK / MAK"
+            ).chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    pair.forEach { (code, label) ->
+                        val selected = config.jenjangCode.equals(code, ignoreCase = true)
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onUpdateConfig(config.copy(jenjangCode = code)) },
+                            label = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("portfolio_jenjang_$code")
+                        )
+                    }
+                }
             }
         }
 

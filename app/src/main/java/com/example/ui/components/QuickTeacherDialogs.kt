@@ -133,7 +133,7 @@ fun QuickAddClassroomDialog(
                                 gradeLevel = when (item) {
                                     JenjangPendidikan.SD -> "Kelas 4"
                                     JenjangPendidikan.SMP -> "Kelas 7"
-                                    JenjangPendidikan.SMA -> "Kelas 10"
+                                    JenjangPendidikan.SMA, JenjangPendidikan.SMK -> "Kelas 10"
                                 }
                             },
                             label = { Text(item.code, maxLines = 1) },
@@ -145,7 +145,7 @@ fun QuickAddClassroomDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Kelas *") },
-                    placeholder = { Text("Contoh: 4A, 7B, atau 10 IPA 1") },
+                    placeholder = { Text("Contoh: 4A, 7B, 10 IPA 1, atau 10 TKJ 1") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()

@@ -528,7 +528,7 @@ async function refreshAll() {
             ...(typeof np.roleConfirmedLocked === "boolean" ? { roleConfirmedLocked: np.roleConfirmedLocked } : {}),
             ...(Number(np.roleConfirmedAtMs || 0) > 0 ? { roleConfirmedAtMs: Number(np.roleConfirmedAtMs) } : {})
           };
-          if ((np.jenjangCode === "SD" || np.jenjangCode === "SMP" || np.jenjangCode === "SMA") && state.user) {
+          if ((np.jenjangCode === "SD" || np.jenjangCode === "SMP" || np.jenjangCode === "SMA" || np.jenjangCode === "SMK") && state.user) {
             state.user.jenjang_code = np.jenjangCode;
           }
         }
@@ -836,6 +836,7 @@ function renderAuthScreen() {
                     <option value="SD" selected>SD / MI</option>
                     <option value="SMP">SMP / MTs</option>
                     <option value="SMA">SMA / MA</option>
+                    <option value="SMK">SMK / MAK</option>
                   </select>
                 </div>
               </div>

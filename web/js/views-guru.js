@@ -667,10 +667,50 @@ const SMART_JOURNAL_TOPICS_SMA = {
   ]
 };
 
+const SMART_JOURNAL_TOPICS_SMK = {
+  ...SMART_JOURNAL_TOPICS_SMA,
+  "projek ipas": [
+    "Makhluk Hidup dan Lingkungannya",
+    "Zat dan Perubahannya (Fisika & Kimia Terapan)",
+    "Energi dan Perubahannya dalam Kehidupan & Industri",
+    "Keruangan, Interaksi Sosial & Perilaku Ekonomi"
+  ],
+  "dasar-dasar program keahlian": [
+    "Proses Bisnis Menyeluruh Bidang Keahlian di Industri",
+    "Perkembangan Teknologi, Industri 4.0 & Isu Global",
+    "Profesi, Kewirausahaan (Job-Profile & Technopreneurship)",
+    "Keselamatan dan Kesehatan Kerja Lingkungan Hidup (K3LH) & 5R"
+  ],
+  "konsentrasi keahlian": [
+    "Perencanaan Pekerjaan, SOP Industri & Persiapan Alat/Bahan",
+    "Pelaksanaan Proses Produksi / Layanan Inti (TeFa)",
+    "Pengujian Mutu (Quality Control) & Troubleshooting",
+    "Simulasi Uji Kompetensi Keahlian (UKK / LSP)"
+  ],
+  "projek kreatif dan kewirausahaan": [
+    "Peluang Usaha, Riset Pasar & Prototipe Produk",
+    "Produksi Massal, SOP & Perhitungan HPP / BEP",
+    "Pemasaran Digital, E-Commerce & Laporan Keuangan",
+    "Business Model Canvas & Pitch Deck Wirausaha SMK"
+  ],
+  "mata pelajaran pilihan kejuruan": [
+    "Penguatan Keterampilan Pendukung Keahlian & Literasi Digital",
+    "Proyek Kolaboratif Lintas Program Keahlian",
+    "Persiapan Karir (Bekerja, Melanjutkan Studi, Wirausaha / BMW)"
+  ],
+  "praktik kerja lapangan": [
+    "Pembekalan PKL, Budaya Kerja DUDIKA & K3LH",
+    "Monitoring Logbook & Refleksi Pengalaman Kerja",
+    "Penyusunan Laporan & Seminar Hasil PKL"
+  ]
+};
+
 function getSmartJournalTopicsWeb(subject, savedDocuments = [], jenjang = "SD") {
   const clean = String(subject || "").trim().toLowerCase();
   const jCode = String(jenjang || "SD").toUpperCase();
-  const dict = jCode === "SMA"
+  const dict = jCode === "SMK"
+    ? SMART_JOURNAL_TOPICS_SMK
+    : jCode === "SMA"
     ? SMART_JOURNAL_TOPICS_SMA
     : jCode === "SMP"
     ? SMART_JOURNAL_TOPICS_SMP
@@ -1191,12 +1231,13 @@ export function bindKelasEvents(state, actions) {
       bodyHtml: `
         <form id="kelas-form">
           <div class="grid-2">
-            <div class="field"><label>Nama Kelas (cth: 4A / 7B / 10 IPA 1)</label><input class="input" name="name" required value="${esc(existing?.name || "")}" /></div>
+            <div class="field"><label>Nama Kelas (cth: 4A / 7B / 10 TKJ 1)</label><input class="input" name="name" required value="${esc(existing?.name || "")}" /></div>
             <div class="field"><label>Jenjang</label>
               <select class="select" name="jenjang_code">
                 <option value="SD" ${(existing?.jenjang_code || state.user.jenjang_code) === "SD" ? "selected" : ""}>SD / MI</option>
                 <option value="SMP" ${(existing?.jenjang_code || state.user.jenjang_code) === "SMP" ? "selected" : ""}>SMP / MTs</option>
                 <option value="SMA" ${(existing?.jenjang_code || state.user.jenjang_code) === "SMA" ? "selected" : ""}>SMA / MA</option>
+                <option value="SMK" ${(existing?.jenjang_code || state.user.jenjang_code) === "SMK" ? "selected" : ""}>SMK / MAK</option>
               </select>
             </div>
           </div>
@@ -1232,7 +1273,7 @@ export function bindKelasEvents(state, actions) {
             owner_user_id: state.user.id,
             name: String(fd.get("name") || "").trim(),
             jenjang_code: String(fd.get("jenjang_code") || "SD"),
-            grade_level: String(fd.get("grade_level") || (String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMA" ? "Kelas 10" : String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMP" ? "Kelas 7" : "Kelas 4")).trim(),
+            grade_level: String(fd.get("grade_level") || ((String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMA" || String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMK") ? "Kelas 10" : String(fd.get("jenjang_code") || "SD").toUpperCase() === "SMP" ? "Kelas 7" : "Kelas 4")).trim(),
             subject_focus: String(fd.get("subject_focus") || "Guru Kelas").trim(),
             academic_year: String(fd.get("academic_year") || extras.academicYear).trim(),
             homeroom_teacher: String(fd.get("homeroom_teacher") || state.user.full_name).trim(),

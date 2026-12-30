@@ -464,7 +464,7 @@ private fun ClassroomFormDialog(
                             grade = when (it) {
                                 JenjangPendidikan.SD -> "Kelas 4"
                                 JenjangPendidikan.SMP -> "Kelas 7"
-                                JenjangPendidikan.SMA -> "Kelas 10"
+                                JenjangPendidikan.SMA, JenjangPendidikan.SMK -> "Kelas 10"
                             }
                         }
                     }
@@ -472,7 +472,7 @@ private fun ClassroomFormDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama Kelas (cth: 4A / 7B / 10 IPA 1)") },
+                    label = { Text("Nama Kelas (cth: 4A / 7B / 10 TKJ 1)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

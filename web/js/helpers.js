@@ -20,7 +20,7 @@ export const LATEST_CHANGELOG_HIGHLIGHTS = [
   {
     icon: "📘",
     title: "Jurnal Mengajar Dropdown & Isi Manual",
-    detail: "Pilih kelas, materi pokok sesuai mapel SD/SMP/SMA yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual."
+    detail: "Pilih kelas, materi pokok sesuai mapel SD/SMP/SMA/SMK yang diampu, ringkasan kegiatan, refleksi, dan tindak lanjut lewat tombol dropdown atau isi manual."
   },
   {
     icon: "🗓",
@@ -256,18 +256,38 @@ export const MAPEL_SMA_ALL = [
   "Pendidikan Agama"
 ];
 
+export const MAPEL_SMK_ALL = [
+  "Dasar-Dasar Program Keahlian",
+  "Konsentrasi Keahlian (Produktif)",
+  "Projek Kreatif dan Kewirausahaan (PKK)",
+  "Projek IPAS",
+  "Mata Pelajaran Pilihan Kejuruan",
+  "Praktik Kerja Lapangan (PKL)",
+  "Matematika",
+  "Bahasa Indonesia",
+  "Bahasa Inggris",
+  "Informatika",
+  "Sejarah",
+  "Pendidikan Pancasila",
+  "Seni Budaya",
+  "PJOK",
+  "Pendidikan Agama"
+];
+
 export const MAPEL_GURU_MAPEL_SD = ["Pendidikan Agama", "PJOK"];
 export const SUBJECT_BK = "Bimbingan & Konseling";
 
 export function normalizeJenjangCode(raw) {
   const code = String(raw || "SD").trim().toUpperCase();
-  if (code === "SMA" || code === "SMK" || code === "MA") return "SMA";
+  if (code === "SMK" || code === "MAK") return "SMK";
+  if (code === "SMA" || code === "MA") return "SMA";
   if (code === "SMP" || code === "MTS") return "SMP";
   return "SD";
 }
 
 export function jenjangDisplayLabel(raw) {
   const code = normalizeJenjangCode(raw);
+  if (code === "SMK") return "SMK / MAK";
   if (code === "SMA") return "SMA / MA";
   if (code === "SMP") return "SMP / MTs";
   return "SD / MI";
@@ -300,9 +320,11 @@ export function allowedSubjectsForRoleWeb(roleType, jenjang = "SD") {
   if (roleType === "GURU_BK") return [SUBJECT_BK];
   if (roleType === "GURU_MAPEL") {
     if (j === "SD") return [...MAPEL_GURU_MAPEL_SD];
+    if (j === "SMK") return [...MAPEL_SMK_ALL];
     return j === "SMA" ? [...MAPEL_SMA_ALL] : [...MAPEL_SMP_ALL];
   }
   if (j === "SD") return [...MAPEL_GURU_KELAS_SD];
+  if (j === "SMK") return [...MAPEL_SMK_ALL];
   return j === "SMA" ? [...MAPEL_SMA_ALL] : [...MAPEL_SMP_ALL];
 }
 
@@ -319,19 +341,22 @@ export function sanitizeSubjectsForRoleWeb(roleType, jenjang, selected) {
   return [...new Set(mapped)];
 }
 
-const SMA_NAME_REGEX = /\b(sma|sman|smas|smait|smai|smak|smam|ma|man|mas|mam|smk|smkn|smks)\d*\b|\bsekolah\s+menengah\s+atas\b|\bmadrasah\s+aliyah\b|\bsekolah\s+menengah\s+kejuruan\b/i;
+const SMK_NAME_REGEX = /\b(smk|smkn|smks|smkit|smki|smkk|smkm|mak|makn|maks)\d*\b|\bsekolah\s+menengah\s+kejuruan\b|\bmadrasah\s+aliyah\s+kejuruan\b/i;
+const SMA_NAME_REGEX = /\b(sma|sman|smas|smait|smai|smak|smam|ma|man|mas|mam)\d*\b|\bsekolah\s+menengah\s+atas\b|\bmadrasah\s+aliyah\b/i;
 const SMP_NAME_REGEX = /\b(smp|smpn|smps|smpit|smpi|smpk|smpm|mts|mtsn|mtss|mtsm)\d*\b|\bsekolah\s+menengah\s+pertama\b|\bmadrasah\s+tsanawiyah\b/i;
 const SD_NAME_REGEX = /\b(sd|sdn|sds|sdit|sdi|sdk|sdm|mi|min|mis|mit)\d*\b|\bsekolah\s+dasar\b|\bmadrasah\s+ibtidaiyah\b/i;
 
 export function inferJenjangFromSchoolName(schoolName) {
   const text = String(schoolName || "").trim();
   if (!text) return null;
+  const isSmk = SMK_NAME_REGEX.test(text);
   const isSma = SMA_NAME_REGEX.test(text);
   const isSmp = SMP_NAME_REGEX.test(text);
   const isSd = SD_NAME_REGEX.test(text);
-  if (isSma && !isSmp && !isSd) return "SMA";
-  if (isSmp && !isSd && !isSma) return "SMP";
-  if (isSd && !isSmp && !isSma) return "SD";
+  if (isSmk && !isSma && !isSmp && !isSd) return "SMK";
+  if (isSma && !isSmk && !isSmp && !isSd) return "SMA";
+  if (isSmp && !isSd && !isSma && !isSmk) return "SMP";
+  if (isSd && !isSmp && !isSma && !isSmk) return "SD";
   return null;
 }
 

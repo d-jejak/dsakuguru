@@ -908,7 +908,7 @@ class TeacherSuiteViewModel(
                     when (jenjang) {
                         JenjangPendidikan.SD -> "Kelas 4"
                         JenjangPendidikan.SMP -> "Kelas 7"
-                        JenjangPendidikan.SMA -> "Kelas 10"
+                        JenjangPendidikan.SMA, JenjangPendidikan.SMK -> "Kelas 10"
                     }
                 },
                 subjectFocus = subjectFocus.trim().ifBlank { "Guru Kelas / Umum" },

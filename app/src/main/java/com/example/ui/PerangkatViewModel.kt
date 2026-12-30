@@ -604,6 +604,7 @@ class PerangkatViewModel(
             JenjangPendidikan.SD -> KelasJenjang.KELAS_4
             JenjangPendidikan.SMP -> KelasJenjang.KELAS_7
             JenjangPendidikan.SMA -> KelasJenjang.KELAS_10
+            JenjangPendidikan.SMK -> KelasJenjang.KELAS_10_SMK
         }
         val mapelList = teacherProfile.value.resolvedSubjects(jenjang)
             .ifEmpty { CurriculumData.mataPelajaranFor(jenjang) }
@@ -650,6 +651,7 @@ class PerangkatViewModel(
                     JenjangPendidikan.SD -> KelasJenjang.KELAS_4
                     JenjangPendidikan.SMP -> KelasJenjang.KELAS_7
                     JenjangPendidikan.SMA -> KelasJenjang.KELAS_10
+                    JenjangPendidikan.SMK -> KelasJenjang.KELAS_10_SMK
                 }
             }
             val mapels = when {
@@ -720,7 +722,8 @@ class PerangkatViewModel(
             )
             val suggestedOpsiPg = when (kelas) {
                 KelasJenjang.KELAS_1, KelasJenjang.KELAS_2, KelasJenjang.KELAS_3 -> "3 Opsi (A–C)"
-                KelasJenjang.KELAS_10, KelasJenjang.KELAS_11, KelasJenjang.KELAS_12 -> "5 Opsi (A–E)"
+                KelasJenjang.KELAS_10, KelasJenjang.KELAS_11, KelasJenjang.KELAS_12,
+                KelasJenjang.KELAS_10_SMK, KelasJenjang.KELAS_11_SMK, KelasJenjang.KELAS_12_SMK -> "5 Opsi (A–E)"
                 else -> "4 Opsi (A–D)"
             }
             current.copy(

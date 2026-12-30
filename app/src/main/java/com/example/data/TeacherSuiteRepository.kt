@@ -187,7 +187,7 @@ class TeacherSuiteRepository(
         if (!NpsnHelper.isValid(cleanNpsn)) return@withContext AuthResult.Error("NPSN sekolah wajib diisi tepat 8 digit angka.")
         if (!WhatsAppHelper.isValid(cleanWa)) return@withContext AuthResult.Error("Nomor WA aktif wajib diisi dengan benar (contoh: 081234567890).")
         if (requestedRoleType == RegistrationRoleType.GURU_MAPEL && sanitizedSubjects.isEmpty()) {
-            val hint = if (jenjang == JenjangPendidikan.SD) "Pendidikan Agama atau PJOK" else "minimal 1 mata pelajaran SMP"
+            val hint = if (jenjang == JenjangPendidikan.SD) "Pendidikan Agama atau PJOK" else "minimal 1 mata pelajaran ${jenjang.code}"
             return@withContext AuthResult.Error("Pilih $hint yang Anda ampu.")
         }
 

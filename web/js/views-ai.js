@@ -260,19 +260,26 @@ const KELAS_BY_JENJANG = {
     { label: "Kelas 10 SMA", fase: "Fase E" },
     { label: "Kelas 11 SMA", fase: "Fase F" },
     { label: "Kelas 12 SMA", fase: "Fase F" }
+  ],
+  SMK: [
+    { label: "Kelas 10 SMK", fase: "Fase E" },
+    { label: "Kelas 11 SMK", fase: "Fase F" },
+    { label: "Kelas 12 SMK", fase: "Fase F" }
   ]
 };
 
 const MAPEL_BY_JENJANG = {
   SD: ["Matematika", "Bahasa Indonesia", "IPAS", "Pendidikan Pancasila", "Seni Budaya", "PJOK", "Bahasa Inggris", "Pendidikan Agama"],
   SMP: ["Matematika", "Bahasa Indonesia", "Bahasa Inggris", "IPA", "IPS", "Pendidikan Pancasila", "Informatika", "Seni Budaya", "PJOK", "Prakarya", "Pendidikan Agama"],
-  SMA: ["Matematika", "Bahasa Indonesia", "Bahasa Inggris", "Fisika", "Kimia", "Biologi", "Ekonomi", "Sosiologi", "Geografi", "Sejarah", "Pendidikan Pancasila", "Informatika", "Seni Budaya", "PJOK", "Prakarya dan Kewirausahaan", "Pendidikan Agama"]
+  SMA: ["Matematika", "Bahasa Indonesia", "Bahasa Inggris", "Fisika", "Kimia", "Biologi", "Ekonomi", "Sosiologi", "Geografi", "Sejarah", "Pendidikan Pancasila", "Informatika", "Seni Budaya", "PJOK", "Prakarya dan Kewirausahaan", "Pendidikan Agama"],
+  SMK: ["Dasar-Dasar Program Keahlian", "Konsentrasi Keahlian (Produktif)", "Projek Kreatif dan Kewirausahaan (PKK)", "Projek IPAS", "Mata Pelajaran Pilihan Kejuruan", "Praktik Kerja Lapangan (PKL)", "Matematika", "Bahasa Indonesia", "Bahasa Inggris", "Informatika", "Sejarah", "Pendidikan Pancasila", "Seni Budaya", "PJOK", "Pendidikan Agama"]
 };
 
 const ALOKASI_BY_JENJANG = {
   SD: ["2 x 35 Menit (1 Pertemuan)", "4 x 35 Menit (2 Pertemuan)", "6 x 35 Menit (3 Pertemuan)"],
   SMP: ["2 x 40 Menit (1 Pertemuan)", "3 x 40 Menit (1 Pertemuan)", "4 x 40 Menit (2 Pertemuan)", "6 x 40 Menit (3 Pertemuan)"],
-  SMA: ["2 x 45 Menit (1 Pertemuan)", "3 x 45 Menit (1 Pertemuan)", "4 x 45 Menit (2 Pertemuan)", "5 x 45 Menit (2 Pertemuan)"]
+  SMA: ["2 x 45 Menit (1 Pertemuan)", "3 x 45 Menit (1 Pertemuan)", "4 x 45 Menit (2 Pertemuan)", "5 x 45 Menit (2 Pertemuan)"],
+  SMK: ["2 x 45 Menit (1 Pertemuan)", "3 x 45 Menit (1 Pertemuan)", "4 x 45 Menit (2 Pertemuan)", "6 x 45 Menit (Blok Praktik / Kejuruan)"]
 };
 
 const MODEL_PEMBELAJARAN = [
@@ -1679,7 +1686,7 @@ export function renderAsistenAiView(state) {
         cats: []
       }
     : {
-        badge: "✨ Kurikulum Merdeka SD, SMP & SMA • Standar 2026",
+        badge: "✨ Kurikulum Merdeka SD, SMP, SMA & SMK • Standar 2026",
         title: "Asisten AI Perangkat Ajar",
         desc: "Buat RPP Deep Learning, Modul Ajar, ATP, PROTA, PROSEM, LKPD, Soal & Narasi Rapor siap cetak A4/Word — otomatis tersimpan ke Cloud & HP Android.",
         heroGrad: "linear-gradient(135deg,#9F5BFF 0%,#7C3AED 55%,#4C1D95 100%)",
@@ -1872,6 +1879,7 @@ function renderGeneratorFormView(state, ai, cfg, quota) {
                 <option value="SD" ${ai.jenjang === "SD" ? "selected" : ""}>SD / MI</option>
                 <option value="SMP" ${ai.jenjang === "SMP" ? "selected" : ""}>SMP / MTs</option>
                 <option value="SMA" ${ai.jenjang === "SMA" ? "selected" : ""}>SMA / MA</option>
+                <option value="SMK" ${ai.jenjang === "SMK" ? "selected" : ""}>SMK / MAK</option>
               </select>
             </div>
             ${!isKs && feat.code !== "BK_SOP" ? `
@@ -2115,7 +2123,7 @@ export function bindAsistenAiEvents(state, actions) {
     }
     ai.alokasiWaktu = (ALOKASI_BY_JENJANG[ai.jenjang] || ALOKASI_BY_JENJANG.SD)[0];
     if (ai.options) {
-      ai.options.jumlahOpsiPg = ai.jenjang === "SMA" ? "5 Opsi (A–E)" : "4 Opsi (A–D)";
+      ai.options.jumlahOpsiPg = (ai.jenjang === "SMA" || ai.jenjang === "SMK") ? "5 Opsi (A–E)" : "4 Opsi (A–D)";
     }
     actions.render();
   });
@@ -2560,7 +2568,7 @@ export function bindAsistenAiEvents(state, actions) {
         fase: kelasObj.fase,
         semester: ai.semester,
         topik,
-        alokasi_waktu: ai.alokasiWaktu || (ai.jenjang === "SMA" ? "2 x 45 Menit (1 Pertemuan)" : ai.jenjang === "SMP" ? "2 x 40 Menit (1 Pertemuan)" : "2 x 35 Menit (1 Pertemuan)"),
+        alokasi_waktu: ai.alokasiWaktu || ((ai.jenjang === "SMA" || ai.jenjang === "SMK") ? "2 x 45 Menit (1 Pertemuan)" : ai.jenjang === "SMP" ? "2 x 40 Menit (1 Pertemuan)" : "2 x 35 Menit (1 Pertemuan)"),
         nama_guru: state.user.full_name,
         nama_sekolah: state.user.school_name || "Sekolah",
         konten: generatedResult.text,

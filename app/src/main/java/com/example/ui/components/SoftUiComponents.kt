@@ -279,13 +279,13 @@ fun <T> SoftSegmentedControl(
                         }
                     )
                     .clickable(role = Role.Tab) { onSelect(item) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = if (items.size >= 4) 4.dp else 10.dp, vertical = 8.dp)
                     .testTag("segment_${labelProvider(item).lowercase().replace(" ", "_")}"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = labelProvider(item),
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    style = (if (items.size >= 4) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(
                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
                     ),
                     color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,

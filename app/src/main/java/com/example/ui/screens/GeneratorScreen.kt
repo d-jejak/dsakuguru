@@ -367,9 +367,9 @@ fun GeneratorScreen(
                         // 1. Jenjang
                         Text(
                             text = when {
-                                feature.isBkFeature -> "Jenjang Satuan Pendidikan (SD / SMP / SMA)"
-                                feature.isPrincipalFeature -> "1. Jenjang Satuan Pendidikan (SD / SMP / SMA)"
-                                else -> "1. Jenjang Pendidikan (SD / SMP / SMA)"
+                                feature.isBkFeature -> "Jenjang Satuan Pendidikan (SD / SMP / SMA / SMK)"
+                                feature.isPrincipalFeature -> "1. Jenjang Satuan Pendidikan (SD / SMP / SMA / SMK)"
+                                else -> "1. Jenjang Pendidikan (SD / SMP / SMA / SMK)"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface

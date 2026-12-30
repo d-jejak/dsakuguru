@@ -179,7 +179,7 @@ private val GUIDE_TOPICS = listOf(
         gradientEnd = MenuKelasEnd,
         steps = listOf(
             "Di Beranda, ketuk tombol Kelola Kelas lalu ketuk tombol + di pojok kanan atas untuk menambah kelas baru.",
-            "Isi nama kelas (misal: 4A, 7B, 10 IPA 1), pilih Jenjang SD/MI, SMP/MTs, atau SMA/MA, tingkat kelas, fokus mata pelajaran, wali kelas, dan tahun ajaran.",
+            "Isi nama kelas (misal: 4A, 7B, 10 IPA 1, 10 TKJ 1), pilih Jenjang SD/MI, SMP/MTs, SMA/MA, atau SMK/MAK, tingkat kelas, fokus mata pelajaran, wali kelas, dan tahun ajaran.",
             "Setiap kartu kelas dilengkapi 3 tombol pintasan warna-warni: Data Siswa, Presensi, dan Penilaian agar Anda bisa langsung melompat ke kelas tersebut tanpa memilih ulang.",
             "Gunakan ikon pensil untuk mengubah informasi kelas atau ikon tempat sampah untuk menghapus kelas yang sudah tidak aktif."
         ),
@@ -294,7 +294,7 @@ private val GUIDE_TOPICS = listOf(
         gradientEnd = VioletDeep,
         steps = listOf(
             "Buka tab Asisten AI di bilah bawah (atau ketuk kartu ungu Generator Perangkat Ajar di Beranda).",
-            "Pilih jenjang SD/MI, SMP/MTs, atau SMA/MA, lalu pilih kategori perangkat ajar yang ingin dibuat (Paket Lengkap, Modul Ajar, RPP, Silabus/ATP, LKPD, Bank Soal + Kisi-Kisi, Rubrik, Prota/Promes, KKTP, dll.).",
+            "Pilih jenjang SD/MI, SMP/MTs, SMA/MA, atau SMK/MAK, lalu pilih kategori perangkat ajar yang ingin dibuat (Paket Lengkap, Modul Ajar, RPP, Silabus/ATP, LKPD, Bank Soal + Kisi-Kisi, Rubrik, Prota/Promes, KKTP, dll.).",
             "Lengkapi Kelas, Mata Pelajaran, Topik/Materi, Semester, Alokasi Waktu, Model Pembelajaran, dan Catatan Khusus jika ada.",
             "Ketuk Buat Perangkat Ajar dan tunggu beberapa detik hingga AI menyusun dokumen terstruktur sesuai Kurikulum Merdeka. Hasil otomatis tersimpan di tab Arsip.",
             "Buka dokumen di tab Arsip untuk membaca, menyalin teks, atau mengekspor menjadi file Microsoft Word (.docx) dan PDF A4 siap cetak yang bisa langsung dibagikan lewat WhatsApp atau Google Drive."

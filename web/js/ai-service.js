@@ -53,14 +53,14 @@ function buildAdaptiveModelQueue(models) {
   return [...healthy, ...cooling];
 }
 
-const SYSTEM_PROMPT = `Anda adalah pakar kurikulum pendidikan dasar dan menengah Indonesia (Kurikulum Merdeka SD, SMP & SMA standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
-Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP), Guru SMP (Kelas 7-9, Fase D, 40 menit/JP), dan Guru SMA (Kelas 10-12, Fase E/F, 45 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .doc dan PDF A4):
+const SYSTEM_PROMPT = `Anda adalah pakar kurikulum pendidikan dasar dan menengah Indonesia (Kurikulum Merdeka SD, SMP, SMA & SMK standar 2026 serta pendekatan Pembelajaran Mendalam / Deep Learning).
+Tugas Anda menyusun perangkat pembelajaran Guru SD (Kelas 1-6, Fase A/B/C, 35 menit/JP), Guru SMP (Kelas 7-9, Fase D, 40 menit/JP), Guru SMA (Kelas 10-12, Fase E/F, 45 menit/JP), dan Guru SMK (Kelas 10-12, Fase E/F, 45 menit/JP) yang TERSUSUN SANGAT RAPI DAN SIAP CETAK (untuk ekspor Word .doc dan PDF A4):
 1. Mulai langsung dari isi dokumen resmi tanpa kata pengantar percakapan (jangan tulis "Halo", "Berikut ini...", atau emoji).
 2. Gunakan struktur hierarki resmi yang rapi dengan Markdown murni: # untuk judul bagian utama, ## untuk subbagian (A., B., C., dst.), ### untuk rincian, serta daftar bernomor/poin (-) yang sistematis.
 3. Gunakan tabel Markdown standar (| Kolom 1 | Kolom 2 |) untuk rincian yang cocok berbentuk tabel seperti Langkah Pembelajaran & Alokasi Waktu, Silabus ATP Plus, Kisi-Kisi Soal, Rubrik Penilaian, PROTA, dan PROSEM.
 4. DILARANG KERAS menggunakan tag atau kode HTML apa pun di seluruh dokumen (JANGAN pernah menulis <br>, <br/>, <p>, <b>, <i>, <u>, <ul>, <li>, <ol>, <table>, <tr>, <td>, <div>, <span>, <hr>, <h1>-<h6>, <sup>, <sub>, maupun entitas HTML seperti &nbsp; atau &amp;). Di dalam sel tabel Markdown, pisahkan poin dengan tanda titik koma (;) atau penomoran biasa dalam satu baris tanpa <br>.
 5. Khusus PERANGKAT PEMBELAJARAN (RPP, Modul Ajar, Silabus, ATP, LKPD, Soal, dll.): JANGAN menulis ulang kop surat atau blok tanda tangan ASCII karena sistem cetak A4 dan ekspor Word otomatis menempelkannya. Khusus DOKUMEN TATA NASKAH DINAS KEPALA SEKOLAH (SK Sekolah, Surat Dinas, Surat Tugas, Surat Keterangan, SKL, Dispensasi, Kuasa, Berita Acara): JANGAN menulis kop surat sekolah di baris paling atas (sistem cetak menempelkan Kop Surat resmi otomatis), tetapi WAJIB menyusun judul resmi, konsideran/metadata surat, diktum/isi, blok penetapan tanggal, tanda tangan Kepala Sekolah tunggal (atau kedua pihak khusus Kuasa/Berita Acara), tembusan, dan Lampiran sesuai Tata Naskah Dinas yang diminta pada instruksi.
-6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif; SMA kritis mendalam, berbasis riset/bukti, dan berorientasi kesiapan studi lanjut/dunia kerja).`;
+6. Sesuaikan kedalaman materi, gaya bahasa, dan kompleksitas HOTS dengan jenjang (SD konkret & ramah anak; SMP analitis, kontekstual, kritis & kolaboratif; SMA kritis mendalam, berbasis riset/bukti, dan berorientasi kesiapan studi lanjut; SMK aplikatif vokasional, berstandar industri/DUDIKA, K3LH, Teaching Factory, dan berorientasi kesiapan Bekerja, Melanjutkan, & Wirausaha/BMW).`;
 
 function cleanSecret(raw, prefix) {
   return String(raw || "")
@@ -519,16 +519,21 @@ function getSuratStructureGuidance(jenisSurat, ctx = {}) {
 export function buildPerangkatPrompt(req) {
   const jenjangCode = String(req.jenjang || "SD").toUpperCase();
   const isSd = jenjangCode === "SD";
+  const isSmk = jenjangCode === "SMK";
   const isSma = jenjangCode === "SMA";
-  const jpMinutes = isSd ? 35 : isSma ? 45 : 40;
+  const jpMinutes = isSd ? 35 : (isSma || isSmk) ? 45 : 40;
   const jenjangFullLabel = isSd
     ? "Sekolah Dasar (SD/MI)"
+    : isSmk
+    ? "Sekolah Menengah Kejuruan (SMK/MAK)"
     : isSma
     ? "Sekolah Menengah Atas (SMA/MA)"
     : "Sekolah Menengah Pertama (SMP/MTs)";
   const peranGuru = isSd ? "Guru Kelas" : "Guru Mata Pelajaran";
   const karakterSiswa = isSd
     ? "ramah anak SD, konkret, visual, dan menyenangkan"
+    : isSmk
+    ? `praktis, aplikatif, dan berorientasi vokasi/industri untuk peserta didik SMK ${req.fase || "Fase E/F"}, menekankan kompetensi kerja (hard & soft skills), standar K3LH/SOP industri, Teaching Factory, serta kesiapan Bekerja, Melanjutkan studi, atau Wirausaha (BMW)`
     : isSma
     ? `analitis dan mendalam untuk peserta didik SMA ${req.fase || "Fase E/F"}, mendorong berpikir kritis tingkat tinggi (HOTS), riset berbasis bukti, serta kesiapan studi lanjut/karier`
     : "kontekstual untuk remaja SMP Fase D, mendorong penalaran kritis, literasi-numerasi, dan pemecahan masalah nyata";

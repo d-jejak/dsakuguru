@@ -122,17 +122,19 @@ object DocxExporter {
         val body = StringBuilder()
         val isOfficial = OfficialDocumentFormat.isOfficialTataNaskah(doc)
         val isSk = OfficialDocumentFormat.isOfficialSk(doc)
-        val isSma = doc.kelas.contains("SMA", ignoreCase = true) ||
-            doc.kelas.contains("SMK", ignoreCase = true) ||
+        val isSmk = doc.kelas.contains("SMK", ignoreCase = true) ||
+            doc.kelas.contains("MAK", ignoreCase = true)
+        val isSma = !isSmk && (doc.kelas.contains("SMA", ignoreCase = true) ||
             doc.fase.contains("E", ignoreCase = true) ||
-            doc.fase.contains("F", ignoreCase = true)
-        val isSmp = !isSma && (doc.kelas.contains("SMP", ignoreCase = true) || doc.fase.contains("D", ignoreCase = true))
+            doc.fase.contains("F", ignoreCase = true))
+        val isSmp = !isSmk && !isSma && (doc.kelas.contains("SMP", ignoreCase = true) || doc.fase.contains("D", ignoreCase = true))
         val jenjangHeader = when {
+            isSmk -> "SEKOLAH MENENGAH KEJURUAN"
             isSma -> "SEKOLAH MENENGAH ATAS"
             isSmp -> "SEKOLAH MENENGAH PERTAMA"
             else -> "SEKOLAH DASAR"
         }
-        val peranGuru = if (isSma || isSmp) "Guru Mata Pelajaran" else "Guru Kelas"
+        val peranGuru = if (isSmk || isSma || isSmp) "Guru Mata Pelajaran" else "Guru Kelas"
         val tanggal = SimpleDateFormat("dd MMMM yyyy", Locale.forLanguageTag("id-ID"))
             .format(Date(doc.createdAt))
 
