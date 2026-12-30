@@ -1151,3 +1151,107 @@ begin
     execute format('create policy "Allow anon all %s" on public.%I for all to anon, authenticated using (true) with check (true)', t, t);
   end loop;
 end $$;`;
+
+/* ==========================================================================
+   ANDROID APK UPDATE LINK (GOOGLE DRIVE) — SYNCED VIA dsaku_app_settings
+   ========================================================================== */
+export const ANDROID_UPDATE_SETTINGS_KEY = "android_apk_update_config";
+export const DEFAULT_ANDROID_DRIVE_FILE_ID = "1hkDcjOREuT0JoandIRH10N27Xhupeb16";
+export const DEFAULT_ANDROID_VERSION_LABEL = "v1.0.74";
+const ANDROID_UPDATE_CACHE_KEY = "dsaku_android_apk_update_cache_v1";
+
+const PURE_DRIVE_ID_RE = /^[A-Za-z0-9_-]{15,80}$/;
+const DRIVE_PATH_ID_RE = /\/file\/d\/([A-Za-z0-9_-]{15,80})/;
+const DRIVE_QUERY_ID_RE = /[?&]id=([A-Za-z0-9_-]{15,80})/;
+
+export function extractGoogleDriveFileId(rawInput) {
+  const cleaned = String(rawInput || "").trim();
+  if (!cleaned) return null;
+  if (PURE_DRIVE_ID_RE.test(cleaned)) return cleaned;
+  const pathMatch = cleaned.match(DRIVE_PATH_ID_RE);
+  if (pathMatch?.[1]) return pathMatch[1];
+  const queryMatch = cleaned.match(DRIVE_QUERY_ID_RE);
+  if (queryMatch?.[1]) return queryMatch[1];
+  return null;
+}
+
+export function buildDriveApkDownloadUrl(fileId) {
+  const safeId = extractGoogleDriveFileId(fileId) || DEFAULT_ANDROID_DRIVE_FILE_ID;
+  return `https://drive.usercontent.google.com/download?id=${safeId}&export=download&confirm=t`;
+}
+
+export function buildDriveApkFileName(versionLabel) {
+  const clean = String(versionLabel || "").trim().replace(/[^A-Za-z0-9._-]/g, "");
+  return `DSakuGuru-${clean || DEFAULT_ANDROID_VERSION_LABEL}.apk`;
+}
+
+export function readCachedAndroidApkConfig() {
+  try {
+    const raw = localStorage.getItem(ANDROID_UPDATE_CACHE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    const id = extractGoogleDriveFileId(obj?.driveFileId);
+    if (!id) return null;
+    return {
+      driveFileId: id,
+      versionLabel: String(obj.versionLabel || DEFAULT_ANDROID_VERSION_LABEL).trim() || DEFAULT_ANDROID_VERSION_LABEL,
+      releaseNotes: String(obj.releaseNotes || "").trim(),
+      updatedBy: String(obj.updatedBy || "").trim(),
+      updatedAtMs: Number(obj.updatedAtMs || 0)
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedAndroidApkConfig(cfg) {
+  try {
+    if (!cfg?.driveFileId) return;
+    localStorage.setItem(ANDROID_UPDATE_CACHE_KEY, JSON.stringify({
+      driveFileId: cfg.driveFileId,
+      versionLabel: cfg.versionLabel || DEFAULT_ANDROID_VERSION_LABEL,
+      releaseNotes: cfg.releaseNotes || "",
+      updatedBy: cfg.updatedBy || "",
+      updatedAtMs: Number(cfg.updatedAtMs || Date.now())
+    }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function resolveAndroidApkConfig(appSettings = []) {
+  const row = Array.isArray(appSettings)
+    ? appSettings.find((s) => s.key === ANDROID_UPDATE_SETTINGS_KEY)
+    : null;
+  let parsed = null;
+  if (row?.value) {
+    try {
+      const obj = JSON.parse(row.value);
+      const id = extractGoogleDriveFileId(obj?.driveFileId);
+      if (id) {
+        parsed = {
+          driveFileId: id,
+          versionLabel: String(obj.versionLabel || DEFAULT_ANDROID_VERSION_LABEL).trim() || DEFAULT_ANDROID_VERSION_LABEL,
+          releaseNotes: String(obj.releaseNotes || "").trim(),
+          updatedBy: String(obj.updatedBy || row.updated_by || "").trim(),
+          updatedAtMs: Number(obj.updatedAtMs || row.updated_at_ms || 0)
+        };
+      }
+    } catch {
+      parsed = null;
+    }
+  }
+  const effective = parsed || readCachedAndroidApkConfig() || {
+    driveFileId: DEFAULT_ANDROID_DRIVE_FILE_ID,
+    versionLabel: DEFAULT_ANDROID_VERSION_LABEL,
+    releaseNotes: "",
+    updatedBy: "",
+    updatedAtMs: 0
+  };
+  return {
+    ...effective,
+    downloadUrl: buildDriveApkDownloadUrl(effective.driveFileId),
+    fileName: buildDriveApkFileName(effective.versionLabel)
+  };
+}
+

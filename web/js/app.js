@@ -1,5 +1,6 @@
 import { generateUuid, hashPassword, verifyPassword } from "./crypto.js";
 import {
+  ANDROID_UPDATE_SETTINGS_KEY,
   REGISTRATION_ROLE_OPTIONS,
   SUBJECT_BK,
   allowedSubjectsForRoleWeb,
@@ -12,9 +13,11 @@ import {
   normalizePhoneId,
   openModal,
   rememberLoginAccount,
+  resolveAndroidApkConfig,
   resolveEffectiveJenjangWeb,
   resolveRegistrationRoleType,
   sanitizeSubjectsForRoleWeb,
+  saveCachedAndroidApkConfig,
   saveLocalProfileExtras,
   showToast,
   todayIso
@@ -747,7 +750,9 @@ function openNotificationsModal() {
 function renderAuthScreen() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const savedAccounts = getSavedLoginAccounts();
-  const androidApkDownloadUrl = "https://drive.usercontent.google.com/download?id=1hkDcjOREuT0JoandIRH10N27Xhupeb16&export=download&confirm=t";
+  const apkCfg = resolveAndroidApkConfig(state.appSettings);
+  const androidApkDownloadUrl = apkCfg.downloadUrl;
+  const androidApkFileName = apkCfg.fileName;
 
   return `
     <div class="auth-page">
@@ -757,8 +762,9 @@ function renderAuthScreen() {
             type="button"
             class="panduan-pill-btn"
             id="auth-download-android-btn"
-            data-apk-url="${androidApkDownloadUrl}"
-            title="Unduh Aplikasi Android (DSakuGuru-v1.0.74.apk)"
+            data-apk-url="${esc(androidApkDownloadUrl)}"
+            data-apk-filename="${esc(androidApkFileName)}"
+            title="Unduh Aplikasi Android (${esc(androidApkFileName)})"
           >📲 Unduh Versi Android</button>
           <div class="toolbar-group">
             <button type="button" class="icon-btn" id="auth-panduan-btn" aria-label="Panduan Aplikasi" title="Panduan Aplikasi">📖</button>
@@ -876,7 +882,7 @@ function bindAuthEvents() {
     const url = btn.dataset.apkUrl;
     if (!url || btn.dataset.downloading === "1") return;
     const originalLabel = "📲 Unduh Versi Android";
-    const fileName = "DSakuGuru-v1.0.74.apk";
+    const fileName = btn.dataset.apkFilename || resolveAndroidApkConfig(state.appSettings).fileName;
     btn.dataset.downloading = "1";
     btn.disabled = true;
     btn.textContent = "⏳ Menyiapkan unduhan...";
@@ -1850,6 +1856,31 @@ window.addEventListener("hashchange", () => {
   }
 
   render();
+  // Sync latest Google Drive APK link from Cloud even before login (updates Auth Screen button)
+  (async () => {
+    try {
+      const rows = await sb.select("dsaku_app_settings", {
+        key: `eq.${ANDROID_UPDATE_SETTINGS_KEY}`,
+        limit: "1"
+      });
+      const row = Array.isArray(rows) ? rows[0] : null;
+      if (row?.value) {
+        const idx = state.appSettings.findIndex((s) => s.key === ANDROID_UPDATE_SETTINGS_KEY);
+        if (idx >= 0) state.appSettings[idx] = row;
+        else state.appSettings.push(row);
+        const resolved = resolveAndroidApkConfig(state.appSettings);
+        saveCachedAndroidApkConfig(resolved);
+        const btn = document.getElementById("auth-download-android-btn");
+        if (btn) {
+          btn.dataset.apkUrl = resolved.downloadUrl;
+          btn.dataset.apkFilename = resolved.fileName;
+          btn.title = `Unduh Aplikasi Android (${resolved.fileName})`;
+        }
+      }
+    } catch {
+      // keep cached or default APK link
+    }
+  })();
   if (state.user && !extractPublicPortfolioSlugFromUrl()) {
     refreshAll();
   }

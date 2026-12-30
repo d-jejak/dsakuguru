@@ -110,6 +110,7 @@ import com.example.ui.components.AdminActivityFilterBar
 import com.example.ui.components.AdminActivityKpiHeader
 import com.example.ui.components.AdminActivityLogCard
 import com.example.ui.components.AdminAiLimitCheckCard
+import com.example.ui.components.AdminApkUpdateLinkCard
 import com.example.ui.components.AdminDailyQuotaPolicyCard
 import com.example.ui.components.AdminFunUserAwardsCard
 import com.example.ui.components.AdminTeacherDigestCard
@@ -354,6 +355,9 @@ fun AdminUsersScreen(
                         isLoadingActivities = isLoadingActivities,
                         onRefreshActivities = onRefreshActivities
                     )
+                }
+                item {
+                    AdminApkUpdateLinkCard(adminName = currentUser.fullName)
                 }
             }
 

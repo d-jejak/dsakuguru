@@ -1,14 +1,20 @@
 import {
+  ANDROID_UPDATE_SETTINGS_KEY,
+  SUBJECT_BK,
   allowedSubjectsForRoleWeb,
+  buildDriveApkDownloadUrl,
+  buildDriveApkFileName,
   copyText,
   esc,
+  extractGoogleDriveFileId,
   formatShortDate,
   jenjangDisplayLabel,
   openModal,
+  resolveAndroidApkConfig,
   resolveEffectiveJenjangWeb,
   sanitizeSubjectsForRoleWeb,
-  showToast,
-  SUBJECT_BK
+  saveCachedAndroidApkConfig,
+  showToast
 } from "./helpers.js";
 import { generateUuid, hashPassword } from "./crypto.js";
 import { sb } from "./supabase.js";
@@ -510,6 +516,7 @@ export function renderAdminUsersView(state) {
   const quotaSetting = state.appSettings.find((s) => s.key === "daily_ai_quota_per_teacher");
   const currentQuota = policyQuota || quotaSetting?.value || "2";
   const aiCfg = getAiConfig(state);
+  const apkCfg = resolveAndroidApkConfig(state.appSettings);
   const pendingCount = state.allUsers.filter((u) => u.status_code === "PENDING").length;
   const approvedCount = state.allUsers.filter((u) => u.status_code === "APPROVED").length;
   const pendingUpgradeCount = getUpgradeRequestsFromState(state).filter((r) => r.status === "PENDING").length;
@@ -551,6 +558,17 @@ export function renderAdminUsersView(state) {
               ${aiCfg.source === "deploy" ? "● Aktif (GitHub Secrets)" : aiCfg.source === "cloud" ? "● Aktif (Cloud • Semua Guru)" : aiCfg.source === "browser" ? "● Aktif (Perangkat Admin)" : "⚠ Belum Diatur"}
             </span>
             <button class="btn btn-outline" id="btn-admin-open-ai-cfg">⚙ Atur Kunci API</button>
+          </div>
+        </div>
+
+        <div class="card row-between">
+          <div style="min-width:0;">
+            <strong>📲 Link Update Aplikasi Android (Google Drive)</strong>
+            <div class="muted">File aktif: <strong>${esc(apkCfg.fileName)}</strong> • ID: <code>${esc(apkCfg.driveFileId)}</code></div>
+          </div>
+          <div class="toolbar-group">
+            <span class="pill pill-green">● ${esc(apkCfg.versionLabel)}</span>
+            <button class="btn btn-outline" id="btn-admin-open-apk-cfg">🔗 Atur Link Update</button>
           </div>
         </div>
 
@@ -750,6 +768,120 @@ export function bindAdminUsersEvents(state, actions) {
     if (state.user?.role_code === "ADMIN") {
       openAiConfigModal(state, () => actions.render());
     }
+  });
+
+  document.getElementById("btn-admin-open-apk-cfg")?.addEventListener("click", () => {
+    if (state.user?.role_code !== "ADMIN") return;
+    const current = resolveAndroidApkConfig(state.appSettings);
+    openModal({
+      title: "📲 Link Update Aplikasi Android (Google Drive)",
+      bodyHtml: `
+        <form id="admin-apk-update-form" class="stack" style="gap:12px;">
+          <div class="card-soft" style="padding:10px 12px;font-size:12.5px;">
+            Tempel <strong>File ID</strong> atau <strong>tautan share Google Drive</strong> file APK terbaru. Perubahan langsung tersinkron ke tombol <strong>Unduh Versi Android</strong> di Web dan menu Pembaruan Aplikasi di HP guru.
+          </div>
+          <div class="field" style="margin:0;">
+            <label>File ID atau Link Google Drive APK</label>
+            <input class="input" id="apk-drive-input" required value="${esc(current.driveFileId)}" placeholder="Contoh: 1hkDcjOREuT0JoandIRH10N27Xhupeb16 atau https://drive.google.com/file/d/..." />
+            <div class="muted" id="apk-drive-preview" style="font-size:12px;margin-top:4px;word-break:break-all;"></div>
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Label Versi APK</label>
+            <input class="input" id="apk-version-input" value="${esc(current.versionLabel)}" placeholder="Contoh: v1.0.75" />
+            <div class="muted" id="apk-filename-preview" style="font-size:12px;margin-top:4px;"></div>
+          </div>
+          <div class="field" style="margin:0;">
+            <label>Catatan Rilis Singkat (Opsional)</label>
+            <textarea class="textarea" id="apk-notes-input" rows="2" placeholder="Contoh: Tambah jenjang SMK & perbaikan unduh Word">${esc(current.releaseNotes || "")}</textarea>
+          </div>
+        </form>
+      `,
+      footerHtml: `
+        <button type="button" class="btn btn-outline" id="apk-copy-link">📋 Salin Link</button>
+        <button type="button" class="btn btn-outline" id="apk-test-link">↗ Tes Unduh</button>
+        <button type="submit" form="admin-apk-update-form" class="btn btn-primary" id="apk-save-btn">Simpan &amp; Sinkron Cloud</button>
+      `,
+      onMount: ({ close }) => {
+        const inp = document.getElementById("apk-drive-input");
+        const verInp = document.getElementById("apk-version-input");
+        const prev = document.getElementById("apk-drive-preview");
+        const fnamePrev = document.getElementById("apk-filename-preview");
+        const saveBtn = document.getElementById("apk-save-btn");
+
+        const refreshPreview = () => {
+          const id = extractGoogleDriveFileId(inp?.value || "");
+          if (id) {
+            const url = buildDriveApkDownloadUrl(id);
+            if (prev) prev.innerHTML = `<span style="color:var(--success,#16A34A);font-weight:700;">✅ ID terdeteksi: ${esc(id)}</span><br/>${esc(url)}`;
+            if (saveBtn) saveBtn.disabled = false;
+          } else {
+            if (prev) prev.innerHTML = `<span style="color:var(--danger,#DC2626);font-weight:700;">⚠ File ID atau link Google Drive tidak valid.</span>`;
+            if (saveBtn) saveBtn.disabled = true;
+          }
+          if (fnamePrev) fnamePrev.textContent = `Nama file unduhan: ${buildDriveApkFileName(verInp?.value || "")}`;
+        };
+        inp?.addEventListener("input", refreshPreview);
+        verInp?.addEventListener("input", refreshPreview);
+        refreshPreview();
+
+        document.getElementById("apk-copy-link")?.addEventListener("click", async () => {
+          const id = extractGoogleDriveFileId(inp?.value || "");
+          if (!id) return showToast("Masukkan File ID / link Google Drive yang valid dulu.", "error");
+          await copyText(buildDriveApkDownloadUrl(id));
+          showToast("Link unduhan langsung berhasil disalin.", "success");
+        });
+
+        document.getElementById("apk-test-link")?.addEventListener("click", () => {
+          const id = extractGoogleDriveFileId(inp?.value || "");
+          if (!id) return showToast("Masukkan File ID / link Google Drive yang valid dulu.", "error");
+          window.open(buildDriveApkDownloadUrl(id), "_blank", "noopener,noreferrer");
+        });
+
+        document.getElementById("admin-apk-update-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const cleanId = extractGoogleDriveFileId(inp?.value || "");
+          if (!cleanId) {
+            showToast("File ID atau tautan Google Drive tidak valid.", "error");
+            return;
+          }
+          const cleanVersion = String(verInp?.value || "").trim().replace(/[^A-Za-z0-9._-]/g, "") || "v1.0.74";
+          const cleanNotes = String(document.getElementById("apk-notes-input")?.value || "").trim().slice(0, 500);
+          const payload = {
+            driveFileId: cleanId,
+            versionLabel: cleanVersion,
+            releaseNotes: cleanNotes,
+            updatedBy: state.user?.full_name || "Admin",
+            updatedAtMs: Date.now()
+          };
+          if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = "Menyimpan...";
+          }
+          try {
+            const row = {
+              key: ANDROID_UPDATE_SETTINGS_KEY,
+              value: JSON.stringify(payload),
+              updated_by: payload.updatedBy,
+              updated_at_ms: payload.updatedAtMs
+            };
+            await sb.upsert("dsaku_app_settings", row);
+            const idx = state.appSettings.findIndex((s) => s.key === ANDROID_UPDATE_SETTINGS_KEY);
+            if (idx >= 0) state.appSettings[idx] = row;
+            else state.appSettings.push(row);
+            saveCachedAndroidApkConfig(payload);
+            close();
+            showToast(`Link update ${buildDriveApkFileName(cleanVersion)} berhasil disinkronkan ke Cloud!`, "success");
+            actions.render();
+          } catch (err) {
+            showToast(`Gagal menyimpan link update: ${err.message}`, "error");
+            if (saveBtn) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = "Simpan & Sinkron Cloud";
+            }
+          }
+        });
+      }
+    });
   });
 
   document.getElementById("btn-save-quota")?.addEventListener("click", async () => {

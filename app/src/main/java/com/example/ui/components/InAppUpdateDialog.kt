@@ -64,7 +64,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import com.example.BuildConfig
+import com.example.data.remote.AppDriveUpdateConfig
 import com.example.data.remote.AppReleaseInfo
 import com.example.data.remote.AppUpdateState
 import com.example.ui.theme.MenuPresensiStart
@@ -101,6 +103,10 @@ fun InAppUpdateDialog(
     var repoInput by remember(githubUpdateRepo) { mutableStateOf(githubUpdateRepo) }
     var isGeneratingKey by remember { mutableStateOf(false) }
     var copiedKeyShaShort by remember { mutableStateOf<String?>(null) }
+    var driveConfig by remember { mutableStateOf(AppDriveUpdateConfig.readCached(context)) }
+    LaunchedEffect(Unit) {
+        driveConfig = AppDriveUpdateConfig.loadFromCloud(context)
+    }
     val isDownloadingOrVerifying =
         apkDownloadState is ApkDownloadState.Downloading || apkDownloadState is ApkDownloadState.Verifying
 
@@ -460,6 +466,32 @@ fun InAppUpdateDialog(
                                 }
                             }
                         }
+                    }
+                }
+
+                // Direct Google Drive APK link synced from Admin Web / Android
+                if (!isDownloadingOrVerifying && driveConfig.driveFileId.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = { onOpenBrowserUrl(driveConfig.downloadUrl) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("download_drive_apk_button")
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Unduh APK Google Drive (${driveConfig.versionLabel})",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (driveConfig.releaseNotes.isNotBlank()) {
+                        Text(
+                            text = "Catatan ${driveConfig.versionLabel}: ${driveConfig.releaseNotes}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
