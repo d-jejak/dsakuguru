@@ -864,7 +864,7 @@ export function bindAdminUsersEvents(state, actions) {
               updated_by: payload.updatedBy,
               updated_at_ms: payload.updatedAtMs
             };
-            await sb.upsert("dsaku_app_settings", row);
+            await sb.upsert("dsaku_app_settings", row, "key");
             const idx = state.appSettings.findIndex((s) => s.key === ANDROID_UPDATE_SETTINGS_KEY);
             if (idx >= 0) state.appSettings[idx] = row;
             else state.appSettings.push(row);
