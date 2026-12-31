@@ -1510,6 +1510,251 @@ a {
   color: #FFFFFF;
 }
 
+/* ==========================================================================
+   LOGO-ONLY OPENING INTRO (~2.2s)
+   ========================================================================== */
+.logo-intro-overlay {
+  justify-content: center;
+  align-items: center;
+}
+
+.logo-intro-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  animation: logoIntroZoom 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes logoIntroZoom {
+  0% { opacity: 0; transform: scale(0.62); }
+  26% { opacity: 1; transform: scale(1.04); }
+  38%, 76% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.48); }
+}
+
+.logo-intro-ring {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.logo-intro-ring.ring-outer {
+  width: 248px;
+  height: 248px;
+  border: 3px dashed rgba(245, 183, 39, 0.72);
+  animation: logoRingSpin 2.6s linear infinite;
+}
+
+.logo-intro-ring.ring-inner {
+  width: 196px;
+  height: 196px;
+  border: 2px solid transparent;
+  border-top-color: rgba(159, 91, 255, 0.75);
+  border-bottom-color: rgba(255, 255, 255, 0.85);
+  animation: logoRingSpinRev 2.2s linear infinite;
+}
+
+@keyframes logoRingSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes logoRingSpinRev {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(-360deg); }
+}
+
+.door-sparkle.lsp-1 { left: -12px; top: -6px; font-size: 20px; }
+.door-sparkle.lsp-2 { right: -10px; top: 10px; font-size: 16px; color: #9F5BFF; animation-delay: 0.3s; }
+.door-sparkle.lsp-3 { left: -4px; bottom: 52px; font-size: 15px; color: #9F5BFF; animation-delay: 0.5s; }
+.door-sparkle.lsp-4 { right: -8px; bottom: 44px; font-size: 19px; animation-delay: 0.7s; }
+
+.logo-intro-badge {
+  position: relative;
+  width: 134px;
+  height: 134px;
+  border-radius: 34px;
+  padding: 14px;
+  background: linear-gradient(135deg, #9F5BFF, #7C3AED, #5B21B6);
+  border: 2.5px solid #F5B727;
+  box-shadow: 0 20px 40px rgba(91, 33, 182, 0.42), 0 0 32px rgba(245, 183, 39, 0.36);
+  display: grid;
+  place-items: center;
+}
+
+.logo-intro-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 22px;
+}
+
+.logo-intro-title {
+  font-size: 27px;
+  font-weight: 900;
+  letter-spacing: 1.1px;
+  background: linear-gradient(90deg, #4C1D95, #F5B727, #7C3AED);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+[data-theme="dark"] .logo-intro-title {
+  background: linear-gradient(90deg, #FFFFFF, #F5B727, #FFF4CC);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.logo-intro-tagline {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #4C1D95;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(45, 22, 95, 0.14);
+}
+
+[data-theme="dark"] .logo-intro-tagline {
+  background: rgba(43, 23, 94, 0.92);
+  color: #FDE68A;
+}
+
+.logo-intro-overlay .door-intro-hud {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+/* ==========================================================================
+   CALM 10s STROLLING TEACHER & FIXED CENTER LOGO INSIDE .auth-brand-hero
+   ========================================================================== */
+.auth-brand-hero-stage {
+  padding: 14px 16px 18px !important;
+}
+
+.hero-teacher-stage {
+  position: relative;
+  width: 100%;
+  height: 158px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+  margin-bottom: 10px;
+  box-shadow: inset 0 1px 18px rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-stage-floor {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 8px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.24), rgba(245, 183, 39, 0.12) 55%, transparent 75%);
+  pointer-events: none;
+}
+
+.hs-center-glow {
+  position: absolute;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(245, 183, 39, 0.34), rgba(255, 255, 255, 0.08) 45%, transparent 72%);
+  pointer-events: none;
+  animation: hsLogoGlowPulse 5s ease-in-out infinite;
+}
+
+@keyframes hsLogoGlowPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.75; }
+  50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+}
+
+.hs-sparkle {
+  position: absolute;
+  color: #FDE68A;
+  pointer-events: none;
+  animation: doorSparkleTwinkle 2.2s ease-in-out infinite alternate;
+}
+
+.hs-sparkle.hs-1 { left: 10%; top: 14%; font-size: 13px; }
+.hs-sparkle.hs-2 { right: 10%; top: 16%; font-size: 15px; color: #FFFFFF; animation-delay: 0.45s; }
+.hs-sparkle.hs-3 { left: 26%; top: 18%; font-size: 11px; animation-delay: 0.8s; }
+.hs-sparkle.hs-4 { right: 20%; bottom: 26%; font-size: 12px; animation-delay: 1.1s; }
+
+/* Fixed centered D'SAKU GURU logo card */
+.hs-center-logo-card {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  padding: 8px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.12));
+  border: 2px solid rgba(245, 183, 39, 0.88);
+  box-shadow: 0 14px 26px rgba(25, 9, 62, 0.42), 0 0 18px rgba(245, 183, 39, 0.28);
+  display: grid;
+  place-items: center;
+  animation: hsLogoFloatSoft 5s ease-in-out infinite;
+}
+
+.hs-center-logo-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+}
+
+@keyframes hsLogoFloatSoft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.hs-track-line {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 13px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+/* Single unified cycling teacher rig (driven smoothly at 60fps via JS morphing) */
+.hs-cyclist {
+  position: absolute;
+  z-index: 4;
+  bottom: 6px;
+  left: -142px;
+  width: 128px;
+  height: 145px;
+  pointer-events: none;
+  will-change: left;
+}
+
+.cyclist-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-page::before,
   .auth-page::after,

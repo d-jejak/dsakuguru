@@ -124,6 +124,7 @@ import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
 import com.example.ui.components.TeacherDoorIntroOverlay
+import com.example.ui.components.TeacherHeroStageAnimation
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
@@ -506,22 +507,17 @@ fun AuthScreen(
                         ),
                         shape = RoundedCornerShape(28.dp)
                     )
-                    .padding(horizontal = 20.dp, vertical = 22.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.logo_dsaku_guru),
-                        contentDescription = stringResource(id = R.string.app_display_name),
-                        contentScale = ContentScale.Fit,
+                    TeacherHeroStageAnimation(
                         modifier = Modifier
-                            .size(116.dp)
-                            .graphicsLayer {
-                                translationY = logoFloatY * density
-                            }
+                            .fillMaxWidth()
+                            .height(162.dp)
                     )
                     Text(
                         text = stringResource(id = R.string.app_display_name),

@@ -768,129 +768,473 @@ function markDoorIntroDone() {
   authIntroHasPlayed = true;
 }
 
+let heroStageTimers = [];
+let heroCyclistRafId = null;
+
+function clearHeroStageTimers() {
+  heroStageTimers.forEach((id) => clearTimeout(id));
+  heroStageTimers = [];
+  if (heroCyclistRafId !== null) {
+    cancelAnimationFrame(heroCyclistRafId);
+    heroCyclistRafId = null;
+  }
+}
+
 function renderDoorIntroOverlay() {
   return `
-    <div class="door-intro-overlay carry-intro-overlay phase-walk" id="door-intro-overlay" role="dialog" aria-label="Animasi Pembuka D'SAKU GURU">
-      <div class="door-intro-stage">
-        <div class="door-intro-orb orb-a"></div>
-        <div class="door-intro-orb orb-b"></div>
-        <span class="door-sparkle sp-1">✦</span>
-        <span class="door-sparkle sp-2">✧</span>
-        <span class="door-sparkle sp-3">✦</span>
-        <span class="door-sparkle sp-4">✧</span>
+    <div class="door-intro-overlay logo-intro-overlay" id="door-intro-overlay" role="dialog" aria-label="Animasi Logo D'SAKU GURU">
+      <div class="logo-intro-center">
+        <div class="logo-intro-ring ring-outer" aria-hidden="true"></div>
+        <div class="logo-intro-ring ring-inner" aria-hidden="true"></div>
+        <span class="door-sparkle lsp-1" aria-hidden="true">✦</span>
+        <span class="door-sparkle lsp-2" aria-hidden="true">✧</span>
+        <span class="door-sparkle lsp-3" aria-hidden="true">✦</span>
+        <span class="door-sparkle lsp-4" aria-hidden="true">✧</span>
 
-        <div class="carry-floor">
-          <div class="carry-walkway"></div>
+        <div class="logo-intro-badge">
+          <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
         </div>
-
-        <div class="carry-aura" aria-hidden="true">
-          <div class="carry-ring"></div>
-          <div class="carry-rays"></div>
-          <div class="carry-confetti">
-            <span class="cf c1"></span><span class="cf c2"></span><span class="cf c3"></span>
-            <span class="cf c4"></span><span class="cf c5"></span><span class="cf c6"></span>
-            <span class="cf c7"></span><span class="cf c8"></span><span class="cf c9"></span>
-            <span class="cf c10"></span><span class="cf c11"></span><span class="cf c12"></span>
-          </div>
-        </div>
-
-        <div class="carry-teacher" aria-hidden="true">
-          <div class="teacher-bubble carry-bubble" id="carry-bubble">Halo! 👋</div>
-          <div class="carry-sweat-wrap">
-            <span class="sweat-drop s1"></span>
-            <span class="sweat-drop s2"></span>
-          </div>
-          <svg viewBox="0 0 120 180" class="teacher-svg" xmlns="http://www.w3.org/2000/svg">
-            <ellipse class="t-shadow" cx="58" cy="170" rx="28" ry="6" fill="rgba(45,22,95,0.26)" />
-            <g class="carry-body-bob">
-              <!-- Legs -->
-              <g class="carry-leg-back">
-                <rect x="46" y="114" width="12" height="44" rx="6" fill="#31205C" />
-                <ellipse cx="56" cy="160" rx="11" ry="5" fill="#1F143D" />
-              </g>
-              <g class="carry-leg-front">
-                <rect x="59" y="114" width="12" height="44" rx="6" fill="#462E82" />
-                <ellipse cx="69" cy="160" rx="11" ry="5" fill="#1F143D" />
-              </g>
-
-              <g class="carry-torso-tilt">
-                <!-- Back arm: wave -> brace heavy card -> raise in victory -->
-                <g class="carry-arm-wave">
-                  <path d="M44 74 Q26 58 22 36" stroke="#5B21B6" stroke-width="11" stroke-linecap="round" fill="none" />
-                  <circle cx="21" cy="33" r="6.5" fill="#F2B892" />
-                </g>
-
-                <!-- Torso / Blazer + Tie -->
-                <path d="M40 70 C40 60 76 60 76 70 L79 119 L37 119 Z" fill="#7C3AED" />
-                <path d="M51 64 L65 64 L62 110 L54 110 Z" fill="#FFFFFF" />
-                <path d="M56 67 L60 67 L61.5 92 L58 98 L54.5 92 Z" fill="#F5B727" />
-                <path d="M40 70 L53 66 L54 92 L43 118 L37 118 Z" fill="#6D28D9" />
-                <path d="M76 70 L63 66 L62 92 L73 118 L79 118 Z" fill="#5B21B6" />
-
-                <!-- Head -->
-                <rect x="53" y="54" width="10" height="12" rx="4" fill="#E8A67E" />
-                <circle cx="58" cy="40" r="18" fill="#F4C2A1" />
-                <!-- Effort/happy blush cheeks -->
-                <ellipse class="face-cheek" cx="56" cy="45" rx="3.8" ry="2.3" fill="#F43F5E" />
-                <ellipse class="face-cheek" cx="71" cy="45" rx="3.8" ry="2.3" fill="#F43F5E" />
-                <path d="M40 39 C40 20 76 20 76 38 C74 30 66 26 57 27 C49 28 43 32 40 39 Z" fill="#2A1D3D" />
-
-                <!-- Expression 1: Friendly Walking Face -->
-                <g class="expr-walk">
-                  <circle cx="62" cy="40" r="4.2" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
-                  <circle cx="71" cy="40" r="3.6" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
-                  <line x1="66.2" y1="40" x2="67.5" y2="40" stroke="#2A1D3D" stroke-width="1.6" />
-                  <circle cx="63" cy="40" r="1.4" fill="#2A1D3D" />
-                  <circle cx="71.5" cy="40" r="1.3" fill="#2A1D3D" />
-                  <path d="M61 48 Q66 52 70 47.5" stroke="#8C4B35" stroke-width="1.9" stroke-linecap="round" fill="none" />
-                </g>
-
-                <!-- Expression 2: Straining / Heavy Lifting Face -->
-                <g class="expr-strain">
-                  <!-- Furrowed brows -->
-                  <line x1="56" y1="33" x2="62.5" y2="35.5" stroke="#1F163B" stroke-width="2" stroke-linecap="round" />
-                  <line x1="74" y1="33" x2="67.5" y2="35.5" stroke="#1F163B" stroke-width="2" stroke-linecap="round" />
-                  <!-- Squinted > < eyes -->
-                  <path d="M57 37.5 L62 39.8 L57 42" stroke="#1F163B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-                  <path d="M73 37.5 L68 39.8 L73 42" stroke="#1F163B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-                  <!-- Gritted effort teeth -->
-                  <rect x="60" y="46" width="11" height="5.5" rx="2.5" fill="#FFFFFF" stroke="#9F1239" stroke-width="1.6" />
-                  <line x1="60" y1="48.8" x2="71" y2="48.8" stroke="#9F1239" stroke-width="1.1" />
-                </g>
-
-                <!-- Expression 3: Triumphant Happy Success Face -->
-                <g class="expr-success">
-                  <path d="M57 40 Q60.5 34.5 64 40" stroke="#1F163B" stroke-width="2.1" stroke-linecap="round" fill="none" />
-                  <path d="M67 40 Q70.5 34.5 74 40" stroke="#1F163B" stroke-width="2.1" stroke-linecap="round" fill="none" />
-                  <path d="M58.5 45.5 L72.5 45.5 Q65.5 55.5 58.5 45.5 Z" fill="#BE123C" />
-                  <line x1="61" y1="46.8" x2="70" y2="46.8" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" />
-                </g>
-
-                <!-- Front arm carrying & lifting D'SAKU GURU card -->
-                <g class="carry-arm-lift">
-                  <path d="M72 74 Q84 90 95 86" stroke="#9F5BFF" stroke-width="10.5" stroke-linecap="round" fill="none" />
-                  <circle cx="97" cy="86" r="5.6" fill="#F4C2A1" />
-                </g>
-              </g>
-            </g>
-          </svg>
-        </div>
-
-        <div class="carry-badge-card" aria-hidden="true">
-          <div class="carry-badge-logo">
-            <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" />
-          </div>
-          <div class="carry-badge-title">D'SAKU GURU</div>
-          <div class="carry-badge-pill" id="carry-badge-pill">Solusi Guru Masa Kini</div>
-        </div>
+        <div class="logo-intro-title">D'SAKU GURU</div>
+        <div class="logo-intro-tagline">Semua Urusan Guru, Cukup Dari Saku</div>
       </div>
 
       <div class="door-intro-hud">
-        <div class="door-intro-caption" id="door-intro-caption">Selamat datang, Bapak/Ibu Guru!</div>
         <button type="button" class="door-intro-skip" id="door-intro-skip">Lewati →</button>
       </div>
     </div>
   `;
+}
+
+function renderHeroTeacherStage() {
+  return `
+    <div class="hero-teacher-stage" id="hero-teacher-stage" aria-hidden="true">
+      <div class="hero-stage-floor"></div>
+      <div class="hs-track-line"></div>
+      <div class="hs-center-glow"></div>
+      <span class="hs-sparkle hs-1">✦</span>
+      <span class="hs-sparkle hs-2">✧</span>
+      <span class="hs-sparkle hs-3">✦</span>
+      <span class="hs-sparkle hs-4">✧</span>
+
+      <div class="hs-center-logo-card">
+        <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
+      </div>
+
+      <div class="hs-cyclist" id="hs-cyclist">
+        <svg viewBox="0 0 150 170" class="cyclist-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="hsSkinGrad" cx="35%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#FFE0C8" />
+              <stop offset="60%" stop-color="#F4C2A1" />
+              <stop offset="100%" stop-color="#D99870" />
+            </radialGradient>
+            <linearGradient id="hsBlazerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#C084FC" />
+              <stop offset="50%" stop-color="#9F5BFF" />
+              <stop offset="100%" stop-color="#5B21B6" />
+            </linearGradient>
+          </defs>
+
+          <!-- Ground shadow spanning both wheels -->
+          <ellipse cx="76" cy="162" rx="54" ry="5.5" fill="rgba(25,9,62,0.36)" />
+
+          <!-- Subtle motion wind lines -->
+          <g id="cyc-wind">
+            <line id="cyc-wind-1" x1="2" y1="96" x2="17" y2="96" stroke="rgba(255,255,255,0.48)" stroke-width="2.2" stroke-linecap="round" />
+            <line id="cyc-wind-2" x1="6" y1="74" x2="19" y2="74" stroke="rgba(245,183,39,0.58)" stroke-width="2" stroke-linecap="round" />
+          </g>
+
+          <g id="cyc-bike-tilt">
+            <!-- Back leg (morphs seamlessly from back pedal -> ground support foot) -->
+            <path id="cyc-back-leg" d="M56 92 L68 116 L64 134" stroke="#2A1B52" stroke-width="9.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <ellipse id="cyc-back-shoe" cx="69" cy="136" rx="9" ry="4.5" fill="#180F33" />
+
+            <!-- Rear spoked wheel -->
+            <g id="cyc-wheel-rear">
+              <circle cx="40" cy="140" r="21" fill="none" stroke="#1A1033" stroke-width="5.2" />
+              <circle cx="40" cy="140" r="18" fill="none" stroke="#F5B727" stroke-width="2.1" />
+              <line x1="40" y1="122" x2="40" y2="158" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <line x1="22" y1="140" x2="58" y2="140" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <line x1="27" y1="127" x2="53" y2="153" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <line x1="53" y1="127" x2="27" y2="153" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <circle cx="55" cy="140" r="2.4" fill="#F5B727" />
+              <circle cx="40" cy="140" r="3.4" fill="#FFFFFF" />
+            </g>
+
+            <!-- Front spoked wheel -->
+            <g id="cyc-wheel-front">
+              <circle cx="114" cy="140" r="21" fill="none" stroke="#1A1033" stroke-width="5.2" />
+              <circle cx="114" cy="140" r="18" fill="none" stroke="#F5B727" stroke-width="2.1" />
+              <line x1="114" y1="122" x2="114" y2="158" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <line x1="96" y1="140" x2="132" y2="140" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <line x1="101" y1="127" x2="127" y2="153" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <line x1="127" y1="127" x2="101" y2="153" stroke="rgba(255,255,255,0.58)" stroke-width="1.2" />
+              <circle cx="129" cy="140" r="2.4" fill="#F5B727" />
+              <circle cx="114" cy="140" r="3.4" fill="#FFFFFF" />
+            </g>
+
+            <!-- Cruiser bicycle frame, headlight, rear fender, saddle & handlebar -->
+            <path d="M19 130 A24 24 0 0 1 56 121" fill="none" stroke="rgba(245,183,39,0.85)" stroke-width="2.6" stroke-linecap="round" />
+            <line x1="40" y1="140" x2="73" y2="141" stroke="#7C3AED" stroke-width="4.2" stroke-linecap="round" />
+            <line x1="40" y1="140" x2="58" y2="108" stroke="#C084FC" stroke-width="4.2" stroke-linecap="round" />
+            <line x1="73" y1="141" x2="58" y2="108" stroke="#C084FC" stroke-width="4.2" stroke-linecap="round" />
+            <line x1="58" y1="108" x2="102" y2="103" stroke="#C084FC" stroke-width="4.4" stroke-linecap="round" />
+            <line x1="73" y1="141" x2="104" y2="112" stroke="#7C3AED" stroke-width="4.2" stroke-linecap="round" />
+            <line x1="102" y1="100" x2="114" y2="140" stroke="#E9D5FF" stroke-width="4" stroke-linecap="round" />
+            <circle cx="109" cy="106" r="3.6" fill="#FDE68A" />
+            <line x1="58" y1="108" x2="55" y2="96" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" />
+            <rect x="43" y="92" width="23" height="8" rx="4" fill="#78350F" />
+            <rect x="46" y="92.5" width="17" height="3" rx="1.5" fill="#B45309" />
+            <line x1="102" y1="100" x2="104" y2="85" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" />
+            <line x1="104" y1="85" x2="94" y2="87" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" />
+            <rect x="89" y="84" width="10" height="5.5" rx="2.75" fill="#78350F" />
+            <circle cx="103" cy="81" r="3" fill="#F5B727" />
+
+            <!-- Crankset gear & front pedal -->
+            <circle cx="73" cy="141" r="6.5" fill="#F5B727" />
+            <circle cx="73" cy="141" r="2.8" fill="#1A1033" />
+            <line id="cyc-crank-arm" x1="73" y1="141" x2="73" y2="152" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+            <rect id="cyc-pedal" x="67" y="150" width="12" height="5" rx="2.5" fill="#1A1033" />
+
+            <!-- Front leg (always stays locked continuously to the front pedal) -->
+            <path id="cyc-front-leg" d="M58 92 L76 117 L73 145" stroke="#3D2778" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <ellipse id="cyc-front-shoe" cx="78" cy="147" rx="9.5" ry="4.8" fill="#180F33" />
+
+            <!-- SINGLE UNIFIED UPPER BODY RIG (smoothly turns upright, widens chest, lifts arm & waves!) -->
+            <g id="cyc-upper">
+              <!-- Back arm stays pinned to handlebar grip -->
+              <path id="cyc-back-arm" d="M64 62 Q78 78 94 86" stroke="#5B21B6" stroke-width="8" stroke-linecap="round" fill="none" />
+              <circle id="cyc-back-hand" cx="94" cy="86" r="4.6" fill="#F4C2A1" />
+
+              <!-- Morphing violet blazer torso -->
+              <path id="cyc-torso" d="M44 58 Q58 50 72 58 L71 95 L45 95 Z" fill="url(#hsBlazerGrad)" />
+              <path id="cyc-shirt" d="M60 53 L68 53 L66 86 L61 86 Z" fill="#FFFFFF" />
+              <path id="cyc-tie" d="M63 56 L66 56 L67 74 L64.5 79 L62 74 Z" fill="#F5B727" />
+              <circle id="cyc-pin" cx="70" cy="68" r="0" fill="#FDE68A" />
+
+              <!-- Morphing neck & head -->
+              <rect id="cyc-neck" x="53.5" y="42" width="10" height="12" rx="4" fill="#E8A67E" />
+              <circle id="cyc-head" cx="59" cy="30" r="16" fill="url(#hsSkinGrad)" />
+              <path id="cyc-hair" d="M42 29 C42 12 76 12 76 28 C73 21 66 17 58 18 C51 19 45 23 42 29 Z" fill="#2A1D3D" />
+
+              <!-- Cheeks, glasses, bridge, pupils & smile turning smoothly side -> front -->
+              <ellipse id="cyc-cheek-r" cx="67" cy="35" rx="3.2" ry="1.9" fill="rgba(244,63,94,0.24)" />
+              <ellipse id="cyc-cheek-l" cx="50" cy="35" rx="3.2" ry="1.9" fill="rgba(244,63,94,0)" />
+              <ellipse id="cyc-lens-l" cx="62" cy="30" rx="1" ry="4.3" fill="none" stroke="#2A1D3D" stroke-width="1.8" opacity="0" />
+              <circle id="cyc-pupil-l" cx="62" cy="30" r="1.6" fill="#2A1D3D" opacity="0" />
+              <line id="cyc-bridge" x1="58" y1="30" x2="62" y2="30" stroke="#2A1D3D" stroke-width="1.6" opacity="0" />
+              <circle id="cyc-lens-r" cx="66.5" cy="30" r="4.3" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
+              <circle id="cyc-pupil-r" cx="67.5" cy="30" r="1.65" fill="#2A1D3D" />
+              <path id="cyc-smile" d="M64 36.5 Q68 40.5 72 36" stroke="#8C4B35" stroke-width="1.9" stroke-linecap="round" fill="none" />
+
+              <!-- Front arm lifts seamlessly off handlebar & waves open friendly palm -->
+              <path id="cyc-front-arm" d="M64 62 L81 75 L94 86" stroke="#D8B4FE" stroke-width="8.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <g id="cyc-palm-group" transform="translate(94 86)">
+                <rect id="cyc-palm" x="-5" y="-5" width="10" height="10" rx="4.2" fill="#F4C2A1" />
+                <g id="cyc-fingers" opacity="0">
+                  <line x1="-4.2" y1="-4.5" x2="-5.4" y2="-12.5" stroke="#FFE0C8" stroke-width="2.6" stroke-linecap="round" />
+                  <line x1="-1.4" y1="-5" x2="-1.6" y2="-14.2" stroke="#FFE0C8" stroke-width="2.6" stroke-linecap="round" />
+                  <line x1="1.6" y1="-5" x2="2.1" y2="-13.6" stroke="#FFE0C8" stroke-width="2.6" stroke-linecap="round" />
+                  <line x1="4.4" y1="-4" x2="5.8" y2="-10.8" stroke="#FFE0C8" stroke-width="2.6" stroke-linecap="round" />
+                  <line x1="5.2" y1="0.5" x2="10.2" y2="-3" stroke="#FFE0C8" stroke-width="2.7" stroke-linecap="round" />
+                </g>
+                <text id="cyc-sp1" x="-16" y="-12" font-size="11" fill="#F5B727" opacity="0">✦</text>
+                <text id="cyc-sp2" x="8" y="-15" font-size="9" fill="#FFFFFF" opacity="0">✧</text>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
+  `;
+}
+
+function startHeroCyclistLoop() {
+  const stage = document.getElementById("hero-teacher-stage");
+  const cyclist = document.getElementById("hs-cyclist");
+  if (!stage || !cyclist) return;
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    wind: $("cyc-wind"),
+    wind1: $("cyc-wind-1"),
+    wind2: $("cyc-wind-2"),
+    tilt: $("cyc-bike-tilt"),
+    backLeg: $("cyc-back-leg"),
+    backShoe: $("cyc-back-shoe"),
+    wheelR: $("cyc-wheel-rear"),
+    wheelF: $("cyc-wheel-front"),
+    crankArm: $("cyc-crank-arm"),
+    pedal: $("cyc-pedal"),
+    frontLeg: $("cyc-front-leg"),
+    frontShoe: $("cyc-front-shoe"),
+    upper: $("cyc-upper"),
+    backArm: $("cyc-back-arm"),
+    backHand: $("cyc-back-hand"),
+    torso: $("cyc-torso"),
+    shirt: $("cyc-shirt"),
+    tie: $("cyc-tie"),
+    pin: $("cyc-pin"),
+    neck: $("cyc-neck"),
+    head: $("cyc-head"),
+    hair: $("cyc-hair"),
+    cheekR: $("cyc-cheek-r"),
+    cheekL: $("cyc-cheek-l"),
+    lensL: $("cyc-lens-l"),
+    pupilL: $("cyc-pupil-l"),
+    bridge: $("cyc-bridge"),
+    lensR: $("cyc-lens-r"),
+    pupilR: $("cyc-pupil-r"),
+    smile: $("cyc-smile"),
+    frontArm: $("cyc-front-arm"),
+    palmGroup: $("cyc-palm-group"),
+    palm: $("cyc-palm"),
+    fingers: $("cyc-fingers"),
+    sp1: $("cyc-sp1"),
+    sp2: $("cyc-sp2")
+  };
+
+  const lerp = (a, b, f) => a + (b - a) * f;
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+  const easeOutQuad = (x) => 1 - (1 - x) * (1 - x);
+  const easeInQuad = (x) => x * x;
+  const easeInOutSine = (x) => -(Math.cos(Math.PI * x) - 1) / 2;
+
+  const crankX = 73, crankY = 141, crankLen = 11;
+  const gripX = 94, gripY = 86;
+  const DURATION = 10500;
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function renderFrame(t) {
+    const stageW = stage.clientWidth || 360;
+    const bikeW = 128;
+    const scale = bikeW / 150;
+    const logoLeft = (stageW - 96) / 2;
+    const stopLeft = Math.max(-12, logoLeft - 138 * scale - 4);
+    const startLeft = -bikeW - 14;
+    const endLeft = stageW + 20;
+
+    // Overlapping smooth easeInOutSine blends (zero jump, zero ghosting!)
+    let poseBlend = 0;
+    if (t >= 0.22 && t < 0.34) poseBlend = easeInOutSine((t - 0.22) / 0.12);
+    else if (t >= 0.34 && t < 0.54) poseBlend = 1;
+    else if (t >= 0.54 && t < 0.67) poseBlend = 1 - easeInOutSine((t - 0.54) / 0.13);
+
+    let armWaveBlend = 0;
+    if (t >= 0.25 && t < 0.36) armWaveBlend = easeInOutSine((t - 0.25) / 0.11);
+    else if (t >= 0.36 && t < 0.54) armWaveBlend = 1;
+    else if (t >= 0.54 && t < 0.65) armWaveBlend = 1 - easeInOutSine((t - 0.54) / 0.11);
+
+    let footGroundBlend = 0;
+    if (t >= 0.23 && t < 0.33) footGroundBlend = easeInOutSine((t - 0.23) / 0.10);
+    else if (t >= 0.33 && t < 0.55) footGroundBlend = 1;
+    else if (t >= 0.55 && t < 0.65) footGroundBlend = 1 - easeInOutSine((t - 0.55) / 0.10);
+
+    const wp = clamp((t - 0.30) / 0.28);
+    const waveOsc = armWaveBlend > 0.01 ? Math.sin(wp * 5 * Math.PI) * armWaveBlend : 0;
+
+    let leftPx;
+    if (t < 0.28) leftPx = lerp(startLeft, stopLeft, easeOutQuad(t / 0.28));
+    else if (t < 0.59) leftPx = stopLeft;
+    else leftPx = lerp(stopLeft, endLeft, easeInQuad((t - 0.59) / 0.41));
+    cyclist.style.left = `${leftPx.toFixed(2)}px`;
+
+    // Roll-matched wheel & crank angles so tires never skid
+    const traveled = t < 0.28
+      ? (leftPx - startLeft)
+      : t < 0.59
+        ? (stopLeft - startLeft)
+        : (stopLeft - startLeft) + (leftPx - stopLeft);
+    const wheelRpx = 21 * scale;
+    const wheelDeg = (traveled / (2 * Math.PI * wheelRpx)) * 360;
+    const crankRad = (traveled / (2 * Math.PI * (wheelRpx * 1.38))) * 2 * Math.PI;
+
+    el.wheelR?.setAttribute("transform", `rotate(${wheelDeg.toFixed(1)} 40 140)`);
+    el.wheelF?.setAttribute("transform", `rotate(${wheelDeg.toFixed(1)} 114 140)`);
+
+    const fPedX = crankX + Math.cos(crankRad) * crankLen;
+    const fPedY = crankY + Math.sin(crankRad) * crankLen;
+    const bPedX = crankX + Math.cos(crankRad + Math.PI) * crankLen;
+    const bPedY = crankY + Math.sin(crankRad + Math.PI) * crankLen;
+    el.crankArm?.setAttribute("x2", fPedX.toFixed(1));
+    el.crankArm?.setAttribute("y2", fPedY.toFixed(1));
+    el.pedal?.setAttribute("x", (fPedX - 6).toFixed(1));
+    el.pedal?.setAttribute("y", (fPedY - 2.5).toFixed(1));
+
+    // Gentle wind lines fade cleanly when braking
+    const windAlpha = clamp(1 - poseBlend * 1.6) * 0.9;
+    el.wind?.setAttribute("opacity", windAlpha.toFixed(2));
+    const dashShift = (t * 80) % 10;
+    el.wind1?.setAttribute("transform", `translate(${(-dashShift).toFixed(1)} 0)`);
+    el.wind2?.setAttribute("transform", `translate(${(-dashShift * 0.7).toFixed(1)} 0)`);
+
+    // Subtle brake dip
+    const brakeTilt = (t >= 0.22 && t <= 0.28) ? -Math.sin(((t - 0.22) / 0.06) * Math.PI) * 2.4 : 0;
+    el.tilt?.setAttribute("transform", `rotate(${brakeTilt.toFixed(2)} 114 160)`);
+
+    // Soft riding bob blends into calm gentle breathing while stopped
+    const bob = Math.abs(Math.sin(crankRad)) * 2.4 * (1 - poseBlend) + Math.sin(t * 14) * 0.9 * poseBlend;
+    const hipX = lerp(57, 60, poseBlend);
+    const hipY = 92 - bob;
+
+    // Back leg morphs seamlessly pedal -> ground foot
+    const bHipX = hipX - lerp(1, 7, poseBlend);
+    const bFootX = lerp(bPedX, 44, footGroundBlend);
+    const bFootY = lerp(bPedY, 155, footGroundBlend);
+    const bKneeX = (bHipX + bFootX) / 2 + lerp(11, -2, footGroundBlend);
+    const bKneeY = (hipY + bFootY) / 2 - 4;
+    el.backLeg?.setAttribute("d", `M${bHipX.toFixed(1)} ${hipY.toFixed(1)} L${bKneeX.toFixed(1)} ${bKneeY.toFixed(1)} L${bFootX.toFixed(1)} ${(bFootY - 2).toFixed(1)}`);
+    el.backShoe?.setAttribute("cx", (bFootX + lerp(4, -2, footGroundBlend)).toFixed(1));
+    el.backShoe?.setAttribute("cy", bFootY.toFixed(1));
+
+    // Front leg stays pinned continuously on front pedal
+    const fHipX = hipX + lerp(1, 6, poseBlend);
+    const fKneeX = (fHipX + fPedX) / 2 + lerp(12, 7, poseBlend);
+    const fKneeY = (hipY + fPedY) / 2 - 4;
+    el.frontLeg?.setAttribute("d", `M${fHipX.toFixed(1)} ${hipY.toFixed(1)} L${fKneeX.toFixed(1)} ${fKneeY.toFixed(1)} L${fPedX.toFixed(1)} ${(fPedY - 2).toFixed(1)}`);
+    el.frontShoe?.setAttribute("cx", (fPedX + 4.5).toFixed(1));
+    el.frontShoe?.setAttribute("cy", (fPedY - 1).toFixed(1));
+
+    // Unified upper body tilt upright smoothly (13deg -> 0deg)
+    const tiltDeg = lerp(13, 0, poseBlend);
+    el.upper?.setAttribute("transform", `rotate(${tiltDeg.toFixed(2)} ${hipX.toFixed(1)} ${hipY.toFixed(1)})`);
+
+    const halfSW = lerp(13, 20.5, poseBlend);
+    const halfWW = lerp(12, 16.5, poseBlend);
+    const shY = hipY - lerp(33, 35, poseBlend);
+
+    // Transform handlebar grip into upper-body local coords so back hand NEVER slips!
+    const gRad = (-tiltDeg * Math.PI) / 180;
+    const dx = gripX - hipX, dy = gripY - hipY;
+    const lgX = hipX + dx * Math.cos(gRad) - dy * Math.sin(gRad);
+    const lgY = hipY + dx * Math.sin(gRad) + dy * Math.cos(gRad);
+
+    const bShX = hipX + lerp(5, halfSW - 4, poseBlend);
+    const bShY = shY + 5;
+    const bElX = (bShX + lgX) / 2 + 3;
+    const bElY = (bShY + lgY) / 2 + 5;
+    el.backArm?.setAttribute("d", `M${bShX.toFixed(1)} ${bShY.toFixed(1)} Q${bElX.toFixed(1)} ${bElY.toFixed(1)} ${lgX.toFixed(1)} ${lgY.toFixed(1)}`);
+    el.backHand?.setAttribute("cx", lgX.toFixed(1));
+    el.backHand?.setAttribute("cy", lgY.toFixed(1));
+
+    // Morphing blazer torso
+    el.torso?.setAttribute("d", `M${(hipX - halfSW).toFixed(1)} ${shY.toFixed(1)} Q${hipX.toFixed(1)} ${(shY - 7).toFixed(1)} ${(hipX + halfSW).toFixed(1)} ${shY.toFixed(1)} L${(hipX + halfWW).toFixed(1)} ${(hipY + 5).toFixed(1)} L${(hipX - halfWW).toFixed(1)} ${(hipY + 5).toFixed(1)} Z`);
+
+    // Shirt V-neck & golden tie glide smoothly to center chest
+    const fcX = hipX + lerp(6.8, 0, poseBlend);
+    const sTop = lerp(3.6, 8.6, poseBlend);
+    const sBot = lerp(2.2, 4.0, poseBlend);
+    el.shirt?.setAttribute("d", `M${(fcX - sTop).toFixed(1)} ${(shY - 1).toFixed(1)} L${(fcX + sTop).toFixed(1)} ${(shY - 1).toFixed(1)} L${(fcX + sBot).toFixed(1)} ${(hipY - 4).toFixed(1)} L${(fcX - sBot).toFixed(1)} ${(hipY - 4).toFixed(1)} Z`);
+    const tW = lerp(1.8, 3.2, poseBlend);
+    el.tie?.setAttribute("d", `M${(fcX - tW * 0.7).toFixed(1)} ${(shY + 2).toFixed(1)} L${(fcX + tW * 0.7).toFixed(1)} ${(shY + 2).toFixed(1)} L${(fcX + tW).toFixed(1)} ${(hipY - 12).toFixed(1)} L${fcX.toFixed(1)} ${(hipY - 6).toFixed(1)} L${(fcX - tW).toFixed(1)} ${(hipY - 12).toFixed(1)} Z`);
+    el.pin?.setAttribute("cx", (hipX + 10.5).toFixed(1));
+    el.pin?.setAttribute("cy", (shY + 12).toFixed(1));
+    el.pin?.setAttribute("r", (poseBlend > 0.1 ? clamp((poseBlend - 0.1) / 0.6) * 2.8 : 0).toFixed(2));
+
+    // Neck & head turn smoothly
+    const headX = hipX + lerp(1.5, 0, poseBlend);
+    const headY = shY - lerp(23, 25, poseBlend);
+    const headR = lerp(15.5, 17.2, poseBlend);
+    el.neck?.setAttribute("x", (hipX - 5).toFixed(1));
+    el.neck?.setAttribute("y", (shY - 11).toFixed(1));
+    el.head?.setAttribute("cx", headX.toFixed(1));
+    el.head?.setAttribute("cy", headY.toFixed(1));
+    el.head?.setAttribute("r", headR.toFixed(1));
+    el.hair?.setAttribute("d", `M${(headX - headR * 1.03).toFixed(1)} ${(headY - 1).toFixed(1)} C${(headX - headR * 1.03).toFixed(1)} ${(headY - headR * 1.25).toFixed(1)} ${(headX + headR * 1.03).toFixed(1)} ${(headY - headR * 1.25).toFixed(1)} ${(headX + headR * 1.03).toFixed(1)} ${(headY - 2).toFixed(1)} C${(headX + headR * 0.85).toFixed(1)} ${(headY - headR * 0.56).toFixed(1)} ${(headX + headR * 0.42).toFixed(1)} ${(headY - headR * 0.78).toFixed(1)} ${headX.toFixed(1)} ${(headY - headR * 0.75).toFixed(1)} C${(headX - headR * 0.45).toFixed(1)} ${(headY - headR * 0.72).toFixed(1)} ${(headX - headR * 0.85).toFixed(1)} ${(headY - headR * 0.48).toFixed(1)} ${(headX - headR * 1.03).toFixed(1)} ${(headY - 1).toFixed(1)} Z`);
+
+    // Glasses, pupils, rosy cheeks & smile glide seamlessly into front view
+    const eyeY = headY - 1.5;
+    const rEyeX = headX + lerp(7.8, 6.2, poseBlend);
+    const lEyeX = headX + lerp(4.5, -6.2, poseBlend);
+    const farOp = poseBlend > 0.08 ? clamp((poseBlend - 0.08) / 0.55) : 0;
+    const farRx = lerp(0.9, 4.3, poseBlend);
+
+    el.cheekR?.setAttribute("cx", (rEyeX + 1.5).toFixed(1));
+    el.cheekR?.setAttribute("cy", (headY + 5).toFixed(1));
+    el.cheekL?.setAttribute("cx", (lEyeX - 1.5).toFixed(1));
+    el.cheekL?.setAttribute("cy", (headY + 5).toFixed(1));
+    el.cheekL?.setAttribute("fill", `rgba(244,63,94,${(0.28 * farOp).toFixed(2)})`);
+
+    el.lensL?.setAttribute("cx", lEyeX.toFixed(1));
+    el.lensL?.setAttribute("cy", eyeY.toFixed(1));
+    el.lensL?.setAttribute("rx", farRx.toFixed(2));
+    el.lensL?.setAttribute("opacity", farOp.toFixed(2));
+    el.pupilL?.setAttribute("cx", lEyeX.toFixed(1));
+    el.pupilL?.setAttribute("cy", eyeY.toFixed(1));
+    el.pupilL?.setAttribute("opacity", farOp.toFixed(2));
+    el.bridge?.setAttribute("x1", (lEyeX + farRx - 0.2).toFixed(1));
+    el.bridge?.setAttribute("x2", (rEyeX - 4.1).toFixed(1));
+    el.bridge?.setAttribute("y1", eyeY.toFixed(1));
+    el.bridge?.setAttribute("y2", eyeY.toFixed(1));
+    el.bridge?.setAttribute("opacity", farOp.toFixed(2));
+
+    el.lensR?.setAttribute("cx", rEyeX.toFixed(1));
+    el.lensR?.setAttribute("cy", eyeY.toFixed(1));
+    el.pupilR?.setAttribute("cx", (rEyeX + lerp(0.9, 0, poseBlend)).toFixed(1));
+    el.pupilR?.setAttribute("cy", eyeY.toFixed(1));
+
+    const sL = headX + lerp(5.2, -6.2, poseBlend);
+    const sR = headX + lerp(12.2, 6.2, poseBlend);
+    const sDip = headY + lerp(9.5, 13.0, poseBlend);
+    el.smile?.setAttribute("d", `M${sL.toFixed(1)} ${(headY + 5.8).toFixed(1)} Q${((sL + sR) / 2).toFixed(1)} ${sDip.toFixed(1)} ${sR.toFixed(1)} ${(headY + 5.8).toFixed(1)}`);
+
+    // Front arm lifts smoothly off handlebar & waves open friendly palm
+    const fShX = hipX + lerp(5.5, -halfSW + 4, poseBlend);
+    const fShY = shY + 5;
+    const gElX = (fShX + lgX) / 2 + 1;
+    const gElY = (fShY + lgY) / 2 + 6;
+    const wElX = hipX - 28;
+    const wElY = shY + 13;
+    const wWristBaseX = hipX - 31;
+    const wWristBaseY = shY - 12;
+
+    const waveDeg = waveOsc * 22;
+    const wRad = (waveDeg * Math.PI) / 180;
+    const wdx = wWristBaseX - wElX, wdy = wWristBaseY - wElY;
+    const wWrX = wElX + wdx * Math.cos(wRad) - wdy * Math.sin(wRad);
+    const wWrY = wElY + wdx * Math.sin(wRad) + wdy * Math.cos(wRad);
+
+    const elX = lerp(gElX, wElX, armWaveBlend);
+    const elY = lerp(gElY, wElY, armWaveBlend);
+    const wrX = lerp(lgX, wWrX, armWaveBlend);
+    const wrY = lerp(lgY, wWrY, armWaveBlend);
+
+    el.frontArm?.setAttribute("d", `M${fShX.toFixed(1)} ${fShY.toFixed(1)} L${elX.toFixed(1)} ${elY.toFixed(1)} L${wrX.toFixed(1)} ${wrY.toFixed(1)}`);
+    el.palmGroup?.setAttribute("transform", `translate(${wrX.toFixed(1)} ${wrY.toFixed(1)}) rotate(${(waveDeg * armWaveBlend).toFixed(1)})`);
+
+    const pW = lerp(9.4, 11.4, armWaveBlend);
+    const pH = lerp(9.4, 10.6, armWaveBlend);
+    el.palm?.setAttribute("x", (-pW / 2).toFixed(1));
+    el.palm?.setAttribute("y", (-pH / 2).toFixed(1));
+    el.palm?.setAttribute("width", pW.toFixed(1));
+    el.palm?.setAttribute("height", pH.toFixed(1));
+
+    const fOp = armWaveBlend > 0.16 ? clamp((armWaveBlend - 0.16) / 0.65) : 0;
+    el.fingers?.setAttribute("opacity", fOp.toFixed(2));
+    el.fingers?.setAttribute("transform", `scale(${lerp(0.35, 1, fOp).toFixed(2)})`);
+
+    const spOp = armWaveBlend > 0.6 ? clamp((armWaveBlend - 0.6) / 0.35) : 0;
+    el.sp1?.setAttribute("opacity", (spOp * (0.65 + Math.abs(waveOsc) * 0.35)).toFixed(2));
+    el.sp2?.setAttribute("opacity", (spOp * (0.55 + Math.abs(waveOsc) * 0.45)).toFixed(2));
+  }
+
+  if (reducedMotion) {
+    renderFrame(0.44);
+    return;
+  }
+
+  const startTs = performance.now();
+  const tick = (now) => {
+    if (!document.getElementById("hero-teacher-stage")) {
+      heroCyclistRafId = null;
+      return;
+    }
+    const t = ((now - startTs) % DURATION) / DURATION;
+    renderFrame(t);
+    heroCyclistRafId = requestAnimationFrame(tick);
+  };
+  renderFrame(0);
+  heroCyclistRafId = requestAnimationFrame(tick);
 }
 
 function renderAuthScreen() {
@@ -919,10 +1263,8 @@ function renderAuthScreen() {
           </div>
         </div>
 
-        <div class="auth-brand-hero">
-          <div class="auth-logo-frame">
-            <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
-          </div>
+        <div class="auth-brand-hero auth-brand-hero-stage">
+          ${renderHeroTeacherStage()}
           <h1 class="brand-title-gold">D'SAKU GURU</h1>
           <div class="brand-tagline-pill">Semua Urusan Guru, Cukup Dari Saku</div>
         </div>
@@ -1026,6 +1368,9 @@ function renderAuthScreen() {
 
 function bindAuthEvents() {
   clearAuthIntroTimers();
+  clearHeroStageTimers();
+  startHeroCyclistLoop();
+
   const introOverlay = document.getElementById("door-intro-overlay");
   const authRoot = document.getElementById("auth-page-root");
   if (introOverlay && authRoot) {
@@ -1037,28 +1382,7 @@ function bindAuthEvents() {
       introOverlay.classList.add("is-leaving");
       authIntroTimerIds.push(setTimeout(() => introOverlay.remove(), 420));
     };
-
-    const caption = document.getElementById("door-intro-caption");
-    const bubble = document.getElementById("carry-bubble");
-    const badgePill = document.getElementById("carry-badge-pill");
-    authIntroTimerIds.push(setTimeout(() => {
-      introOverlay.classList.remove("phase-walk");
-      introOverlay.classList.add("phase-strain");
-      if (bubble) bubble.textContent = "Huuuh... Berat! 💦";
-      if (badgePill) badgePill.textContent = "Fitur Super Lengkap!";
-      if (caption) caption.textContent = "Wah, fiturnya lengkap banget... berat juga ya!";
-    }, 1680));
-    authIntroTimerIds.push(setTimeout(() => {
-      introOverlay.classList.remove("phase-strain");
-      introOverlay.classList.add("phase-success");
-      if (bubble) bubble.textContent = "Yeay! Berhasil! 🎉";
-      if (badgePill) badgePill.textContent = "Solusi Guru Masa Kini";
-      if (caption) caption.textContent = "Berhasil! Semua urusan guru dari saku Anda!";
-    }, 3480));
-    authIntroTimerIds.push(setTimeout(() => {
-      if (caption) caption.textContent = "D'SAKU GURU siap digunakan!";
-    }, 4800));
-    authIntroTimerIds.push(setTimeout(finishIntro, 6000));
+    authIntroTimerIds.push(setTimeout(finishIntro, 2200));
     document.getElementById("door-intro-skip")?.addEventListener("click", finishIntro);
   }
 

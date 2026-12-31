@@ -2,6 +2,10 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -31,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +60,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -70,19 +77,17 @@ import kotlin.math.sin
 
 /**
  * Retained for compatibility with previous references.
- * AuthScreen uses rememberSaveable so the intro replays on fresh opens.
  */
 object AuthDoorIntroSession {
     var hasPlayed: Boolean = false
 }
 
 /**
- * Expressive 6-second intro animation — Concept B: "Guru Berjalan Membawa D'SAKU GURU"
- * 1) 0.00..0.28 (0.0s–1.7s): Teacher walks in waving cheerfully ("Halo! 👋") carrying the D'SAKU GURU card
- * 2) 0.28..0.58 (1.7s–3.5s): Straining / heavy lift scene — knees bend, body trembles, sweat drops fly,
- *                            furrowed brows & effort cheeks ("Huuuh... Berat! 💦")
- * 3) 0.58..0.80 (3.5s–4.8s): Victory lift! Happy jump, radiant smile, golden sunbeams & confetti ("Yeay! Berhasil! 🎉")
- * 4) 0.80..1.00 (4.8s–6.0s): Smooth zoom/expand of the D'SAKU GURU card straight into the Login screen
+ * Clean, fast LOGO-only opening intro (~2.2s):
+ * - Rotating golden-violet aura ring + sparkles
+ * - Official D'SAKU GURU logo pops in with gentle glow
+ * - Shimmering title & tagline pill
+ * - Smooth zoom-fade straight into the Login screen
  */
 @Composable
 fun TeacherDoorIntroOverlay(
@@ -95,800 +100,935 @@ fun TeacherDoorIntroOverlay(
     LaunchedEffect(Unit) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 6000, easing = LinearEasing)
+            animationSpec = tween(durationMillis = 2200, easing = LinearEasing)
         )
         AuthDoorIntroSession.hasPlayed = true
         onFinished()
     }
 
     val t = progress.value
-    val density = LocalDensity.current
+    val enterP = easeOutBack((t / 0.38f).coerceIn(0f, 1f))
+    val textP = easeOutCubic(((t - 0.16f) / 0.28f).coerceIn(0f, 1f))
+    val exitP = easeInCubic(((t - 0.78f) / 0.22f).coerceIn(0f, 1f))
 
-    // Phase progress values
-    val walkP = (t / 0.28f).coerceIn(0f, 1f)
-    val smoothWalk = easeOutCubic(walkP)
+    val overlayAlpha = (1f - ((t - 0.80f) / 0.20f).coerceIn(0f, 1f))
+    val logoScale = lerp(0.55f, 1.0f, enterP) + exitP * 0.65f
+    val ringRotation = t * 140f
+    val pulseR = 0.88f + sin(t * 2f * PI.toFloat()) * 0.08f
 
-    val isWalking = t < 0.28f
-    val isStraining = t in 0.28f..0.58f
-    val isSuccess = t >= 0.58f
+    val bgTop = if (isDarkTheme) Color(0xFF140B2D) else Color(0xFFEDE6FF)
+    val bgBottom = if (isDarkTheme) Color(0xFF2E1764) else Color(0xFFF9F6FF)
 
-    val strainP = ((t - 0.28f) / 0.30f).coerceIn(0f, 1f)
-    val victoryP = ((t - 0.58f) / 0.22f).coerceIn(0f, 1f)
-    val burstP = ((t - 0.58f) / 0.28f).coerceIn(0f, 1f)
-    val expandP = easeInCubic(((t - 0.80f) / 0.20f).coerceIn(0f, 1f))
-
-    val overlayAlpha = (1f - ((t - 0.90f) / 0.10f).coerceIn(0f, 1f))
-    val teacherAlpha = (1f - ((t - 0.77f) / 0.11f).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-    val captionAlpha = when {
-        t < 0.04f -> t / 0.04f
-        t < 0.80f -> 1f
-        else -> 1f - ((t - 0.80f) / 0.10f).coerceIn(0f, 1f)
-    }.coerceIn(0f, 1f)
-
-    // Dynamic expressive bubbles across the 3 acting beats
-    val bubbleText = when {
-        t < 0.27f -> "Halo! 👋"
-        t < 0.57f -> "Huuuh... Berat! 💦"
-        else -> "Yeay! Berhasil! 🎉"
-    }
-    val bubbleAlpha = when {
-        t < 0.04f -> t / 0.04f
-        t < 0.78f -> 1f
-        else -> 1f - ((t - 0.78f) / 0.08f).coerceIn(0f, 1f)
-    }.coerceIn(0f, 1f)
-
-    val statusLabel = when {
-        t < 0.28f -> "Selamat datang, Bapak/Ibu Guru!"
-        t < 0.58f -> "Wah, fiturnya lengkap banget... berat juga ya!"
-        t < 0.80f -> "Berhasil! Semua urusan guru dari saku Anda!"
-        else -> "D'SAKU GURU siap digunakan!"
-    }
-
-    val skyTop = if (isDarkTheme) Color(0xFF140B2D) else Color(0xFFEDE6FF)
-    val skyBottom = if (isDarkTheme) Color(0xFF2B175E) else Color(0xFFF9F6FF)
-    val floorColor = if (isDarkTheme) Color(0xFF1A1038) else Color(0xFFE4D8FF)
-    val stripeColor = if (isDarkTheme) Color(0xFF2D1B63) else Color(0xFFD5C4FF)
-
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .alpha(overlayAlpha)
-            .background(Brush.verticalGradient(listOf(skyTop, skyBottom)))
+            .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
             .clickable(enabled = false) {}
-            .testTag("auth_door_intro_overlay")
+            .testTag("auth_door_intro_overlay"),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height * 0.45f)
+            val baseR = (size.minDimension * 0.28f).coerceIn(96.dp.toPx(), 168.dp.toPx())
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        VioletBright.copy(alpha = 0.36f),
+                        GoldAccent.copy(alpha = 0.18f),
+                        Color.Transparent
+                    ),
+                    center = c,
+                    radius = baseR * 1.9f * pulseR
+                ),
+                radius = baseR * 1.9f * pulseR,
+                center = c
+            )
+
+            rotate(degrees = ringRotation, pivot = c) {
+                for (i in 0 until 4) {
+                    drawArc(
+                        color = if (i % 2 == 0) GoldAccent.copy(alpha = 0.68f) else VioletBright.copy(alpha = 0.55f),
+                        startAngle = i * 90f + 12f,
+                        sweepAngle = 58f,
+                        useCenter = false,
+                        topLeft = Offset(c.x - baseR, c.y - baseR),
+                        size = Size(baseR * 2f, baseR * 2f),
+                        style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+            }
+
+            val innerR = baseR * 0.80f
+            rotate(degrees = -ringRotation * 1.25f, pivot = c) {
+                drawArc(
+                    color = Color.White.copy(alpha = if (isDarkTheme) 0.32f else 0.72f),
+                    startAngle = 0f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(c.x - innerR, c.y - innerR),
+                    size = Size(innerR * 2f, innerR * 2f),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = GoldAccent.copy(alpha = 0.55f),
+                    startAngle = 180f,
+                    sweepAngle = 100f,
+                    useCenter = false,
+                    topLeft = Offset(c.x - innerR, c.y - innerR),
+                    size = Size(innerR * 2f, innerR * 2f),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+
+            drawSparkleB(Offset(c.x - baseR * 0.92f, c.y - baseR * 0.72f), 9f + sin(t * 12f) * 3f, GoldAccent.copy(alpha = 0.85f))
+            drawSparkleB(Offset(c.x + baseR * 0.96f, c.y - baseR * 0.55f), 8f + cos(t * 10f) * 2.5f, VioletBright.copy(alpha = 0.8f))
+            drawSparkleB(Offset(c.x - baseR * 0.75f, c.y + baseR * 0.80f), 7f + sin(t * 14f + 1f) * 2.5f, VioletBright.copy(alpha = 0.7f))
+            drawSparkleB(Offset(c.x + baseR * 0.84f, c.y + baseR * 0.72f), 10f + cos(t * 11f + 0.5f) * 3f, GoldAccent.copy(alpha = 0.8f))
+        }
+
+        Column(
+            modifier = Modifier
+                .padding(bottom = 52.dp)
+                .graphicsLayer {
+                    scaleX = logoScale
+                    scaleY = logoScale
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(134.dp)
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = RoundedCornerShape(34.dp),
+                        ambientColor = VioletPrimary.copy(alpha = 0.45f),
+                        spotColor = GoldAccent.copy(alpha = 0.45f)
+                    )
+                    .clip(RoundedCornerShape(34.dp))
+                    .background(
+                        Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))
+                    )
+                    .border(
+                        width = 2.4.dp,
+                        brush = Brush.linearGradient(listOf(GoldAccent, Color.White, GoldAccent)),
+                        shape = RoundedCornerShape(34.dp)
+                    )
+                    .padding(14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.logo_dsaku_guru),
+                    contentDescription = stringResource(id = R.string.app_display_name),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Column(
+                modifier = Modifier.graphicsLayer {
+                    alpha = textP
+                    translationY = (1f - textP) * 18f
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(id = R.string.app_display_name),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                if (isDarkTheme) Color.White else VioletDeep,
+                                GoldAccent,
+                                if (isDarkTheme) Color(0xFFFFF4CC) else VioletPrimary
+                            )
+                        )
+                    ),
+                    textAlign = TextAlign.Center
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (isDarkTheme) Color(0xCC2B175E) else Color(0xE6FFFFFF),
+                    shadowElevation = 4.dp
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.app_tagline),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = if (isDarkTheme) Color(0xFFFDE68A) else VioletDeep,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+
+        Surface(
+            onClick = {
+                AuthDoorIntroSession.hasPlayed = true
+                onFinished()
+            },
+            shape = RoundedCornerShape(50),
+            color = if (isDarkTheme) Color(0xE63E2978) else Color(0xF0FFFFFF),
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(bottom = 36.dp)
+                .heightIn(min = 48.dp)
+                .testTag("auth_intro_skip_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Lewati",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = if (isDarkTheme) Color.White else VioletDeep
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = "Lewati animasi logo",
+                    tint = if (isDarkTheme) Color.White else VioletDeep,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Seamless, continuously looping 10.5-second cycling stage inside the Login Brand Hero Card:
+ * - Official D'SAKU GURU logo stays FIXED right in the center with a soft glowing aura.
+ * - NO speech/text bubbles.
+ * - ONE SINGLE unified teacher rig (zero cross-fade ghosting / zero jarring pose cut):
+ *   rides a golden-violet bicycle from left edge, smoothly slows and turns chest forward
+ *   overlapping the brake while smoothly lifting the hand off the handlebar to wave warmly,
+ *   then lowers the hand back onto the grip and smoothly pedals off the right edge forever.
+ */
+@Composable
+fun TeacherHeroStageAnimation(
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "hero_teacher_cycle_wave")
+    val t by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 10500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "hero_cycle_wave_t"
+    )
+    val density = LocalDensity.current
+
+    val logoSizeDp = 96.dp
+    val logoSizePx = with(density) { logoSizeDp.toPx() }
+
+    // Soft floating pulse on the centered static logo
+    val logoFloatY = sin(t * 4f * PI.toFloat()) * with(density) { 2.5.dp.toPx() }
+    val logoGlowAlpha = 0.28f + 0.14f * sin(t * 4f * PI.toFloat())
+
+    // Overlapping smooth easeInOutSine blend (0 = riding right, 1 = facing viewer & waving):
+    // Turn begins gently right as bike finishes braking (0.22..0.34),
+    // and smoothly returns right as bike begins rolling forward (0.54..0.67).
+    val poseBlend = when {
+        t < 0.22f -> 0f
+        t < 0.34f -> easeInOutSine((t - 0.22f) / 0.12f)
+        t < 0.54f -> 1f
+        t < 0.67f -> 1f - easeInOutSine((t - 0.54f) / 0.13f)
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
+    // Smooth lifting arm blend slightly trails chest turn for organic overlapping motion
+    val armWaveBlend = when {
+        t < 0.25f -> 0f
+        t < 0.36f -> easeInOutSine((t - 0.25f) / 0.11f)
+        t < 0.54f -> 1f
+        t < 0.65f -> 1f - easeInOutSine((t - 0.54f) / 0.11f)
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
+    // Smooth waving wrist oscillation (3 gentle, warm waves)
+    val waveOsc = if (armWaveBlend > 0.01f) {
+        val wp = ((t - 0.30f) / 0.28f).coerceIn(0f, 1f)
+        sin(wp * 5f * PI.toFloat()) * armWaveBlend
+    } else 0f
+
+    // Foot blend: left/back leg smoothly leaves back pedal to touch the ground during stop
+    val footGroundBlend = when {
+        t < 0.23f -> 0f
+        t < 0.33f -> easeInOutSine((t - 0.23f) / 0.10f)
+        t < 0.55f -> 1f
+        t < 0.65f -> 1f - easeInOutSine((t - 0.55f) / 0.10f)
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+            .testTag("auth_hero_teacher_stage"),
+        contentAlignment = Alignment.Center
     ) {
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
-        val floorY = hPx * 0.69f
+        val floorY = hPx * 0.89f
+        val sceneScale = (hPx / with(density) { 162.dp.toPx() }).coerceIn(0.76f, 1.08f)
 
-        // Teacher walks left → center
-        val startX = -wPx * 0.12f
-        val endX = wPx * 0.49f
-        val baseTeacherX = startX + (endX - startX) * smoothWalk
+        val logoLeftX = (wPx - logoSizePx) / 2f
+        val bikeHalfW = with(density) { 46.dp.toPx() } * sceneScale
+        val stopBikeX = (logoLeftX - bikeHalfW - with(density) { 4.dp.toPx() })
+            .coerceAtLeast(bikeHalfW + with(density) { 6.dp.toPx() })
+        val startBikeX = -bikeHalfW - with(density) { 18.dp.toPx() }
+        val endBikeX = wPx + bikeHalfW + with(density) { 24.dp.toPx() }
 
-        // Strain trembling shake while lifting heavy card
-        val strainIntensity = if (isStraining) sin(strainP * PI.toFloat()).coerceIn(0.35f, 1f) else 0f
-        val trembleX = if (isStraining) sin(t * 170f) * with(density) { 4.2.dp.toPx() } * strainIntensity else 0f
-        val teacherX = baseTeacherX + trembleX
-
-        // Vertical body motion: walk bob → deep effort squat → joyful victory jump
-        val squatDip = if (isStraining) {
-            val bend = sin(strainP * PI.toFloat())
-            // Dip down deeply as teacher braces, then inch slightly up
-            with(density) { (18f * bend - 5f * strainP).dp.toPx() }
-        } else 0f
-        val walkBob = if (isWalking) abs(sin(walkP * 4.5f * PI.toFloat())) * with(density) { 8.dp.toPx() } else 0f
-        val victoryJump = if (isSuccess) {
-            val jumpWindow = ((t - 0.58f) / 0.16f).coerceIn(0f, 1f)
-            sin(jumpWindow * PI.toFloat()) * with(density) { 26.dp.toPx() }
-        } else 0f
-        val bobY = walkBob + victoryJump - squatDip
-
-        val legSwing = if (isWalking) sin(walkP * 4.5f * PI.toFloat()) * 24f else 0f
-        val squatKneeFactor = if (isStraining) sin(strainP * PI.toFloat()) else 0f
-
-        val waveAngle = when {
-            isWalking -> -24f + sin(walkP * 7.5f * PI.toFloat()) * 24f
-            isStraining -> lerp(-18f, 52f, (strainP * 2.2f).coerceIn(0f, 1f)) + sin(t * 160f) * 3f
-            else -> lerp(52f, -38f, easeOutBack((victoryP * 1.4f).coerceIn(0f, 1f)))
+        val bikeX = when {
+            t < 0.28f -> lerp(startBikeX, stopBikeX, easeOutQuad((t / 0.28f).coerceIn(0f, 1f)))
+            t < 0.59f -> stopBikeX
+            else -> lerp(stopBikeX, endBikeX, easeInQuad(((t - 0.59f) / 0.41f).coerceIn(0f, 1f)))
         }
 
-        // Card trajectory: carried beside teacher → heavy wobbly partial lift → triumphant high lift → zoom to Login
-        val carriedX = baseTeacherX + with(density) { 42.dp.toPx() }
-        val carriedY = floorY - with(density) { 94.dp.toPx() } - walkBob * 0.5f
-        val strainTargetX = wPx * 0.50f + trembleX * 1.35f
-        val strainLiftCurve = easeInOutCubic(strainP)
-        val strainTargetY = lerp(
-            floorY - with(density) { 78.dp.toPx() },
-            hPx * 0.49f,
-            strainLiftCurve
-        ) + sin(t * 150f) * with(density) { 3.5.dp.toPx() } * strainIntensity
+        // True roll-distance rotation so tires & pedals never skid
+        val traveledPx = when {
+            t < 0.28f -> bikeX - startBikeX
+            t < 0.59f -> stopBikeX - startBikeX
+            else -> (stopBikeX - startBikeX) + (bikeX - stopBikeX)
+        }
+        val wheelRadiusPx = with(density) { 16.5.dp.toPx() } * sceneScale
+        val wheelAngleDeg = (traveledPx / (2f * PI.toFloat() * wheelRadiusPx.coerceAtLeast(1f))) * 360f
+        val crankAngleRad = (traveledPx / (2f * PI.toFloat() * (wheelRadiusPx * 1.38f).coerceAtLeast(1f))) * 2f * PI.toFloat()
 
-        val victoryTargetX = wPx * 0.50f
-        val victoryTargetY = hPx * 0.34f - victoryJump * 0.45f
-        val victoryEase = easeOutBack((victoryP * 1.35f).coerceIn(0f, 1f))
-
-        val cardCenterX = when {
-            isWalking -> carriedX
-            isStraining -> lerp(carriedX, strainTargetX, (strainP * 2.4f).coerceIn(0f, 1f))
-            else -> lerp(wPx * 0.50f, victoryTargetX, victoryEase.coerceIn(0f, 1f))
-        }
-        val cardCenterY = when {
-            isWalking -> carriedY
-            isStraining -> lerp(carriedY, strainTargetY, (strainP * 1.9f).coerceIn(0f, 1f))
-            else -> lerp(hPx * 0.49f, victoryTargetY, victoryEase.coerceIn(0f, 1f))
-        }
-        val cardScale = when {
-            isWalking -> 0.56f
-            isStraining -> lerp(0.58f, 0.80f, strainLiftCurve)
-            else -> lerp(0.80f, 1.04f, victoryEase.coerceIn(0f, 1.08f)) + expandP * 2.95f
-        }
-        val cardRotation = when {
-            isWalking -> -8f
-            isStraining -> sin(t * 130f) * 6.5f * strainIntensity
-            else -> lerp(0f, 0f, victoryEase.coerceIn(0f, 1f))
+        // Gentle pedaling bob smoothly fades out into calm breathing while stopped
+        val rideBob = abs(sin(crankAngleRad)) * with(density) { 2.0.dp.toPx() } * (1f - poseBlend) +
+            sin(t * 14f) * with(density) { 0.9.dp.toPx() } * poseBlend
+        val brakeTiltDeg = when {
+            t in 0.22f..0.28f -> -sin(((t - 0.22f) / 0.06f) * PI.toFloat()) * 2.6f
+            else -> 0f
         }
 
-        val sweatPhase = if (isStraining) ((t - 0.30f) / 0.28f).coerceIn(0f, 1f) else 0f
-
-        // Background, sparkles, sweat droplets, confetti, rays & character
+        // Background layer behind logo: soft floor platform, subtle track line, halo & sparkles
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Soft glowing ambient orbs
-            drawCircle(
+            drawOval(
                 brush = Brush.radialGradient(
-                    colors = listOf(VioletBright.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(w * 0.20f, h * 0.22f),
-                    radius = w * 0.56f
-                ),
-                radius = w * 0.56f,
-                center = Offset(w * 0.20f, h * 0.22f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(GoldAccent.copy(alpha = 0.24f), Color.Transparent),
-                    center = Offset(w * 0.80f, h * 0.28f),
+                    colors = listOf(Color.White.copy(alpha = 0.24f), GoldAccent.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(w * 0.50f, floorY + 2.dp.toPx()),
                     radius = w * 0.48f
                 ),
-                radius = w * 0.48f,
-                center = Offset(w * 0.80f, h * 0.28f)
+                topLeft = Offset(w * 0.02f, floorY - 12.dp.toPx()),
+                size = Size(w * 0.96f, 24.dp.toPx())
             )
-
-            // Floor & walkway stripe
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(floorColor, floorColor.copy(alpha = 0.85f), VioletDeep.copy(alpha = 0.14f)),
-                    startY = floorY,
-                    endY = h
+            drawLine(
+                color = Color.White.copy(alpha = 0.14f),
+                start = Offset(w * 0.05f, floorY),
+                end = Offset(w * 0.95f, floorY),
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(GoldAccent.copy(alpha = logoGlowAlpha), Color.White.copy(alpha = 0.08f), Color.Transparent),
+                    center = Offset(w * 0.50f, h * 0.50f),
+                    radius = logoSizePx * 0.95f
                 ),
-                topLeft = Offset(0f, floorY),
-                size = Size(w, h - floorY)
+                radius = logoSizePx * 0.95f,
+                center = Offset(w * 0.50f, h * 0.50f)
             )
-            drawRect(
-                color = stripeColor,
-                topLeft = Offset(0f, floorY - 3.dp.toPx()),
-                size = Size(w, 6.dp.toPx())
-            )
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        VioletPrimary.copy(alpha = 0.08f),
-                        VioletPrimary.copy(alpha = 0.22f),
-                        GoldAccent.copy(alpha = 0.18f),
-                        VioletPrimary.copy(alpha = 0.08f)
-                    )
-                ),
-                topLeft = Offset(0f, floorY + 12.dp.toPx()),
-                size = Size(w, 54.dp.toPx())
-            )
-
-            // Floating ambient sparkles
-            drawSparkleB(Offset(w * 0.16f, h * 0.26f), 10f + sin(t * 20f) * 3f, GoldAccent.copy(alpha = 0.7f))
-            drawSparkleB(Offset(w * 0.82f, h * 0.20f), 8f + cos(t * 16f) * 2.5f, VioletBright.copy(alpha = 0.65f))
-            drawSparkleB(Offset(w * 0.72f, h * 0.56f), 9f + sin(t * 14f + 1.2f) * 2.5f, GoldAccent.copy(alpha = 0.6f))
-            drawSparkleB(Offset(w * 0.26f, h * 0.48f), 7f + cos(t * 12f) * 2f, VioletBright.copy(alpha = 0.5f))
-
-            // Golden aura rays & victory confetti burst
-            if (burstP > 0f) {
-                val rayAlpha = sin(burstP * PI.toFloat()).coerceIn(0f, 1f) * 0.92f
-                val maxR = w * (0.28f + burstP * 0.40f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFFFF8DC).copy(alpha = rayAlpha * 0.8f),
-                            GoldAccent.copy(alpha = rayAlpha * 0.4f),
-                            Color.Transparent
-                        ),
-                        center = Offset(cardCenterX, cardCenterY),
-                        radius = maxR
-                    ),
-                    radius = maxR,
-                    center = Offset(cardCenterX, cardCenterY)
-                )
-                for (i in 0 until 12) {
-                    val angle = i * 30f + t * 70f
-                    rotate(degrees = angle, pivot = Offset(cardCenterX, cardCenterY)) {
-                        drawLine(
-                            color = GoldAccent.copy(alpha = rayAlpha * 0.78f),
-                            start = Offset(cardCenterX, cardCenterY - maxR * 0.42f),
-                            end = Offset(cardCenterX, cardCenterY - maxR * 0.80f),
-                            strokeWidth = 3.2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-                // Expanding golden ring pulse
-                drawCircle(
-                    color = GoldAccent.copy(alpha = (1f - burstP) * 0.85f),
-                    radius = w * (0.14f + burstP * 0.40f),
-                    center = Offset(cardCenterX, cardCenterY),
-                    style = Stroke(width = 3.2.dp.toPx())
-                )
-
-                // Cheerful confetti particles popping outward around the teacher & badge
-                val confettiColors = listOf(GoldAccent, VioletBright, Color(0xFF10B981), Color(0xFFF472B6), Color(0xFF38BDF8))
-                for (i in 0 until 16) {
-                    val angleRad = (i * 22.5 + 10.0) * (PI / 180.0)
-                    val dist = w * (0.12f + burstP * 0.36f) * (0.72f + (i % 3) * 0.16f)
-                    val px = cardCenterX + cos(angleRad).toFloat() * dist
-                    val py = cardCenterY + sin(angleRad).toFloat() * dist * 0.88f + burstP * burstP * 48.dp.toPx()
-                    val cAlpha = (1f - burstP * 0.85f).coerceIn(0f, 1f)
-                    rotate(degrees = i * 34f + burstP * 240f, pivot = Offset(px, py)) {
-                        drawRoundRect(
-                            color = confettiColors[i % confettiColors.size].copy(alpha = cAlpha),
-                            topLeft = Offset(px - 4.5.dp.toPx(), py - 2.5.dp.toPx()),
-                            size = Size(9.dp.toPx(), 5.dp.toPx()),
-                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                        )
-                    }
-                }
-            }
-
-            // Teacher character with 3 facial/body moods: walking → straining → victory
-            if (teacherAlpha > 0.01f) {
-                drawTeacherExpressive(
-                    x = teacherX,
-                    floorY = floorY,
-                    bobY = bobY,
-                    legSwing = legSwing,
-                    squatKneeFactor = squatKneeFactor,
-                    waveAngle = waveAngle,
-                    isStraining = isStraining,
-                    isSuccess = isSuccess,
-                    strainProgress = strainP,
-                    victoryProgress = victoryP,
-                    sweatPhase = sweatPhase,
-                    alpha = teacherAlpha,
-                    characterScale = (w / 400.dp.toPx()).coerceIn(0.84f, 1.18f)
-                )
-            }
+            drawSparkleB(Offset(w * 0.14f, h * 0.20f), 5.2f + sin(t * 14f) * 1.6f, GoldAccent.copy(alpha = 0.72f))
+            drawSparkleB(Offset(w * 0.86f, h * 0.22f), 6.0f + cos(t * 12f) * 1.8f, Color.White.copy(alpha = 0.65f))
+            drawSparkleB(Offset(w * 0.28f, h * 0.16f), 4.2f + sin(t * 10f + 1.1f) * 1.2f, Color(0xFFFDE68A).copy(alpha = 0.55f))
+            drawSparkleB(Offset(w * 0.78f, h * 0.70f), 4.6f + cos(t * 11f + 0.6f) * 1.2f, GoldAccent.copy(alpha = 0.55f))
         }
 
-        // Dynamic expressive speech bubble above teacher
-        if (bubbleAlpha > 0.01f) {
-            val bubbleBg = when {
-                isStraining && isDarkTheme -> Color(0xFF4A1D48)
-                isStraining -> Color(0xFFFFF1F2)
-                isSuccess && isDarkTheme -> Color(0xFF064E3B)
-                isSuccess -> Color(0xFFECFDF5)
-                isDarkTheme -> Color(0xFF2F1D63)
-                else -> Color.White
-            }
-            val bubbleBorder = when {
-                isStraining -> Color(0xFFF43F5E).copy(alpha = 0.55f)
-                isSuccess -> Color(0xFF10B981).copy(alpha = 0.65f)
-                isDarkTheme -> GoldAccent.copy(alpha = 0.55f)
-                else -> VioletBright.copy(alpha = 0.35f)
-            }
-            val bubbleTextColor = when {
-                isStraining && isDarkTheme -> Color(0xFFFECDD3)
-                isStraining -> Color(0xFFBE123C)
-                isSuccess && isDarkTheme -> Color(0xFFA7F3D0)
-                isSuccess -> Color(0xFF047857)
-                isDarkTheme -> Color(0xFFFDE68A)
-                else -> VioletDeep
-            }
-
-            val bubbleShake = if (isStraining) sin(t * 150f) * with(density) { 2.5.dp.toPx() } else 0f
-            val bubbleYOffset = when {
-                isStraining -> floorY - with(density) { 188.dp.toPx() } + squatDip * 0.5f
-                isSuccess -> floorY - with(density) { 222.dp.toPx() } - victoryJump * 0.4f
-                else -> floorY - with(density) { 196.dp.toPx() } - walkBob * 0.5f
-            }
-
-            Surface(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-                color = bubbleBg,
-                shadowElevation = 8.dp,
-                modifier = Modifier
-                    .graphicsLayer {
-                        alpha = bubbleAlpha * teacherAlpha
-                        translationX = (teacherX - with(density) { 64.dp.toPx() }).coerceAtLeast(with(density) { 16.dp.toPx() }) + bubbleShake
-                        translationY = bubbleYOffset
-                    }
-                    .border(
-                        width = 1.6.dp,
-                        color = bubbleBorder,
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp)
-                    )
-            ) {
-                Text(
-                    text = bubbleText,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = bubbleTextColor,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                )
-            }
-        }
-
-        // Official glowing D'SAKU GURU badge card
-        val badgeWidthDp = 168.dp
-        val badgeHeightDp = 186.dp
-        val badgeWidthPx = with(density) { badgeWidthDp.toPx() }
-        val badgeHeightPx = with(density) { badgeHeightDp.toPx() }
+        // Fixed official D'SAKU GURU logo right in the center
         Box(
             modifier = Modifier
-                .size(width = badgeWidthDp, height = badgeHeightDp)
+                .size(logoSizeDp)
                 .graphicsLayer {
-                    translationX = cardCenterX - badgeWidthPx / 2f
-                    translationY = cardCenterY - badgeHeightPx / 2f
-                    scaleX = cardScale
-                    scaleY = cardScale
-                    rotationZ = cardRotation
-                    alpha = (1f - ((t - 0.90f) / 0.10f).coerceIn(0f, 1f))
+                    translationY = logoFloatY
                 }
                 .shadow(
-                    elevation = if (isSuccess) 26.dp else 18.dp,
-                    shape = RoundedCornerShape(28.dp),
-                    ambientColor = if (isSuccess) GoldAccent.copy(alpha = 0.6f) else VioletPrimary.copy(alpha = 0.45f),
-                    spotColor = if (isSuccess) GoldAccent.copy(alpha = 0.6f) else VioletDeep.copy(alpha = 0.45f)
+                    elevation = 16.dp,
+                    shape = RoundedCornerShape(24.dp),
+                    ambientColor = VioletDeep.copy(alpha = 0.45f),
+                    spotColor = GoldAccent.copy(alpha = 0.42f)
                 )
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(VioletBright, VioletPrimary, VioletDeep, Color(0xFF311068))
+                        colors = listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f))
                     )
                 )
                 .border(
-                    width = if (isSuccess) 2.6.dp else 2.dp,
-                    brush = Brush.linearGradient(listOf(GoldAccent, Color.White.copy(alpha = 0.9f), GoldAccent)),
-                    shape = RoundedCornerShape(28.dp)
+                    width = 2.dp,
+                    brush = Brush.linearGradient(listOf(GoldAccent.copy(alpha = 0.9f), Color.White.copy(alpha = 0.85f), GoldAccent.copy(alpha = 0.7f))),
+                    shape = RoundedCornerShape(24.dp)
                 )
-                .padding(14.dp),
+                .padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(92.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .border(1.5.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.logo_dsaku_guru),
-                        contentDescription = "D'SAKU GURU",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Text(
-                    text = "D'SAKU GURU",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 0.6.sp
-                    ),
-                    color = Color(0xFFFFF4CC)
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(GoldAccent.copy(alpha = 0.25f))
-                        .border(1.dp, GoldAccent.copy(alpha = 0.65f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = if (isStraining) "Fitur Super Lengkap!" else "Solusi Guru Masa Kini",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White
-                    )
-                }
-            }
+            Image(
+                painter = painterResource(id = R.drawable.logo_dsaku_guru),
+                contentDescription = stringResource(id = R.string.app_display_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
-        // Bottom status caption & Skip button (min 48.dp touch target)
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(bottom = 36.dp, start = 20.dp, end = 20.dp)
-                .alpha(captionAlpha),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (isDarkTheme) Color(0xDD1F1340) else Color(0xE6FFFFFF),
-                shadowElevation = 6.dp
-            ) {
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = if (isDarkTheme) Color(0xFFFDE68A) else VioletDeep,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
-                )
-            }
-
-            Surface(
-                onClick = {
-                    AuthDoorIntroSession.hasPlayed = true
-                    onFinished()
-                },
-                shape = RoundedCornerShape(50),
-                color = if (isDarkTheme) Color(0xE63E2978) else Color(0xF0FFFFFF),
-                shadowElevation = 4.dp,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("auth_intro_skip_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Lewati",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = if (isDarkTheme) Color.White else VioletDeep
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = "Lewati animasi pembuka",
-                        tint = if (isDarkTheme) Color.White else VioletDeep,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+        // Foreground SINGLE UNIFIED cycling teacher rig
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawUnifiedCyclingTeacher(
+                centerX = bikeX,
+                floorY = floorY,
+                wheelAngleDeg = wheelAngleDeg,
+                crankAngleRad = crankAngleRad,
+                poseBlend = poseBlend,
+                armWaveBlend = armWaveBlend,
+                waveOsc = waveOsc,
+                footGroundBlend = footGroundBlend,
+                rideBob = rideBob,
+                brakeTiltDeg = brakeTiltDeg,
+                scaleFactor = sceneScale,
+                animT = t
+            )
         }
     }
 }
 
-private fun DrawScope.drawTeacherExpressive(
-    x: Float,
+private fun DrawScope.drawUnifiedCyclingTeacher(
+    centerX: Float,
     floorY: Float,
-    bobY: Float,
-    legSwing: Float,
-    squatKneeFactor: Float,
-    waveAngle: Float,
-    isStraining: Boolean,
-    isSuccess: Boolean,
-    strainProgress: Float,
-    victoryProgress: Float,
-    sweatPhase: Float,
-    alpha: Float,
-    characterScale: Float
+    wheelAngleDeg: Float,
+    crankAngleRad: Float,
+    poseBlend: Float,
+    armWaveBlend: Float,
+    waveOsc: Float,
+    footGroundBlend: Float,
+    rideBob: Float,
+    brakeTiltDeg: Float,
+    scaleFactor: Float,
+    animT: Float
 ) {
-    val skinColor = Color(0xFFF4C2A1).copy(alpha = alpha)
-    val hairColor = Color(0xFF2A1D3D).copy(alpha = alpha)
-    val blazerColor = VioletPrimary.copy(alpha = alpha)
-    val blazerDark = VioletDeep.copy(alpha = alpha)
-    val trouserColor = Color(0xFF332060).copy(alpha = alpha)
-    val shoeColor = Color(0xFF1F143D).copy(alpha = alpha)
-    val shirtColor = Color.White.copy(alpha = alpha)
-    val tieColor = GoldAccent.copy(alpha = alpha)
+    val wheelR = 16.5.dp.toPx()
+    val rearWheelX = -27.dp.toPx()
+    val frontWheelX = 27.dp.toPx()
+    val axleY = -wheelR
+    val crankPos = Offset(-2.dp.toPx(), -wheelR + 2.dp.toPx())
+    val crankLen = 7.5.dp.toPx()
 
-    // Ground shadow widens when squatting heavily, shrinks when jumping
-    val shadowScale = (1f + squatKneeFactor * 0.25f - (if (isSuccess) 0.16f else 0f)).coerceIn(0.68f, 1.35f)
+    val skinColor = Color(0xFFF4C2A1)
+    val hairColor = Color(0xFF2A1D3D)
+    val blazerColor = Color(0xFF9F5BFF)
+    val blazerDark = VioletDeep
+    val trouserColor = Color(0xFF332060)
+    val shoeColor = Color(0xFF1F143D)
+
+    // Ground shadow spanning both wheels
     drawOval(
-        color = Color(0xFF2D165F).copy(alpha = 0.24f * alpha),
-        topLeft = Offset(x - 32.dp.toPx() * characterScale * shadowScale, floorY - 4.dp.toPx()),
-        size = Size(64.dp.toPx() * characterScale * shadowScale, 12.dp.toPx())
+        color = Color(0xFF1B0942).copy(alpha = 0.36f),
+        topLeft = Offset(centerX - 46.dp.toPx() * scaleFactor, floorY - 4.dp.toPx()),
+        size = Size(92.dp.toPx() * scaleFactor, 9.dp.toPx())
     )
 
-    translate(left = x, top = floorY - bobY) {
-        scale(scaleX = characterScale, scaleY = characterScale, pivot = Offset.Zero) {
-            // Back leg (spreads outward slightly when squatting with heavy weight)
-            val backLegAngle = if (isStraining) -16f * squatKneeFactor else -legSwing
-            rotate(degrees = backLegAngle, pivot = Offset(-6.dp.toPx(), -52.dp.toPx())) {
-                drawRoundRect(
-                    color = trouserColor.copy(alpha = alpha * 0.9f),
-                    topLeft = Offset(-12.dp.toPx(), -52.dp.toPx()),
-                    size = Size(13.dp.toPx(), (45f - squatKneeFactor * 8f).dp.toPx()),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                )
-                drawOval(
-                    color = shoeColor,
-                    topLeft = Offset(-13.dp.toPx(), (-11f - squatKneeFactor * 6f).dp.toPx()),
-                    size = Size(22.dp.toPx(), 10.dp.toPx())
-                )
-            }
+    // Motion wind lines softly fade out as bike brakes
+    val windAlpha = ((1f - poseBlend * 1.6f).coerceIn(0f, 1f)) * 0.42f
+    if (windAlpha > 0.02f) {
+        val dashShift = (animT * 60f) % 10f
+        drawLine(
+            color = Color.White.copy(alpha = windAlpha),
+            start = Offset(centerX - (50.dp.toPx() + dashShift.dp.toPx()) * scaleFactor, floorY - 44.dp.toPx() * scaleFactor),
+            end = Offset(centerX - (62.dp.toPx() + dashShift.dp.toPx()) * scaleFactor, floorY - 44.dp.toPx() * scaleFactor),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = GoldAccent.copy(alpha = windAlpha),
+            start = Offset(centerX - (46.dp.toPx() + (dashShift * 0.7f).dp.toPx()) * scaleFactor, floorY - 62.dp.toPx() * scaleFactor),
+            end = Offset(centerX - (56.dp.toPx() + (dashShift * 0.7f).dp.toPx()) * scaleFactor, floorY - 62.dp.toPx() * scaleFactor),
+            strokeWidth = 1.8.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
 
-            // Front leg
-            val frontLegAngle = if (isStraining) 16f * squatKneeFactor else legSwing
-            rotate(degrees = frontLegAngle, pivot = Offset(6.dp.toPx(), -52.dp.toPx())) {
-                drawRoundRect(
-                    color = trouserColor,
-                    topLeft = Offset(0.dp.toPx(), -52.dp.toPx()),
-                    size = Size(13.dp.toPx(), (45f - squatKneeFactor * 8f).dp.toPx()),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                )
-                drawOval(
-                    color = shoeColor,
-                    topLeft = Offset(-1.dp.toPx(), (-11f - squatKneeFactor * 6f).dp.toPx()),
-                    size = Size(22.dp.toPx(), 10.dp.toPx())
-                )
-            }
+    translate(left = centerX, top = floorY) {
+        scale(scaleX = scaleFactor, scaleY = scaleFactor, pivot = Offset.Zero) {
+            rotate(degrees = brakeTiltDeg, pivot = Offset(frontWheelX, 0f)) {
+                val seatPos = Offset(-13.dp.toPx(), -51.dp.toPx())
+                val headTubeTop = Offset(19.dp.toPx(), -49.dp.toPx())
+                val handleGrip = Offset(15.dp.toPx(), -59.dp.toPx())
 
-            // Torso leans slightly backward when straining under the heavy card
-            val torsoTilt = when {
-                isStraining -> -6f * squatKneeFactor
-                isSuccess -> 0f
-                else -> 2f
-            }
-            rotate(degrees = torsoTilt, pivot = Offset(0f, -50.dp.toPx())) {
-                // Back/left arm: waving → gripping under heavy card → raised high in victory!
-                rotate(degrees = waveAngle, pivot = Offset(-14.dp.toPx(), -94.dp.toPx())) {
-                    val wavePath = Path().apply {
-                        moveTo(-14.dp.toPx(), -94.dp.toPx())
-                        if (isStraining) {
-                            quadraticTo(-26.dp.toPx(), -110.dp.toPx(), -14.dp.toPx(), -128.dp.toPx())
-                        } else if (isSuccess) {
-                            quadraticTo(-30.dp.toPx(), -120.dp.toPx(), -22.dp.toPx(), -146.dp.toPx())
-                        } else {
-                            quadraticTo(-34.dp.toPx(), -108.dp.toPx(), -38.dp.toPx(), -132.dp.toPx())
-                        }
+                // Hip anchor glides subtly onto center of saddle
+                val hip = Offset(
+                    lerp(seatPos.x + 2.dp.toPx(), seatPos.x + 5.dp.toPx(), poseBlend),
+                    seatPos.y - 3.dp.toPx() - rideBob
+                )
+
+                // Exact pedal coordinates
+                val frontPedal = Offset(
+                    crankPos.x + cos(crankAngleRad) * crankLen,
+                    crankPos.y + sin(crankAngleRad) * crankLen
+                )
+                val backPedal = Offset(
+                    crankPos.x + cos(crankAngleRad + PI.toFloat()) * crankLen,
+                    crankPos.y + sin(crankAngleRad + PI.toFloat()) * crankLen
+                )
+
+                // 1. Back leg seamlessly morphs from back pedal -> steady foot on ground (zero swap!)
+                val backHip = Offset(hip.x - lerp(1.dp.toPx(), 6.dp.toPx(), poseBlend), hip.y)
+                val groundFoot = Offset(hip.x - 14.dp.toPx(), -5.dp.toPx())
+                val backFoot = Offset(
+                    lerp(backPedal.x, groundFoot.x, footGroundBlend),
+                    lerp(backPedal.y, groundFoot.y, footGroundBlend)
+                )
+                drawIkLeg(
+                    hip = backHip,
+                    foot = backFoot,
+                    kneeDirBias = lerp(10.dp.toPx(), -2.dp.toPx(), footGroundBlend),
+                    pantsColor = trouserColor.copy(alpha = 0.9f),
+                    shoeColor = shoeColor
+                )
+
+                // 2. Bicycle wheels, frame, saddle, handlebar & bell
+                drawBicycle(
+                    rearWheelX = rearWheelX,
+                    frontWheelX = frontWheelX,
+                    axleY = axleY,
+                    wheelR = wheelR,
+                    wheelAngleDeg = wheelAngleDeg,
+                    crankPos = crankPos,
+                    crankAngleRad = crankAngleRad,
+                    crankLen = crankLen,
+                    seatPos = seatPos,
+                    headTubeTop = headTubeTop,
+                    handleGrip = handleGrip
+                )
+
+                // 3. Front leg stays locked continuously on the front pedal!
+                val frontHip = Offset(hip.x + lerp(1.dp.toPx(), 5.dp.toPx(), poseBlend), hip.y)
+                drawIkLeg(
+                    hip = frontHip,
+                    foot = frontPedal,
+                    kneeDirBias = lerp(11.dp.toPx(), 7.dp.toPx(), poseBlend),
+                    pantsColor = trouserColor,
+                    shoeColor = shoeColor
+                )
+
+                // 4. Unified upper body: smoothly rotates upright (13deg -> 0deg) & widens chest toward viewer
+                val torsoTiltDeg = lerp(13f, 0f, poseBlend)
+                rotate(degrees = torsoTiltDeg, pivot = hip) {
+                    val halfShoulderW = lerp(11.5.dp.toPx(), 16.5.dp.toPx(), poseBlend)
+                    val halfWaistW = lerp(10.5.dp.toPx(), 13.5.dp.toPx(), poseBlend)
+                    val shoulderY = hip.y - lerp(30.dp.toPx(), 32.dp.toPx(), poseBlend)
+                    val neckTopY = hip.y - lerp(39.dp.toPx(), 41.dp.toPx(), poseBlend)
+
+                    // Back arm (always grips the handlebar smoothly — never detaches!)
+                    val backShoulder = Offset(
+                        hip.x + lerp(5.dp.toPx(), halfShoulderW - 3.dp.toPx(), poseBlend),
+                        shoulderY + 5.dp.toPx()
+                    )
+                    // Transform handleGrip roughly into torso-local space so hand stays pinned visually
+                    val gripRad = (-torsoTiltDeg * PI.toFloat()) / 180f
+                    val dx = handleGrip.x - hip.x
+                    val dy = handleGrip.y - hip.y
+                    val localGrip = Offset(
+                        hip.x + dx * cos(gripRad) - dy * sin(gripRad),
+                        hip.y + dx * sin(gripRad) + dy * cos(gripRad)
+                    )
+                    val backElbow = Offset(
+                        lerp((backShoulder.x + localGrip.x) / 2f + 2.dp.toPx(), (backShoulder.x + localGrip.x) / 2f + 4.dp.toPx(), poseBlend),
+                        (backShoulder.y + localGrip.y) / 2f + 4.dp.toPx()
+                    )
+                    val backArmPath = Path().apply {
+                        moveTo(backShoulder.x, backShoulder.y)
+                        quadraticTo(backElbow.x, backElbow.y, localGrip.x, localGrip.y)
                     }
                     drawPath(
-                        path = wavePath,
-                        color = blazerDark,
-                        style = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                        backArmPath,
+                        color = lerpColor(blazerDark, Color(0xFF7C3AED), poseBlend),
+                        style = Stroke(width = 7.4.dp.toPx(), cap = StrokeCap.Round)
                     )
-                    val handPos = when {
-                        isStraining -> Offset(-13.dp.toPx(), -130.dp.toPx())
-                        isSuccess -> Offset(-22.dp.toPx(), -149.dp.toPx())
-                        else -> Offset(-39.dp.toPx(), -136.dp.toPx())
-                    }
-                    drawCircle(color = skinColor, radius = 6.5.dp.toPx(), center = handPos)
-                }
+                    drawCircle(color = skinColor, radius = 4.2.dp.toPx(), center = localGrip)
 
-                // Blazer torso
-                val torso = Path().apply {
-                    moveTo(-19.dp.toPx(), -98.dp.toPx())
-                    quadraticTo(0f, -106.dp.toPx(), 19.dp.toPx(), -98.dp.toPx())
-                    lineTo(22.dp.toPx(), -48.dp.toPx())
-                    lineTo(-22.dp.toPx(), -48.dp.toPx())
-                    close()
-                }
-                drawPath(path = torso, color = blazerColor)
-
-                // White shirt & gold tie
-                val shirt = Path().apply {
-                    moveTo(-7.dp.toPx(), -101.dp.toPx())
-                    lineTo(7.dp.toPx(), -101.dp.toPx())
-                    lineTo(4.dp.toPx(), -58.dp.toPx())
-                    lineTo(-4.dp.toPx(), -58.dp.toPx())
-                    close()
-                }
-                drawPath(path = shirt, color = shirtColor)
-                val tie = Path().apply {
-                    moveTo(-2.2.dp.toPx(), -97.dp.toPx())
-                    lineTo(2.2.dp.toPx(), -97.dp.toPx())
-                    lineTo(3.8.dp.toPx(), -72.dp.toPx())
-                    lineTo(0f, -66.dp.toPx())
-                    lineTo(-3.8.dp.toPx(), -72.dp.toPx())
-                    close()
-                }
-                drawPath(path = tie, color = tieColor)
-
-                drawLine(
-                    color = blazerDark,
-                    start = Offset(-9.dp.toPx(), -100.dp.toPx()),
-                    end = Offset(-14.dp.toPx(), -50.dp.toPx()),
-                    strokeWidth = 3.5.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = blazerDark,
-                    start = Offset(9.dp.toPx(), -100.dp.toPx()),
-                    end = Offset(14.dp.toPx(), -50.dp.toPx()),
-                    strokeWidth = 3.5.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-
-                // Neck & Head
-                drawRoundRect(
-                    color = skinColor,
-                    topLeft = Offset(-6.dp.toPx(), -112.dp.toPx()),
-                    size = Size(12.dp.toPx(), 13.dp.toPx()),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                )
-                val headCenter = Offset(0f, -126.dp.toPx())
-                drawCircle(color = skinColor, radius = 19.dp.toPx(), center = headCenter)
-
-                // Rosy cheeks (bright red/coral when straining hard, warm pink when smiling happily!)
-                val cheekColor = when {
-                    isStraining -> Color(0xFFF43F5E).copy(alpha = 0.50f * alpha)
-                    isSuccess -> Color(0xFFFB7185).copy(alpha = 0.34f * alpha)
-                    else -> Color(0xFFFB7185).copy(alpha = 0.18f * alpha)
-                }
-                drawOval(
-                    color = cheekColor,
-                    topLeft = Offset(-2.dp.toPx(), headCenter.y + 3.dp.toPx()),
-                    size = Size(7.dp.toPx(), 4.5.dp.toPx())
-                )
-                drawOval(
-                    color = cheekColor,
-                    topLeft = Offset(11.dp.toPx(), headCenter.y + 3.dp.toPx()),
-                    size = Size(7.dp.toPx(), 4.5.dp.toPx())
-                )
-
-                // Hair cap
-                val hairPath = Path().apply {
-                    addArc(
-                        Rect(
-                            headCenter.x - 20.dp.toPx(),
-                            headCenter.y - 21.dp.toPx(),
-                            headCenter.x + 20.dp.toPx(),
-                            headCenter.y + 15.dp.toPx()
-                        ),
-                        startAngleDegrees = 178f,
-                        sweepAngleDegrees = 188f
-                    )
-                }
-                drawPath(hairPath, color = hairColor)
-
-                // Facial expressions:
-                val inkColor = Color(0xFF1F163B).copy(alpha = alpha)
-                if (isStraining) {
-                    // Tightly squinted "> <" eyes showing heavy effort!
-                    drawLine(inkColor, Offset(1.dp.toPx(), headCenter.y - 4.dp.toPx()), Offset(6.dp.toPx(), headCenter.y - 1.5.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(inkColor, Offset(1.dp.toPx(), headCenter.y + 1.dp.toPx()), Offset(6.dp.toPx(), headCenter.y - 1.5.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(inkColor, Offset(15.dp.toPx(), headCenter.y - 4.dp.toPx()), Offset(10.dp.toPx(), headCenter.y - 1.5.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(inkColor, Offset(15.dp.toPx(), headCenter.y + 1.dp.toPx()), Offset(10.dp.toPx(), headCenter.y - 1.5.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    // Furrowed brows
-                    drawLine(inkColor, Offset(0f, headCenter.y - 9.dp.toPx()), Offset(6.5.dp.toPx(), headCenter.y - 6.dp.toPx()), strokeWidth = 2.1.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(inkColor, Offset(16.dp.toPx(), headCenter.y - 9.dp.toPx()), Offset(9.5.dp.toPx(), headCenter.y - 6.dp.toPx()), strokeWidth = 2.1.dp.toPx(), cap = StrokeCap.Round)
-                    // Gritting effort mouth ("grrr!")
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = alpha),
-                        topLeft = Offset(3.dp.toPx(), headCenter.y + 5.dp.toPx()),
-                        size = Size(10.dp.toPx(), 5.5.dp.toPx()),
-                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
-                    )
-                    drawRoundRect(
-                        color = Color(0xFF9F1239).copy(alpha = alpha),
-                        topLeft = Offset(3.dp.toPx(), headCenter.y + 5.dp.toPx()),
-                        size = Size(10.dp.toPx(), 5.5.dp.toPx()),
-                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-                    drawLine(
-                        color = Color(0xFF9F1239).copy(alpha = 0.7f * alpha),
-                        start = Offset(3.dp.toPx(), headCenter.y + 7.8.dp.toPx()),
-                        end = Offset(13.dp.toPx(), headCenter.y + 7.8.dp.toPx()),
-                        strokeWidth = 1.2.dp.toPx()
-                    )
-
-                    // Flying blue sweat droplets off forehead!
-                    val drop1 = (sweatPhase * 2.2f) % 1f
-                    val drop2 = ((sweatPhase * 2.2f) + 0.45f) % 1f
-                    drawSweatDrop(
-                        center = Offset((-18f - drop1 * 18f).dp.toPx(), (headCenter.y - 10.dp.toPx() + drop1 * 20.dp.toPx())),
-                        radius = 4.2.dp.toPx(),
-                        alpha = (1f - drop1) * alpha
-                    )
-                    drawSweatDrop(
-                        center = Offset((19f + drop2 * 16f).dp.toPx(), (headCenter.y - 12.dp.toPx() + drop2 * 18.dp.toPx())),
-                        radius = 3.8.dp.toPx(),
-                        alpha = (1f - drop2) * alpha
-                    )
-                } else if (isSuccess) {
-                    // Joyful curved "^ ^" eyes + big triumphant open smile!
-                    val leftEye = Path().apply {
-                        moveTo(1.5.dp.toPx(), headCenter.y - 1.dp.toPx())
-                        quadraticTo(4.5.dp.toPx(), headCenter.y - 6.dp.toPx(), 7.5.dp.toPx(), headCenter.y - 1.dp.toPx())
-                    }
-                    val rightEye = Path().apply {
-                        moveTo(9.5.dp.toPx(), headCenter.y - 1.dp.toPx())
-                        quadraticTo(12.5.dp.toPx(), headCenter.y - 6.dp.toPx(), 15.5.dp.toPx(), headCenter.y - 1.dp.toPx())
-                    }
-                    drawPath(leftEye, color = inkColor, style = Stroke(width = 2.1.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(rightEye, color = inkColor, style = Stroke(width = 2.1.dp.toPx(), cap = StrokeCap.Round))
-                    // Big happy open grin
-                    val grin = Path().apply {
-                        moveTo(2.dp.toPx(), headCenter.y + 4.5.dp.toPx())
-                        lineTo(14.5.dp.toPx(), headCenter.y + 4.5.dp.toPx())
-                        quadraticTo(8.5.dp.toPx(), headCenter.y + 14.5.dp.toPx(), 2.dp.toPx(), headCenter.y + 4.5.dp.toPx())
+                    // Single morphing 3D violet blazer torso
+                    val torso = Path().apply {
+                        moveTo(hip.x - halfShoulderW, shoulderY)
+                        quadraticTo(hip.x, shoulderY - 6.dp.toPx(), hip.x + halfShoulderW, shoulderY)
+                        lineTo(hip.x + halfWaistW, hip.y + 4.dp.toPx())
+                        lineTo(hip.x - halfWaistW, hip.y + 4.dp.toPx())
                         close()
                     }
-                    drawPath(grin, color = Color(0xFFBE123C).copy(alpha = alpha))
-                    drawLine(
-                        color = Color.White.copy(alpha = alpha),
-                        start = Offset(4.dp.toPx(), headCenter.y + 5.6.dp.toPx()),
-                        end = Offset(12.5.dp.toPx(), headCenter.y + 5.6.dp.toPx()),
-                        strokeWidth = 2.2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                } else {
-                    // Friendly walking eyes + glasses + smile
-                    drawCircle(color = inkColor, radius = 2.1.dp.toPx(), center = Offset(4.dp.toPx(), headCenter.y - 2.dp.toPx()))
-                    drawCircle(color = inkColor, radius = 2.1.dp.toPx(), center = Offset(12.dp.toPx(), headCenter.y - 2.dp.toPx()))
-                    drawCircle(
-                        color = VioletDeep.copy(alpha = 0.65f * alpha),
-                        radius = 5.dp.toPx(),
-                        center = Offset(4.dp.toPx(), headCenter.y - 2.dp.toPx()),
-                        style = Stroke(width = 1.4.dp.toPx())
-                    )
-                    drawCircle(
-                        color = VioletDeep.copy(alpha = 0.65f * alpha),
-                        radius = 5.dp.toPx(),
-                        center = Offset(12.dp.toPx(), headCenter.y - 2.dp.toPx()),
-                        style = Stroke(width = 1.4.dp.toPx())
-                    )
-                    drawLine(
-                        color = VioletDeep.copy(alpha = 0.65f * alpha),
-                        start = Offset(9.dp.toPx(), headCenter.y - 2.dp.toPx()),
-                        end = Offset(7.dp.toPx(), headCenter.y - 2.dp.toPx()),
-                        strokeWidth = 1.3.dp.toPx()
-                    )
-                    val smilePath = Path().apply {
-                        moveTo(3.dp.toPx(), headCenter.y + 7.dp.toPx())
-                        quadraticTo(8.5.dp.toPx(), headCenter.y + 12.dp.toPx(), 13.dp.toPx(), headCenter.y + 6.dp.toPx())
-                    }
                     drawPath(
-                        path = smilePath,
-                        color = Color(0xFF8C4B35).copy(alpha = alpha),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                        path = torso,
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color(0xFFC084FC), blazerColor, blazerDark),
+                            startX = hip.x - halfShoulderW,
+                            endX = hip.x + halfShoulderW
+                        )
                     )
-                }
 
-                // Front/right arm lifting heavy card → celebrating overhead
-                val liftArmAngle = when {
-                    isStraining -> lerp(-6f, -38f, strainProgress) + sin(strainProgress * 22f) * 3f
-                    isSuccess -> lerp(-38f, -88f, easeOutBack((victoryProgress * 1.4f).coerceIn(0f, 1f)))
-                    else -> 0f
-                }
-                rotate(degrees = liftArmAngle, pivot = Offset(12.dp.toPx(), -94.dp.toPx())) {
-                    val carryPath = Path().apply {
-                        moveTo(12.dp.toPx(), -94.dp.toPx())
-                        quadraticTo(28.dp.toPx(), -80.dp.toPx(), 36.dp.toPx(), -86.dp.toPx())
+                    // Crisp white dress shirt V-neck slides smoothly from right edge -> dead center
+                    val frontCenterX = hip.x + lerp(6.dp.toPx(), 0f, poseBlend)
+                    val shirtHalfTop = lerp(3.2.dp.toPx(), 7.dp.toPx(), poseBlend)
+                    val shirtHalfBot = lerp(2.0.dp.toPx(), 3.2.dp.toPx(), poseBlend)
+                    val shirt = Path().apply {
+                        moveTo(frontCenterX - shirtHalfTop, shoulderY - 1.dp.toPx())
+                        lineTo(frontCenterX + shirtHalfTop, shoulderY - 1.dp.toPx())
+                        lineTo(frontCenterX + shirtHalfBot, hip.y - 4.dp.toPx())
+                        lineTo(frontCenterX - shirtHalfBot, hip.y - 4.dp.toPx())
+                        close()
                     }
-                    drawPath(
-                        path = carryPath,
-                        color = VioletBright.copy(alpha = alpha),
-                        style = Stroke(width = 10.5.dp.toPx(), cap = StrokeCap.Round)
+                    drawPath(shirt, color = Color.White)
+
+                    // Golden tie glides smoothly with shirt center
+                    val tieW = lerp(1.6.dp.toPx(), 2.8.dp.toPx(), poseBlend)
+                    val tie = Path().apply {
+                        moveTo(frontCenterX - tieW * 0.7f, shoulderY + 2.dp.toPx())
+                        lineTo(frontCenterX + tieW * 0.7f, shoulderY + 2.dp.toPx())
+                        lineTo(frontCenterX + tieW, hip.y - 11.dp.toPx())
+                        lineTo(frontCenterX, hip.y - 6.dp.toPx())
+                        lineTo(frontCenterX - tieW, hip.y - 11.dp.toPx())
+                        close()
+                    }
+                    drawPath(tie, color = GoldAccent)
+
+                    // Golden teacher lapel badge smoothly scales in as chest faces viewer
+                    if (poseBlend > 0.08f) {
+                        val pinScale = easeOutBack(((poseBlend - 0.08f) / 0.65f).coerceIn(0f, 1f)).coerceIn(0f, 1.1f)
+                        drawCircle(
+                            color = Color(0xFFFDE68A),
+                            radius = 2.4.dp.toPx() * pinScale,
+                            center = Offset(hip.x + 8.5.dp.toPx(), shoulderY + 11.dp.toPx())
+                        )
+                    }
+
+                    // Single morphing neck & 3D spherical head
+                    drawRoundRect(
+                        color = skinColor,
+                        topLeft = Offset(hip.x - 4.5.dp.toPx(), neckTopY),
+                        size = Size(9.dp.toPx(), 11.dp.toPx()),
+                        cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx())
+                    )
+                    val headC = Offset(
+                        hip.x + lerp(1.5.dp.toPx(), 0f, poseBlend),
+                        shoulderY - lerp(19.dp.toPx(), 20.dp.toPx(), poseBlend)
+                    )
+                    val headR = lerp(13.5.dp.toPx(), 14.8.dp.toPx(), poseBlend)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFFFDEC6), skinColor, Color(0xFFD99A73)),
+                            center = Offset(headC.x - 4.dp.toPx(), headC.y - 5.dp.toPx()),
+                            radius = headR * 1.35f
+                        ),
+                        radius = headR,
+                        center = headC
+                    )
+
+                    // Single hair arc framing forehead smoothly
+                    val hairPath = Path().apply {
+                        addArc(
+                            Rect(
+                                headC.x - headR * 1.07f,
+                                headC.y - headR * 1.09f,
+                                headC.x + headR * 1.07f,
+                                headC.y + headR * 0.72f
+                            ),
+                            startAngleDegrees = lerp(172f, 175f, poseBlend),
+                            sweepAngleDegrees = lerp(192f, 190f, poseBlend)
+                        )
+                    }
+                    drawPath(hairPath, color = hairColor)
+
+                    // Seamless perspective face turn (glasses, pupils, rosy cheeks & smile glide continuously!)
+                    val eyeY = headC.y - 1.5.dp.toPx()
+                    val rightEyeX = headC.x + lerp(6.8.dp.toPx(), 5.4.dp.toPx(), poseBlend)
+                    val leftEyeX = headC.x + lerp(4.0.dp.toPx(), -5.4.dp.toPx(), poseBlend)
+                    val leftLensWidth = lerp(0.18f, 1.0f, poseBlend)
+
+                    // Rosy cheeks
+                    drawOval(
+                        color = Color(0xFFFB7185).copy(alpha = lerp(0.22f, 0.28f, poseBlend)),
+                        topLeft = Offset(rightEyeX - 2.dp.toPx(), headC.y + 2.dp.toPx()),
+                        size = Size(5.5.dp.toPx(), 3.2.dp.toPx())
+                    )
+                    if (poseBlend > 0.12f) {
+                        drawOval(
+                            color = Color(0xFFFB7185).copy(alpha = 0.28f * ((poseBlend - 0.12f) / 0.88f).coerceIn(0f, 1f)),
+                            topLeft = Offset(leftEyeX - 3.2.dp.toPx(), headC.y + 2.dp.toPx()),
+                            size = Size(5.5.dp.toPx(), 3.2.dp.toPx())
+                        )
+                    }
+
+                    // Far/left lens rotates seamlessly out of side-profile perspective
+                    if (poseBlend > 0.08f) {
+                        val farAlpha = ((poseBlend - 0.08f) / 0.55f).coerceIn(0f, 1f)
+                        drawOval(
+                            color = VioletDeep.copy(alpha = 0.85f * farAlpha),
+                            topLeft = Offset(leftEyeX - 3.7.dp.toPx() * leftLensWidth, eyeY - 3.7.dp.toPx()),
+                            size = Size(7.4.dp.toPx() * leftLensWidth, 7.4.dp.toPx()),
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color(0xFF1F163B).copy(alpha = farAlpha),
+                            radius = 1.6.dp.toPx() * leftLensWidth.coerceAtLeast(0.5f),
+                            center = Offset(leftEyeX, eyeY)
+                        )
+                        // Glasses nose bridge
+                        drawLine(
+                            color = VioletDeep.copy(alpha = 0.85f * farAlpha),
+                            start = Offset(leftEyeX + 3.5.dp.toPx() * leftLensWidth, eyeY),
+                            end = Offset(rightEyeX - 3.6.dp.toPx(), eyeY),
+                            strokeWidth = 1.3.dp.toPx()
+                        )
+                    }
+
+                    // Near/right lens & bright eye always crisp
+                    drawCircle(
+                        color = VioletDeep.copy(alpha = 0.85f),
+                        radius = 3.7.dp.toPx(),
+                        center = Offset(rightEyeX, eyeY),
+                        style = Stroke(width = 1.4.dp.toPx())
                     )
                     drawCircle(
-                        color = skinColor,
-                        radius = 5.8.dp.toPx(),
-                        center = Offset(38.dp.toPx(), -86.dp.toPx())
+                        color = Color(0xFF1F163B),
+                        radius = 1.65.dp.toPx(),
+                        center = Offset(rightEyeX + lerp(0.8.dp.toPx(), 0f, poseBlend), eyeY)
                     )
+
+                    // Single morphing smile widens warmly when greeting viewer
+                    val smileL = headC.x + lerp(4.5.dp.toPx(), -5.2.dp.toPx(), poseBlend)
+                    val smileR = headC.x + lerp(11.0.dp.toPx(), 5.2.dp.toPx(), poseBlend)
+                    val smileMidX = (smileL + smileR) / 2f
+                    val smileDip = headC.y + lerp(8.2.dp.toPx(), 10.6.dp.toPx(), poseBlend)
+                    val smile = Path().apply {
+                        moveTo(smileL, headC.y + 4.8.dp.toPx())
+                        quadraticTo(smileMidX, smileDip, smileR, headC.y + 4.8.dp.toPx())
+                    }
+                    drawPath(
+                        smile,
+                        color = Color(0xFF8C4B35),
+                        style = Stroke(width = lerp(1.6.dp.toPx(), 2.0.dp.toPx(), poseBlend), cap = StrokeCap.Round)
+                    )
+
+                    // 5. Front arm smoothly LIFTS OFF THE HANDLEBAR and WAVES an open friendly palm!
+                    val frontShoulder = Offset(
+                        hip.x + lerp(5.dp.toPx(), -halfShoulderW + 3.dp.toPx(), poseBlend),
+                        shoulderY + 5.dp.toPx()
+                    )
+                    val waveElbow = Offset(hip.x - 24.dp.toPx(), shoulderY + 12.dp.toPx())
+                    val waveWristBase = Offset(hip.x - 27.dp.toPx(), shoulderY - 8.dp.toPx())
+
+                    // Wave sway on the raised forearm around the elbow pivot
+                    val waveAngleDeg = waveOsc * 22f
+                    val waveRad = (waveAngleDeg * PI.toFloat()) / 180f
+                    val vwDx = waveWristBase.x - waveElbow.x
+                    val vwDy = waveWristBase.y - waveElbow.y
+                    val waveWrist = Offset(
+                        waveElbow.x + vwDx * cos(waveRad) - vwDy * sin(waveRad),
+                        waveElbow.y + vwDx * sin(waveRad) + vwDy * cos(waveRad)
+                    )
+
+                    val gripElbow = Offset(
+                        (frontShoulder.x + localGrip.x) / 2f + 1.dp.toPx(),
+                        (frontShoulder.y + localGrip.y) / 2f + 5.dp.toPx()
+                    )
+                    val elbow = Offset(
+                        lerp(gripElbow.x, waveElbow.x, armWaveBlend),
+                        lerp(gripElbow.y, waveElbow.y, armWaveBlend)
+                    )
+                    val wrist = Offset(
+                        lerp(localGrip.x, waveWrist.x, armWaveBlend),
+                        lerp(localGrip.y, waveWrist.y, armWaveBlend)
+                    )
+
+                    val frontArm = Path().apply {
+                        moveTo(frontShoulder.x, frontShoulder.y)
+                        lineTo(elbow.x, elbow.y)
+                        lineTo(wrist.x, wrist.y)
+                    }
+                    drawPath(
+                        frontArm,
+                        color = Color(0xFFD8B4FE),
+                        style = Stroke(width = 7.4.dp.toPx(), cap = StrokeCap.Round)
+                    )
+
+                    // Hand smoothly opens from handlebar fist into a warm waving open palm!
+                    translate(left = wrist.x, top = wrist.y) {
+                        rotate(degrees = waveAngleDeg * armWaveBlend, pivot = Offset.Zero) {
+                            val palmW = lerp(8.4.dp.toPx(), 10.6.dp.toPx(), armWaveBlend)
+                            val palmH = lerp(8.4.dp.toPx(), 9.8.dp.toPx(), armWaveBlend)
+                            drawRoundRect(
+                                color = skinColor,
+                                topLeft = Offset(-palmW / 2f, -palmH / 2f),
+                                size = Size(palmW, palmH),
+                                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            )
+                            // Friendly fanned fingers unfold smoothly as the hand lifts to wave
+                            if (armWaveBlend > 0.15f) {
+                                val fLen = ((armWaveBlend - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                                val fingerStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                                val fingerColor = Color(0xFFFFDEC6)
+                                // 4 gentle upright fingers
+                                drawLine(fingerColor, Offset(-3.6.dp.toPx(), -4.dp.toPx()), Offset(-4.4.dp.toPx(), -4.dp.toPx() - 7.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
+                                drawLine(fingerColor, Offset(-1.2.dp.toPx(), -4.5.dp.toPx()), Offset(-1.4.dp.toPx(), -4.5.dp.toPx() - 8.4.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
+                                drawLine(fingerColor, Offset(1.3.dp.toPx(), -4.5.dp.toPx()), Offset(1.7.dp.toPx(), -4.5.dp.toPx() - 7.8.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
+                                drawLine(fingerColor, Offset(3.7.dp.toPx(), -3.6.dp.toPx()), Offset(4.8.dp.toPx(), -3.6.dp.toPx() - 6.0.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
+                                // Side thumb
+                                drawLine(fingerColor, Offset(4.6.dp.toPx(), 0.dp.toPx()), Offset(4.6.dp.toPx() + 4.4.dp.toPx() * fLen, -3.dp.toPx() * fLen), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                            }
+                            // Subtle golden twinkle arcs beside waving palm (zero text!)
+                            if (armWaveBlend > 0.6f) {
+                                val sAlpha = ((armWaveBlend - 0.6f) / 0.4f).coerceIn(0f, 1f)
+                                val waveArcR = 3.6f + abs(waveOsc) * 2.2f
+                                drawSparkleB(Offset(-11.dp.toPx(), -11.dp.toPx()), waveArcR, GoldAccent.copy(alpha = sAlpha * 0.9f))
+                                drawSparkleB(Offset(10.dp.toPx(), -14.dp.toPx()), waveArcR * 0.72f, Color.White.copy(alpha = sAlpha * 0.85f))
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-private fun DrawScope.drawSweatDrop(center: Offset, radius: Float, alpha: Float) {
-    if (alpha <= 0.02f) return
-    val path = Path().apply {
-        moveTo(center.x, center.y - radius * 1.4f)
-        quadraticTo(center.x + radius, center.y, center.x, center.y + radius)
-        quadraticTo(center.x - radius, center.y, center.x, center.y - radius * 1.4f)
-        close()
+private fun DrawScope.drawBicycle(
+    rearWheelX: Float,
+    frontWheelX: Float,
+    axleY: Float,
+    wheelR: Float,
+    wheelAngleDeg: Float,
+    crankPos: Offset,
+    crankAngleRad: Float,
+    crankLen: Float,
+    seatPos: Offset,
+    headTubeTop: Offset,
+    handleGrip: Offset
+) {
+    val tireColor = Color(0xFF1A1033)
+    val rimColor = GoldAccent
+    val spokeColor = Color.White.copy(alpha = 0.58f)
+    val frameLight = Color(0xFFC084FC)
+    val frameMain = Color(0xFF7C3AED)
+    val saddleColor = Color(0xFF78350F)
+
+    fun drawWheel(cx: Float, cy: Float) {
+        rotate(degrees = wheelAngleDeg, pivot = Offset(cx, cy)) {
+            drawCircle(color = tireColor, radius = wheelR, center = Offset(cx, cy), style = Stroke(width = 4.dp.toPx()))
+            drawCircle(color = rimColor, radius = wheelR - 2.3.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = 1.6.dp.toPx()))
+            for (i in 0 until 8) {
+                val a = (i * 45f) * (PI.toFloat() / 180f)
+                drawLine(
+                    color = spokeColor,
+                    start = Offset(cx, cy),
+                    end = Offset(cx + cos(a) * (wheelR - 3.dp.toPx()), cy + sin(a) * (wheelR - 3.dp.toPx())),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            drawCircle(
+                color = GoldAccent,
+                radius = 2.dp.toPx(),
+                center = Offset(cx + (wheelR - 5.dp.toPx()), cy)
+            )
+            drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = Offset(cx, cy))
+        }
     }
-    drawPath(path = path, color = Color(0xFF38BDF8).copy(alpha = alpha))
-    drawCircle(
-        color = Color.White.copy(alpha = 0.7f * alpha),
-        radius = radius * 0.28f,
-        center = Offset(center.x - radius * 0.22f, center.y + radius * 0.08f)
+
+    drawWheel(rearWheelX, axleY)
+    drawWheel(frontWheelX, axleY)
+
+    val seatCluster = Offset(-12.dp.toPx(), -43.dp.toPx())
+    drawLine(frameMain, Offset(rearWheelX, axleY), crankPos, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(frameLight, Offset(rearWheelX, axleY), seatCluster, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(frameLight, crankPos, seatCluster, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(frameLight, seatCluster, headTubeTop, strokeWidth = 3.4.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(frameMain, crankPos, Offset(headTubeTop.x + 1.dp.toPx(), headTubeTop.y + 8.dp.toPx()), strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(Color(0xFFE9D5FF), headTubeTop, Offset(frontWheelX, axleY), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+    drawCircle(color = Color(0xFFFDE68A), radius = 3.dp.toPx(), center = Offset(headTubeTop.x + 5.dp.toPx(), headTubeTop.y + 3.dp.toPx()))
+
+    drawArc(
+        color = GoldAccent.copy(alpha = 0.78f),
+        startAngle = 195f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(rearWheelX - wheelR - 3.dp.toPx(), axleY - wheelR - 3.dp.toPx()),
+        size = Size((wheelR + 3.dp.toPx()) * 2f, (wheelR + 3.dp.toPx()) * 2f),
+        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+    )
+
+    drawLine(Color.White.copy(alpha = 0.85f), seatCluster, seatPos, strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
+    drawRoundRect(
+        color = saddleColor,
+        topLeft = Offset(seatPos.x - 10.dp.toPx(), seatPos.y - 3.5.dp.toPx()),
+        size = Size(19.dp.toPx(), 6.5.dp.toPx()),
+        cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx())
+    )
+    drawRoundRect(
+        color = Color(0xFFB45309),
+        topLeft = Offset(seatPos.x - 8.dp.toPx(), seatPos.y - 3.dp.toPx()),
+        size = Size(15.dp.toPx(), 2.5.dp.toPx()),
+        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+    )
+
+    val stemTop = Offset(headTubeTop.x + 1.dp.toPx(), headTubeTop.y - 10.dp.toPx())
+    drawLine(Color.White.copy(alpha = 0.9f), headTubeTop, stemTop, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(Color.White.copy(alpha = 0.9f), stemTop, handleGrip, strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+    drawRoundRect(
+        color = saddleColor,
+        topLeft = Offset(handleGrip.x - 4.dp.toPx(), handleGrip.y - 2.4.dp.toPx()),
+        size = Size(8.dp.toPx(), 4.8.dp.toPx()),
+        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+    )
+    drawCircle(color = GoldAccent, radius = 2.4.dp.toPx(), center = Offset(stemTop.x - 1.dp.toPx(), stemTop.y - 2.5.dp.toPx()))
+
+    drawCircle(color = GoldAccent, radius = 5.2.dp.toPx(), center = crankPos)
+    drawCircle(color = tireColor, radius = 2.2.dp.toPx(), center = crankPos)
+
+    val frontPedal = Offset(crankPos.x + cos(crankAngleRad) * crankLen, crankPos.y + sin(crankAngleRad) * crankLen)
+    drawLine(Color.White.copy(alpha = 0.9f), crankPos, frontPedal, strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+    drawRoundRect(
+        color = tireColor,
+        topLeft = Offset(frontPedal.x - 4.5.dp.toPx(), frontPedal.y - 2.dp.toPx()),
+        size = Size(9.dp.toPx(), 4.dp.toPx()),
+        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+    )
+}
+
+private fun DrawScope.drawIkLeg(
+    hip: Offset,
+    foot: Offset,
+    kneeDirBias: Float,
+    pantsColor: Color,
+    shoeColor: Color
+) {
+    val midX = (hip.x + foot.x) / 2f + kneeDirBias
+    val midY = (hip.y + foot.y) / 2f - 4.dp.toPx()
+    val legPath = Path().apply {
+        moveTo(hip.x, hip.y)
+        lineTo(midX, midY)
+        lineTo(foot.x, foot.y - 2.dp.toPx())
+    }
+    drawPath(legPath, color = pantsColor, style = Stroke(width = 8.5.dp.toPx(), cap = StrokeCap.Round))
+    drawOval(
+        color = shoeColor,
+        topLeft = Offset(foot.x - 5.dp.toPx(), foot.y - 5.dp.toPx()),
+        size = Size(14.dp.toPx(), 7.dp.toPx())
+    )
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float): Color {
+    val f = t.coerceIn(0f, 1f)
+    return Color(
+        red = lerp(a.red, b.red, f),
+        green = lerp(a.green, b.green, f),
+        blue = lerp(a.blue, b.blue, f),
+        alpha = lerp(a.alpha, b.alpha, f)
     )
 }
 
@@ -907,7 +1047,9 @@ private fun DrawScope.drawSparkleB(center: Offset, radius: Float, color: Color) 
 private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 private fun easeOutCubic(x: Float): Float = 1f - (1f - x) * (1f - x) * (1f - x)
 private fun easeInCubic(x: Float): Float = x * x * x
-private fun easeInOutCubic(x: Float): Float = if (x < 0.5f) 4f * x * x * x else 1f - ((-2f * x + 2f) * (-2f * x + 2f) * (-2f * x + 2f)) / 2f
+private fun easeOutQuad(x: Float): Float = 1f - (1f - x) * (1f - x)
+private fun easeInQuad(x: Float): Float = x * x
+private fun easeInOutSine(x: Float): Float = (-(cos(PI.toFloat() * x) - 1f) / 2f)
 private fun easeOutBack(x: Float): Float {
     val c1 = 1.70158f
     val c3 = c1 + 1f
