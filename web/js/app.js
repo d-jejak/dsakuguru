@@ -747,7 +747,7 @@ function openNotificationsModal() {
 /* ==========================================================================
    AUTH SCREEN (1:1 Android AuthScreen.kt — Official Logo + Claymorphic Hero)
    ========================================================================== */
-const AUTH_INTRO_SESSION_KEY = "dsaku_auth_intro_done";
+let authIntroHasPlayed = false;
 let authIntroTimerIds = [];
 
 function clearAuthIntroTimers() {
@@ -757,21 +757,15 @@ function clearAuthIntroTimers() {
 
 function shouldShowDoorIntro() {
   try {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return false;
-    }
-    return sessionStorage.getItem(AUTH_INTRO_SESSION_KEY) !== "1";
+    sessionStorage.removeItem("dsaku_auth_intro_done");
   } catch {
-    return false;
+    // ignore storage errors
   }
+  return !authIntroHasPlayed;
 }
 
 function markDoorIntroDone() {
-  try {
-    sessionStorage.setItem(AUTH_INTRO_SESSION_KEY, "1");
-  } catch {
-    // ignore storage quota/privacy mode errors
-  }
+  authIntroHasPlayed = true;
 }
 
 function renderDoorIntroOverlay() {

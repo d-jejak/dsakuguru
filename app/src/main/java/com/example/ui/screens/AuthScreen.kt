@@ -88,6 +88,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,7 +119,6 @@ import com.example.model.NpsnHelper
 import com.example.model.RegistrationRoleType
 import com.example.model.UserRole
 import com.example.model.WhatsAppHelper
-import com.example.ui.components.AuthDoorIntroSession
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
@@ -196,7 +196,7 @@ fun AuthScreen(
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showSetupAdminDialog by remember { mutableStateOf(false) }
-    var showDoorIntro by remember { mutableStateOf(!AuthDoorIntroSession.hasPlayed) }
+    var showDoorIntro by rememberSaveable { mutableStateOf(true) }
     val formRevealed = !showDoorIntro
 
     // Staggered entrance values driven right after the teacher door intro opens
