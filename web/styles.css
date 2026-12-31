@@ -591,28 +591,45 @@ a {
   45%, 100% { left: 165%; }
 }
 
-.btn-auth-submit.is-loading {
+.btn-auth-submit.is-loading,
+.btn-cool-spin {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: wait;
-  opacity: 0.92;
+  opacity: 0.94;
+  transform: scale(0.96);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
 }
 
-.btn-auth-submit.is-loading::before {
+.btn-auth-submit.is-loading::before,
+.btn-cool-spin::before {
   content: "";
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.38);
+  border: 2.5px solid rgba(255, 255, 255, 0.30);
   border-top-color: #FFFFFF;
-  animation: spin 0.7s linear infinite;
+  border-right-color: #F5B727;
+  box-shadow: 0 0 10px rgba(245, 183, 39, 0.55);
+  animation: spin 0.65s linear infinite;
 }
 
-.btn-auth-submit.is-loading::after {
+.btn-auth-submit.is-loading::after,
+.btn-cool-spin::after {
   animation: none;
   opacity: 0;
+}
+
+.icon-btn.is-pop-spin {
+  animation: iconTapSpin 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes iconTapSpin {
+  0% { transform: scale(0.88) rotate(0deg); }
+  55% { transform: scale(1.14) rotate(220deg); }
+  100% { transform: scale(1) rotate(360deg); }
 }
 
 .btn-auth-submit.is-success {

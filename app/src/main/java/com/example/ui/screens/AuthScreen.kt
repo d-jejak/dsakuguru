@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import android.content.Intent
@@ -57,9 +59,11 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.MenuBook
@@ -88,8 +92,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,10 +104,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -201,6 +216,29 @@ fun AuthScreen(
     var showSetupAdminDialog by remember { mutableStateOf(false) }
     var showDoorIntro by rememberSaveable { mutableStateOf(true) }
     val formRevealed = !showDoorIntro
+
+    // Tactile click spinner / micro-animation states for every button on the Auth screen
+    val uiScope = rememberCoroutineScope()
+    var submitSpinning by remember { mutableStateOf(false) }
+    var examSpinning by remember { mutableStateOf(false) }
+    var guideSpinning by remember { mutableStateOf(false) }
+    var forgotSpinning by remember { mutableStateOf(false) }
+    var themeSpinTarget by remember { mutableFloatStateOf(0f) }
+    val themeIconSpin by animateFloatAsState(
+        targetValue = themeSpinTarget,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow),
+        label = "auth_theme_spin"
+    )
+    val forgotIconSpin by animateFloatAsState(
+        targetValue = if (forgotSpinning) 360f else 0f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "auth_forgot_spin"
+    )
+    LaunchedEffect(bannerMessage, bannerIsError) {
+        if (!bannerMessage.isNullOrBlank() && bannerIsError) {
+            submitSpinning = false
+        }
+    }
 
     // Staggered entrance values driven right after the teacher door intro opens
     val topBarAlpha by animateFloatAsState(
@@ -361,8 +399,9 @@ fun AuthScreen(
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Top bar with Guide & Theme Switch
             Row(
@@ -376,7 +415,16 @@ fun AuthScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    onClick = onOpenGuide,
+                    onClick = {
+                        if (!guideSpinning) {
+                            guideSpinning = true
+                            uiScope.launch {
+                                delay(220)
+                                guideSpinning = false
+                                onOpenGuide()
+                            }
+                        }
+                    },
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier
@@ -384,16 +432,24 @@ fun AuthScreen(
                         .testTag("auth_open_panduan_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = "Panduan Penggunaan",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        if (guideSpinning) {
+                            OrbitalButtonSpinner(
+                                primaryColor = MaterialTheme.colorScheme.primary,
+                                secondaryColor = GoldAccent,
+                                sizeDp = 17.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = "Panduan Penggunaan",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         Text(
                             text = "Panduan Aplikasi",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -405,9 +461,14 @@ fun AuthScreen(
                 SoftIconCircleButton(
                     icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                     contentDescription = if (isDarkTheme) "Mode Siang" else "Mode Malam",
-                    onClick = onToggleTheme,
+                    onClick = {
+                        themeSpinTarget += 360f
+                        onToggleTheme()
+                    },
                     tint = if (isDarkTheme) GoldAccent else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("auth_theme_toggle")
+                    modifier = Modifier
+                        .graphicsLayer { rotationZ = themeIconSpin }
+                        .testTag("auth_theme_toggle")
                 )
             }
 
@@ -509,21 +570,22 @@ fun AuthScreen(
                         ),
                         shape = RoundedCornerShape(28.dp)
                     )
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     TeacherHeroStageAnimation(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(162.dp)
+                            .height(132.dp)
                     )
                     Text(
                         text = stringResource(id = R.string.app_display_name),
-                        style = MaterialTheme.typography.headlineMedium.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 22.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.9.sp,
                             brush = heroTitleBrush
@@ -536,12 +598,12 @@ fun AuthScreen(
                             .clip(RoundedCornerShape(50))
                             .background(heroTaglineBgBrush)
                             .border(1.dp, heroTaglineBorderBrush, RoundedCornerShape(50))
-                            .padding(horizontal = 16.dp, vertical = 7.dp)
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
                             .testTag("auth_gradient_tagline")
                     ) {
                         Text(
                             text = stringResource(id = R.string.app_tagline),
-                            style = MaterialTheme.typography.labelLarge.copy(
+                            style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 brush = heroTaglineTextBrush
                             ),
@@ -550,8 +612,8 @@ fun AuthScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .width(56.dp)
-                            .height(3.dp)
+                            .width(52.dp)
+                            .height(2.5.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
                                 Brush.horizontalGradient(
@@ -651,7 +713,7 @@ fun AuthScreen(
                         translationY = cardOffsetY
                         translationX = cardShakeX.value
                     },
-                contentPadding = 20.dp
+                contentPadding = 14.dp
             ) {
                 if (activeTab == AuthTab.REGISTER) {
                     OutlinedTextField(
@@ -1004,44 +1066,43 @@ fun AuthScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                OutlinedTextField(
+                CompactAuthInputField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Email Pengguna") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    shape = RoundedCornerShape(16.dp),
+                    placeholder = "Email Pengguna",
+                    leadingIcon = Icons.Rounded.Email,
+                    keyboardType = KeyboardType.Email,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("auth_email_input")
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
+                Spacer(modifier = Modifier.height(8.dp))
+                CompactAuthInputField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Kata Sandi (min. 6 karakter)") },
-                    singleLine = true,
+                    placeholder = "Kata Sandi (min. 6 karakter)",
+                    leadingIcon = Icons.Rounded.Lock,
+                    keyboardType = KeyboardType.Password,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
+                    trailingContent = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi",
-                                modifier = Modifier.graphicsLayer {
-                                    rotationY = eyeSpin
-                                }
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .graphicsLayer { rotationY = eyeSpin }
                             )
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("auth_password_input")
                 )
 
                 if (activeTab == AuthTab.LOGIN) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1063,7 +1124,16 @@ fun AuthScreen(
                             )
                         }
                         TextButton(
-                            onClick = { showResetDialog = true },
+                            onClick = {
+                                if (!forgotSpinning) {
+                                    forgotSpinning = true
+                                    uiScope.launch {
+                                        delay(240)
+                                        forgotSpinning = false
+                                        showResetDialog = true
+                                    }
+                                }
+                            },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("auth_reset_account_button")
@@ -1071,7 +1141,9 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Rounded.LockReset,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .graphicsLayer { rotationZ = forgotIconSpin }
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
@@ -1081,102 +1153,77 @@ fun AuthScreen(
                         }
                     }
                 } else {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                Box(
+                val isSubmitBusy = submitSpinning || isCloudSyncing
+                AnimatedAuthActionButton(
+                    text = if (activeTab == AuthTab.LOGIN) "LOGIN" else "Ajukan Pendaftaran",
+                    busyText = if (activeTab == AuthTab.LOGIN) "Memproses..." else "Mendaftar...",
+                    icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
+                    isBusy = isSubmitBusy,
+                    shimmerProgress = if (formRevealed && !isSubmitBusy) btnShimmerProgress else -1f,
+                    shimmerColor = Color.White.copy(alpha = 0.28f),
+                    gradientColors = listOf(VioletBright, VioletPrimary),
+                    onClick = {
+                        if (isSubmitBusy) return@AnimatedAuthActionButton
+                        submitSpinning = true
+                        if (activeTab == AuthTab.LOGIN) {
+                            onLogin(email, password, rememberCredentials)
+                        } else {
+                            val resolvedSubjectsForSubmit = RegistrationRoleType.sanitizeSelectedSubjects(
+                                roleType = requestedRoleType,
+                                jenjang = selectedJenjang,
+                                selected = selectedSubjects
+                            )
+                            onRegisterTeacher(
+                                fullName,
+                                email,
+                                password,
+                                nip,
+                                schoolName,
+                                npsn,
+                                requestedRoleType,
+                                selectedJenjang,
+                                resolvedSubjectsForSubmit,
+                                whatsappNumber
+                            )
+                        }
+                        uiScope.launch {
+                            delay(650)
+                            if (!isCloudSyncing) submitSpinning = false
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .drawWithContent {
-                            drawContent()
-                            if (formRevealed && btnShimmerProgress in 0f..1f) {
-                                val bandW = size.width * 0.28f
-                                val x = size.width * btnShimmerProgress - bandW / 2f
-                                drawRect(
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            Color.White.copy(alpha = 0.26f),
-                                            Color.Transparent
-                                        ),
-                                        start = Offset(x, 0f),
-                                        end = Offset(x + bandW, size.height)
-                                    ),
-                                    size = size
-                                )
-                            }
-                        }
-                ) {
-                    SoftGlowingPillButton(
-                        text = if (activeTab == AuthTab.LOGIN) "LOGIN" else "Ajukan Pendaftaran",
-                        icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
+                        .testTag("auth_submit_button")
+                )
+
+                if (activeTab == AuthTab.LOGIN) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AnimatedAuthActionButton(
+                        text = "EXAM GO",
+                        busyText = "Membuka Exam...",
+                        icon = Icons.Rounded.QrCodeScanner,
+                        isBusy = examSpinning,
+                        shimmerProgress = if (formRevealed && !examSpinning) examShimmerProgress else -1f,
+                        shimmerColor = GoldAccent.copy(alpha = 0.24f),
+                        gradientColors = listOf(VioletBright, VioletPrimary),
                         onClick = {
-                            if (activeTab == AuthTab.LOGIN) {
-                                onLogin(email, password, rememberCredentials)
-                            } else {
-                                val resolvedSubjectsForSubmit = RegistrationRoleType.sanitizeSelectedSubjects(
-                                    roleType = requestedRoleType,
-                                    jenjang = selectedJenjang,
-                                    selected = selectedSubjects
-                                )
-                                onRegisterTeacher(
-                                    fullName,
-                                    email,
-                                    password,
-                                    nip,
-                                    schoolName,
-                                    npsn,
-                                    requestedRoleType,
-                                    selectedJenjang,
-                                    resolvedSubjectsForSubmit,
-                                    whatsappNumber
-                                )
+                            if (examSpinning) return@AnimatedAuthActionButton
+                            examSpinning = true
+                            uiScope.launch {
+                                delay(280)
+                                examSpinning = false
+                                onOpenExamQr()
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("auth_submit_button")
+                            .testTag("auth_exam_qr_button")
                     )
-                }
-
-                if (activeTab == AuthTab.LOGIN) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(50))
-                            .drawWithContent {
-                                drawContent()
-                                if (formRevealed && examShimmerProgress in 0f..1f) {
-                                    val bandW = size.width * 0.26f
-                                    val x = size.width * examShimmerProgress - bandW / 2f
-                                    drawRect(
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                GoldAccent.copy(alpha = 0.22f),
-                                                Color.Transparent
-                                            ),
-                                            start = Offset(x, 0f),
-                                            end = Offset(x + bandW, size.height)
-                                        ),
-                                        size = size
-                                    )
-                                }
-                            }
-                    ) {
-                        SoftGlowingPillButton(
-                            text = "EXAM GO",
-                            icon = Icons.Rounded.QrCodeScanner,
-                            onClick = onOpenExamQr,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("auth_exam_qr_button")
-                        )
-                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Ujian online anti-nyontek (QR Code & semua link soal) tanpa login guru.",
@@ -1188,7 +1235,7 @@ fun AuthScreen(
                 }
 
                 if (!hasAdminAccount && !isCloudSyncing) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = {
                             onClearBanner()
@@ -1214,7 +1261,7 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
         if (showDoorIntro) {
@@ -1254,6 +1301,211 @@ fun AuthScreen(
                 activeTab = AuthTab.LOGIN
             }
         )
+    }
+}
+
+@Composable
+private fun CompactAuthInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    leadingIcon: ImageVector,
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val borderWidth = if (focused) 1.8.dp else 1.dp
+    val bgColor = MaterialTheme.colorScheme.surface.copy(alpha = if (focused) 1f else 0.78f)
+
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .border(borderWidth, borderColor, RoundedCornerShape(14.dp))
+            .padding(start = 12.dp, end = if (trailingContent != null) 0.dp else 12.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    visualTransformation = visualTransformation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                )
+            }
+            if (trailingContent != null) {
+                trailingContent()
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrbitalButtonSpinner(
+    primaryColor: Color = Color.White,
+    secondaryColor: Color = GoldAccent,
+    sizeDp: androidx.compose.ui.unit.Dp = 20.dp
+) {
+    val infinite = rememberInfiniteTransition(label = "orbital_btn_spinner")
+    val angle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 720, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbital_angle"
+    )
+    Canvas(modifier = Modifier.size(sizeDp)) {
+        val strokeOuter = 2.6.dp.toPx()
+        val strokeInner = 2.0.dp.toPx()
+        drawCircle(
+            color = primaryColor.copy(alpha = 0.22f),
+            radius = (size.minDimension - strokeOuter) / 2f,
+            style = Stroke(width = strokeOuter)
+        )
+        rotate(degrees = angle) {
+            drawArc(
+                color = primaryColor,
+                startAngle = 0f,
+                sweepAngle = 115f,
+                useCenter = false,
+                topLeft = Offset(strokeOuter / 2f, strokeOuter / 2f),
+                size = Size(size.width - strokeOuter, size.height - strokeOuter),
+                style = Stroke(width = strokeOuter, cap = StrokeCap.Round)
+            )
+        }
+        val inset = strokeOuter + 2.2.dp.toPx()
+        rotate(degrees = -angle * 1.45f) {
+            drawArc(
+                color = secondaryColor,
+                startAngle = 40f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = Size((size.width - inset * 2f).coerceAtLeast(2f), (size.height - inset * 2f).coerceAtLeast(2f)),
+                style = Stroke(width = strokeInner, cap = StrokeCap.Round)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnimatedAuthActionButton(
+    text: String,
+    busyText: String,
+    icon: ImageVector,
+    isBusy: Boolean,
+    shimmerProgress: Float,
+    shimmerColor: Color,
+    gradientColors: List<Color>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (isBusy) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium),
+        label = "auth_btn_scale"
+    )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = Color.Transparent,
+        shadowElevation = if (isBusy) 4.dp else 10.dp,
+        modifier = modifier
+            .height(48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(50))
+            .background(Brush.horizontalGradient(gradientColors))
+            .drawWithContent {
+                drawContent()
+                if (shimmerProgress in 0f..1f) {
+                    val bandW = size.width * 0.28f
+                    val x = size.width * shimmerProgress - bandW / 2f
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color.Transparent, shimmerColor, Color.Transparent),
+                            start = Offset(x, 0f),
+                            end = Offset(x + bandW, size.height)
+                        ),
+                        size = size
+                    )
+                }
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (isBusy) {
+                OrbitalButtonSpinner(
+                    primaryColor = Color.White,
+                    secondaryColor = GoldAccent,
+                    sizeDp = 19.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = busyText,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = Color.White
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = Color.White
+                )
+            }
+        }
     }
 }
 

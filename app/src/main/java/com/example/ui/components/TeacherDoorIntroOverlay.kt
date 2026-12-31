@@ -335,11 +335,8 @@ fun TeacherHeroStageAnimation(
     val t = (rawT - lap).coerceIn(0f, 1f)
     val density = LocalDensity.current
 
-    val logoSizeDp = 96.dp
-    val logoSizePx = with(density) { logoSizeDp.toPx() }
-
     // Soft floating pulse on the centered static logo
-    val logoFloatY = sin(rawT * 4f * PI.toFloat()) * with(density) { 2.5.dp.toPx() }
+    val logoFloatY = sin(rawT * 4f * PI.toFloat()) * with(density) { 2.2.dp.toPx() }
     val logoGlowAlpha = 0.28f + 0.14f * sin(rawT * 4f * PI.toFloat())
 
     // Phase timings differ so travel speed stays smooth for both stop positions:
@@ -403,8 +400,10 @@ fun TeacherHeroStageAnimation(
     ) {
         val wPx = with(density) { maxWidth.toPx() }
         val hPx = with(density) { maxHeight.toPx() }
-        val floorY = hPx * 0.89f
-        val sceneScale = (hPx / with(density) { 162.dp.toPx() }).coerceIn(0.76f, 1.08f)
+        val logoSizeDp = (maxHeight * 0.62f).coerceIn(72.dp, 96.dp)
+        val logoSizePx = with(density) { logoSizeDp.toPx() }
+        val floorY = hPx * 0.90f
+        val sceneScale = (hPx / with(density) { 162.dp.toPx() }).coerceIn(0.68f, 1.08f)
 
         val logoLeftX = (wPx - logoSizePx) / 2f
         val logoRightX = (wPx + logoSizePx) / 2f
@@ -1656,26 +1655,26 @@ private fun DrawScope.drawWalkingStudent(
                     )
                     if (hasWhiteHijab) {
                         drawLine(
-                            color = Color(0xFF2A1D3D).copy(alpha = farAlpha),
-                            start = Offset(leftEyeX - 2.6.dp.toPx(), eyeY - 2.4.dp.toPx()),
-                            end = Offset(leftEyeX + 1.8.dp.toPx(), eyeY - 1.6.dp.toPx()),
-                            strokeWidth = 1.4.dp.toPx(),
+                            color = Color(0xFF2A1D3D).copy(alpha = farAlpha * 0.8f),
+                            start = Offset(leftEyeX - 2.3.dp.toPx(), eyeY - 2.1.dp.toPx()),
+                            end = Offset(leftEyeX + 1.8.dp.toPx(), eyeY - 1.9.dp.toPx()),
+                            strokeWidth = 1.1.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
-                    drawCircle(color = Color(0xFF1F163B).copy(alpha = farAlpha), radius = 1.9.dp.toPx(), center = Offset(leftEyeX, eyeY))
+                    drawCircle(color = Color(0xFF1F163B).copy(alpha = farAlpha), radius = 1.8.dp.toPx(), center = Offset(leftEyeX, eyeY))
                     drawCircle(color = Color.White.copy(alpha = farAlpha), radius = 0.65.dp.toPx(), center = Offset(leftEyeX + 0.5.dp.toPx(), eyeY - 0.6.dp.toPx()))
                 }
                 if (hasWhiteHijab) {
                     drawLine(
-                        color = Color(0xFF2A1D3D),
-                        start = Offset(rightEyeX - 1.8.dp.toPx(), eyeY - 1.8.dp.toPx()),
-                        end = Offset(rightEyeX + 2.8.dp.toPx(), eyeY - 2.6.dp.toPx()),
-                        strokeWidth = 1.4.dp.toPx(),
+                        color = Color(0xFF2A1D3D).copy(alpha = 0.8f),
+                        start = Offset(rightEyeX - 1.8.dp.toPx(), eyeY - 1.9.dp.toPx()),
+                        end = Offset(rightEyeX + 2.3.dp.toPx(), eyeY - 2.1.dp.toPx()),
+                        strokeWidth = 1.1.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 }
-                drawCircle(color = Color(0xFF1F163B), radius = 1.9.dp.toPx(), center = Offset(rightEyeX, eyeY))
+                drawCircle(color = Color(0xFF1F163B), radius = 1.8.dp.toPx(), center = Offset(rightEyeX, eyeY))
                 drawCircle(color = Color.White, radius = 0.65.dp.toPx(), center = Offset(rightEyeX + 0.6.dp.toPx(), eyeY - 0.6.dp.toPx()))
 
                 val smileL = headC.x + lerp(3.8.dp.toPx(), -4.6.dp.toPx(), poseBlend)

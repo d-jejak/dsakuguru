@@ -1918,9 +1918,36 @@ function bindAuthEvents() {
       window.open(url, "_blank", "noopener,noreferrer");
     }
   });
-  document.getElementById("auth-panduan-btn")?.addEventListener("click", openPanduanModal);
-  document.getElementById("auth-theme-btn")?.addEventListener("click", toggleTheme);
-  document.getElementById("btn-open-exam-qr")?.addEventListener("click", openExamScannerModal);
+  const runBtnSpinner = (btn, busyText, action, waitMs = 240) => {
+    if (!btn || btn.dataset.spinning === "1") return;
+    btn.dataset.spinning = "1";
+    const prevHtml = btn.innerHTML;
+    btn.classList.add("btn-cool-spin");
+    if (busyText) btn.textContent = busyText;
+    setTimeout(() => {
+      btn.classList.remove("btn-cool-spin");
+      btn.innerHTML = prevHtml;
+      btn.dataset.spinning = "0";
+      action();
+    }, waitMs);
+  };
+  document.getElementById("auth-panduan-btn")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    btn.classList.remove("is-pop-spin");
+    void btn.offsetWidth;
+    btn.classList.add("is-pop-spin");
+    setTimeout(openPanduanModal, 180);
+  });
+  document.getElementById("auth-theme-btn")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    btn.classList.remove("is-pop-spin");
+    void btn.offsetWidth;
+    btn.classList.add("is-pop-spin");
+    setTimeout(toggleTheme, 180);
+  });
+  document.getElementById("btn-open-exam-qr")?.addEventListener("click", (e) => {
+    runBtnSpinner(e.currentTarget, "Membuka Exam...", openExamScannerModal, 260);
+  });
 
   document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
