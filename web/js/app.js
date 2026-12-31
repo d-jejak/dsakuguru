@@ -1752,16 +1752,6 @@ function renderAuthScreen() {
           </div>
 
           ${state.authTab === "login" ? `
-            ${savedAccounts.length > 0 ? `
-              <div class="muted" style="margin-bottom:6px;font-weight:700;">Akun tersimpan di perangkat ini:</div>
-              <div class="saved-account-chips">
-                ${savedAccounts.map((acc) => `
-                  <button type="button" class="saved-account-chip" data-fill-email="${esc(acc.email)}">
-                    👤 ${esc(acc.fullName || acc.email)}
-                  </button>
-                `).join("")}
-              </div>
-            ` : ""}
             <form id="login-form">
               <div class="field">
                 <label>Email Terdaftar</label>
