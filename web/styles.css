@@ -1097,6 +1097,419 @@ a {
   transform: scale(0.95);
 }
 
+/* ==========================================================================
+   CONCEPT B (6s) — WALK & WAVE -> HEAVY STRAIN -> VICTORY LIFT -> LOGIN
+   ========================================================================== */
+.carry-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 69%;
+  bottom: 0;
+  background: linear-gradient(180deg, #E4D8FF 0%, #D3C1FA 100%);
+  border-top: 6px solid #D5C4FF;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .carry-floor {
+  background: linear-gradient(180deg, #1A1038 0%, #0E0820 100%);
+  border-top-color: #2D1B63;
+}
+
+.carry-walkway {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  height: 54px;
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.06), rgba(124, 58, 237, 0.22), rgba(245, 183, 39, 0.2), rgba(124, 58, 237, 0.06));
+}
+
+.door-sparkle.sp-4 {
+  left: 26%;
+  top: 48%;
+  font-size: 16px;
+  color: #9F5BFF;
+  animation-delay: 0.6s;
+}
+
+/* Facial expression visibility per acting phase */
+.carry-intro-overlay .expr-walk,
+.carry-intro-overlay .expr-strain,
+.carry-intro-overlay .expr-success {
+  display: none;
+}
+
+.carry-intro-overlay.phase-walk .expr-walk { display: inline; }
+.carry-intro-overlay.phase-strain .expr-strain { display: inline; }
+.carry-intro-overlay.phase-success .expr-success { display: inline; }
+
+.carry-intro-overlay .face-cheek {
+  opacity: 0.16;
+  transition: opacity 0.22s ease;
+}
+
+.carry-intro-overlay.phase-strain .face-cheek { opacity: 0.56; }
+.carry-intro-overlay.phase-success .face-cheek { opacity: 0.34; }
+
+/* Speech bubble mood colors */
+.carry-bubble {
+  opacity: 1 !important;
+  animation: none !important;
+  top: -22px;
+  left: -18px;
+  right: auto;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.carry-intro-overlay.phase-strain .carry-bubble {
+  background: #FFF1F2;
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #BE123C;
+  animation: bubbleStrainShake 0.16s linear infinite !important;
+}
+
+[data-theme="dark"] .carry-intro-overlay.phase-strain .carry-bubble {
+  background: #4A1D48;
+  color: #FECDD3;
+}
+
+.carry-intro-overlay.phase-success .carry-bubble {
+  background: #ECFDF5;
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #047857;
+  animation: bubbleVictoryPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+[data-theme="dark"] .carry-intro-overlay.phase-success .carry-bubble {
+  background: #064E3B;
+  color: #A7F3D0;
+}
+
+@keyframes bubbleStrainShake {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(2px); }
+}
+
+@keyframes bubbleVictoryPop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* Sweat drops during heavy straining phase */
+.carry-sweat-wrap {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  right: 0;
+  height: 44px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.carry-intro-overlay.phase-strain .carry-sweat-wrap {
+  opacity: 1;
+}
+
+.sweat-drop {
+  position: absolute;
+  width: 9px;
+  height: 13px;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  background: linear-gradient(180deg, #7DD3FC, #0284C7);
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+}
+
+.sweat-drop.s1 {
+  left: 16px;
+  top: 4px;
+  animation: sweatFlyLeft 0.58s ease-out infinite;
+}
+
+.sweat-drop.s2 {
+  right: 16px;
+  top: 0px;
+  animation: sweatFlyRight 0.58s ease-out 0.25s infinite;
+}
+
+@keyframes sweatFlyLeft {
+  0% { transform: translate(0, 0) rotate(22deg) scale(0.7); opacity: 1; }
+  100% { transform: translate(-22px, 24px) rotate(42deg) scale(1.05); opacity: 0; }
+}
+
+@keyframes sweatFlyRight {
+  0% { transform: translate(0, 0) rotate(-22deg) scale(0.7); opacity: 1; }
+  100% { transform: translate(22px, 24px) rotate(-42deg) scale(1.05); opacity: 0; }
+}
+
+/* Victory golden aura, sunbeam rays & confetti burst */
+.carry-aura {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.carry-ring {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 3px solid #F5B727;
+  transform: translate(-50%, -50%) scale(0.3);
+  opacity: 0;
+  animation: carryRingBurst6s 6s ease-out forwards;
+}
+
+@keyframes carryRingBurst6s {
+  0%, 57% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+  66% { opacity: 0.92; transform: translate(-50%, -50%) scale(1.05); }
+  84%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.95); }
+}
+
+.carry-rays {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.4);
+  background: conic-gradient(
+    from 0deg,
+    rgba(245, 183, 39, 0.45) 0deg 14deg, transparent 14deg 36deg,
+    rgba(245, 183, 39, 0.36) 36deg 50deg, transparent 50deg 72deg,
+    rgba(245, 183, 39, 0.45) 72deg 86deg, transparent 86deg 108deg,
+    rgba(245, 183, 39, 0.36) 108deg 122deg, transparent 122deg 144deg,
+    rgba(245, 183, 39, 0.45) 144deg 158deg, transparent 158deg 180deg,
+    rgba(245, 183, 39, 0.36) 180deg 194deg, transparent 194deg 216deg,
+    rgba(245, 183, 39, 0.45) 216deg 230deg, transparent 230deg 252deg,
+    rgba(245, 183, 39, 0.36) 252deg 266deg, transparent 266deg 288deg,
+    rgba(245, 183, 39, 0.45) 288deg 302deg, transparent 302deg 324deg,
+    rgba(245, 183, 39, 0.36) 324deg 338deg, transparent 338deg 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 24%, black 40%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 24%, black 40%, transparent 72%);
+  opacity: 0;
+  animation: carryRaysSpin6s 6s ease-out forwards;
+}
+
+@keyframes carryRaysSpin6s {
+  0%, 57% { opacity: 0; transform: translate(-50%, -50%) scale(0.45) rotate(0deg); }
+  68% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.08) rotate(36deg); }
+  88%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) rotate(82deg); }
+}
+
+.carry-confetti .cf {
+  position: absolute;
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  opacity: 0;
+  transform: translate(0, 0) rotate(0deg);
+}
+
+.carry-intro-overlay.phase-success .carry-confetti .cf {
+  animation: confettiPop 1.25s cubic-bezier(0.18, 0.88, 0.32, 1) forwards;
+}
+
+.cf.c1 { background: #F5B727; --dx: -125px; --dy: -75px; --rot: 240deg; }
+.cf.c2 { background: #9F5BFF; --dx: -145px; --dy: 10px; --rot: -180deg; }
+.cf.c3 { background: #10B981; --dx: -95px; --dy: -115px; --rot: 310deg; }
+.cf.c4 { background: #F472B6; --dx: -45px; --dy: -135px; --rot: 220deg; }
+.cf.c5 { background: #38BDF8; --dx: 42px; --dy: -135px; --rot: -260deg; }
+.cf.c6 { background: #F5B727; --dx: 105px; --dy: -112px; --rot: 290deg; }
+.cf.c7 { background: #10B981; --dx: 142px; --dy: -60px; --rot: -210deg; }
+.cf.c8 { background: #F472B6; --dx: 148px; --dy: 20px; --rot: 190deg; }
+.cf.c9 { background: #9F5BFF; --dx: 112px; --dy: 85px; --rot: -240deg; }
+.cf.c10 { background: #38BDF8; --dx: -108px; --dy: 82px; --rot: 200deg; }
+.cf.c11 { background: #F5B727; --dx: -60px; --dy: 105px; --rot: -170deg; }
+.cf.c12 { background: #10B981; --dx: 62px; --dy: 102px; --rot: 250deg; }
+
+@keyframes confettiPop {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 38px)) scale(1.1) rotate(var(--rot)); }
+}
+
+/* Teacher movement & acting over 6 seconds */
+.carry-teacher {
+  position: absolute;
+  bottom: 29.5%;
+  left: -14%;
+  width: clamp(114px, 24vw, 152px);
+  animation: carryTeacherMove6s 6s cubic-bezier(0.24, 0.72, 0.25, 1) forwards;
+}
+
+@keyframes carryTeacherMove6s {
+  0% { left: -12%; transform: translateX(0); opacity: 1; }
+  28% { left: 50%; transform: translateX(-56%); opacity: 1; }
+  /* Straining trembling left-right while lifting heavy card */
+  32%, 38%, 44%, 50%, 55% { left: 50%; transform: translateX(calc(-56% - 4.5px)); opacity: 1; }
+  35%, 41%, 47%, 53% { left: 50%; transform: translateX(calc(-56% + 4.5px)); opacity: 1; }
+  58%, 77% { left: 50%; transform: translateX(-56%); opacity: 1; }
+  88%, 100% { left: 50%; transform: translateX(-56%) scale(0.94); opacity: 0; }
+}
+
+.carry-body-bob {
+  animation: carryBob6s 6s ease-in-out forwards;
+}
+
+@keyframes carryBob6s {
+  0%, 9%, 19% { transform: translateY(0); }
+  5%, 14%, 24% { transform: translateY(-7px); }
+  28% { transform: translateY(0); }
+  /* Heavy squat dip while straining */
+  34%, 44%, 54% { transform: translateY(15px); }
+  40%, 49% { transform: translateY(11px); }
+  /* Joyful triumphant jump when card finally lifts! */
+  61% { transform: translateY(-28px); }
+  68% { transform: translateY(0); }
+  72% { transform: translateY(-8px); }
+  76%, 100% { transform: translateY(0); }
+}
+
+.carry-torso-tilt {
+  transform-origin: 58px 116px;
+  animation: carryTorsoTilt6s 6s ease-in-out forwards;
+}
+
+@keyframes carryTorsoTilt6s {
+  0%, 28% { transform: rotate(2deg); }
+  36%, 54% { transform: rotate(-6deg); }
+  60%, 100% { transform: rotate(0deg); }
+}
+
+.carry-leg-front {
+  transform-origin: 65px 116px;
+  animation: carryLegFront6s 6s ease-in-out forwards;
+}
+
+.carry-leg-back {
+  transform-origin: 52px 116px;
+  animation: carryLegBack6s 6s ease-in-out forwards;
+}
+
+@keyframes carryLegFront6s {
+  0%, 28% { transform: rotate(0deg); }
+  7%, 21% { transform: rotate(-18deg); }
+  14% { transform: rotate(18deg); }
+  35%, 54% { transform: rotate(14deg); }
+  60%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes carryLegBack6s {
+  0%, 28% { transform: rotate(0deg); }
+  7%, 21% { transform: rotate(18deg); }
+  14% { transform: rotate(-18deg); }
+  35%, 54% { transform: rotate(-14deg); }
+  60%, 100% { transform: rotate(0deg); }
+}
+
+.carry-arm-wave {
+  transform-origin: 44px 74px;
+  animation: carryWaveHand6s 6s ease-in-out forwards;
+}
+
+@keyframes carryWaveHand6s {
+  0% { transform: rotate(-18deg); }
+  6% { transform: rotate(24deg); }
+  12% { transform: rotate(-14deg); }
+  18% { transform: rotate(26deg); }
+  24% { transform: rotate(-12deg); }
+  /* Bracing tightly under the heavy card */
+  32%, 55% { transform: rotate(48deg); }
+  /* Arms raised high in victory! */
+  63%, 100% { transform: rotate(-28deg); }
+}
+
+.carry-arm-lift {
+  transform-origin: 72px 74px;
+  animation: carryLiftArm6s 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes carryLiftArm6s {
+  0%, 28% { transform: rotate(0deg); }
+  40%, 54% { transform: rotate(-34deg); }
+  63%, 100% { transform: rotate(-84deg); }
+}
+
+.carry-badge-card {
+  position: absolute;
+  width: 168px;
+  height: 186px;
+  left: -10%;
+  top: 52%;
+  margin-left: -84px;
+  margin-top: -93px;
+  border-radius: 28px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(140deg, #9F5BFF 0%, #7C3AED 45%, #5B21B6 78%, #311068 100%);
+  border: 2px solid #F5B727;
+  box-shadow: 0 18px 36px rgba(91, 33, 182, 0.42), 0 0 28px rgba(245, 183, 39, 0.32);
+  color: #FFFFFF;
+  text-align: center;
+  animation: carryBadgeMove6s 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes carryBadgeMove6s {
+  0% { left: -4%; top: 53%; transform: scale(0.54) rotate(-8deg); opacity: 1; }
+  28% { left: calc(50% + 40px); top: 53%; transform: scale(0.56) rotate(-7deg); opacity: 1; }
+  /* Straining heavy wobble upward slowly */
+  34% { left: calc(50% - 4px); top: 56%; transform: scale(0.60) rotate(-6deg); opacity: 1; }
+  40% { left: calc(50% + 5px); top: 53%; transform: scale(0.66) rotate(6deg); opacity: 1; }
+  46% { left: calc(50% - 5px); top: 50%; transform: scale(0.72) rotate(-5deg); opacity: 1; }
+  52% { left: calc(50% + 4px); top: 48%; transform: scale(0.76) rotate(5deg); opacity: 1; }
+  56% { left: 50%; top: 47%; transform: scale(0.79) rotate(-2deg); opacity: 1; }
+  /* Triumphant pop high overhead! */
+  64% { left: 50%; top: 32%; transform: scale(1.12) rotate(0deg); opacity: 1; box-shadow: 0 24px 44px rgba(245, 183, 39, 0.55), 0 0 40px rgba(253, 230, 138, 0.65); }
+  76% { left: 50%; top: 34%; transform: scale(1.02) rotate(0deg); opacity: 1; }
+  /* Expand cleanly into Login form */
+  90% { left: 50%; top: 44%; transform: scale(2.45) rotate(0deg); opacity: 0.92; }
+  100% { left: 50%; top: 46%; transform: scale(3.5) rotate(0deg); opacity: 0; }
+}
+
+.carry-badge-logo {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  display: grid;
+  place-items: center;
+}
+
+.carry-badge-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+}
+
+.carry-badge-title {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #FFF4CC;
+}
+
+.carry-badge-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 183, 39, 0.25);
+  border: 1px solid rgba(245, 183, 39, 0.65);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-page::before,
   .auth-page::after,

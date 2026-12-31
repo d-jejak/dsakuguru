@@ -770,64 +770,54 @@ function markDoorIntroDone() {
 
 function renderDoorIntroOverlay() {
   return `
-    <div class="door-intro-overlay" id="door-intro-overlay" role="dialog" aria-label="Animasi Pembuka D'SAKU GURU">
-      <div class="door-intro-camera" id="door-intro-camera">
-        <div class="door-intro-stage">
-          <div class="door-intro-orb orb-a"></div>
-          <div class="door-intro-orb orb-b"></div>
-          <span class="door-sparkle sp-1">✦</span>
-          <span class="door-sparkle sp-2">✧</span>
-          <span class="door-sparkle sp-3">✦</span>
+    <div class="door-intro-overlay carry-intro-overlay phase-walk" id="door-intro-overlay" role="dialog" aria-label="Animasi Pembuka D'SAKU GURU">
+      <div class="door-intro-stage">
+        <div class="door-intro-orb orb-a"></div>
+        <div class="door-intro-orb orb-b"></div>
+        <span class="door-sparkle sp-1">✦</span>
+        <span class="door-sparkle sp-2">✧</span>
+        <span class="door-sparkle sp-3">✦</span>
+        <span class="door-sparkle sp-4">✧</span>
 
-          <div class="door-wall"></div>
-          <div class="door-floor">
-            <div class="door-runner"></div>
+        <div class="carry-floor">
+          <div class="carry-walkway"></div>
+        </div>
+
+        <div class="carry-aura" aria-hidden="true">
+          <div class="carry-ring"></div>
+          <div class="carry-rays"></div>
+          <div class="carry-confetti">
+            <span class="cf c1"></span><span class="cf c2"></span><span class="cf c3"></span>
+            <span class="cf c4"></span><span class="cf c5"></span><span class="cf c6"></span>
+            <span class="cf c7"></span><span class="cf c8"></span><span class="cf c9"></span>
+            <span class="cf c10"></span><span class="cf c11"></span><span class="cf c12"></span>
           </div>
+        </div>
 
-          <div class="door-portal-wrap">
-            <div class="door-plaque">D'SAKU</div>
-            <div class="door-frame">
-              <div class="door-interior">
-                <div class="door-light-beam"></div>
-                <span class="door-portal-star">✦</span>
-              </div>
-              <div class="door-leaf">
-                <div class="door-panel top"></div>
-                <div class="door-panel bottom"></div>
-                <div class="door-knob"></div>
-              </div>
-              <div class="door-knock-ripples" aria-hidden="true">
-                <span class="ripple r1"></span>
-                <span class="ripple r2"></span>
-              </div>
-            </div>
-            <div class="door-plant" aria-hidden="true">
-              <span class="plant-leaf l1"></span>
-              <span class="plant-leaf l2"></span>
-              <span class="plant-leaf l3"></span>
-              <span class="plant-pot"></span>
-            </div>
+        <div class="carry-teacher" aria-hidden="true">
+          <div class="teacher-bubble carry-bubble" id="carry-bubble">Halo! 👋</div>
+          <div class="carry-sweat-wrap">
+            <span class="sweat-drop s1"></span>
+            <span class="sweat-drop s2"></span>
           </div>
+          <svg viewBox="0 0 120 180" class="teacher-svg" xmlns="http://www.w3.org/2000/svg">
+            <ellipse class="t-shadow" cx="58" cy="170" rx="28" ry="6" fill="rgba(45,22,95,0.26)" />
+            <g class="carry-body-bob">
+              <!-- Legs -->
+              <g class="carry-leg-back">
+                <rect x="46" y="114" width="12" height="44" rx="6" fill="#31205C" />
+                <ellipse cx="56" cy="160" rx="11" ry="5" fill="#1F143D" />
+              </g>
+              <g class="carry-leg-front">
+                <rect x="59" y="114" width="12" height="44" rx="6" fill="#462E82" />
+                <ellipse cx="69" cy="160" rx="11" ry="5" fill="#1F143D" />
+              </g>
 
-          <div class="teacher-walker" aria-hidden="true">
-            <div class="teacher-bubble">Halo! 👋</div>
-            <svg viewBox="0 0 120 180" class="teacher-svg" xmlns="http://www.w3.org/2000/svg">
-              <ellipse class="t-shadow" cx="58" cy="170" rx="28" ry="6" fill="rgba(45,22,95,0.28)" />
-              <g class="t-body-bob">
-                <!-- Legs -->
-                <g class="t-leg-back">
-                  <rect x="46" y="114" width="12" height="44" rx="6" fill="#31205C" />
-                  <ellipse cx="56" cy="160" rx="11" ry="5" fill="#1F143D" />
-                </g>
-                <g class="t-leg-front">
-                  <rect x="59" y="114" width="12" height="44" rx="6" fill="#462E82" />
-                  <ellipse cx="69" cy="160" rx="11" ry="5" fill="#1F143D" />
-                </g>
-
-                <!-- Back waving arm -->
-                <g class="t-arm-wave">
-                  <path d="M62 72 Q82 54 90 36" stroke="#7C3AED" stroke-width="11" stroke-linecap="round" fill="none" />
-                  <circle cx="91" cy="33" r="6.5" fill="#F2B892" />
+              <g class="carry-torso-tilt">
+                <!-- Back arm: wave -> brace heavy card -> raise in victory -->
+                <g class="carry-arm-wave">
+                  <path d="M44 74 Q26 58 22 36" stroke="#5B21B6" stroke-width="11" stroke-linecap="round" fill="none" />
+                  <circle cx="21" cy="33" r="6.5" fill="#F2B892" />
                 </g>
 
                 <!-- Torso / Blazer + Tie -->
@@ -840,28 +830,58 @@ function renderDoorIntroOverlay() {
                 <!-- Head -->
                 <rect x="53" y="54" width="10" height="12" rx="4" fill="#E8A67E" />
                 <circle cx="58" cy="40" r="18" fill="#F4C2A1" />
-                <!-- Hair -->
+                <!-- Effort/happy blush cheeks -->
+                <ellipse class="face-cheek" cx="56" cy="45" rx="3.8" ry="2.3" fill="#F43F5E" />
+                <ellipse class="face-cheek" cx="71" cy="45" rx="3.8" ry="2.3" fill="#F43F5E" />
                 <path d="M40 39 C40 20 76 20 76 38 C74 30 66 26 57 27 C49 28 43 32 40 39 Z" fill="#2A1D3D" />
-                <!-- Glasses + Smile -->
-                <circle cx="62" cy="40" r="4.2" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
-                <circle cx="71" cy="40" r="3.6" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
-                <line x1="66.2" y1="40" x2="67.5" y2="40" stroke="#2A1D3D" stroke-width="1.6" />
-                <circle cx="63" cy="40" r="1.4" fill="#2A1D3D" />
-                <circle cx="71.5" cy="40" r="1.3" fill="#2A1D3D" />
-                <path d="M61 48 Q66 52 70 47.5" stroke="#8C4B35" stroke-width="1.9" stroke-linecap="round" fill="none" />
 
-                <!-- Front arm holding folder/book & knocking -->
-                <g class="t-arm-front">
-                  <path d="M51 74 Q64 90 77 88" stroke="#9F5BFF" stroke-width="10.5" stroke-linecap="round" fill="none" />
-                  <circle cx="79" cy="88" r="5.5" fill="#F4C2A1" />
+                <!-- Expression 1: Friendly Walking Face -->
+                <g class="expr-walk">
+                  <circle cx="62" cy="40" r="4.2" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
+                  <circle cx="71" cy="40" r="3.6" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
+                  <line x1="66.2" y1="40" x2="67.5" y2="40" stroke="#2A1D3D" stroke-width="1.6" />
+                  <circle cx="63" cy="40" r="1.4" fill="#2A1D3D" />
+                  <circle cx="71.5" cy="40" r="1.3" fill="#2A1D3D" />
+                  <path d="M61 48 Q66 52 70 47.5" stroke="#8C4B35" stroke-width="1.9" stroke-linecap="round" fill="none" />
                 </g>
-                <g class="t-book">
-                  <rect x="33" y="88" width="16" height="22" rx="3" fill="#F5B727" transform="rotate(-10 41 99)" />
-                  <rect x="35" y="90" width="12" height="18" rx="1.5" fill="#FFF7D6" transform="rotate(-10 41 99)" />
+
+                <!-- Expression 2: Straining / Heavy Lifting Face -->
+                <g class="expr-strain">
+                  <!-- Furrowed brows -->
+                  <line x1="56" y1="33" x2="62.5" y2="35.5" stroke="#1F163B" stroke-width="2" stroke-linecap="round" />
+                  <line x1="74" y1="33" x2="67.5" y2="35.5" stroke="#1F163B" stroke-width="2" stroke-linecap="round" />
+                  <!-- Squinted > < eyes -->
+                  <path d="M57 37.5 L62 39.8 L57 42" stroke="#1F163B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                  <path d="M73 37.5 L68 39.8 L73 42" stroke="#1F163B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                  <!-- Gritted effort teeth -->
+                  <rect x="60" y="46" width="11" height="5.5" rx="2.5" fill="#FFFFFF" stroke="#9F1239" stroke-width="1.6" />
+                  <line x1="60" y1="48.8" x2="71" y2="48.8" stroke="#9F1239" stroke-width="1.1" />
+                </g>
+
+                <!-- Expression 3: Triumphant Happy Success Face -->
+                <g class="expr-success">
+                  <path d="M57 40 Q60.5 34.5 64 40" stroke="#1F163B" stroke-width="2.1" stroke-linecap="round" fill="none" />
+                  <path d="M67 40 Q70.5 34.5 74 40" stroke="#1F163B" stroke-width="2.1" stroke-linecap="round" fill="none" />
+                  <path d="M58.5 45.5 L72.5 45.5 Q65.5 55.5 58.5 45.5 Z" fill="#BE123C" />
+                  <line x1="61" y1="46.8" x2="70" y2="46.8" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" />
+                </g>
+
+                <!-- Front arm carrying & lifting D'SAKU GURU card -->
+                <g class="carry-arm-lift">
+                  <path d="M72 74 Q84 90 95 86" stroke="#9F5BFF" stroke-width="10.5" stroke-linecap="round" fill="none" />
+                  <circle cx="97" cy="86" r="5.6" fill="#F4C2A1" />
                 </g>
               </g>
-            </svg>
+            </g>
+          </svg>
+        </div>
+
+        <div class="carry-badge-card" aria-hidden="true">
+          <div class="carry-badge-logo">
+            <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" />
           </div>
+          <div class="carry-badge-title">D'SAKU GURU</div>
+          <div class="carry-badge-pill" id="carry-badge-pill">Solusi Guru Masa Kini</div>
         </div>
       </div>
 
@@ -1019,11 +1039,26 @@ function bindAuthEvents() {
     };
 
     const caption = document.getElementById("door-intro-caption");
-    if (caption) {
-      authIntroTimerIds.push(setTimeout(() => { caption.textContent = "Membuka Ruang Guru D'SAKU..."; }, 1350));
-      authIntroTimerIds.push(setTimeout(() => { caption.textContent = "Masuk ke Aplikasi..."; }, 2080));
-    }
-    authIntroTimerIds.push(setTimeout(finishIntro, 3380));
+    const bubble = document.getElementById("carry-bubble");
+    const badgePill = document.getElementById("carry-badge-pill");
+    authIntroTimerIds.push(setTimeout(() => {
+      introOverlay.classList.remove("phase-walk");
+      introOverlay.classList.add("phase-strain");
+      if (bubble) bubble.textContent = "Huuuh... Berat! 💦";
+      if (badgePill) badgePill.textContent = "Fitur Super Lengkap!";
+      if (caption) caption.textContent = "Wah, fiturnya lengkap banget... berat juga ya!";
+    }, 1680));
+    authIntroTimerIds.push(setTimeout(() => {
+      introOverlay.classList.remove("phase-strain");
+      introOverlay.classList.add("phase-success");
+      if (bubble) bubble.textContent = "Yeay! Berhasil! 🎉";
+      if (badgePill) badgePill.textContent = "Solusi Guru Masa Kini";
+      if (caption) caption.textContent = "Berhasil! Semua urusan guru dari saku Anda!";
+    }, 3480));
+    authIntroTimerIds.push(setTimeout(() => {
+      if (caption) caption.textContent = "D'SAKU GURU siap digunakan!";
+    }, 4800));
+    authIntroTimerIds.push(setTimeout(finishIntro, 6000));
     document.getElementById("door-intro-skip")?.addEventListener("click", finishIntro);
   }
 
