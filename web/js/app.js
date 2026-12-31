@@ -833,6 +833,16 @@ function renderHeroTeacherStage() {
               <stop offset="50%" stop-color="#9F5BFF" />
               <stop offset="100%" stop-color="#5B21B6" />
             </linearGradient>
+            <linearGradient id="hsFemaleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#F472B6" />
+              <stop offset="50%" stop-color="#EC4899" />
+              <stop offset="100%" stop-color="#831843" />
+            </linearGradient>
+            <linearGradient id="hsHijabGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#FAF5FF" />
+              <stop offset="55%" stop-color="#F3E8FF" />
+              <stop offset="100%" stop-color="#E9D5FF" />
+            </linearGradient>
           </defs>
 
           <!-- Ground shadow spanning both wheels -->
@@ -873,15 +883,24 @@ function renderHeroTeacherStage() {
               <circle cx="114" cy="140" r="3.4" fill="#FFFFFF" />
             </g>
 
-            <!-- Cruiser bicycle frame, headlight, rear fender, saddle & handlebar -->
+            <!-- Cruiser bicycle frame, headlight, rear fender, basket, saddle & handlebar -->
             <path d="M19 130 A24 24 0 0 1 56 121" fill="none" stroke="rgba(245,183,39,0.85)" stroke-width="2.6" stroke-linecap="round" />
-            <line x1="40" y1="140" x2="73" y2="141" stroke="#7C3AED" stroke-width="4.2" stroke-linecap="round" />
-            <line x1="40" y1="140" x2="58" y2="108" stroke="#C084FC" stroke-width="4.2" stroke-linecap="round" />
-            <line x1="73" y1="141" x2="58" y2="108" stroke="#C084FC" stroke-width="4.2" stroke-linecap="round" />
-            <line x1="58" y1="108" x2="102" y2="103" stroke="#C084FC" stroke-width="4.4" stroke-linecap="round" />
-            <line x1="73" y1="141" x2="104" y2="112" stroke="#7C3AED" stroke-width="4.2" stroke-linecap="round" />
-            <line x1="102" y1="100" x2="114" y2="140" stroke="#E9D5FF" stroke-width="4" stroke-linecap="round" />
+            <line id="cyc-frame-cs" x1="40" y1="140" x2="73" y2="141" stroke="#7C3AED" stroke-width="4.2" stroke-linecap="round" />
+            <line id="cyc-frame-ss" x1="40" y1="140" x2="58" y2="108" stroke="#C084FC" stroke-width="4.2" stroke-linecap="round" />
+            <line id="cyc-frame-st" x1="73" y1="141" x2="58" y2="108" stroke="#C084FC" stroke-width="4.2" stroke-linecap="round" />
+            <path id="cyc-frame-top" d="M58 108 L102 103" fill="none" stroke="#C084FC" stroke-width="4.4" stroke-linecap="round" />
+            <line id="cyc-frame-dt" x1="73" y1="141" x2="104" y2="112" stroke="#7C3AED" stroke-width="4.2" stroke-linecap="round" />
+            <line id="cyc-frame-fk" x1="102" y1="100" x2="114" y2="140" stroke="#E9D5FF" stroke-width="4" stroke-linecap="round" />
             <circle cx="109" cy="106" r="3.6" fill="#FDE68A" />
+            <!-- Cute woven front wicker basket + flowers (female teacher lap) -->
+            <g id="cyc-basket" opacity="0">
+              <rect x="106" y="88" width="16" height="14" rx="3" fill="#D97706" />
+              <rect x="104.5" y="86.5" width="19" height="3.8" rx="1.9" fill="#F59E0B" />
+              <line x1="107.5" y1="94" x2="120.5" y2="94" stroke="#92400E" stroke-width="1.2" />
+              <circle cx="115" cy="84.5" r="3.6" fill="#FFFFFF" />
+              <circle cx="115" cy="84.5" r="1.6" fill="#F5B727" />
+              <circle cx="109.5" cy="85.8" r="2.8" fill="#F472B6" />
+            </g>
             <line x1="58" y1="108" x2="55" y2="96" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" />
             <rect x="43" y="92" width="23" height="8" rx="4" fill="#78350F" />
             <rect x="46" y="92.5" width="17" height="3" rx="1.5" fill="#B45309" />
@@ -906,24 +925,39 @@ function renderHeroTeacherStage() {
               <path id="cyc-back-arm" d="M64 62 Q78 78 94 86" stroke="#5B21B6" stroke-width="8" stroke-linecap="round" fill="none" />
               <circle id="cyc-back-hand" cx="94" cy="86" r="4.6" fill="#F4C2A1" />
 
-              <!-- Morphing violet blazer torso -->
+              <!-- Trailing soft hijab shawl behind shoulder (female teacher lap) -->
+              <path id="cyc-hijab-back" d="M44 46 Q32 66 36 80 L60 66 Z" fill="#E9D5FF" opacity="0" />
+
+              <!-- Morphing blazer / tunic torso -->
               <path id="cyc-torso" d="M44 58 Q58 50 72 58 L71 95 L45 95 Z" fill="url(#hsBlazerGrad)" />
               <path id="cyc-shirt" d="M60 53 L68 53 L66 86 L61 86 Z" fill="#FFFFFF" />
               <path id="cyc-tie" d="M63 56 L66 56 L67 74 L64.5 79 L62 74 Z" fill="#F5B727" />
+              <!-- Female hijab front chest drape & pearl brooch -->
+              <g id="cyc-hijab-front" opacity="0">
+                <path id="cyc-hijab-drape" d="M49 52 L71 52 Q75 68 60 76 Q45 68 49 52 Z" fill="url(#hsHijabGrad)" />
+                <line id="cyc-tunic-trim" x1="60" y1="74" x2="60" y2="95" stroke="rgba(245,183,39,0.78)" stroke-width="1.8" stroke-linecap="round" />
+                <circle id="cyc-brooch-outer" cx="60" cy="58" r="3.6" fill="#F5B727" />
+                <circle id="cyc-brooch-inner" cx="60" cy="58" r="2.1" fill="#FFFFFF" />
+              </g>
               <circle id="cyc-pin" cx="70" cy="68" r="0" fill="#FDE68A" />
 
               <!-- Morphing neck & head -->
               <rect id="cyc-neck" x="53.5" y="42" width="10" height="12" rx="4" fill="#E8A67E" />
+              <!-- Outer hijab wrap framing head (female teacher lap) -->
+              <circle id="cyc-hijab-wrap" cx="59" cy="30" r="20.5" fill="url(#hsHijabGrad)" opacity="0" />
               <circle id="cyc-head" cx="59" cy="30" r="16" fill="url(#hsSkinGrad)" />
+              <path id="cyc-hijab-band" d="M44 26 Q59 10 74 26" fill="none" stroke="#DB2777" stroke-width="3.4" stroke-linecap="round" opacity="0" />
               <path id="cyc-hair" d="M42 29 C42 12 76 12 76 28 C73 21 66 17 58 18 C51 19 45 23 42 29 Z" fill="#2A1D3D" />
 
-              <!-- Cheeks, glasses, bridge, pupils & smile turning smoothly side -> front -->
+              <!-- Cheeks, glasses / lashes, bridge, pupils & smile turning smoothly side -> front -->
               <ellipse id="cyc-cheek-r" cx="67" cy="35" rx="3.2" ry="1.9" fill="rgba(244,63,94,0.24)" />
               <ellipse id="cyc-cheek-l" cx="50" cy="35" rx="3.2" ry="1.9" fill="rgba(244,63,94,0)" />
               <ellipse id="cyc-lens-l" cx="62" cy="30" rx="1" ry="4.3" fill="none" stroke="#2A1D3D" stroke-width="1.8" opacity="0" />
+              <line id="cyc-lash-l" x1="52" y1="27" x2="56" y2="27.5" stroke="#2A1D3D" stroke-width="1.6" stroke-linecap="round" opacity="0" />
               <circle id="cyc-pupil-l" cx="62" cy="30" r="1.6" fill="#2A1D3D" opacity="0" />
               <line id="cyc-bridge" x1="58" y1="30" x2="62" y2="30" stroke="#2A1D3D" stroke-width="1.6" opacity="0" />
               <circle id="cyc-lens-r" cx="66.5" cy="30" r="4.3" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
+              <line id="cyc-lash-r" x1="64" y1="27.5" x2="68.5" y2="26.5" stroke="#2A1D3D" stroke-width="1.6" stroke-linecap="round" opacity="0" />
               <circle id="cyc-pupil-r" cx="67.5" cy="30" r="1.65" fill="#2A1D3D" />
               <path id="cyc-smile" d="M64 36.5 Q68 40.5 72 36" stroke="#8C4B35" stroke-width="1.9" stroke-linecap="round" fill="none" />
 
@@ -945,6 +979,152 @@ function renderHeroTeacherStage() {
           </g>
         </svg>
       </div>
+
+      <div class="hs-students" id="hs-students" style="display:none;">
+        <svg viewBox="0 0 216 146" class="students-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="stuShirtGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#F1F5F9" />
+              <stop offset="50%" stop-color="#FFFFFF" />
+              <stop offset="100%" stop-color="#E2E8F0" />
+            </linearGradient>
+          </defs>
+
+          <!-- SMA (back / tallest): white shirt, grey trousers, grey tie, violet backpack -->
+          <g id="stu-sma" transform="translate(40 138) scale(0.95)">
+            <ellipse cx="0" cy="-2" rx="18" ry="4" fill="rgba(25,9,62,0.34)" />
+            <g id="stu-sma-bag">
+              <rect id="stu-sma-bag-rect" x="-22" y="-76" width="14" height="26" rx="5" fill="#7C3AED" />
+              <rect id="stu-sma-bag-acc" x="-21" y="-65" width="10" height="10" rx="2.5" fill="#C4B5FD" />
+            </g>
+            <path id="stu-sma-leg-b" d="M0 -48 L4 -26 L-8 -4" stroke="#475569" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <ellipse id="stu-sma-shoe-b" cx="-4" cy="-3" rx="7.5" ry="3.8" fill="#1F143D" />
+            <path id="stu-sma-arm-b" d="M2 -74 L-4 -58 L-8 -44" stroke="#CBD5E1" stroke-width="6.5" stroke-linecap="round" fill="none" />
+            <circle id="stu-sma-hand-b" cx="-8" cy="-44" r="3.6" fill="#F3C6A5" />
+            <path id="stu-sma-leg-f" d="M0 -48 L6 -26 L10 -4" stroke="#64748B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <ellipse id="stu-sma-shoe-f" cx="14" cy="-3" rx="7.5" ry="3.8" fill="#1F143D" />
+            <g id="stu-sma-body" transform="rotate(6 0 -48)">
+              <rect x="-11" y="-52" width="22" height="7" rx="2.5" fill="#475569" />
+              <path d="M-11 -78 Q0 -82 11 -78 L10.5 -49 L-10.5 -49 Z" fill="url(#stuShirtGrad)" />
+              <path id="stu-sma-tie" d="M3.5 -77 L7.5 -77 L8 -59 L5.5 -54 L3 -59 Z" fill="#475569" />
+              <line x1="-6.5" y1="-79" x2="-4.5" y2="-61" stroke="#7C3AED" stroke-width="3.2" stroke-linecap="round" />
+              <rect x="-3.5" y="-85" width="8" height="9" rx="3" fill="#F3C6A5" />
+              <circle id="stu-sma-head" cx="2" cy="-97" r="14" fill="#F3C6A5" />
+              <path id="stu-sma-hair" d="M-12 -98 C-12 -115 16 -115 16 -98 C12 -104 6 -106 1 -106 C-5 -106 -9 -104 -12 -98 Z" fill="#1E1B2E" />
+              <ellipse id="stu-sma-cheek-r" cx="8" cy="-94" rx="2.8" ry="1.6" fill="rgba(251,113,133,0.34)" />
+              <ellipse id="stu-sma-cheek-l" cx="-4" cy="-94" rx="2.8" ry="1.6" fill="rgba(251,113,133,0)" />
+              <circle id="stu-sma-eye-l" cx="-3.5" cy="-97.5" r="2" fill="#1F163B" opacity="0" />
+              <circle id="stu-sma-eye-r" cx="8.8" cy="-97.5" r="2" fill="#1F163B" />
+              <path id="stu-sma-smile" d="M6 -91.5 Q10 -87.5 13.5 -92" stroke="#9A3412" stroke-width="1.7" stroke-linecap="round" fill="none" />
+              <path id="stu-sma-arm-f" d="M1 -74 L6 -58 L10 -44" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <g id="stu-sma-palm-g" transform="translate(10 -44)">
+                <circle cx="0" cy="0" r="4.2" fill="#F3C6A5" />
+                <g id="stu-sma-fingers" opacity="0">
+                  <line x1="-3.2" y1="-3" x2="-4" y2="-9" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="-1" y1="-3.5" x2="-1.2" y2="-10.5" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="1.2" y1="-3.5" x2="1.5" y2="-10" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="3.2" y1="-2.8" x2="4.2" y2="-8" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                </g>
+                <text id="stu-sma-sp" x="-13" y="-12" font-size="9" fill="#F5B727" opacity="0">✦</text>
+              </g>
+            </g>
+          </g>
+
+          <!-- SMP (middle): female student wearing crisp white hijab, white shirt, blue SMP trousers, sky-blue backpack -->
+          <g id="stu-smp" transform="translate(108 138) scale(0.84)">
+            <ellipse cx="0" cy="-2" rx="18" ry="4" fill="rgba(25,9,62,0.34)" />
+            <g id="stu-smp-bag">
+              <rect id="stu-smp-bag-rect" x="-22" y="-76" width="14" height="26" rx="5" fill="#0EA5E9" />
+              <rect id="stu-smp-bag-acc" x="-21" y="-65" width="10" height="10" rx="2.5" fill="#BAE6FD" />
+            </g>
+            <path id="stu-smp-leg-b" d="M0 -48 L4 -26 L-8 -4" stroke="#1E3A8A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <ellipse id="stu-smp-shoe-b" cx="-4" cy="-3" rx="7.5" ry="3.8" fill="#1F143D" />
+            <path id="stu-smp-arm-b" d="M2 -74 L-4 -58 L-8 -44" stroke="#CBD5E1" stroke-width="6.5" stroke-linecap="round" fill="none" />
+            <circle id="stu-smp-hand-b" cx="-8" cy="-44" r="3.6" fill="#F7CEB2" />
+            <path id="stu-smp-leg-f" d="M0 -48 L6 -26 L10 -4" stroke="#1D4ED8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <ellipse id="stu-smp-shoe-f" cx="14" cy="-3" rx="7.5" ry="3.8" fill="#1F143D" />
+            <g id="stu-smp-body" transform="rotate(6 0 -48)">
+              <rect x="-11" y="-52" width="22" height="7" rx="2.5" fill="#1E3A8A" />
+              <path d="M-11 -78 Q0 -82 11 -78 L10.5 -49 L-10.5 -49 Z" fill="url(#stuShirtGrad)" />
+              <!-- Flowing white hijab back shawl -->
+              <path d="M-9 -92 Q-19 -76 -14 -64 L3 -74 Z" fill="#E2E8F0" />
+              <!-- White hijab chest drape & subtle SMP navy pin -->
+              <path id="stu-smp-drape" d="M-9 -82 L11 -82 Q13.5 -68 2 -62 Q-11 -68 -9 -82 Z" fill="url(#stuShirtGrad)" />
+              <circle id="stu-smp-pin" cx="5.5" cy="-77" r="2.3" fill="#1E40AF" />
+              <line x1="-6.5" y1="-79" x2="-4.5" y2="-61" stroke="#0EA5E9" stroke-width="3.2" stroke-linecap="round" />
+              <rect x="-3.5" y="-85" width="8" height="9" rx="3" fill="#F7CEB2" />
+              <!-- Outer crisp white hijab wrap -->
+              <circle id="stu-smp-hwrap" cx="0" cy="-96.5" r="17.2" fill="#F1F5F9" />
+              <path id="stu-smp-hband" d="M-11 -102 Q2 -113 13 -101" fill="none" stroke="#1E40AF" stroke-width="2.8" stroke-linecap="round" />
+              <circle id="stu-smp-head" cx="2" cy="-97" r="12.8" fill="#F7CEB2" />
+              <path id="stu-smp-hair" d="M-11.5 -98.5 C-11.5 -114.5 15.5 -114.5 15.5 -98.5 Q2 -106 -11.5 -98.5 Z" fill="#FFFFFF" />
+              <ellipse id="stu-smp-cheek-r" cx="8" cy="-94" rx="3" ry="1.7" fill="rgba(251,113,133,0.42)" />
+              <ellipse id="stu-smp-cheek-l" cx="-4" cy="-94" rx="3" ry="1.7" fill="rgba(251,113,133,0)" />
+              <line id="stu-smp-lash-l" x1="-6.2" y1="-100" x2="-1.5" y2="-99.2" stroke="#2A1D3D" stroke-width="1.5" stroke-linecap="round" opacity="0" />
+              <circle id="stu-smp-eye-l" cx="-3.5" cy="-97.5" r="2" fill="#1F163B" opacity="0" />
+              <line id="stu-smp-lash-r" x1="6.4" y1="-99.6" x2="11.2" y2="-100.6" stroke="#2A1D3D" stroke-width="1.5" stroke-linecap="round" />
+              <circle id="stu-smp-eye-r" cx="8.8" cy="-97.5" r="2" fill="#1F163B" />
+              <path id="stu-smp-smile" d="M6 -91.5 Q10 -87.5 13.5 -92" stroke="#BE185D" stroke-width="1.7" stroke-linecap="round" fill="none" />
+              <path id="stu-smp-arm-f" d="M1 -74 L6 -58 L10 -44" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <g id="stu-smp-palm-g" transform="translate(10 -44)">
+                <circle cx="0" cy="0" r="4.2" fill="#F7CEB2" />
+                <g id="stu-smp-fingers" opacity="0">
+                  <line x1="-3.2" y1="-3" x2="-4" y2="-9" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="-1" y1="-3.5" x2="-1.2" y2="-10.5" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="1.2" y1="-3.5" x2="1.5" y2="-10" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="3.2" y1="-2.8" x2="4.2" y2="-8" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                </g>
+                <text id="stu-smp-sp" x="-13" y="-12" font-size="9" fill="#FFFFFF" opacity="0">✧</text>
+              </g>
+            </g>
+          </g>
+
+          <!-- SD (front / smallest & cutest): white shirt, red shorts, white socks, red cap, sunny yellow backpack -->
+          <g id="stu-sd" transform="translate(174 138) scale(0.73)">
+            <ellipse cx="0" cy="-2" rx="18" ry="4" fill="rgba(25,9,62,0.34)" />
+            <g id="stu-sd-bag">
+              <rect id="stu-sd-bag-rect" x="-22" y="-76" width="14" height="26" rx="5" fill="#F59E0B" />
+              <rect id="stu-sd-bag-acc" x="-21" y="-65" width="10" height="10" rx="2.5" fill="#FDE68A" />
+            </g>
+            <path id="stu-sd-leg-b" d="M0 -48 L4 -26 L-8 -4" stroke="#991B1B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <line id="stu-sd-sock-b" x1="0" y1="-16" x2="-8" y2="-4" stroke="#FFFFFF" stroke-width="6.8" stroke-linecap="round" />
+            <ellipse id="stu-sd-shoe-b" cx="-4" cy="-3" rx="7.5" ry="3.8" fill="#1F143D" />
+            <path id="stu-sd-arm-b" d="M2 -74 L-4 -58 L-8 -44" stroke="#CBD5E1" stroke-width="6.5" stroke-linecap="round" fill="none" />
+            <circle id="stu-sd-hand-b" cx="-8" cy="-44" r="3.6" fill="#FAD3B9" />
+            <path id="stu-sd-leg-f" d="M0 -48 L6 -26 L10 -4" stroke="#DC2626" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <line id="stu-sd-sock-f" x1="8" y1="-16" x2="10" y2="-4" stroke="#FFFFFF" stroke-width="6.8" stroke-linecap="round" />
+            <ellipse id="stu-sd-shoe-f" cx="14" cy="-3" rx="7.5" ry="3.8" fill="#1F143D" />
+            <g id="stu-sd-body" transform="rotate(6 0 -48)">
+              <rect x="-11" y="-52" width="22" height="7" rx="2.5" fill="#DC2626" />
+              <path d="M-11 -78 Q0 -82 11 -78 L10.5 -49 L-10.5 -49 Z" fill="url(#stuShirtGrad)" />
+              <path id="stu-sd-tie" d="M3.5 -77 L7.5 -77 L8 -59 L5.5 -54 L3 -59 Z" fill="#B91C1C" />
+              <line x1="-6.5" y1="-79" x2="-4.5" y2="-61" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" />
+              <rect x="-3.5" y="-85" width="8" height="9" rx="3" fill="#FAD3B9" />
+              <circle id="stu-sd-head" cx="2" cy="-97" r="14" fill="#FAD3B9" />
+              <!-- Red & white SD school cap -->
+              <path d="M-12.5 -100 C-12.5 -116 16.5 -116 16.5 -100 Z" fill="#DC2626" />
+              <rect id="stu-sd-visor" x="0" y="-102.5" width="22" height="4.4" rx="2.2" fill="#B91C1C" />
+              <circle id="stu-sd-emblem" cx="7.5" cy="-107" r="2.7" fill="#FFFFFF" />
+              <ellipse id="stu-sd-cheek-r" cx="8" cy="-94" rx="3" ry="1.7" fill="rgba(251,113,133,0.40)" />
+              <ellipse id="stu-sd-cheek-l" cx="-4" cy="-94" rx="3" ry="1.7" fill="rgba(251,113,133,0)" />
+              <circle id="stu-sd-eye-l" cx="-3.5" cy="-97.5" r="2.1" fill="#1F163B" opacity="0" />
+              <circle id="stu-sd-eye-r" cx="8.8" cy="-97.5" r="2.1" fill="#1F163B" />
+              <path id="stu-sd-smile" d="M6 -91.5 Q10 -87.5 13.5 -92" stroke="#9A3412" stroke-width="1.7" stroke-linecap="round" fill="none" />
+              <path id="stu-sd-arm-f" d="M1 -74 L6 -58 L10 -44" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <g id="stu-sd-palm-g" transform="translate(10 -44)">
+                <circle cx="0" cy="0" r="4.2" fill="#FAD3B9" />
+                <g id="stu-sd-fingers" opacity="0">
+                  <line x1="-3.2" y1="-3" x2="-4" y2="-9" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="-1" y1="-3.5" x2="-1.2" y2="-10.5" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="1.2" y1="-3.5" x2="1.5" y2="-10" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                  <line x1="3.2" y1="-2.8" x2="4.2" y2="-8" stroke="#FFE7D8" stroke-width="2.1" stroke-linecap="round" />
+                </g>
+                <text id="stu-sd-sp" x="-13" y="-12" font-size="9" fill="#F5B727" opacity="0">✦</text>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
     </div>
   `;
 }
@@ -960,6 +1140,13 @@ function startHeroCyclistLoop() {
     wind1: $("cyc-wind-1"),
     wind2: $("cyc-wind-2"),
     tilt: $("cyc-bike-tilt"),
+    frameCs: $("cyc-frame-cs"),
+    frameSs: $("cyc-frame-ss"),
+    frameSt: $("cyc-frame-st"),
+    frameTop: $("cyc-frame-top"),
+    frameDt: $("cyc-frame-dt"),
+    frameFk: $("cyc-frame-fk"),
+    basket: $("cyc-basket"),
     backLeg: $("cyc-back-leg"),
     backShoe: $("cyc-back-shoe"),
     wheelR: $("cyc-wheel-rear"),
@@ -971,19 +1158,29 @@ function startHeroCyclistLoop() {
     upper: $("cyc-upper"),
     backArm: $("cyc-back-arm"),
     backHand: $("cyc-back-hand"),
+    hijabBack: $("cyc-hijab-back"),
     torso: $("cyc-torso"),
     shirt: $("cyc-shirt"),
     tie: $("cyc-tie"),
+    hijabFront: $("cyc-hijab-front"),
+    hijabDrape: $("cyc-hijab-drape"),
+    tunicTrim: $("cyc-tunic-trim"),
+    broochOuter: $("cyc-brooch-outer"),
+    broochInner: $("cyc-brooch-inner"),
     pin: $("cyc-pin"),
     neck: $("cyc-neck"),
+    hijabWrap: $("cyc-hijab-wrap"),
     head: $("cyc-head"),
+    hijabBand: $("cyc-hijab-band"),
     hair: $("cyc-hair"),
     cheekR: $("cyc-cheek-r"),
     cheekL: $("cyc-cheek-l"),
     lensL: $("cyc-lens-l"),
+    lashL: $("cyc-lash-l"),
     pupilL: $("cyc-pupil-l"),
     bridge: $("cyc-bridge"),
     lensR: $("cyc-lens-r"),
+    lashR: $("cyc-lash-r"),
     pupilR: $("cyc-pupil-r"),
     smile: $("cyc-smile"),
     frontArm: $("cyc-front-arm"),
@@ -1002,47 +1199,95 @@ function startHeroCyclistLoop() {
 
   const crankX = 73, crankY = 141, crankLen = 11;
   const gripX = 94, gripY = 86;
-  const DURATION = 10500;
+  const LAP_DURATION = 10500;
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function renderFrame(t) {
+  let activeGender = null;
+  function applyGenderTheme(isFemale) {
+    if (activeGender === isFemale) return;
+    activeGender = isFemale;
+    el.frameCs?.setAttribute("stroke", isFemale ? "#DB2777" : "#7C3AED");
+    el.frameSs?.setAttribute("stroke", isFemale ? "#F9A8D4" : "#C084FC");
+    el.frameSt?.setAttribute("stroke", isFemale ? "#F9A8D4" : "#C084FC");
+    el.frameTop?.setAttribute("stroke", isFemale ? "#F9A8D4" : "#C084FC");
+    el.frameTop?.setAttribute("d", isFemale ? "M58 112 Q78 130 102 108" : "M58 108 L102 103");
+    el.frameDt?.setAttribute("stroke", isFemale ? "#DB2777" : "#7C3AED");
+    el.frameFk?.setAttribute("stroke", isFemale ? "#FCE7F3" : "#E9D5FF");
+    el.basket?.setAttribute("opacity", isFemale ? "1" : "0");
+
+    el.backLeg?.setAttribute("stroke", isFemale ? "#4A1D5E" : "#2A1B52");
+    el.frontLeg?.setAttribute("stroke", isFemale ? "#4A1D5E" : "#3D2778");
+    el.backArm?.setAttribute("stroke", isFemale ? "#9D174D" : "#5B21B6");
+    el.frontArm?.setAttribute("stroke", isFemale ? "#FBCFE8" : "#D8B4FE");
+    el.torso?.setAttribute("fill", isFemale ? "url(#hsFemaleGrad)" : "url(#hsBlazerGrad)");
+    el.shirt?.setAttribute("opacity", isFemale ? "0" : "1");
+    el.tie?.setAttribute("opacity", isFemale ? "0" : "1");
+    el.hijabBack?.setAttribute("opacity", isFemale ? "1" : "0");
+    el.hijabFront?.setAttribute("opacity", isFemale ? "1" : "0");
+    el.hijabWrap?.setAttribute("opacity", isFemale ? "1" : "0");
+    el.hijabBand?.setAttribute("opacity", isFemale ? "0.85" : "0");
+    el.hair?.setAttribute("fill", isFemale ? "#F3E8FF" : "#2A1D3D");
+    el.smile?.setAttribute("stroke", isFemale ? "#BE185D" : "#8C4B35");
+  }
+
+  function renderFrame(t, isFemale) {
+    applyGenderTheme(isFemale);
+
     const stageW = stage.clientWidth || 360;
     const bikeW = 128;
     const scale = bikeW / 150;
     const logoLeft = (stageW - 96) / 2;
-    const stopLeft = Math.max(-12, logoLeft - 138 * scale - 4);
-    const startLeft = -bikeW - 14;
-    const endLeft = stageW + 20;
+    const logoRight = (stageW + 96) / 2;
+    const stopLeft = isFemale
+      ? Math.min(stageW - 132 * scale, logoRight - 19 * scale + 8)
+      : Math.max(-12, logoLeft - 138 * scale - 4);
+    const startLeft = -bikeW - 22;
+    const endLeft = stageW + 24;
 
-    // Overlapping smooth easeInOutSine blends (zero jump, zero ghosting!)
+    // Male stops LEFT of logo; Female rides across and stops RIGHT of logo
+    const arriveEnd = isFemale ? 0.42 : 0.28;
+    const holdEnd = isFemale ? 0.73 : 0.59;
+    const poseInStart = isFemale ? 0.36 : 0.22;
+    const poseInEnd = isFemale ? 0.48 : 0.34;
+    const poseOutStart = isFemale ? 0.68 : 0.54;
+    const poseOutEnd = isFemale ? 0.81 : 0.67;
+    const armInStart = isFemale ? 0.39 : 0.25;
+    const armInEnd = isFemale ? 0.50 : 0.36;
+    const armOutStart = isFemale ? 0.68 : 0.54;
+    const armOutEnd = isFemale ? 0.79 : 0.65;
+    const footInStart = isFemale ? 0.37 : 0.23;
+    const footInEnd = isFemale ? 0.47 : 0.33;
+    const footOutStart = isFemale ? 0.69 : 0.55;
+    const footOutEnd = isFemale ? 0.79 : 0.65;
+    const waveStart = isFemale ? 0.44 : 0.30;
+
     let poseBlend = 0;
-    if (t >= 0.22 && t < 0.34) poseBlend = easeInOutSine((t - 0.22) / 0.12);
-    else if (t >= 0.34 && t < 0.54) poseBlend = 1;
-    else if (t >= 0.54 && t < 0.67) poseBlend = 1 - easeInOutSine((t - 0.54) / 0.13);
+    if (t >= poseInStart && t < poseInEnd) poseBlend = easeInOutSine((t - poseInStart) / (poseInEnd - poseInStart));
+    else if (t >= poseInEnd && t < poseOutStart) poseBlend = 1;
+    else if (t >= poseOutStart && t < poseOutEnd) poseBlend = 1 - easeInOutSine((t - poseOutStart) / (poseOutEnd - poseOutStart));
 
     let armWaveBlend = 0;
-    if (t >= 0.25 && t < 0.36) armWaveBlend = easeInOutSine((t - 0.25) / 0.11);
-    else if (t >= 0.36 && t < 0.54) armWaveBlend = 1;
-    else if (t >= 0.54 && t < 0.65) armWaveBlend = 1 - easeInOutSine((t - 0.54) / 0.11);
+    if (t >= armInStart && t < armInEnd) armWaveBlend = easeInOutSine((t - armInStart) / (armInEnd - armInStart));
+    else if (t >= armInEnd && t < armOutStart) armWaveBlend = 1;
+    else if (t >= armOutStart && t < armOutEnd) armWaveBlend = 1 - easeInOutSine((t - armOutStart) / (armOutEnd - armOutStart));
 
     let footGroundBlend = 0;
-    if (t >= 0.23 && t < 0.33) footGroundBlend = easeInOutSine((t - 0.23) / 0.10);
-    else if (t >= 0.33 && t < 0.55) footGroundBlend = 1;
-    else if (t >= 0.55 && t < 0.65) footGroundBlend = 1 - easeInOutSine((t - 0.55) / 0.10);
+    if (t >= footInStart && t < footInEnd) footGroundBlend = easeInOutSine((t - footInStart) / (footInEnd - footInStart));
+    else if (t >= footInEnd && t < footOutStart) footGroundBlend = 1;
+    else if (t >= footOutStart && t < footOutEnd) footGroundBlend = 1 - easeInOutSine((t - footOutStart) / (footOutEnd - footOutStart));
 
-    const wp = clamp((t - 0.30) / 0.28);
+    const wp = clamp((t - waveStart) / 0.28);
     const waveOsc = armWaveBlend > 0.01 ? Math.sin(wp * 5 * Math.PI) * armWaveBlend : 0;
 
     let leftPx;
-    if (t < 0.28) leftPx = lerp(startLeft, stopLeft, easeOutQuad(t / 0.28));
-    else if (t < 0.59) leftPx = stopLeft;
-    else leftPx = lerp(stopLeft, endLeft, easeInQuad((t - 0.59) / 0.41));
+    if (t < arriveEnd) leftPx = lerp(startLeft, stopLeft, easeOutQuad(t / arriveEnd));
+    else if (t < holdEnd) leftPx = stopLeft;
+    else leftPx = lerp(stopLeft, endLeft, easeInQuad((t - holdEnd) / (1 - holdEnd)));
     cyclist.style.left = `${leftPx.toFixed(2)}px`;
 
-    // Roll-matched wheel & crank angles so tires never skid
-    const traveled = t < 0.28
+    const traveled = t < arriveEnd
       ? (leftPx - startLeft)
-      : t < 0.59
+      : t < holdEnd
         ? (stopLeft - startLeft)
         : (stopLeft - startLeft) + (leftPx - stopLeft);
     const wheelRpx = 21 * scale;
@@ -1061,23 +1306,19 @@ function startHeroCyclistLoop() {
     el.pedal?.setAttribute("x", (fPedX - 6).toFixed(1));
     el.pedal?.setAttribute("y", (fPedY - 2.5).toFixed(1));
 
-    // Gentle wind lines fade cleanly when braking
     const windAlpha = clamp(1 - poseBlend * 1.6) * 0.9;
     el.wind?.setAttribute("opacity", windAlpha.toFixed(2));
     const dashShift = (t * 80) % 10;
     el.wind1?.setAttribute("transform", `translate(${(-dashShift).toFixed(1)} 0)`);
     el.wind2?.setAttribute("transform", `translate(${(-dashShift * 0.7).toFixed(1)} 0)`);
 
-    // Subtle brake dip
-    const brakeTilt = (t >= 0.22 && t <= 0.28) ? -Math.sin(((t - 0.22) / 0.06) * Math.PI) * 2.4 : 0;
+    const brakeTilt = (t >= poseInStart && t <= arriveEnd) ? -Math.sin(((t - poseInStart) / (arriveEnd - poseInStart)) * Math.PI) * 2.4 : 0;
     el.tilt?.setAttribute("transform", `rotate(${brakeTilt.toFixed(2)} 114 160)`);
 
-    // Soft riding bob blends into calm gentle breathing while stopped
     const bob = Math.abs(Math.sin(crankRad)) * 2.4 * (1 - poseBlend) + Math.sin(t * 14) * 0.9 * poseBlend;
     const hipX = lerp(57, 60, poseBlend);
     const hipY = 92 - bob;
 
-    // Back leg morphs seamlessly pedal -> ground foot
     const bHipX = hipX - lerp(1, 7, poseBlend);
     const bFootX = lerp(bPedX, 44, footGroundBlend);
     const bFootY = lerp(bPedY, 155, footGroundBlend);
@@ -1087,7 +1328,6 @@ function startHeroCyclistLoop() {
     el.backShoe?.setAttribute("cx", (bFootX + lerp(4, -2, footGroundBlend)).toFixed(1));
     el.backShoe?.setAttribute("cy", bFootY.toFixed(1));
 
-    // Front leg stays pinned continuously on front pedal
     const fHipX = hipX + lerp(1, 6, poseBlend);
     const fKneeX = (fHipX + fPedX) / 2 + lerp(12, 7, poseBlend);
     const fKneeY = (hipY + fPedY) / 2 - 4;
@@ -1095,15 +1335,13 @@ function startHeroCyclistLoop() {
     el.frontShoe?.setAttribute("cx", (fPedX + 4.5).toFixed(1));
     el.frontShoe?.setAttribute("cy", (fPedY - 1).toFixed(1));
 
-    // Unified upper body tilt upright smoothly (13deg -> 0deg)
     const tiltDeg = lerp(13, 0, poseBlend);
     el.upper?.setAttribute("transform", `rotate(${tiltDeg.toFixed(2)} ${hipX.toFixed(1)} ${hipY.toFixed(1)})`);
 
     const halfSW = lerp(13, 20.5, poseBlend);
-    const halfWW = lerp(12, 16.5, poseBlend);
+    const halfWW = lerp(12, isFemale ? 18.8 : 16.5, poseBlend);
     const shY = hipY - lerp(33, 35, poseBlend);
 
-    // Transform handlebar grip into upper-body local coords so back hand NEVER slips!
     const gRad = (-tiltDeg * Math.PI) / 180;
     const dx = gripX - hipX, dy = gripY - hipY;
     const lgX = hipX + dx * Math.cos(gRad) - dy * Math.sin(gRad);
@@ -1117,68 +1355,105 @@ function startHeroCyclistLoop() {
     el.backHand?.setAttribute("cx", lgX.toFixed(1));
     el.backHand?.setAttribute("cy", lgY.toFixed(1));
 
-    // Morphing blazer torso
-    el.torso?.setAttribute("d", `M${(hipX - halfSW).toFixed(1)} ${shY.toFixed(1)} Q${hipX.toFixed(1)} ${(shY - 7).toFixed(1)} ${(hipX + halfSW).toFixed(1)} ${shY.toFixed(1)} L${(hipX + halfWW).toFixed(1)} ${(hipY + 5).toFixed(1)} L${(hipX - halfWW).toFixed(1)} ${(hipY + 5).toFixed(1)} Z`);
+    // Gently billowing hijab shawl for female teacher
+    if (isFemale) {
+      const breeze = Math.sin(t * 20) * 4 * (1 - poseBlend);
+      el.hijabBack?.setAttribute("d", `M${(hipX - halfSW - 2).toFixed(1)} ${(shY - 14).toFixed(1)} Q${(hipX - halfSW - 12 - breeze).toFixed(1)} ${(shY + 8).toFixed(1)} ${(hipX - halfSW - 7 - breeze).toFixed(1)} ${(shY + 21).toFixed(1)} L${(hipX + 2).toFixed(1)} ${(shY + 6).toFixed(1)} Z`);
+    }
 
-    // Shirt V-neck & golden tie glide smoothly to center chest
+    el.torso?.setAttribute("d", `M${(hipX - halfSW).toFixed(1)} ${shY.toFixed(1)} Q${hipX.toFixed(1)} ${(shY - 7).toFixed(1)} ${(hipX + halfSW).toFixed(1)} ${shY.toFixed(1)} L${(hipX + halfWW).toFixed(1)} ${(hipY + (isFemale ? 8 : 5)).toFixed(1)} L${(hipX - halfWW).toFixed(1)} ${(hipY + (isFemale ? 8 : 5)).toFixed(1)} Z`);
+
     const fcX = hipX + lerp(6.8, 0, poseBlend);
-    const sTop = lerp(3.6, 8.6, poseBlend);
-    const sBot = lerp(2.2, 4.0, poseBlend);
-    el.shirt?.setAttribute("d", `M${(fcX - sTop).toFixed(1)} ${(shY - 1).toFixed(1)} L${(fcX + sTop).toFixed(1)} ${(shY - 1).toFixed(1)} L${(fcX + sBot).toFixed(1)} ${(hipY - 4).toFixed(1)} L${(fcX - sBot).toFixed(1)} ${(hipY - 4).toFixed(1)} Z`);
-    const tW = lerp(1.8, 3.2, poseBlend);
-    el.tie?.setAttribute("d", `M${(fcX - tW * 0.7).toFixed(1)} ${(shY + 2).toFixed(1)} L${(fcX + tW * 0.7).toFixed(1)} ${(shY + 2).toFixed(1)} L${(fcX + tW).toFixed(1)} ${(hipY - 12).toFixed(1)} L${fcX.toFixed(1)} ${(hipY - 6).toFixed(1)} L${(fcX - tW).toFixed(1)} ${(hipY - 12).toFixed(1)} Z`);
+    if (!isFemale) {
+      const sTop = lerp(3.6, 8.6, poseBlend);
+      const sBot = lerp(2.2, 4.0, poseBlend);
+      el.shirt?.setAttribute("d", `M${(fcX - sTop).toFixed(1)} ${(shY - 1).toFixed(1)} L${(fcX + sTop).toFixed(1)} ${(shY - 1).toFixed(1)} L${(fcX + sBot).toFixed(1)} ${(hipY - 4).toFixed(1)} L${(fcX - sBot).toFixed(1)} ${(hipY - 4).toFixed(1)} Z`);
+      const tW = lerp(1.8, 3.2, poseBlend);
+      el.tie?.setAttribute("d", `M${(fcX - tW * 0.7).toFixed(1)} ${(shY + 2).toFixed(1)} L${(fcX + tW * 0.7).toFixed(1)} ${(shY + 2).toFixed(1)} L${(fcX + tW).toFixed(1)} ${(hipY - 12).toFixed(1)} L${fcX.toFixed(1)} ${(hipY - 6).toFixed(1)} L${(fcX - tW).toFixed(1)} ${(hipY - 12).toFixed(1)} Z`);
+    } else {
+      const dw = lerp(10.5, 16.5, poseBlend);
+      el.hijabDrape?.setAttribute("d", `M${(fcX - dw * 0.78).toFixed(1)} ${(shY - 6).toFixed(1)} L${(fcX + dw * 0.78).toFixed(1)} ${(shY - 6).toFixed(1)} Q${(fcX + dw).toFixed(1)} ${(shY + 11).toFixed(1)} ${fcX.toFixed(1)} ${(shY + 18).toFixed(1)} Q${(fcX - dw).toFixed(1)} ${(shY + 11).toFixed(1)} ${(fcX - dw * 0.78).toFixed(1)} ${(shY - 6).toFixed(1)} Z`);
+      el.tunicTrim?.setAttribute("x1", fcX.toFixed(1));
+      el.tunicTrim?.setAttribute("x2", fcX.toFixed(1));
+      el.tunicTrim?.setAttribute("y1", (shY + 16).toFixed(1));
+      el.tunicTrim?.setAttribute("y2", (hipY + 6).toFixed(1));
+      el.broochOuter?.setAttribute("cx", fcX.toFixed(1));
+      el.broochOuter?.setAttribute("cy", (shY + 1).toFixed(1));
+      el.broochInner?.setAttribute("cx", fcX.toFixed(1));
+      el.broochInner?.setAttribute("cy", (shY + 1).toFixed(1));
+    }
     el.pin?.setAttribute("cx", (hipX + 10.5).toFixed(1));
-    el.pin?.setAttribute("cy", (shY + 12).toFixed(1));
+    el.pin?.setAttribute("cy", (shY + (isFemale ? 18 : 12)).toFixed(1));
     el.pin?.setAttribute("r", (poseBlend > 0.1 ? clamp((poseBlend - 0.1) / 0.6) * 2.8 : 0).toFixed(2));
 
-    // Neck & head turn smoothly
     const headX = hipX + lerp(1.5, 0, poseBlend);
     const headY = shY - lerp(23, 25, poseBlend);
     const headR = lerp(15.5, 17.2, poseBlend);
     el.neck?.setAttribute("x", (hipX - 5).toFixed(1));
     el.neck?.setAttribute("y", (shY - 11).toFixed(1));
+    if (isFemale) {
+      el.hijabWrap?.setAttribute("cx", (headX - lerp(3, 0, poseBlend)).toFixed(1));
+      el.hijabWrap?.setAttribute("cy", (headY + 1).toFixed(1));
+      el.hijabWrap?.setAttribute("r", (headR * 1.24).toFixed(1));
+      el.hijabBand?.setAttribute("d", `M${(headX - headR * 0.86).toFixed(1)} ${(headY - 5).toFixed(1)} Q${headX.toFixed(1)} ${(headY - headR * 1.15).toFixed(1)} ${(headX + headR * 0.86).toFixed(1)} ${(headY - 5).toFixed(1)}`);
+    }
     el.head?.setAttribute("cx", headX.toFixed(1));
     el.head?.setAttribute("cy", headY.toFixed(1));
-    el.head?.setAttribute("r", headR.toFixed(1));
-    el.hair?.setAttribute("d", `M${(headX - headR * 1.03).toFixed(1)} ${(headY - 1).toFixed(1)} C${(headX - headR * 1.03).toFixed(1)} ${(headY - headR * 1.25).toFixed(1)} ${(headX + headR * 1.03).toFixed(1)} ${(headY - headR * 1.25).toFixed(1)} ${(headX + headR * 1.03).toFixed(1)} ${(headY - 2).toFixed(1)} C${(headX + headR * 0.85).toFixed(1)} ${(headY - headR * 0.56).toFixed(1)} ${(headX + headR * 0.42).toFixed(1)} ${(headY - headR * 0.78).toFixed(1)} ${headX.toFixed(1)} ${(headY - headR * 0.75).toFixed(1)} C${(headX - headR * 0.45).toFixed(1)} ${(headY - headR * 0.72).toFixed(1)} ${(headX - headR * 0.85).toFixed(1)} ${(headY - headR * 0.48).toFixed(1)} ${(headX - headR * 1.03).toFixed(1)} ${(headY - 1).toFixed(1)} Z`);
+    el.head?.setAttribute("r", (isFemale ? headR * 0.92 : headR).toFixed(1));
+    el.hair?.setAttribute("d", isFemale
+      ? `M${(headX - headR * 1.0).toFixed(1)} ${(headY - 2).toFixed(1)} C${(headX - headR * 1.0).toFixed(1)} ${(headY - headR * 1.28).toFixed(1)} ${(headX + headR * 1.0).toFixed(1)} ${(headY - headR * 1.28).toFixed(1)} ${(headX + headR * 1.0).toFixed(1)} ${(headY - 2).toFixed(1)} Q${headX.toFixed(1)} ${(headY - headR * 0.72).toFixed(1)} ${(headX - headR * 1.0).toFixed(1)} ${(headY - 2).toFixed(1)} Z`
+      : `M${(headX - headR * 1.03).toFixed(1)} ${(headY - 1).toFixed(1)} C${(headX - headR * 1.03).toFixed(1)} ${(headY - headR * 1.25).toFixed(1)} ${(headX + headR * 1.03).toFixed(1)} ${(headY - headR * 1.25).toFixed(1)} ${(headX + headR * 1.03).toFixed(1)} ${(headY - 2).toFixed(1)} C${(headX + headR * 0.85).toFixed(1)} ${(headY - headR * 0.56).toFixed(1)} ${(headX + headR * 0.42).toFixed(1)} ${(headY - headR * 0.78).toFixed(1)} ${headX.toFixed(1)} ${(headY - headR * 0.75).toFixed(1)} C${(headX - headR * 0.45).toFixed(1)} ${(headY - headR * 0.72).toFixed(1)} ${(headX - headR * 0.85).toFixed(1)} ${(headY - headR * 0.48).toFixed(1)} ${(headX - headR * 1.03).toFixed(1)} ${(headY - 1).toFixed(1)} Z`
+    );
 
-    // Glasses, pupils, rosy cheeks & smile glide seamlessly into front view
-    const eyeY = headY - 1.5;
-    const rEyeX = headX + lerp(7.8, 6.2, poseBlend);
-    const lEyeX = headX + lerp(4.5, -6.2, poseBlend);
+    const eyeY = headY - 1.2;
+    const rEyeX = headX + lerp(7.4, 5.8, poseBlend);
+    const lEyeX = headX + lerp(4.2, -5.8, poseBlend);
     const farOp = poseBlend > 0.08 ? clamp((poseBlend - 0.08) / 0.55) : 0;
     const farRx = lerp(0.9, 4.3, poseBlend);
 
     el.cheekR?.setAttribute("cx", (rEyeX + 1.5).toFixed(1));
     el.cheekR?.setAttribute("cy", (headY + 5).toFixed(1));
+    el.cheekR?.setAttribute("fill", `rgba(244,63,94,${(isFemale ? 0.36 : 0.24).toFixed(2)})`);
     el.cheekL?.setAttribute("cx", (lEyeX - 1.5).toFixed(1));
     el.cheekL?.setAttribute("cy", (headY + 5).toFixed(1));
-    el.cheekL?.setAttribute("fill", `rgba(244,63,94,${(0.28 * farOp).toFixed(2)})`);
+    el.cheekL?.setAttribute("fill", `rgba(244,63,94,${((isFemale ? 0.36 : 0.28) * farOp).toFixed(2)})`);
 
     el.lensL?.setAttribute("cx", lEyeX.toFixed(1));
     el.lensL?.setAttribute("cy", eyeY.toFixed(1));
     el.lensL?.setAttribute("rx", farRx.toFixed(2));
-    el.lensL?.setAttribute("opacity", farOp.toFixed(2));
+    el.lensL?.setAttribute("opacity", isFemale ? "0" : farOp.toFixed(2));
+    el.lashL?.setAttribute("x1", (lEyeX - 3 * (farRx / 4.3)).toFixed(1));
+    el.lashL?.setAttribute("x2", (lEyeX + 2.2 * (farRx / 4.3)).toFixed(1));
+    el.lashL?.setAttribute("y1", (eyeY - 2.8).toFixed(1));
+    el.lashL?.setAttribute("y2", (eyeY - 2.0).toFixed(1));
+    el.lashL?.setAttribute("opacity", isFemale ? farOp.toFixed(2) : "0");
     el.pupilL?.setAttribute("cx", lEyeX.toFixed(1));
     el.pupilL?.setAttribute("cy", eyeY.toFixed(1));
+    el.pupilL?.setAttribute("r", isFemale ? "2.1" : "1.6");
     el.pupilL?.setAttribute("opacity", farOp.toFixed(2));
     el.bridge?.setAttribute("x1", (lEyeX + farRx - 0.2).toFixed(1));
     el.bridge?.setAttribute("x2", (rEyeX - 4.1).toFixed(1));
     el.bridge?.setAttribute("y1", eyeY.toFixed(1));
     el.bridge?.setAttribute("y2", eyeY.toFixed(1));
-    el.bridge?.setAttribute("opacity", farOp.toFixed(2));
+    el.bridge?.setAttribute("opacity", isFemale ? "0" : farOp.toFixed(2));
 
     el.lensR?.setAttribute("cx", rEyeX.toFixed(1));
     el.lensR?.setAttribute("cy", eyeY.toFixed(1));
-    el.pupilR?.setAttribute("cx", (rEyeX + lerp(0.9, 0, poseBlend)).toFixed(1));
+    el.lensR?.setAttribute("opacity", isFemale ? "0" : "1");
+    el.lashR?.setAttribute("x1", (rEyeX - 2.2).toFixed(1));
+    el.lashR?.setAttribute("x2", (rEyeX + 3.4).toFixed(1));
+    el.lashR?.setAttribute("y1", (eyeY - 2.0).toFixed(1));
+    el.lashR?.setAttribute("y2", (eyeY - 2.9).toFixed(1));
+    el.lashR?.setAttribute("opacity", isFemale ? "1" : "0");
+    el.pupilR?.setAttribute("cx", (rEyeX + lerp(0.8, 0, poseBlend)).toFixed(1));
     el.pupilR?.setAttribute("cy", eyeY.toFixed(1));
+    el.pupilR?.setAttribute("r", isFemale ? "2.1" : "1.65");
 
-    const sL = headX + lerp(5.2, -6.2, poseBlend);
-    const sR = headX + lerp(12.2, 6.2, poseBlend);
-    const sDip = headY + lerp(9.5, 13.0, poseBlend);
-    el.smile?.setAttribute("d", `M${sL.toFixed(1)} ${(headY + 5.8).toFixed(1)} Q${((sL + sR) / 2).toFixed(1)} ${sDip.toFixed(1)} ${sR.toFixed(1)} ${(headY + 5.8).toFixed(1)}`);
+    const sL = headX + lerp(4.8, -5.8, poseBlend);
+    const sR = headX + lerp(11.8, 5.8, poseBlend);
+    const sDip = headY + lerp(9.4, 12.6, poseBlend);
+    el.smile?.setAttribute("d", `M${sL.toFixed(1)} ${(headY + 5.6).toFixed(1)} Q${((sL + sR) / 2).toFixed(1)} ${sDip.toFixed(1)} ${sR.toFixed(1)} ${(headY + 5.6).toFixed(1)}`);
 
-    // Front arm lifts smoothly off handlebar & waves open friendly palm
     const fShX = hipX + lerp(5.5, -halfSW + 4, poseBlend);
     const fShY = shY + 5;
     const gElX = (fShX + lgX) / 2 + 1;
@@ -1218,8 +1493,200 @@ function startHeroCyclistLoop() {
     el.sp2?.setAttribute("opacity", (spOp * (0.55 + Math.abs(waveOsc) * 0.45)).toFixed(2));
   }
 
+  const studentsWrap = $("hs-students");
+  const stuNodes = [
+    { key: "sma", x: 40, scale: 0.95, phaseOffset: 3.5, waveOffset: 0.6, short: false, hijab: false, cap: false },
+    { key: "smp", x: 108, scale: 0.84, phaseOffset: 1.8, waveOffset: 0.0, short: false, hijab: true, cap: false },
+    { key: "sd", x: 174, scale: 0.73, phaseOffset: 0.0, waveOffset: 1.2, short: true, hijab: false, cap: true }
+  ].map((s) => ({
+    ...s,
+    root: $(`stu-${s.key}`),
+    bag: $(`stu-${s.key}-bag`),
+    bagRect: $(`stu-${s.key}-bag-rect`),
+    bagAcc: $(`stu-${s.key}-bag-acc`),
+    body: $(`stu-${s.key}-body`),
+    tie: $(`stu-${s.key}-tie`),
+    drape: $(`stu-${s.key}-drape`),
+    pin: $(`stu-${s.key}-pin`),
+    hwrap: $(`stu-${s.key}-hwrap`),
+    head: $(`stu-${s.key}-head`),
+    visor: $(`stu-${s.key}-visor`),
+    emblem: $(`stu-${s.key}-emblem`),
+    cheekR: $(`stu-${s.key}-cheek-r`),
+    cheekL: $(`stu-${s.key}-cheek-l`),
+    lashL: $(`stu-${s.key}-lash-l`),
+    eyeL: $(`stu-${s.key}-eye-l`),
+    lashR: $(`stu-${s.key}-lash-r`),
+    eyeR: $(`stu-${s.key}-eye-r`),
+    smile: $(`stu-${s.key}-smile`),
+    legB: $(`stu-${s.key}-leg-b`),
+    sockB: $(`stu-${s.key}-sock-b`),
+    shoeB: $(`stu-${s.key}-shoe-b`),
+    legF: $(`stu-${s.key}-leg-f`),
+    sockF: $(`stu-${s.key}-sock-f`),
+    shoeF: $(`stu-${s.key}-shoe-f`),
+    armB: $(`stu-${s.key}-arm-b`),
+    handB: $(`stu-${s.key}-hand-b`),
+    armF: $(`stu-${s.key}-arm-f`),
+    palmG: $(`stu-${s.key}-palm-g`),
+    fingers: $(`stu-${s.key}-fingers`),
+    sp: $(`stu-${s.key}-sp`)
+  }));
+
+  function renderStudents(t) {
+    const stageW = stage.clientWidth || 360;
+    const paradeW = 192;
+    const startLeft = -paradeW - 24;
+    const stopLeft = (stageW - paradeW) / 2;
+    const endLeft = stageW + 24;
+
+    const arriveEnd = 0.30;
+    const holdEnd = 0.68;
+    let leftPx;
+    if (t < arriveEnd) leftPx = lerp(startLeft, stopLeft, easeOutQuad(t / arriveEnd));
+    else if (t < holdEnd) leftPx = stopLeft;
+    else leftPx = lerp(stopLeft, endLeft, easeInQuad((t - holdEnd) / (1 - holdEnd)));
+    if (studentsWrap) studentsWrap.style.left = `${leftPx.toFixed(2)}px`;
+
+    // Distance-based stride so feet never slide in place while stopped
+    const traveled = t < arriveEnd
+      ? (leftPx - startLeft)
+      : t < holdEnd
+        ? (stopLeft - startLeft)
+        : (stopLeft - startLeft) + (leftPx - stopLeft);
+    const basePhase = (traveled / 28) * 2 * Math.PI;
+
+    let poseBlend = 0;
+    if (t >= 0.24 && t < 0.35) poseBlend = easeInOutSine((t - 0.24) / 0.11);
+    else if (t >= 0.35 && t < 0.61) poseBlend = 1;
+    else if (t >= 0.61 && t < 0.72) poseBlend = 1 - easeInOutSine((t - 0.61) / 0.11);
+
+    let armWaveBlend = 0;
+    if (t >= 0.27 && t < 0.38) armWaveBlend = easeInOutSine((t - 0.27) / 0.11);
+    else if (t >= 0.38 && t < 0.62) armWaveBlend = 1;
+    else if (t >= 0.62 && t < 0.71) armWaveBlend = 1 - easeInOutSine((t - 0.62) / 0.09);
+
+    const wp = clamp((t - 0.32) / 0.34);
+    const walkAmt = 1 - poseBlend;
+
+    stuNodes.forEach((stu) => {
+      const ph = basePhase + stu.phaseOffset;
+      const s = Math.sin(ph);
+      const c = Math.cos(ph);
+      const bob = Math.abs(s) * 3.2 * walkAmt + Math.sin(t * 14) * 0.8 * poseBlend;
+      const legSwing = s * 14 * walkAmt;
+      const armSwing = -s * 13 * walkAmt;
+      const bLift = Math.max(0, -c) * 5 * walkAmt;
+      const fLift = Math.max(0, c) * 5 * walkAmt;
+      const waveOsc = armWaveBlend > 0.01 ? Math.sin(wp * 5.2 * Math.PI + stu.waveOffset) * armWaveBlend : 0;
+
+      stu.root?.setAttribute("transform", `translate(${stu.x} 138) scale(${stu.scale})`);
+      stu.bag?.setAttribute("transform", `rotate(${(s * 4.5 * walkAmt).toFixed(1)} -15 -66) translate(0 ${(-bob * 0.8).toFixed(1)})`);
+      stu.bagRect?.setAttribute("x", lerp(-22, -14, poseBlend).toFixed(1));
+      stu.bagRect?.setAttribute("width", lerp(14, 28, poseBlend).toFixed(1));
+      stu.bagAcc?.setAttribute("opacity", clamp(1 - poseBlend / 0.7).toFixed(2));
+      stu.body?.setAttribute("transform", `translate(0 ${(-bob).toFixed(1)}) rotate(${lerp(6, 0, poseBlend).toFixed(2)} 0 -48)`);
+
+      const bHipX = lerp(0, -5.5, poseBlend);
+      const bFx = lerp(-legSwing, -6, poseBlend);
+      const bFy = -4 - bLift;
+      const bMx = (bHipX + bFx) / 2 + 4 * walkAmt;
+      const bMy = (-48 + bFy) / 2 - 2 * walkAmt;
+      stu.legB?.setAttribute("d", `M${bHipX.toFixed(1)} ${(-48 - bob).toFixed(1)} L${bMx.toFixed(1)} ${bMy.toFixed(1)} L${bFx.toFixed(1)} ${bFy.toFixed(1)}`);
+      stu.sockB?.setAttribute("x1", ((bMx + bFx) / 2).toFixed(1));
+      stu.sockB?.setAttribute("y1", ((bMy + bFy) / 2).toFixed(1));
+      stu.sockB?.setAttribute("x2", bFx.toFixed(1));
+      stu.sockB?.setAttribute("y2", (bFy - 1).toFixed(1));
+      stu.shoeB?.setAttribute("cx", (bFx + lerp(4, 0, poseBlend)).toFixed(1));
+      stu.shoeB?.setAttribute("cy", (bFy + 1).toFixed(1));
+
+      const fHipX = lerp(0, 5.5, poseBlend);
+      const fFx = lerp(legSwing, 6, poseBlend);
+      const fFy = -4 - fLift;
+      const fMx = (fHipX + fFx) / 2 + 5 * walkAmt;
+      const fMy = (-48 + fFy) / 2 - 2 * walkAmt;
+      stu.legF?.setAttribute("d", `M${fHipX.toFixed(1)} ${(-48 - bob).toFixed(1)} L${fMx.toFixed(1)} ${fMy.toFixed(1)} L${fFx.toFixed(1)} ${fFy.toFixed(1)}`);
+      stu.sockF?.setAttribute("x1", ((fMx + fFx) / 2).toFixed(1));
+      stu.sockF?.setAttribute("y1", ((fMy + fFy) / 2).toFixed(1));
+      stu.sockF?.setAttribute("x2", fFx.toFixed(1));
+      stu.sockF?.setAttribute("y2", (fFy - 1).toFixed(1));
+      stu.shoeF?.setAttribute("cx", (fFx + lerp(4, 0, poseBlend)).toFixed(1));
+      stu.shoeF?.setAttribute("cy", (fFy + 1).toFixed(1));
+
+      const bShX = lerp(2, 12, poseBlend);
+      const bHx = lerp(-armSwing + 2, 14, poseBlend);
+      const bHy = lerp(-46 - bob + Math.abs(s) * 2, -46, poseBlend);
+      stu.armB?.setAttribute("d", `M${bShX.toFixed(1)} ${(-74 - bob).toFixed(1)} L${((bShX + bHx) / 2 + 1.5).toFixed(1)} ${((-74 - bob + bHy) / 2).toFixed(1)} L${bHx.toFixed(1)} ${bHy.toFixed(1)}`);
+      stu.handB?.setAttribute("cx", bHx.toFixed(1));
+      stu.handB?.setAttribute("cy", bHy.toFixed(1));
+
+      // Center tie / hijab drape & pin smoothly
+      const cX = lerp(5.5, 0, poseBlend);
+      if (stu.tie) {
+        stu.tie.setAttribute("d", `M${(cX - 2).toFixed(1)} -77 L${(cX + 2).toFixed(1)} -77 L${(cX + 2.4).toFixed(1)} -59 L${cX.toFixed(1)} -54 L${(cX - 2.4).toFixed(1)} -59 Z`);
+      }
+      if (stu.hijab) {
+        const dw = lerp(10, 12.5, poseBlend);
+        stu.drape?.setAttribute("d", `M${(cX - dw).toFixed(1)} -82 L${(cX + dw).toFixed(1)} -82 Q${(cX + dw + 1.5).toFixed(1)} -68 ${cX.toFixed(1)} -62 Q${(cX - dw - 1.5).toFixed(1)} -68 ${(cX - dw).toFixed(1)} -82 Z`);
+        stu.pin?.setAttribute("cx", cX.toFixed(1));
+        stu.hwrap?.setAttribute("cx", lerp(0, 2, poseBlend).toFixed(1));
+      }
+      if (stu.cap) {
+        stu.visor?.setAttribute("x", lerp(0, -11, poseBlend).toFixed(1));
+        stu.visor?.setAttribute("width", lerp(22, 26, poseBlend).toFixed(1));
+        stu.emblem?.setAttribute("cx", lerp(7.5, 2, poseBlend).toFixed(1));
+      }
+
+      // Face turns smoothly from side profile -> facing straight forward!
+      const farOp = poseBlend > 0.12 ? clamp((poseBlend - 0.12) / 0.65) : 0;
+      const rEx = lerp(8.8, 6.8, poseBlend);
+      const lEx = lerp(4.6, -2.8, poseBlend);
+      stu.eyeR?.setAttribute("cx", rEx.toFixed(1));
+      stu.eyeL?.setAttribute("cx", lEx.toFixed(1));
+      stu.eyeL?.setAttribute("opacity", farOp.toFixed(2));
+      stu.cheekR?.setAttribute("cx", (rEx + 0.4).toFixed(1));
+      stu.cheekL?.setAttribute("cx", (lEx - 0.6).toFixed(1));
+      stu.cheekL?.setAttribute("fill", `rgba(251,113,133,${((stu.hijab ? 0.42 : 0.34) * farOp).toFixed(2)})`);
+      if (stu.hijab) {
+        stu.lashR?.setAttribute("x1", (rEx - 2).toFixed(1));
+        stu.lashR?.setAttribute("x2", (rEx + 2.6).toFixed(1));
+        stu.lashL?.setAttribute("x1", (lEx - 2.6).toFixed(1));
+        stu.lashL?.setAttribute("x2", (lEx + 2).toFixed(1));
+        stu.lashL?.setAttribute("opacity", farOp.toFixed(2));
+      }
+      const sL = lerp(6, -2.6, poseBlend);
+      const sR = lerp(13.5, 6.6, poseBlend);
+      stu.smile?.setAttribute("d", `M${sL.toFixed(1)} -91.5 Q${((sL + sR) / 2).toFixed(1)} ${lerp(-87.5, -86.5, poseBlend).toFixed(1)} ${sR.toFixed(1)} -92`);
+
+      // Front arm smoothly lifts from walking swing to cheerful open-palm wave!
+      const fShX = lerp(1, -11.5, poseBlend);
+      const wHx = armSwing + 2, wHy = -45 + Math.abs(s) * 2;
+      const wElX = (fShX + wHx) / 2 + 1.5, wElY = (-74 + wHy) / 2;
+
+      const waveElX = -21, waveElY = -66;
+      const waveBaseX = -24, waveBaseY = -88;
+      const waveDeg = waveOsc * 22;
+      const wRad = (waveDeg * Math.PI) / 180;
+      const dx = waveBaseX - waveElX, dy = waveBaseY - waveElY;
+      const wvX = waveElX + dx * Math.cos(wRad) - dy * Math.sin(wRad);
+      const wvY = waveElY + dx * Math.sin(wRad) + dy * Math.cos(wRad);
+
+      const fElX = lerp(wElX, waveElX, armWaveBlend);
+      const fElY = lerp(wElY, waveElY, armWaveBlend);
+      const fHx = lerp(wHx, wvX, armWaveBlend);
+      const fHy = lerp(wHy, wvY, armWaveBlend);
+
+      stu.armF?.setAttribute("d", `M${fShX.toFixed(1)} -74 L${fElX.toFixed(1)} ${fElY.toFixed(1)} L${fHx.toFixed(1)} ${fHy.toFixed(1)}`);
+      stu.palmG?.setAttribute("transform", `translate(${fHx.toFixed(1)} ${fHy.toFixed(1)}) rotate(${(waveDeg * armWaveBlend).toFixed(1)})`);
+      stu.fingers?.setAttribute("opacity", (armWaveBlend > 0.18 ? clamp((armWaveBlend - 0.18) / 0.82) : 0).toFixed(2));
+      stu.sp?.setAttribute("opacity", (armWaveBlend > 0.62 ? clamp((armWaveBlend - 0.62) / 0.38) : 0).toFixed(2));
+    });
+  }
+
   if (reducedMotion) {
-    renderFrame(0.44);
+    cyclist.style.display = "block";
+    if (studentsWrap) studentsWrap.style.display = "none";
+    renderFrame(0.44, false);
     return;
   }
 
@@ -1229,11 +1696,20 @@ function startHeroCyclistLoop() {
       heroCyclistRafId = null;
       return;
     }
-    const t = ((now - startTs) % DURATION) / DURATION;
-    renderFrame(t);
+    const phase = ((now - startTs) % (LAP_DURATION * 3)) / LAP_DURATION;
+    if (phase < 2) {
+      cyclist.style.display = "block";
+      if (studentsWrap) studentsWrap.style.display = "none";
+      const isFemale = phase >= 1;
+      renderFrame(isFemale ? phase - 1 : phase, isFemale);
+    } else {
+      cyclist.style.display = "none";
+      if (studentsWrap) studentsWrap.style.display = "block";
+      renderStudents(phase - 2);
+    }
     heroCyclistRafId = requestAnimationFrame(tick);
   };
-  renderFrame(0);
+  renderFrame(0, false);
   heroCyclistRafId = requestAnimationFrame(tick);
 }
 

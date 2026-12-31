@@ -47,37 +47,39 @@ import androidx.compose.foundation.verticalScroll
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LockReset
 import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -562,14 +564,6 @@ fun AuthScreen(
                                 )
                             )
                     )
-                    if (activeTab == AuthTab.REGISTER) {
-                        Text(
-                            text = "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP/SMA/SMK, nomor WA & NPSN 8 digit.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.9f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
                 }
             }
 
@@ -765,50 +759,143 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    ExposedDropdownMenuBox(
-                        expanded = roleDropdownExpanded,
-                        onExpandedChange = { roleDropdownExpanded = it },
+                    val roleChevronRotation by animateFloatAsState(
+                        targetValue = if (roleDropdownExpanded) 180f else 0f,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "auth_role_chevron"
+                    )
+                    fun roleIcon(roleType: RegistrationRoleType) = when (roleType) {
+                        RegistrationRoleType.GURU_KELAS -> Icons.Rounded.School
+                        RegistrationRoleType.GURU_MAPEL -> Icons.Rounded.MenuBook
+                        RegistrationRoleType.GURU_BK -> Icons.Rounded.SupportAgent
+                        RegistrationRoleType.KEPALA_SEKOLAH -> Icons.Rounded.AdminPanelSettings
+                    }
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_role_selector")
                     ) {
-                        OutlinedTextField(
-                            value = requestedRoleType.label,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Pilih Peran / Jenis Akun") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleDropdownExpanded) },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        Surface(
+                            onClick = { roleDropdownExpanded = !roleDropdownExpanded },
                             shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (roleDropdownExpanded) 2.dp else 1.dp,
+                                color = if (roleDropdownExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
                             modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("auth_role_dropdown_field")
-                        )
-                        ExposedDropdownMenu(
-                            expanded = roleDropdownExpanded,
-                            onDismissRequest = { roleDropdownExpanded = false }
                         ) {
-                            RegistrationRoleType.entries.forEach { roleOpt ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = roleOpt.label,
-                                            fontWeight = if (roleOpt == requestedRoleType) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    },
-                                    onClick = {
-                                        requestedRoleType = roleOpt
-                                        roleDropdownExpanded = false
-                                        selectedSubjects = when (roleOpt) {
-                                            RegistrationRoleType.GURU_BK -> listOf(RegistrationRoleType.SUBJECT_BK)
-                                            RegistrationRoleType.GURU_MAPEL ->
-                                                RegistrationRoleType.sanitizeSelectedSubjects(roleOpt, selectedJenjang, selectedSubjects)
-                                            else -> emptyList()
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("auth_role_option_${roleOpt.code}")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = roleIcon(requestedRoleType),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
                                 )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Pilih Peran / Jenis Akun",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = requestedRoleType.label,
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.ExpandMore,
+                                    contentDescription = if (roleDropdownExpanded) "Tutup pilihan peran" else "Buka pilihan peran",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .graphicsLayer { rotationZ = roleChevronRotation }
+                                )
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = roleDropdownExpanded,
+                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                            exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    RegistrationRoleType.entries.forEach { roleOpt ->
+                                        val isSelected = roleOpt == requestedRoleType
+                                        Surface(
+                                            onClick = {
+                                                requestedRoleType = roleOpt
+                                                roleDropdownExpanded = false
+                                                selectedSubjects = when (roleOpt) {
+                                                    RegistrationRoleType.GURU_BK -> listOf(RegistrationRoleType.SUBJECT_BK)
+                                                    RegistrationRoleType.GURU_MAPEL ->
+                                                        RegistrationRoleType.sanitizeSelectedSubjects(roleOpt, selectedJenjang, selectedSubjects)
+                                                    else -> emptyList()
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("auth_role_option_${roleOpt.code}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = roleIcon(roleOpt),
+                                                    contentDescription = null,
+                                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = roleOpt.label,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (isSelected) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = "Terpilih",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

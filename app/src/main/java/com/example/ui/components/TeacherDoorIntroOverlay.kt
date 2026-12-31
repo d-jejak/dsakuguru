@@ -302,69 +302,94 @@ fun TeacherDoorIntroOverlay(
 }
 
 /**
- * Seamless, continuously looping 10.5-second cycling stage inside the Login Brand Hero Card:
+ * Seamless, continuously looping alternating cycling stage inside the Login Brand Hero Card:
  * - Official D'SAKU GURU logo stays FIXED right in the center with a soft glowing aura.
  * - NO speech/text bubbles.
- * - ONE SINGLE unified teacher rig (zero cross-fade ghosting / zero jarring pose cut):
- *   rides a golden-violet bicycle from left edge, smoothly slows and turns chest forward
- *   overlapping the brake while smoothly lifting the hand off the handlebar to wave warmly,
- *   then lowers the hand back onto the grip and smoothly pedals off the right edge forever.
+ * - Three laps across 31.5s (3 x 10.5s):
+ *     Lap 1 (0..1): Male teacher on violet-gold diamond bike (stops & waves LEFT of logo).
+ *     Lap 2 (1..2): Female teacher on rose-gold basket bike (stops & waves RIGHT of logo).
+ *     Lap 3 (2..3): Three walking Indonesian students — SD (putih-merah), SMP (putih-biru),
+ *                   and SMA (putih-abu-abu) — strolling cheerfully across the full hero stage.
  */
 @Composable
 fun TeacherHeroStageAnimation(
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "hero_teacher_cycle_wave")
-    val t by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "hero_teacher_cycle_trio")
+    val rawT by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = 3f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 10500, easing = LinearEasing),
+            animation = tween(durationMillis = 31500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "hero_cycle_wave_t"
+        label = "hero_cycle_trio_t"
     )
+    val lap = when {
+        rawT < 1f -> 0
+        rawT < 2f -> 1
+        else -> 2
+    }
+    val isFemale = lap == 1
+    val isStudents = lap == 2
+    val t = (rawT - lap).coerceIn(0f, 1f)
     val density = LocalDensity.current
 
     val logoSizeDp = 96.dp
     val logoSizePx = with(density) { logoSizeDp.toPx() }
 
     // Soft floating pulse on the centered static logo
-    val logoFloatY = sin(t * 4f * PI.toFloat()) * with(density) { 2.5.dp.toPx() }
-    val logoGlowAlpha = 0.28f + 0.14f * sin(t * 4f * PI.toFloat())
+    val logoFloatY = sin(rawT * 4f * PI.toFloat()) * with(density) { 2.5.dp.toPx() }
+    val logoGlowAlpha = 0.28f + 0.14f * sin(rawT * 4f * PI.toFloat())
 
-    // Overlapping smooth easeInOutSine blend (0 = riding right, 1 = facing viewer & waving):
-    // Turn begins gently right as bike finishes braking (0.22..0.34),
-    // and smoothly returns right as bike begins rolling forward (0.54..0.67).
+    // Phase timings differ so travel speed stays smooth for both stop positions:
+    // Male stops LEFT of logo (short entry, long exit); Female stops RIGHT of logo (long entry, short exit).
+    val arriveEnd = if (isFemale) 0.42f else 0.28f
+    val holdEnd = if (isFemale) 0.73f else 0.59f
+    val poseInStart = if (isFemale) 0.36f else 0.22f
+    val poseInEnd = if (isFemale) 0.48f else 0.34f
+    val poseOutStart = if (isFemale) 0.68f else 0.54f
+    val poseOutEnd = if (isFemale) 0.81f else 0.67f
+    val armInStart = if (isFemale) 0.39f else 0.25f
+    val armInEnd = if (isFemale) 0.50f else 0.36f
+    val armOutStart = if (isFemale) 0.68f else 0.54f
+    val armOutEnd = if (isFemale) 0.79f else 0.65f
+    val footInStart = if (isFemale) 0.37f else 0.23f
+    val footInEnd = if (isFemale) 0.47f else 0.33f
+    val footOutStart = if (isFemale) 0.69f else 0.55f
+    val footOutEnd = if (isFemale) 0.79f else 0.65f
+    val waveStart = if (isFemale) 0.44f else 0.30f
+
+    // Overlapping smooth easeInOutSine blend (0 = riding right, 1 = facing viewer & waving)
     val poseBlend = when {
-        t < 0.22f -> 0f
-        t < 0.34f -> easeInOutSine((t - 0.22f) / 0.12f)
-        t < 0.54f -> 1f
-        t < 0.67f -> 1f - easeInOutSine((t - 0.54f) / 0.13f)
+        t < poseInStart -> 0f
+        t < poseInEnd -> easeInOutSine((t - poseInStart) / (poseInEnd - poseInStart))
+        t < poseOutStart -> 1f
+        t < poseOutEnd -> 1f - easeInOutSine((t - poseOutStart) / (poseOutEnd - poseOutStart))
         else -> 0f
     }.coerceIn(0f, 1f)
 
     // Smooth lifting arm blend slightly trails chest turn for organic overlapping motion
     val armWaveBlend = when {
-        t < 0.25f -> 0f
-        t < 0.36f -> easeInOutSine((t - 0.25f) / 0.11f)
-        t < 0.54f -> 1f
-        t < 0.65f -> 1f - easeInOutSine((t - 0.54f) / 0.11f)
+        t < armInStart -> 0f
+        t < armInEnd -> easeInOutSine((t - armInStart) / (armInEnd - armInStart))
+        t < armOutStart -> 1f
+        t < armOutEnd -> 1f - easeInOutSine((t - armOutStart) / (armOutEnd - armOutStart))
         else -> 0f
     }.coerceIn(0f, 1f)
 
-    // Smooth waving wrist oscillation (3 gentle, warm waves)
+    // Smooth waving wrist oscillation
     val waveOsc = if (armWaveBlend > 0.01f) {
-        val wp = ((t - 0.30f) / 0.28f).coerceIn(0f, 1f)
+        val wp = ((t - waveStart) / 0.28f).coerceIn(0f, 1f)
         sin(wp * 5f * PI.toFloat()) * armWaveBlend
     } else 0f
 
     // Foot blend: left/back leg smoothly leaves back pedal to touch the ground during stop
     val footGroundBlend = when {
-        t < 0.23f -> 0f
-        t < 0.33f -> easeInOutSine((t - 0.23f) / 0.10f)
-        t < 0.55f -> 1f
-        t < 0.65f -> 1f - easeInOutSine((t - 0.55f) / 0.10f)
+        t < footInStart -> 0f
+        t < footInEnd -> easeInOutSine((t - footInStart) / (footInEnd - footInStart))
+        t < footOutStart -> 1f
+        t < footOutEnd -> 1f - easeInOutSine((t - footOutStart) / (footOutEnd - footOutStart))
         else -> 0f
     }.coerceIn(0f, 1f)
 
@@ -382,22 +407,28 @@ fun TeacherHeroStageAnimation(
         val sceneScale = (hPx / with(density) { 162.dp.toPx() }).coerceIn(0.76f, 1.08f)
 
         val logoLeftX = (wPx - logoSizePx) / 2f
+        val logoRightX = (wPx + logoSizePx) / 2f
         val bikeHalfW = with(density) { 46.dp.toPx() } * sceneScale
-        val stopBikeX = (logoLeftX - bikeHalfW - with(density) { 4.dp.toPx() })
-            .coerceAtLeast(bikeHalfW + with(density) { 6.dp.toPx() })
-        val startBikeX = -bikeHalfW - with(density) { 18.dp.toPx() }
-        val endBikeX = wPx + bikeHalfW + with(density) { 24.dp.toPx() }
+        val stopBikeX = if (isFemale) {
+            (logoRightX + bikeHalfW + with(density) { 8.dp.toPx() })
+                .coerceAtMost(wPx - bikeHalfW - with(density) { 6.dp.toPx() })
+        } else {
+            (logoLeftX - bikeHalfW - with(density) { 4.dp.toPx() })
+                .coerceAtLeast(bikeHalfW + with(density) { 6.dp.toPx() })
+        }
+        val startBikeX = -bikeHalfW - with(density) { 22.dp.toPx() }
+        val endBikeX = wPx + bikeHalfW + with(density) { 28.dp.toPx() }
 
         val bikeX = when {
-            t < 0.28f -> lerp(startBikeX, stopBikeX, easeOutQuad((t / 0.28f).coerceIn(0f, 1f)))
-            t < 0.59f -> stopBikeX
-            else -> lerp(stopBikeX, endBikeX, easeInQuad(((t - 0.59f) / 0.41f).coerceIn(0f, 1f)))
+            t < arriveEnd -> lerp(startBikeX, stopBikeX, easeOutQuad((t / arriveEnd).coerceIn(0f, 1f)))
+            t < holdEnd -> stopBikeX
+            else -> lerp(stopBikeX, endBikeX, easeInQuad(((t - holdEnd) / (1f - holdEnd)).coerceIn(0f, 1f)))
         }
 
         // True roll-distance rotation so tires & pedals never skid
         val traveledPx = when {
-            t < 0.28f -> bikeX - startBikeX
-            t < 0.59f -> stopBikeX - startBikeX
+            t < arriveEnd -> bikeX - startBikeX
+            t < holdEnd -> stopBikeX - startBikeX
             else -> (stopBikeX - startBikeX) + (bikeX - stopBikeX)
         }
         val wheelRadiusPx = with(density) { 16.5.dp.toPx() } * sceneScale
@@ -408,7 +439,7 @@ fun TeacherHeroStageAnimation(
         val rideBob = abs(sin(crankAngleRad)) * with(density) { 2.0.dp.toPx() } * (1f - poseBlend) +
             sin(t * 14f) * with(density) { 0.9.dp.toPx() } * poseBlend
         val brakeTiltDeg = when {
-            t in 0.22f..0.28f -> -sin(((t - 0.22f) / 0.06f) * PI.toFloat()) * 2.6f
+            t in poseInStart..arriveEnd -> -sin(((t - poseInStart) / (arriveEnd - poseInStart)) * PI.toFloat()) * 2.6f
             else -> 0f
         }
 
@@ -442,10 +473,10 @@ fun TeacherHeroStageAnimation(
                 radius = logoSizePx * 0.95f,
                 center = Offset(w * 0.50f, h * 0.50f)
             )
-            drawSparkleB(Offset(w * 0.14f, h * 0.20f), 5.2f + sin(t * 14f) * 1.6f, GoldAccent.copy(alpha = 0.72f))
-            drawSparkleB(Offset(w * 0.86f, h * 0.22f), 6.0f + cos(t * 12f) * 1.8f, Color.White.copy(alpha = 0.65f))
-            drawSparkleB(Offset(w * 0.28f, h * 0.16f), 4.2f + sin(t * 10f + 1.1f) * 1.2f, Color(0xFFFDE68A).copy(alpha = 0.55f))
-            drawSparkleB(Offset(w * 0.78f, h * 0.70f), 4.6f + cos(t * 11f + 0.6f) * 1.2f, GoldAccent.copy(alpha = 0.55f))
+            drawSparkleB(Offset(w * 0.14f, h * 0.20f), 5.2f + sin(rawT * 14f) * 1.6f, GoldAccent.copy(alpha = 0.72f))
+            drawSparkleB(Offset(w * 0.86f, h * 0.22f), 6.0f + cos(rawT * 12f) * 1.8f, Color.White.copy(alpha = 0.65f))
+            drawSparkleB(Offset(w * 0.28f, h * 0.16f), 4.2f + sin(rawT * 10f + 1.1f) * 1.2f, Color(0xFFFDE68A).copy(alpha = 0.55f))
+            drawSparkleB(Offset(w * 0.78f, h * 0.70f), 4.6f + cos(rawT * 11f + 0.6f) * 1.2f, GoldAccent.copy(alpha = 0.55f))
         }
 
         // Fixed official D'SAKU GURU logo right in the center
@@ -483,22 +514,32 @@ fun TeacherHeroStageAnimation(
             )
         }
 
-        // Foreground SINGLE UNIFIED cycling teacher rig
+        // Foreground rig: Male cyclist (Lap 1) -> Female cyclist (Lap 2) -> SD/SMP/SMA students (Lap 3)
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawUnifiedCyclingTeacher(
-                centerX = bikeX,
-                floorY = floorY,
-                wheelAngleDeg = wheelAngleDeg,
-                crankAngleRad = crankAngleRad,
-                poseBlend = poseBlend,
-                armWaveBlend = armWaveBlend,
-                waveOsc = waveOsc,
-                footGroundBlend = footGroundBlend,
-                rideBob = rideBob,
-                brakeTiltDeg = brakeTiltDeg,
-                scaleFactor = sceneScale,
-                animT = t
-            )
+            if (isStudents) {
+                drawStudentParade(
+                    widthPx = wPx,
+                    floorY = floorY,
+                    t = t,
+                    scaleFactor = sceneScale
+                )
+            } else {
+                drawUnifiedCyclingTeacher(
+                    centerX = bikeX,
+                    floorY = floorY,
+                    wheelAngleDeg = wheelAngleDeg,
+                    crankAngleRad = crankAngleRad,
+                    poseBlend = poseBlend,
+                    armWaveBlend = armWaveBlend,
+                    waveOsc = waveOsc,
+                    footGroundBlend = footGroundBlend,
+                    rideBob = rideBob,
+                    brakeTiltDeg = brakeTiltDeg,
+                    scaleFactor = sceneScale,
+                    animT = t,
+                    isFemale = isFemale
+                )
+            }
         }
     }
 }
@@ -515,7 +556,8 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
     rideBob: Float,
     brakeTiltDeg: Float,
     scaleFactor: Float,
-    animT: Float
+    animT: Float,
+    isFemale: Boolean
 ) {
     val wheelR = 16.5.dp.toPx()
     val rearWheelX = -27.dp.toPx()
@@ -524,11 +566,13 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
     val crankPos = Offset(-2.dp.toPx(), -wheelR + 2.dp.toPx())
     val crankLen = 7.5.dp.toPx()
 
-    val skinColor = Color(0xFFF4C2A1)
+    val skinColor = if (isFemale) Color(0xFFFAD1B8) else Color(0xFFF4C2A1)
     val hairColor = Color(0xFF2A1D3D)
-    val blazerColor = Color(0xFF9F5BFF)
-    val blazerDark = VioletDeep
-    val trouserColor = Color(0xFF332060)
+    val blazerHighlight = if (isFemale) Color(0xFFF472B6) else Color(0xFFC084FC)
+    val blazerColor = if (isFemale) Color(0xFFEC4899) else Color(0xFF9F5BFF)
+    val blazerDark = if (isFemale) Color(0xFF831843) else VioletDeep
+    val sleeveLight = if (isFemale) Color(0xFFFBCFE8) else Color(0xFFD8B4FE)
+    val trouserColor = if (isFemale) Color(0xFF4A1D5E) else Color(0xFF332060)
     val shoeColor = Color(0xFF1F143D)
 
     // Ground shadow spanning both wheels
@@ -565,13 +609,11 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                 val headTubeTop = Offset(19.dp.toPx(), -49.dp.toPx())
                 val handleGrip = Offset(15.dp.toPx(), -59.dp.toPx())
 
-                // Hip anchor glides subtly onto center of saddle
                 val hip = Offset(
                     lerp(seatPos.x + 2.dp.toPx(), seatPos.x + 5.dp.toPx(), poseBlend),
                     seatPos.y - 3.dp.toPx() - rideBob
                 )
 
-                // Exact pedal coordinates
                 val frontPedal = Offset(
                     crankPos.x + cos(crankAngleRad) * crankLen,
                     crankPos.y + sin(crankAngleRad) * crankLen
@@ -581,7 +623,7 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     crankPos.y + sin(crankAngleRad + PI.toFloat()) * crankLen
                 )
 
-                // 1. Back leg seamlessly morphs from back pedal -> steady foot on ground (zero swap!)
+                // 1. Back leg seamlessly morphs from back pedal -> steady foot on ground
                 val backHip = Offset(hip.x - lerp(1.dp.toPx(), 6.dp.toPx(), poseBlend), hip.y)
                 val groundFoot = Offset(hip.x - 14.dp.toPx(), -5.dp.toPx())
                 val backFoot = Offset(
@@ -596,7 +638,7 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     shoeColor = shoeColor
                 )
 
-                // 2. Bicycle wheels, frame, saddle, handlebar & bell
+                // 2. Bicycle (violet diamond for male, rose-gold step-through w/ basket for female)
                 drawBicycle(
                     rearWheelX = rearWheelX,
                     frontWheelX = frontWheelX,
@@ -608,10 +650,11 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     crankLen = crankLen,
                     seatPos = seatPos,
                     headTubeTop = headTubeTop,
-                    handleGrip = handleGrip
+                    handleGrip = handleGrip,
+                    isFemale = isFemale
                 )
 
-                // 3. Front leg stays locked continuously on the front pedal!
+                // 3. Front leg stays locked continuously on front pedal
                 val frontHip = Offset(hip.x + lerp(1.dp.toPx(), 5.dp.toPx(), poseBlend), hip.y)
                 drawIkLeg(
                     hip = frontHip,
@@ -621,20 +664,19 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     shoeColor = shoeColor
                 )
 
-                // 4. Unified upper body: smoothly rotates upright (13deg -> 0deg) & widens chest toward viewer
+                // 4. Unified upper body
                 val torsoTiltDeg = lerp(13f, 0f, poseBlend)
                 rotate(degrees = torsoTiltDeg, pivot = hip) {
                     val halfShoulderW = lerp(11.5.dp.toPx(), 16.5.dp.toPx(), poseBlend)
-                    val halfWaistW = lerp(10.5.dp.toPx(), 13.5.dp.toPx(), poseBlend)
+                    val halfWaistW = lerp(10.5.dp.toPx(), if (isFemale) 15.5.dp.toPx() else 13.5.dp.toPx(), poseBlend)
                     val shoulderY = hip.y - lerp(30.dp.toPx(), 32.dp.toPx(), poseBlend)
                     val neckTopY = hip.y - lerp(39.dp.toPx(), 41.dp.toPx(), poseBlend)
 
-                    // Back arm (always grips the handlebar smoothly — never detaches!)
+                    // Back arm (always grips handlebar smoothly)
                     val backShoulder = Offset(
                         hip.x + lerp(5.dp.toPx(), halfShoulderW - 3.dp.toPx(), poseBlend),
                         shoulderY + 5.dp.toPx()
                     )
-                    // Transform handleGrip roughly into torso-local space so hand stays pinned visually
                     val gripRad = (-torsoTiltDeg * PI.toFloat()) / 180f
                     val dx = handleGrip.x - hip.x
                     val dy = handleGrip.y - hip.y
@@ -652,64 +694,107 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     }
                     drawPath(
                         backArmPath,
-                        color = lerpColor(blazerDark, Color(0xFF7C3AED), poseBlend),
+                        color = lerpColor(blazerDark, blazerColor, poseBlend),
                         style = Stroke(width = 7.4.dp.toPx(), cap = StrokeCap.Round)
                     )
                     drawCircle(color = skinColor, radius = 4.2.dp.toPx(), center = localGrip)
 
-                    // Single morphing 3D violet blazer torso
+                    // Trailing soft hijab shawl behind shoulders (female teacher only)
+                    if (isFemale) {
+                        val breeze = sin(animT * 20f) * 3.dp.toPx() * (1f - poseBlend)
+                        val backDrape = Path().apply {
+                            moveTo(hip.x - halfShoulderW - 2.dp.toPx(), shoulderY - 12.dp.toPx())
+                            quadraticTo(
+                                hip.x - halfShoulderW - 10.dp.toPx() - breeze,
+                                shoulderY + 6.dp.toPx(),
+                                hip.x - halfShoulderW - 6.dp.toPx() - breeze,
+                                shoulderY + 17.dp.toPx()
+                            )
+                            lineTo(hip.x + 2.dp.toPx(), shoulderY + 6.dp.toPx())
+                            close()
+                        }
+                        drawPath(backDrape, color = Color(0xFFE9D5FF))
+                    }
+
+                    // Single morphing 3D blazer / tunic torso
                     val torso = Path().apply {
                         moveTo(hip.x - halfShoulderW, shoulderY)
                         quadraticTo(hip.x, shoulderY - 6.dp.toPx(), hip.x + halfShoulderW, shoulderY)
-                        lineTo(hip.x + halfWaistW, hip.y + 4.dp.toPx())
-                        lineTo(hip.x - halfWaistW, hip.y + 4.dp.toPx())
+                        lineTo(hip.x + halfWaistW, hip.y + (if (isFemale) 7.dp.toPx() else 4.dp.toPx()))
+                        lineTo(hip.x - halfWaistW, hip.y + (if (isFemale) 7.dp.toPx() else 4.dp.toPx()))
                         close()
                     }
                     drawPath(
                         path = torso,
                         brush = Brush.horizontalGradient(
-                            colors = listOf(Color(0xFFC084FC), blazerColor, blazerDark),
+                            colors = listOf(blazerHighlight, blazerColor, blazerDark),
                             startX = hip.x - halfShoulderW,
                             endX = hip.x + halfShoulderW
                         )
                     )
 
-                    // Crisp white dress shirt V-neck slides smoothly from right edge -> dead center
                     val frontCenterX = hip.x + lerp(6.dp.toPx(), 0f, poseBlend)
-                    val shirtHalfTop = lerp(3.2.dp.toPx(), 7.dp.toPx(), poseBlend)
-                    val shirtHalfBot = lerp(2.0.dp.toPx(), 3.2.dp.toPx(), poseBlend)
-                    val shirt = Path().apply {
-                        moveTo(frontCenterX - shirtHalfTop, shoulderY - 1.dp.toPx())
-                        lineTo(frontCenterX + shirtHalfTop, shoulderY - 1.dp.toPx())
-                        lineTo(frontCenterX + shirtHalfBot, hip.y - 4.dp.toPx())
-                        lineTo(frontCenterX - shirtHalfBot, hip.y - 4.dp.toPx())
-                        close()
-                    }
-                    drawPath(shirt, color = Color.White)
+                    if (!isFemale) {
+                        // Male: Crisp white dress shirt V-neck + golden tie
+                        val shirtHalfTop = lerp(3.2.dp.toPx(), 7.dp.toPx(), poseBlend)
+                        val shirtHalfBot = lerp(2.0.dp.toPx(), 3.2.dp.toPx(), poseBlend)
+                        val shirt = Path().apply {
+                            moveTo(frontCenterX - shirtHalfTop, shoulderY - 1.dp.toPx())
+                            lineTo(frontCenterX + shirtHalfTop, shoulderY - 1.dp.toPx())
+                            lineTo(frontCenterX + shirtHalfBot, hip.y - 4.dp.toPx())
+                            lineTo(frontCenterX - shirtHalfBot, hip.y - 4.dp.toPx())
+                            close()
+                        }
+                        drawPath(shirt, color = Color.White)
 
-                    // Golden tie glides smoothly with shirt center
-                    val tieW = lerp(1.6.dp.toPx(), 2.8.dp.toPx(), poseBlend)
-                    val tie = Path().apply {
-                        moveTo(frontCenterX - tieW * 0.7f, shoulderY + 2.dp.toPx())
-                        lineTo(frontCenterX + tieW * 0.7f, shoulderY + 2.dp.toPx())
-                        lineTo(frontCenterX + tieW, hip.y - 11.dp.toPx())
-                        lineTo(frontCenterX, hip.y - 6.dp.toPx())
-                        lineTo(frontCenterX - tieW, hip.y - 11.dp.toPx())
-                        close()
+                        val tieW = lerp(1.6.dp.toPx(), 2.8.dp.toPx(), poseBlend)
+                        val tie = Path().apply {
+                            moveTo(frontCenterX - tieW * 0.7f, shoulderY + 2.dp.toPx())
+                            lineTo(frontCenterX + tieW * 0.7f, shoulderY + 2.dp.toPx())
+                            lineTo(frontCenterX + tieW, hip.y - 11.dp.toPx())
+                            lineTo(frontCenterX, hip.y - 6.dp.toPx())
+                            lineTo(frontCenterX - tieW, hip.y - 11.dp.toPx())
+                            close()
+                        }
+                        drawPath(tie, color = GoldAccent)
+                    } else {
+                        // Female: Cream-lavender hijab chest drape + pearl/gold brooch
+                        val drapeW = lerp(9.dp.toPx(), 14.dp.toPx(), poseBlend)
+                        val drape = Path().apply {
+                            moveTo(frontCenterX - drapeW * 0.78f, shoulderY - 6.dp.toPx())
+                            lineTo(frontCenterX + drapeW * 0.78f, shoulderY - 6.dp.toPx())
+                            quadraticTo(frontCenterX + drapeW, shoulderY + 10.dp.toPx(), frontCenterX, shoulderY + 15.dp.toPx())
+                            quadraticTo(frontCenterX - drapeW, shoulderY + 10.dp.toPx(), frontCenterX - drapeW * 0.78f, shoulderY - 6.dp.toPx())
+                            close()
+                        }
+                        drawPath(
+                            path = drape,
+                            brush = Brush.verticalGradient(listOf(Color(0xFFFAF5FF), Color(0xFFF3E8FF), Color(0xFFE9D5FF)))
+                        )
+                        // Subtle gold tunic center trim
+                        drawLine(
+                            color = GoldAccent.copy(alpha = 0.75f),
+                            start = Offset(frontCenterX, shoulderY + 14.dp.toPx()),
+                            end = Offset(frontCenterX, hip.y + 5.dp.toPx()),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        // Elegant pearl/gold brooch under chin
+                        drawCircle(color = GoldAccent, radius = 3.2.dp.toPx(), center = Offset(frontCenterX, shoulderY + 0.5.dp.toPx()))
+                        drawCircle(color = Color.White, radius = 1.9.dp.toPx(), center = Offset(frontCenterX, shoulderY + 0.5.dp.toPx()))
                     }
-                    drawPath(tie, color = GoldAccent)
 
-                    // Golden teacher lapel badge smoothly scales in as chest faces viewer
+                    // Small golden teacher lapel badge scales in smoothly when chest faces viewer
                     if (poseBlend > 0.08f) {
                         val pinScale = easeOutBack(((poseBlend - 0.08f) / 0.65f).coerceIn(0f, 1f)).coerceIn(0f, 1.1f)
                         drawCircle(
                             color = Color(0xFFFDE68A),
                             radius = 2.4.dp.toPx() * pinScale,
-                            center = Offset(hip.x + 8.5.dp.toPx(), shoulderY + 11.dp.toPx())
+                            center = Offset(hip.x + 8.5.dp.toPx(), shoulderY + (if (isFemale) 15.dp.toPx() else 11.dp.toPx()))
                         )
                     }
 
-                    // Single morphing neck & 3D spherical head
+                    // Neck & head
                     drawRoundRect(
                         color = skinColor,
                         topLeft = Offset(hip.x - 4.5.dp.toPx(), neckTopY),
@@ -721,103 +806,162 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                         shoulderY - lerp(19.dp.toPx(), 20.dp.toPx(), poseBlend)
                     )
                     val headR = lerp(13.5.dp.toPx(), 14.8.dp.toPx(), poseBlend)
+
+                    if (isFemale) {
+                        // Outer soft cream-violet hijab wrap framing head cleanly
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFFFFFFFF), Color(0xFFF3E8FF), Color(0xFFD8B4FE)),
+                                center = Offset(headC.x - 3.dp.toPx(), headC.y - 6.dp.toPx()),
+                                radius = headR * 1.48f
+                            ),
+                            radius = headR * 1.24f,
+                            center = Offset(headC.x - lerp(2.5.dp.toPx(), 0f, poseBlend), headC.y + 0.5.dp.toPx())
+                        )
+                        // Subtle inner rose headband accent peeking at top forehead
+                        drawArc(
+                            color = Color(0xFFDB2777).copy(alpha = 0.72f),
+                            startAngle = 195f,
+                            sweepAngle = 150f,
+                            useCenter = false,
+                            topLeft = Offset(headC.x - headR * 0.96f, headC.y - headR * 0.98f),
+                            size = Size(headR * 1.92f, headR * 1.92f),
+                            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+
+                    // 3D spherical face
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFDEC6), skinColor, Color(0xFFD99A73)),
+                            colors = listOf(Color(0xFFFFE4D2), skinColor, Color(0xFFD99A73)),
                             center = Offset(headC.x - 4.dp.toPx(), headC.y - 5.dp.toPx()),
-                            radius = headR * 1.35f
+                            radius = headR * 1.32f
                         ),
-                        radius = headR,
+                        radius = if (isFemale) headR * 0.92f else headR,
                         center = headC
                     )
 
-                    // Single hair arc framing forehead smoothly
-                    val hairPath = Path().apply {
-                        addArc(
-                            Rect(
-                                headC.x - headR * 1.07f,
-                                headC.y - headR * 1.09f,
-                                headC.x + headR * 1.07f,
-                                headC.y + headR * 0.72f
-                            ),
-                            startAngleDegrees = lerp(172f, 175f, poseBlend),
-                            sweepAngleDegrees = lerp(192f, 190f, poseBlend)
-                        )
+                    if (!isFemale) {
+                        val hairPath = Path().apply {
+                            addArc(
+                                Rect(
+                                    headC.x - headR * 1.07f,
+                                    headC.y - headR * 1.09f,
+                                    headC.x + headR * 1.07f,
+                                    headC.y + headR * 0.72f
+                                ),
+                                startAngleDegrees = lerp(172f, 175f, poseBlend),
+                                sweepAngleDegrees = lerp(192f, 190f, poseBlend)
+                            )
+                        }
+                        drawPath(hairPath, color = hairColor)
+                    } else {
+                        // Top hijab hood curve over forehead
+                        val hoodPath = Path().apply {
+                            addArc(
+                                Rect(
+                                    headC.x - headR * 1.05f,
+                                    headC.y - headR * 1.08f,
+                                    headC.x + headR * 1.05f,
+                                    headC.y + headR * 0.42f
+                                ),
+                                startAngleDegrees = 180f,
+                                sweepAngleDegrees = 180f
+                            )
+                        }
+                        drawPath(hoodPath, color = Color(0xFFF3E8FF))
                     }
-                    drawPath(hairPath, color = hairColor)
 
-                    // Seamless perspective face turn (glasses, pupils, rosy cheeks & smile glide continuously!)
-                    val eyeY = headC.y - 1.5.dp.toPx()
-                    val rightEyeX = headC.x + lerp(6.8.dp.toPx(), 5.4.dp.toPx(), poseBlend)
-                    val leftEyeX = headC.x + lerp(4.0.dp.toPx(), -5.4.dp.toPx(), poseBlend)
+                    // Seamless perspective face turn (glasses for male, bright eyes & cute lashes for female)
+                    val eyeY = headC.y - 1.2.dp.toPx()
+                    val rightEyeX = headC.x + lerp(6.4.dp.toPx(), 5.0.dp.toPx(), poseBlend)
+                    val leftEyeX = headC.x + lerp(3.6.dp.toPx(), -5.0.dp.toPx(), poseBlend)
                     val leftLensWidth = lerp(0.18f, 1.0f, poseBlend)
 
                     // Rosy cheeks
                     drawOval(
-                        color = Color(0xFFFB7185).copy(alpha = lerp(0.22f, 0.28f, poseBlend)),
+                        color = Color(0xFFFB7185).copy(alpha = lerp(0.24f, if (isFemale) 0.36f else 0.28f, poseBlend)),
                         topLeft = Offset(rightEyeX - 2.dp.toPx(), headC.y + 2.dp.toPx()),
                         size = Size(5.5.dp.toPx(), 3.2.dp.toPx())
                     )
                     if (poseBlend > 0.12f) {
                         drawOval(
-                            color = Color(0xFFFB7185).copy(alpha = 0.28f * ((poseBlend - 0.12f) / 0.88f).coerceIn(0f, 1f)),
+                            color = Color(0xFFFB7185).copy(alpha = (if (isFemale) 0.36f else 0.28f) * ((poseBlend - 0.12f) / 0.88f).coerceIn(0f, 1f)),
                             topLeft = Offset(leftEyeX - 3.2.dp.toPx(), headC.y + 2.dp.toPx()),
                             size = Size(5.5.dp.toPx(), 3.2.dp.toPx())
                         )
                     }
 
-                    // Far/left lens rotates seamlessly out of side-profile perspective
                     if (poseBlend > 0.08f) {
                         val farAlpha = ((poseBlend - 0.08f) / 0.55f).coerceIn(0f, 1f)
-                        drawOval(
-                            color = VioletDeep.copy(alpha = 0.85f * farAlpha),
-                            topLeft = Offset(leftEyeX - 3.7.dp.toPx() * leftLensWidth, eyeY - 3.7.dp.toPx()),
-                            size = Size(7.4.dp.toPx() * leftLensWidth, 7.4.dp.toPx()),
-                            style = Stroke(width = 1.4.dp.toPx())
-                        )
+                        if (!isFemale) {
+                            drawOval(
+                                color = VioletDeep.copy(alpha = 0.85f * farAlpha),
+                                topLeft = Offset(leftEyeX - 3.7.dp.toPx() * leftLensWidth, eyeY - 3.7.dp.toPx()),
+                                size = Size(7.4.dp.toPx() * leftLensWidth, 7.4.dp.toPx()),
+                                style = Stroke(width = 1.4.dp.toPx())
+                            )
+                            drawLine(
+                                color = VioletDeep.copy(alpha = 0.85f * farAlpha),
+                                start = Offset(leftEyeX + 3.5.dp.toPx() * leftLensWidth, eyeY),
+                                end = Offset(rightEyeX - 3.6.dp.toPx(), eyeY),
+                                strokeWidth = 1.3.dp.toPx()
+                            )
+                        } else {
+                            // Delicate upper eyelash on far eye
+                            drawLine(
+                                color = Color(0xFF2A1D3D).copy(alpha = farAlpha),
+                                start = Offset(leftEyeX - 2.6.dp.toPx() * leftLensWidth, eyeY - 2.2.dp.toPx()),
+                                end = Offset(leftEyeX + 1.8.dp.toPx() * leftLensWidth, eyeY - 1.5.dp.toPx()),
+                                strokeWidth = 1.4.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
                         drawCircle(
                             color = Color(0xFF1F163B).copy(alpha = farAlpha),
-                            radius = 1.6.dp.toPx() * leftLensWidth.coerceAtLeast(0.5f),
+                            radius = (if (isFemale) 1.9.dp.toPx() else 1.6.dp.toPx()) * leftLensWidth.coerceAtLeast(0.5f),
                             center = Offset(leftEyeX, eyeY)
-                        )
-                        // Glasses nose bridge
-                        drawLine(
-                            color = VioletDeep.copy(alpha = 0.85f * farAlpha),
-                            start = Offset(leftEyeX + 3.5.dp.toPx() * leftLensWidth, eyeY),
-                            end = Offset(rightEyeX - 3.6.dp.toPx(), eyeY),
-                            strokeWidth = 1.3.dp.toPx()
                         )
                     }
 
-                    // Near/right lens & bright eye always crisp
-                    drawCircle(
-                        color = VioletDeep.copy(alpha = 0.85f),
-                        radius = 3.7.dp.toPx(),
-                        center = Offset(rightEyeX, eyeY),
-                        style = Stroke(width = 1.4.dp.toPx())
-                    )
+                    if (!isFemale) {
+                        drawCircle(
+                            color = VioletDeep.copy(alpha = 0.85f),
+                            radius = 3.7.dp.toPx(),
+                            center = Offset(rightEyeX, eyeY),
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                    } else {
+                        drawLine(
+                            color = Color(0xFF2A1D3D),
+                            start = Offset(rightEyeX - 1.8.dp.toPx(), eyeY - 1.6.dp.toPx()),
+                            end = Offset(rightEyeX + 2.8.dp.toPx(), eyeY - 2.4.dp.toPx()),
+                            strokeWidth = 1.4.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
                     drawCircle(
                         color = Color(0xFF1F163B),
-                        radius = 1.65.dp.toPx(),
+                        radius = if (isFemale) 1.9.dp.toPx() else 1.65.dp.toPx(),
                         center = Offset(rightEyeX + lerp(0.8.dp.toPx(), 0f, poseBlend), eyeY)
                     )
 
-                    // Single morphing smile widens warmly when greeting viewer
-                    val smileL = headC.x + lerp(4.5.dp.toPx(), -5.2.dp.toPx(), poseBlend)
-                    val smileR = headC.x + lerp(11.0.dp.toPx(), 5.2.dp.toPx(), poseBlend)
+                    // Single morphing smile
+                    val smileL = headC.x + lerp(4.2.dp.toPx(), -5.0.dp.toPx(), poseBlend)
+                    val smileR = headC.x + lerp(10.6.dp.toPx(), 5.0.dp.toPx(), poseBlend)
                     val smileMidX = (smileL + smileR) / 2f
-                    val smileDip = headC.y + lerp(8.2.dp.toPx(), 10.6.dp.toPx(), poseBlend)
+                    val smileDip = headC.y + lerp(8.0.dp.toPx(), 10.4.dp.toPx(), poseBlend)
                     val smile = Path().apply {
                         moveTo(smileL, headC.y + 4.8.dp.toPx())
                         quadraticTo(smileMidX, smileDip, smileR, headC.y + 4.8.dp.toPx())
                     }
                     drawPath(
                         smile,
-                        color = Color(0xFF8C4B35),
+                        color = if (isFemale) Color(0xFFBE185D) else Color(0xFF8C4B35),
                         style = Stroke(width = lerp(1.6.dp.toPx(), 2.0.dp.toPx(), poseBlend), cap = StrokeCap.Round)
                     )
 
-                    // 5. Front arm smoothly LIFTS OFF THE HANDLEBAR and WAVES an open friendly palm!
+                    // 5. Front arm smoothly lifts off handlebar and waves open palm
                     val frontShoulder = Offset(
                         hip.x + lerp(5.dp.toPx(), -halfShoulderW + 3.dp.toPx(), poseBlend),
                         shoulderY + 5.dp.toPx()
@@ -825,7 +969,6 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     val waveElbow = Offset(hip.x - 24.dp.toPx(), shoulderY + 12.dp.toPx())
                     val waveWristBase = Offset(hip.x - 27.dp.toPx(), shoulderY - 8.dp.toPx())
 
-                    // Wave sway on the raised forearm around the elbow pivot
                     val waveAngleDeg = waveOsc * 22f
                     val waveRad = (waveAngleDeg * PI.toFloat()) / 180f
                     val vwDx = waveWristBase.x - waveElbow.x
@@ -855,11 +998,10 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                     }
                     drawPath(
                         frontArm,
-                        color = Color(0xFFD8B4FE),
+                        color = sleeveLight,
                         style = Stroke(width = 7.4.dp.toPx(), cap = StrokeCap.Round)
                     )
 
-                    // Hand smoothly opens from handlebar fist into a warm waving open palm!
                     translate(left = wrist.x, top = wrist.y) {
                         rotate(degrees = waveAngleDeg * armWaveBlend, pivot = Offset.Zero) {
                             val palmW = lerp(8.4.dp.toPx(), 10.6.dp.toPx(), armWaveBlend)
@@ -870,20 +1012,15 @@ private fun DrawScope.drawUnifiedCyclingTeacher(
                                 size = Size(palmW, palmH),
                                 cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
                             )
-                            // Friendly fanned fingers unfold smoothly as the hand lifts to wave
                             if (armWaveBlend > 0.15f) {
                                 val fLen = ((armWaveBlend - 0.15f) / 0.85f).coerceIn(0f, 1f)
-                                val fingerStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
-                                val fingerColor = Color(0xFFFFDEC6)
-                                // 4 gentle upright fingers
-                                drawLine(fingerColor, Offset(-3.6.dp.toPx(), -4.dp.toPx()), Offset(-4.4.dp.toPx(), -4.dp.toPx() - 7.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
-                                drawLine(fingerColor, Offset(-1.2.dp.toPx(), -4.5.dp.toPx()), Offset(-1.4.dp.toPx(), -4.5.dp.toPx() - 8.4.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
-                                drawLine(fingerColor, Offset(1.3.dp.toPx(), -4.5.dp.toPx()), Offset(1.7.dp.toPx(), -4.5.dp.toPx() - 7.8.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
-                                drawLine(fingerColor, Offset(3.7.dp.toPx(), -3.6.dp.toPx()), Offset(4.8.dp.toPx(), -3.6.dp.toPx() - 6.0.dp.toPx() * fLen), strokeWidth = fingerStroke.width, cap = StrokeCap.Round)
-                                // Side thumb
+                                val fingerColor = Color(0xFFFFE4D2)
+                                drawLine(fingerColor, Offset(-3.6.dp.toPx(), -4.dp.toPx()), Offset(-4.4.dp.toPx(), -4.dp.toPx() - 7.dp.toPx() * fLen), strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                                drawLine(fingerColor, Offset(-1.2.dp.toPx(), -4.5.dp.toPx()), Offset(-1.4.dp.toPx(), -4.5.dp.toPx() - 8.4.dp.toPx() * fLen), strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                                drawLine(fingerColor, Offset(1.3.dp.toPx(), -4.5.dp.toPx()), Offset(1.7.dp.toPx(), -4.5.dp.toPx() - 7.8.dp.toPx() * fLen), strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                                drawLine(fingerColor, Offset(3.7.dp.toPx(), -3.6.dp.toPx()), Offset(4.8.dp.toPx(), -3.6.dp.toPx() - 6.0.dp.toPx() * fLen), strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
                                 drawLine(fingerColor, Offset(4.6.dp.toPx(), 0.dp.toPx()), Offset(4.6.dp.toPx() + 4.4.dp.toPx() * fLen, -3.dp.toPx() * fLen), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
                             }
-                            // Subtle golden twinkle arcs beside waving palm (zero text!)
                             if (armWaveBlend > 0.6f) {
                                 val sAlpha = ((armWaveBlend - 0.6f) / 0.4f).coerceIn(0f, 1f)
                                 val waveArcR = 3.6f + abs(waveOsc) * 2.2f
@@ -909,13 +1046,15 @@ private fun DrawScope.drawBicycle(
     crankLen: Float,
     seatPos: Offset,
     headTubeTop: Offset,
-    handleGrip: Offset
+    handleGrip: Offset,
+    isFemale: Boolean
 ) {
     val tireColor = Color(0xFF1A1033)
     val rimColor = GoldAccent
     val spokeColor = Color.White.copy(alpha = 0.58f)
-    val frameLight = Color(0xFFC084FC)
-    val frameMain = Color(0xFF7C3AED)
+    val frameLight = if (isFemale) Color(0xFFF9A8D4) else Color(0xFFC084FC)
+    val frameMain = if (isFemale) Color(0xFFDB2777) else Color(0xFF7C3AED)
+    val forkColor = if (isFemale) Color(0xFFFCE7F3) else Color(0xFFE9D5FF)
     val saddleColor = Color(0xFF78350F)
 
     fun drawWheel(cx: Float, cy: Float) {
@@ -931,11 +1070,7 @@ private fun DrawScope.drawBicycle(
                     strokeWidth = 1.dp.toPx()
                 )
             }
-            drawCircle(
-                color = GoldAccent,
-                radius = 2.dp.toPx(),
-                center = Offset(cx + (wheelR - 5.dp.toPx()), cy)
-            )
+            drawCircle(color = GoldAccent, radius = 2.dp.toPx(), center = Offset(cx + (wheelR - 5.dp.toPx()), cy))
             drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = Offset(cx, cy))
         }
     }
@@ -947,10 +1082,40 @@ private fun DrawScope.drawBicycle(
     drawLine(frameMain, Offset(rearWheelX, axleY), crankPos, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
     drawLine(frameLight, Offset(rearWheelX, axleY), seatCluster, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
     drawLine(frameLight, crankPos, seatCluster, strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
-    drawLine(frameLight, seatCluster, headTubeTop, strokeWidth = 3.4.dp.toPx(), cap = StrokeCap.Round)
+    if (!isFemale) {
+        drawLine(frameLight, seatCluster, headTubeTop, strokeWidth = 3.4.dp.toPx(), cap = StrokeCap.Round)
+    } else {
+        // Curved step-through classic ladies cruiser top tube
+        val stepTube = Path().apply {
+            moveTo(seatCluster.x, seatCluster.y + 4.dp.toPx())
+            quadraticTo(0.dp.toPx(), -26.dp.toPx(), headTubeTop.x, headTubeTop.y + 6.dp.toPx())
+        }
+        drawPath(stepTube, color = frameLight, style = Stroke(width = 3.4.dp.toPx(), cap = StrokeCap.Round))
+    }
     drawLine(frameMain, crankPos, Offset(headTubeTop.x + 1.dp.toPx(), headTubeTop.y + 8.dp.toPx()), strokeWidth = 3.2.dp.toPx(), cap = StrokeCap.Round)
-    drawLine(Color(0xFFE9D5FF), headTubeTop, Offset(frontWheelX, axleY), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(forkColor, headTubeTop, Offset(frontWheelX, axleY), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
     drawCircle(color = Color(0xFFFDE68A), radius = 3.dp.toPx(), center = Offset(headTubeTop.x + 5.dp.toPx(), headTubeTop.y + 3.dp.toPx()))
+
+    // Cute woven front wicker basket + tiny flower peek (female teacher only)
+    if (isFemale) {
+        drawRoundRect(
+            color = Color(0xFFD97706),
+            topLeft = Offset(headTubeTop.x + 2.dp.toPx(), headTubeTop.y - 11.dp.toPx()),
+            size = Size(12.dp.toPx(), 11.dp.toPx()),
+            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+        )
+        drawRoundRect(
+            color = Color(0xFFF59E0B),
+            topLeft = Offset(headTubeTop.x + 1.dp.toPx(), headTubeTop.y - 12.dp.toPx()),
+            size = Size(14.dp.toPx(), 3.dp.toPx()),
+            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+        )
+        // Tiny woven horizontal accent & cute white/gold flower
+        drawLine(Color(0xFF92400E), Offset(headTubeTop.x + 3.dp.toPx(), headTubeTop.y - 6.dp.toPx()), Offset(headTubeTop.x + 13.dp.toPx(), headTubeTop.y - 6.dp.toPx()), strokeWidth = 1.dp.toPx())
+        drawCircle(color = Color.White, radius = 3.dp.toPx(), center = Offset(headTubeTop.x + 9.dp.toPx(), headTubeTop.y - 13.5.dp.toPx()))
+        drawCircle(color = GoldAccent, radius = 1.4.dp.toPx(), center = Offset(headTubeTop.x + 9.dp.toPx(), headTubeTop.y - 13.5.dp.toPx()))
+        drawCircle(color = Color(0xFFF472B6), radius = 2.4.dp.toPx(), center = Offset(headTubeTop.x + 5.dp.toPx(), headTubeTop.y - 12.5.dp.toPx()))
+    }
 
     drawArc(
         color = GoldAccent.copy(alpha = 0.78f),
@@ -1030,6 +1195,555 @@ private fun lerpColor(a: Color, b: Color, t: Float): Color {
         blue = lerp(a.blue, b.blue, f),
         alpha = lerp(a.alpha, b.alpha, f)
     )
+}
+
+private fun DrawScope.drawStudentParade(
+    widthPx: Float,
+    floorY: Float,
+    t: Float,
+    scaleFactor: Float
+) {
+    val groupHalfW = 74.dp.toPx() * scaleFactor
+    val startX = -groupHalfW - 26.dp.toPx()
+    val stopX = widthPx / 2f
+    val endX = widthPx + groupHalfW + 30.dp.toPx()
+
+    val arriveEnd = 0.30f
+    val holdEnd = 0.68f
+    val groupCenterX = when {
+        t < arriveEnd -> lerp(startX, stopX, easeOutQuad((t / arriveEnd).coerceIn(0f, 1f)))
+        t < holdEnd -> stopX
+        else -> lerp(stopX, endX, easeInQuad(((t - holdEnd) / (1f - holdEnd)).coerceIn(0f, 1f)))
+    }
+
+    // Distance-driven walk phase so feet never skid or march in place while stopped
+    val traveledPx = when {
+        t < arriveEnd -> groupCenterX - startX
+        t < holdEnd -> stopX - startX
+        else -> (stopX - startX) + (groupCenterX - stopX)
+    }
+    val stridePx = 28.dp.toPx() * scaleFactor
+    val basePhase = (traveledPx / stridePx.coerceAtLeast(1f)) * 2f * PI.toFloat()
+
+    // Smooth overlapping turn-to-viewer blend (0 = walking right, 1 = facing front)
+    val poseBlend = when {
+        t < 0.24f -> 0f
+        t < 0.35f -> easeInOutSine((t - 0.24f) / 0.11f)
+        t < 0.61f -> 1f
+        t < 0.72f -> 1f - easeInOutSine((t - 0.61f) / 0.11f)
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
+    // Smooth overlapping arm raise & wave blend
+    val armWaveBlend = when {
+        t < 0.27f -> 0f
+        t < 0.38f -> easeInOutSine((t - 0.27f) / 0.11f)
+        t < 0.62f -> 1f
+        t < 0.71f -> 1f - easeInOutSine((t - 0.62f) / 0.09f)
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
+    val wp = ((t - 0.32f) / 0.34f).coerceIn(0f, 1f)
+
+    // SMA (kiri / paling tinggi): kemeja putih, celana abu-abu, dasi abu, tas ungu
+    drawWalkingStudent(
+        centerX = groupCenterX - 48.dp.toPx() * scaleFactor,
+        floorY = floorY,
+        phase = basePhase + 3.5f,
+        poseBlend = poseBlend,
+        armWaveBlend = armWaveBlend,
+        waveOsc = if (armWaveBlend > 0.01f) sin(wp * 5.2f * PI.toFloat() + 0.6f) * armWaveBlend else 0f,
+        waveT = t,
+        studentScale = scaleFactor * 0.96f,
+        pantsColor = Color(0xFF64748B),
+        pantsDarkColor = Color(0xFF475569),
+        tieColor = Color(0xFF475569),
+        bagColor = Color(0xFF7C3AED),
+        bagAccent = Color(0xFFC4B5FD),
+        skinColor = Color(0xFFF3C6A5),
+        hairColor = Color(0xFF1E1B2E),
+        hasSdCap = false,
+        shortPants = false,
+        hasWhiteHijab = false
+    )
+
+    // SMP (tengah / sedang): siswi perempuan berhijab putih, kemeja putih, biru SMP, tas biru muda
+    drawWalkingStudent(
+        centerX = groupCenterX,
+        floorY = floorY,
+        phase = basePhase + 1.8f,
+        poseBlend = poseBlend,
+        armWaveBlend = armWaveBlend,
+        waveOsc = if (armWaveBlend > 0.01f) sin(wp * 5.2f * PI.toFloat()) * armWaveBlend else 0f,
+        waveT = t,
+        studentScale = scaleFactor * 0.85f,
+        pantsColor = Color(0xFF1D4ED8),
+        pantsDarkColor = Color(0xFF1E3A8A),
+        tieColor = Color(0xFF1E40AF),
+        bagColor = Color(0xFF0EA5E9),
+        bagAccent = Color(0xFFBAE6FD),
+        skinColor = Color(0xFFF7CEB2),
+        hairColor = Color(0xFF23182E),
+        hasSdCap = false,
+        shortPants = false,
+        hasWhiteHijab = true
+    )
+
+    // SD (kanan / paling kecil): kemeja putih, celana merah SD, dasi merah, topi merah SD, tas kuning
+    drawWalkingStudent(
+        centerX = groupCenterX + 46.dp.toPx() * scaleFactor,
+        floorY = floorY,
+        phase = basePhase,
+        poseBlend = poseBlend,
+        armWaveBlend = armWaveBlend,
+        waveOsc = if (armWaveBlend > 0.01f) sin(wp * 5.2f * PI.toFloat() + 1.2f) * armWaveBlend else 0f,
+        waveT = t,
+        studentScale = scaleFactor * 0.74f,
+        pantsColor = Color(0xFFDC2626),
+        pantsDarkColor = Color(0xFF991B1B),
+        tieColor = Color(0xFFB91C1C),
+        bagColor = Color(0xFFF59E0B),
+        bagAccent = Color(0xFFFDE68A),
+        skinColor = Color(0xFFFAD3B9),
+        hairColor = Color(0xFF281A24),
+        hasSdCap = true,
+        shortPants = true,
+        hasWhiteHijab = false
+    )
+}
+
+private fun DrawScope.drawWalkingStudent(
+    centerX: Float,
+    floorY: Float,
+    phase: Float,
+    poseBlend: Float,
+    armWaveBlend: Float,
+    waveOsc: Float,
+    waveT: Float,
+    studentScale: Float,
+    pantsColor: Color,
+    pantsDarkColor: Color,
+    tieColor: Color,
+    bagColor: Color,
+    bagAccent: Color,
+    skinColor: Color,
+    hairColor: Color,
+    hasSdCap: Boolean,
+    shortPants: Boolean,
+    hasWhiteHijab: Boolean = false
+) {
+    val walkAmt = 1f - poseBlend
+    val s = sin(phase)
+    val c = cos(phase)
+    val bob = abs(s) * 3.0.dp.toPx() * walkAmt + sin(waveT * 14f) * 0.8.dp.toPx() * poseBlend
+    val swingLeg = s * 13.5.dp.toPx() * walkAmt
+    val swingArm = -s * 12.dp.toPx() * walkAmt
+    val backLift = (-c).coerceAtLeast(0f) * 5.dp.toPx() * walkAmt
+    val frontLift = c.coerceAtLeast(0f) * 5.dp.toPx() * walkAmt
+
+    // Soft oval ground shadow
+    drawOval(
+        color = Color(0xFF1B0942).copy(alpha = 0.34f),
+        topLeft = Offset(centerX - 18.dp.toPx() * studentScale, floorY - 3.5.dp.toPx()),
+        size = Size(36.dp.toPx() * studentScale, 7.5.dp.toPx())
+    )
+
+    translate(left = centerX, top = floorY) {
+        scale(scaleX = studentScale, scaleY = studentScale, pivot = Offset.Zero) {
+            val hipY = -44.dp.toPx() - bob
+            val shoulderY = hipY - 29.dp.toPx()
+            val headC = Offset(lerp(2.dp.toPx(), 0f, poseBlend), shoulderY - 17.5.dp.toPx())
+
+            // Backpack behind back (gently settles centered when facing forward)
+            val bagShiftX = lerp(-20.dp.toPx(), -14.dp.toPx(), poseBlend)
+            val bagW = lerp(13.dp.toPx(), 28.dp.toPx(), poseBlend)
+            rotate(degrees = s * 4f * walkAmt, pivot = Offset(-8.dp.toPx(), shoulderY + 6.dp.toPx())) {
+                drawRoundRect(
+                    color = bagColor,
+                    topLeft = Offset(bagShiftX, shoulderY + 2.dp.toPx()),
+                    size = Size(bagW, 24.dp.toPx()),
+                    cornerRadius = CornerRadius(4.5.dp.toPx(), 4.5.dp.toPx())
+                )
+                if (poseBlend < 0.7f) {
+                    drawRoundRect(
+                        color = bagAccent.copy(alpha = (1f - poseBlend / 0.7f).coerceIn(0f, 1f)),
+                        topLeft = Offset(bagShiftX + 1.dp.toPx(), shoulderY + 12.dp.toPx()),
+                        size = Size(9.dp.toPx(), 9.dp.toPx()),
+                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                    )
+                }
+            }
+
+            // Helper for a walking/standing leg
+            fun drawStudentLeg(hipX: Float, footX: Float, footLift: Float, mainColor: Color, kneeBias: Float) {
+                val footY = -4.dp.toPx() - footLift
+                val midX = (hipX + footX) / 2f + kneeBias * walkAmt
+                val midY = (hipY + footY) / 2f - 2.dp.toPx() * walkAmt
+                if (shortPants) {
+                    drawLine(
+                        color = mainColor,
+                        start = Offset(hipX, hipY),
+                        end = Offset(midX, midY),
+                        strokeWidth = 9.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = skinColor,
+                        start = Offset(midX, midY),
+                        end = Offset(midX + (footX - midX) * 0.45f, midY + (footY - midY) * 0.45f),
+                        strokeWidth = 6.8.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = Color.White,
+                        start = Offset(midX + (footX - midX) * 0.45f, midY + (footY - midY) * 0.45f),
+                        end = Offset(footX, footY - 1.5.dp.toPx()),
+                        strokeWidth = 6.8.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                } else {
+                    val legPath = Path().apply {
+                        moveTo(hipX, hipY)
+                        lineTo(midX, midY)
+                        lineTo(footX, footY - 3.dp.toPx())
+                    }
+                    drawPath(legPath, color = mainColor, style = Stroke(width = 8.6.dp.toPx(), cap = StrokeCap.Round))
+                    drawLine(
+                        color = Color.White,
+                        start = Offset(footX, footY - 4.dp.toPx()),
+                        end = Offset(footX, footY - 1.dp.toPx()),
+                        strokeWidth = 6.6.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                val shoeX = lerp(footX - 4.5.dp.toPx(), footX - 6.dp.toPx(), poseBlend)
+                drawOval(
+                    color = Color(0xFF1F143D),
+                    topLeft = Offset(shoeX, footY - 3.dp.toPx()),
+                    size = Size(lerp(13.dp.toPx(), 12.dp.toPx(), poseBlend), 6.5.dp.toPx())
+                )
+            }
+
+            // Back leg smoothly settles to left stance when facing front
+            val backHipX = lerp(0f, -5.5.dp.toPx(), poseBlend)
+            val backFootX = lerp(-swingLeg, -6.dp.toPx(), poseBlend)
+            drawStudentLeg(hipX = backHipX, footX = backFootX, footLift = backLift, mainColor = if (poseBlend > 0.5f) pantsColor else pantsDarkColor, kneeBias = 4.dp.toPx())
+
+            // Back arm (relaxes cleanly at right side when facing front)
+            val backSh = Offset(lerp(2.dp.toPx(), 12.dp.toPx(), poseBlend), shoulderY + 5.dp.toPx())
+            val backHand = Offset(
+                lerp(-swingArm + 2.dp.toPx(), 15.dp.toPx(), poseBlend),
+                lerp(hipY - 3.dp.toPx() + abs(s) * 2.dp.toPx(), hipY - 2.dp.toPx(), poseBlend)
+            )
+            drawLine(
+                color = lerpColor(Color(0xFFE2E8F0), Color.White, poseBlend),
+                start = backSh,
+                end = Offset((backSh.x + backHand.x) / 2f + 1.5.dp.toPx(), (backSh.y + backHand.y) / 2f),
+                strokeWidth = 6.8.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = skinColor,
+                start = Offset((backSh.x + backHand.x) / 2f + 1.5.dp.toPx(), (backSh.y + backHand.y) / 2f),
+                end = backHand,
+                strokeWidth = 5.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = skinColor, radius = 3.6.dp.toPx(), center = backHand)
+
+            // Front leg smoothly settles to right stance when facing front
+            val frontHipX = lerp(0f, 5.5.dp.toPx(), poseBlend)
+            val frontFootX = lerp(swingLeg, 6.dp.toPx(), poseBlend)
+            drawStudentLeg(hipX = frontHipX, footX = frontFootX, footLift = frontLift, mainColor = pantsColor, kneeBias = 5.dp.toPx())
+
+            // Torso smoothly straightens upright & widens slightly facing viewer
+            val torsoTilt = lerp(6f, 0f, poseBlend)
+            rotate(degrees = torsoTilt, pivot = Offset(0f, hipY)) {
+                val halfShirtW = lerp(10.5.dp.toPx(), 13.5.dp.toPx(), poseBlend)
+                val waistColor = if (shortPants) pantsColor else pantsDarkColor
+                drawRoundRect(
+                    color = waistColor,
+                    topLeft = Offset(-halfShirtW, hipY - 4.dp.toPx()),
+                    size = Size(halfShirtW * 2f, 7.dp.toPx()),
+                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                )
+                val shirtPath = Path().apply {
+                    moveTo(-halfShirtW, shoulderY)
+                    quadraticTo(0f, shoulderY - 4.dp.toPx(), halfShirtW, shoulderY)
+                    lineTo(halfShirtW - 0.5.dp.toPx(), hipY - 1.dp.toPx())
+                    lineTo(-halfShirtW + 0.5.dp.toPx(), hipY - 1.dp.toPx())
+                    close()
+                }
+                drawPath(
+                    path = shirtPath,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color(0xFFF1F5F9), Color.White, Color(0xFFE2E8F0)),
+                        startX = -halfShirtW,
+                        endX = halfShirtW
+                    )
+                )
+
+                val centerTieX = lerp(5.3.dp.toPx(), 0f, poseBlend)
+                if (hasWhiteHijab) {
+                    val backHijab = Path().apply {
+                        moveTo(-8.dp.toPx(), shoulderY - 12.dp.toPx())
+                        quadraticTo(
+                            -17.dp.toPx() - s * 2.dp.toPx() * walkAmt,
+                            shoulderY + 3.dp.toPx(),
+                            -12.dp.toPx() - s * 2.dp.toPx() * walkAmt,
+                            shoulderY + 13.dp.toPx()
+                        )
+                        lineTo(3.dp.toPx(), shoulderY + 4.dp.toPx())
+                        close()
+                    }
+                    drawPath(backHijab, color = Color(0xFFE2E8F0))
+                    val drapeHalfW = lerp(9.5.dp.toPx(), 13.5.dp.toPx(), poseBlend)
+                    val frontDrape = Path().apply {
+                        moveTo(centerTieX - drapeHalfW, shoulderY - 5.dp.toPx())
+                        lineTo(centerTieX + drapeHalfW, shoulderY - 5.dp.toPx())
+                        quadraticTo(centerTieX + drapeHalfW + 1.5.dp.toPx(), shoulderY + 10.dp.toPx(), centerTieX, shoulderY + 15.dp.toPx())
+                        quadraticTo(centerTieX - drapeHalfW - 1.5.dp.toPx(), shoulderY + 10.dp.toPx(), centerTieX - drapeHalfW, shoulderY - 5.dp.toPx())
+                        close()
+                    }
+                    drawPath(
+                        path = frontDrape,
+                        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFF8FAFC), Color(0xFFE2E8F0)))
+                    )
+                    drawCircle(color = tieColor, radius = 2.3.dp.toPx(), center = Offset(centerTieX, shoulderY + 0.5.dp.toPx()))
+                } else {
+                    val tieW = lerp(1.9.dp.toPx(), 2.4.dp.toPx(), poseBlend)
+                    val tie = Path().apply {
+                        moveTo(centerTieX - tieW * 0.85f, shoulderY + 1.dp.toPx())
+                        lineTo(centerTieX + tieW * 0.85f, shoulderY + 1.dp.toPx())
+                        lineTo(centerTieX + tieW, hipY - 12.dp.toPx())
+                        lineTo(centerTieX, hipY - 6.5.dp.toPx())
+                        lineTo(centerTieX - tieW, hipY - 12.dp.toPx())
+                        close()
+                    }
+                    drawPath(tie, color = tieColor)
+                }
+
+                // Backpack shoulder straps
+                val leftStrapX = lerp(-6.dp.toPx(), -9.5.dp.toPx(), poseBlend)
+                drawLine(
+                    color = bagColor,
+                    start = Offset(leftStrapX, shoulderY - 1.dp.toPx()),
+                    end = Offset(leftStrapX + 1.5.dp.toPx(), shoulderY + 16.dp.toPx()),
+                    strokeWidth = 3.1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                if (poseBlend > 0.15f) {
+                    val strapAlpha = ((poseBlend - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                    drawLine(
+                        color = bagColor.copy(alpha = strapAlpha),
+                        start = Offset(9.5.dp.toPx(), shoulderY - 1.dp.toPx()),
+                        end = Offset(8.dp.toPx(), shoulderY + 16.dp.toPx()),
+                        strokeWidth = 3.1.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // Neck & smiling head
+                drawRoundRect(
+                    color = skinColor,
+                    topLeft = Offset(lerp(-3.5.dp.toPx(), -4.dp.toPx(), poseBlend), shoulderY - 7.dp.toPx()),
+                    size = Size(8.dp.toPx(), 9.dp.toPx()),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                )
+                val headR = lerp(13.5.dp.toPx(), 14.2.dp.toPx(), poseBlend)
+                if (hasWhiteHijab) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White, Color(0xFFF1F5F9), Color(0xFFCBD5E1)),
+                            center = Offset(headC.x - 2.dp.toPx(), headC.y - 5.dp.toPx()),
+                            radius = headR * 1.48f
+                        ),
+                        radius = headR * 1.24f,
+                        center = Offset(headC.x - lerp(2.dp.toPx(), 0f, poseBlend), headC.y + 0.5.dp.toPx())
+                    )
+                    drawArc(
+                        color = tieColor.copy(alpha = 0.85f),
+                        startAngle = 195f,
+                        sweepAngle = 150f,
+                        useCenter = false,
+                        topLeft = Offset(headC.x - headR * 0.94f, headC.y - headR * 0.96f),
+                        size = Size(headR * 1.88f, headR * 1.88f),
+                        style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFE7D8), skinColor, Color(0xFFD89A74)),
+                        center = Offset(headC.x - 3.dp.toPx(), headC.y - 4.dp.toPx()),
+                        radius = headR * 1.3f
+                    ),
+                    radius = if (hasWhiteHijab) headR * 0.92f else headR,
+                    center = headC
+                )
+                if (hasWhiteHijab) {
+                    val hoodPath = Path().apply {
+                        addArc(
+                            Rect(
+                                headC.x - headR * 1.04f,
+                                headC.y - headR * 1.08f,
+                                headC.x + headR * 1.04f,
+                                headC.y + headR * 0.36f
+                            ),
+                            startAngleDegrees = 180f,
+                            sweepAngleDegrees = 180f
+                        )
+                    }
+                    drawPath(hoodPath, color = Color.White)
+                } else {
+                    val hairPath = Path().apply {
+                        addArc(
+                            Rect(
+                                headC.x - headR * 1.05f,
+                                headC.y - headR * 1.06f,
+                                headC.x + headR * 1.05f,
+                                headC.y + headR * 0.52f
+                            ),
+                            startAngleDegrees = 175f,
+                            sweepAngleDegrees = 190f
+                        )
+                    }
+                    drawPath(hairPath, color = hairColor)
+                }
+
+                // Classic Indonesian red-white SD cap (smoothly rotates front-facing)
+                if (hasSdCap) {
+                    val capDome = Path().apply {
+                        addArc(
+                            Rect(
+                                headC.x - headR * 1.08f,
+                                headC.y - headR * 1.18f,
+                                headC.x + headR * 1.08f,
+                                headC.y + headR * 0.2f
+                            ),
+                            startAngleDegrees = 180f,
+                            sweepAngleDegrees = 180f
+                        )
+                    }
+                    drawPath(capDome, color = Color(0xFFDC2626))
+                    drawRoundRect(
+                        color = Color(0xFFB91C1C),
+                        topLeft = Offset(lerp(headC.x - 2.dp.toPx(), headC.x - headR * 0.85f, poseBlend), headC.y - headR * 0.58f),
+                        size = Size(lerp(headR * 1.52f, headR * 1.7f, poseBlend), 4.dp.toPx()),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = 2.6.dp.toPx(),
+                        center = Offset(lerp(headC.x + 5.5.dp.toPx(), headC.x, poseBlend), headC.y - headR * 0.78f)
+                    )
+                }
+
+                // Face features smoothly turn side -> front facing viewer
+                val eyeY = headC.y - 0.5.dp.toPx()
+                val rightEyeX = headC.x + lerp(6.5.dp.toPx(), 4.6.dp.toPx(), poseBlend)
+                val leftEyeX = headC.x + lerp(3.4.dp.toPx(), -4.6.dp.toPx(), poseBlend)
+                drawOval(
+                    color = Color(0xFFFB7185).copy(alpha = if (hasWhiteHijab) 0.42f else 0.34f),
+                    topLeft = Offset(rightEyeX - 2.4.dp.toPx(), headC.y + 2.5.dp.toPx()),
+                    size = Size(5.2.dp.toPx(), 3.dp.toPx())
+                )
+                if (poseBlend > 0.12f) {
+                    val farAlpha = ((poseBlend - 0.12f) / 0.65f).coerceIn(0f, 1f)
+                    drawOval(
+                        color = Color(0xFFFB7185).copy(alpha = (if (hasWhiteHijab) 0.42f else 0.34f) * farAlpha),
+                        topLeft = Offset(leftEyeX - 2.8.dp.toPx(), headC.y + 2.5.dp.toPx()),
+                        size = Size(5.2.dp.toPx(), 3.dp.toPx())
+                    )
+                    if (hasWhiteHijab) {
+                        drawLine(
+                            color = Color(0xFF2A1D3D).copy(alpha = farAlpha),
+                            start = Offset(leftEyeX - 2.6.dp.toPx(), eyeY - 2.4.dp.toPx()),
+                            end = Offset(leftEyeX + 1.8.dp.toPx(), eyeY - 1.6.dp.toPx()),
+                            strokeWidth = 1.4.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    drawCircle(color = Color(0xFF1F163B).copy(alpha = farAlpha), radius = 1.9.dp.toPx(), center = Offset(leftEyeX, eyeY))
+                    drawCircle(color = Color.White.copy(alpha = farAlpha), radius = 0.65.dp.toPx(), center = Offset(leftEyeX + 0.5.dp.toPx(), eyeY - 0.6.dp.toPx()))
+                }
+                if (hasWhiteHijab) {
+                    drawLine(
+                        color = Color(0xFF2A1D3D),
+                        start = Offset(rightEyeX - 1.8.dp.toPx(), eyeY - 1.8.dp.toPx()),
+                        end = Offset(rightEyeX + 2.8.dp.toPx(), eyeY - 2.6.dp.toPx()),
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                drawCircle(color = Color(0xFF1F163B), radius = 1.9.dp.toPx(), center = Offset(rightEyeX, eyeY))
+                drawCircle(color = Color.White, radius = 0.65.dp.toPx(), center = Offset(rightEyeX + 0.6.dp.toPx(), eyeY - 0.6.dp.toPx()))
+
+                val smileL = headC.x + lerp(3.8.dp.toPx(), -4.6.dp.toPx(), poseBlend)
+                val smileR = headC.x + lerp(11.2.dp.toPx(), 4.6.dp.toPx(), poseBlend)
+                val smile = Path().apply {
+                    moveTo(smileL, headC.y + 5.0.dp.toPx())
+                    quadraticTo((smileL + smileR) / 2f, headC.y + lerp(9.0.dp.toPx(), 9.8.dp.toPx(), poseBlend), smileR, headC.y + 4.8.dp.toPx())
+                }
+                drawPath(
+                    smile,
+                    color = if (hasWhiteHijab) Color(0xFFBE185D) else Color(0xFF9A3412),
+                    style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
+                )
+
+                // Front arm smoothly lifts from walking swing up to cheerful open-palm wave!
+                val frontSh = Offset(lerp(1.dp.toPx(), -11.5.dp.toPx(), poseBlend), shoulderY + 5.dp.toPx())
+                val walkHand = Offset(swingArm + 2.dp.toPx(), hipY - 2.dp.toPx() + abs(s) * 2.dp.toPx())
+                val walkEl = Offset((frontSh.x + walkHand.x) / 2f + 1.5.dp.toPx(), (frontSh.y + walkHand.y) / 2f + 1.dp.toPx())
+
+                val waveEl = Offset(-21.dp.toPx(), shoulderY + 8.dp.toPx())
+                val waveWrBase = Offset(-23.dp.toPx(), shoulderY - 12.dp.toPx())
+                val waveAngleDeg = waveOsc * 22f
+                val waveRad = (waveAngleDeg * PI.toFloat()) / 180f
+                val vwDx = waveWrBase.x - waveEl.x
+                val vwDy = waveWrBase.y - waveEl.y
+                val waveWr = Offset(
+                    waveEl.x + vwDx * cos(waveRad) - vwDy * sin(waveRad),
+                    waveEl.y + vwDx * sin(waveRad) + vwDy * cos(waveRad)
+                )
+
+                val fEl = Offset(lerp(walkEl.x, waveEl.x, armWaveBlend), lerp(walkEl.y, waveEl.y, armWaveBlend))
+                val frontHand = Offset(lerp(walkHand.x, waveWr.x, armWaveBlend), lerp(walkHand.y, waveWr.y, armWaveBlend))
+
+                drawLine(
+                    color = Color.White,
+                    start = frontSh,
+                    end = fEl,
+                    strokeWidth = 7.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = skinColor,
+                    start = fEl,
+                    end = frontHand,
+                    strokeWidth = 5.8.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                translate(left = frontHand.x, top = frontHand.y) {
+                    rotate(degrees = waveAngleDeg * armWaveBlend, pivot = Offset.Zero) {
+                        val palmR = lerp(3.8.dp.toPx(), 4.8.dp.toPx(), armWaveBlend)
+                        drawCircle(color = skinColor, radius = palmR, center = Offset.Zero)
+                        if (armWaveBlend > 0.18f) {
+                            val fLen = ((armWaveBlend - 0.18f) / 0.82f).coerceIn(0f, 1f)
+                            val fColor = Color(0xFFFFE7D8)
+                            drawLine(fColor, Offset(-3.2.dp.toPx(), -3.dp.toPx()), Offset(-4.dp.toPx(), -3.dp.toPx() - 6.dp.toPx() * fLen), strokeWidth = 2.1.dp.toPx(), cap = StrokeCap.Round)
+                            drawLine(fColor, Offset(-1.0.dp.toPx(), -3.5.dp.toPx()), Offset(-1.2.dp.toPx(), -3.5.dp.toPx() - 7.2.dp.toPx() * fLen), strokeWidth = 2.1.dp.toPx(), cap = StrokeCap.Round)
+                            drawLine(fColor, Offset(1.2.dp.toPx(), -3.5.dp.toPx()), Offset(1.5.dp.toPx(), -3.5.dp.toPx() - 6.7.dp.toPx() * fLen), strokeWidth = 2.1.dp.toPx(), cap = StrokeCap.Round)
+                            drawLine(fColor, Offset(3.2.dp.toPx(), -2.8.dp.toPx()), Offset(4.2.dp.toPx(), -2.8.dp.toPx() - 5.2.dp.toPx() * fLen), strokeWidth = 2.1.dp.toPx(), cap = StrokeCap.Round)
+                        }
+                        if (armWaveBlend > 0.62f) {
+                            val sAlpha = ((armWaveBlend - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                            drawSparkleB(Offset(-10.dp.toPx(), -11.dp.toPx()), 3.4f + abs(waveOsc) * 1.8f, GoldAccent.copy(alpha = sAlpha * 0.9f))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun DrawScope.drawSparkleB(center: Offset, radius: Float, color: Color) {
