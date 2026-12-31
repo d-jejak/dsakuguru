@@ -747,15 +747,148 @@ function openNotificationsModal() {
 /* ==========================================================================
    AUTH SCREEN (1:1 Android AuthScreen.kt — Official Logo + Claymorphic Hero)
    ========================================================================== */
+const AUTH_INTRO_SESSION_KEY = "dsaku_auth_intro_done";
+let authIntroTimerIds = [];
+
+function clearAuthIntroTimers() {
+  authIntroTimerIds.forEach((id) => clearTimeout(id));
+  authIntroTimerIds = [];
+}
+
+function shouldShowDoorIntro() {
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return false;
+    }
+    return sessionStorage.getItem(AUTH_INTRO_SESSION_KEY) !== "1";
+  } catch {
+    return false;
+  }
+}
+
+function markDoorIntroDone() {
+  try {
+    sessionStorage.setItem(AUTH_INTRO_SESSION_KEY, "1");
+  } catch {
+    // ignore storage quota/privacy mode errors
+  }
+}
+
+function renderDoorIntroOverlay() {
+  return `
+    <div class="door-intro-overlay" id="door-intro-overlay" role="dialog" aria-label="Animasi Pembuka D'SAKU GURU">
+      <div class="door-intro-camera" id="door-intro-camera">
+        <div class="door-intro-stage">
+          <div class="door-intro-orb orb-a"></div>
+          <div class="door-intro-orb orb-b"></div>
+          <span class="door-sparkle sp-1">✦</span>
+          <span class="door-sparkle sp-2">✧</span>
+          <span class="door-sparkle sp-3">✦</span>
+
+          <div class="door-wall"></div>
+          <div class="door-floor">
+            <div class="door-runner"></div>
+          </div>
+
+          <div class="door-portal-wrap">
+            <div class="door-plaque">D'SAKU</div>
+            <div class="door-frame">
+              <div class="door-interior">
+                <div class="door-light-beam"></div>
+                <span class="door-portal-star">✦</span>
+              </div>
+              <div class="door-leaf">
+                <div class="door-panel top"></div>
+                <div class="door-panel bottom"></div>
+                <div class="door-knob"></div>
+              </div>
+              <div class="door-knock-ripples" aria-hidden="true">
+                <span class="ripple r1"></span>
+                <span class="ripple r2"></span>
+              </div>
+            </div>
+            <div class="door-plant" aria-hidden="true">
+              <span class="plant-leaf l1"></span>
+              <span class="plant-leaf l2"></span>
+              <span class="plant-leaf l3"></span>
+              <span class="plant-pot"></span>
+            </div>
+          </div>
+
+          <div class="teacher-walker" aria-hidden="true">
+            <div class="teacher-bubble">Halo! 👋</div>
+            <svg viewBox="0 0 120 180" class="teacher-svg" xmlns="http://www.w3.org/2000/svg">
+              <ellipse class="t-shadow" cx="58" cy="170" rx="28" ry="6" fill="rgba(45,22,95,0.28)" />
+              <g class="t-body-bob">
+                <!-- Legs -->
+                <g class="t-leg-back">
+                  <rect x="46" y="114" width="12" height="44" rx="6" fill="#31205C" />
+                  <ellipse cx="56" cy="160" rx="11" ry="5" fill="#1F143D" />
+                </g>
+                <g class="t-leg-front">
+                  <rect x="59" y="114" width="12" height="44" rx="6" fill="#462E82" />
+                  <ellipse cx="69" cy="160" rx="11" ry="5" fill="#1F143D" />
+                </g>
+
+                <!-- Back waving arm -->
+                <g class="t-arm-wave">
+                  <path d="M62 72 Q82 54 90 36" stroke="#7C3AED" stroke-width="11" stroke-linecap="round" fill="none" />
+                  <circle cx="91" cy="33" r="6.5" fill="#F2B892" />
+                </g>
+
+                <!-- Torso / Blazer + Tie -->
+                <path d="M40 70 C40 60 76 60 76 70 L79 119 L37 119 Z" fill="#7C3AED" />
+                <path d="M51 64 L65 64 L62 110 L54 110 Z" fill="#FFFFFF" />
+                <path d="M56 67 L60 67 L61.5 92 L58 98 L54.5 92 Z" fill="#F5B727" />
+                <path d="M40 70 L53 66 L54 92 L43 118 L37 118 Z" fill="#6D28D9" />
+                <path d="M76 70 L63 66 L62 92 L73 118 L79 118 Z" fill="#5B21B6" />
+
+                <!-- Head -->
+                <rect x="53" y="54" width="10" height="12" rx="4" fill="#E8A67E" />
+                <circle cx="58" cy="40" r="18" fill="#F4C2A1" />
+                <!-- Hair -->
+                <path d="M40 39 C40 20 76 20 76 38 C74 30 66 26 57 27 C49 28 43 32 40 39 Z" fill="#2A1D3D" />
+                <!-- Glasses + Smile -->
+                <circle cx="62" cy="40" r="4.2" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
+                <circle cx="71" cy="40" r="3.6" fill="none" stroke="#2A1D3D" stroke-width="1.8" />
+                <line x1="66.2" y1="40" x2="67.5" y2="40" stroke="#2A1D3D" stroke-width="1.6" />
+                <circle cx="63" cy="40" r="1.4" fill="#2A1D3D" />
+                <circle cx="71.5" cy="40" r="1.3" fill="#2A1D3D" />
+                <path d="M61 48 Q66 52 70 47.5" stroke="#8C4B35" stroke-width="1.9" stroke-linecap="round" fill="none" />
+
+                <!-- Front arm holding folder/book & knocking -->
+                <g class="t-arm-front">
+                  <path d="M51 74 Q64 90 77 88" stroke="#9F5BFF" stroke-width="10.5" stroke-linecap="round" fill="none" />
+                  <circle cx="79" cy="88" r="5.5" fill="#F4C2A1" />
+                </g>
+                <g class="t-book">
+                  <rect x="33" y="88" width="16" height="22" rx="3" fill="#F5B727" transform="rotate(-10 41 99)" />
+                  <rect x="35" y="90" width="12" height="18" rx="1.5" fill="#FFF7D6" transform="rotate(-10 41 99)" />
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="door-intro-hud">
+        <div class="door-intro-caption" id="door-intro-caption">Selamat datang, Bapak/Ibu Guru!</div>
+        <button type="button" class="door-intro-skip" id="door-intro-skip">Lewati →</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderAuthScreen() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const savedAccounts = getSavedLoginAccounts();
   const apkCfg = resolveAndroidApkConfig(state.appSettings);
   const androidApkDownloadUrl = apkCfg.downloadUrl;
   const androidApkFileName = apkCfg.fileName;
+  const showIntro = shouldShowDoorIntro();
 
   return `
-    <div class="auth-page">
+    <div class="auth-page ${showIntro ? "auth-intro-active" : "auth-revealed"}" id="auth-page-root">
       <div class="auth-wrap">
         <div class="auth-topbar">
           <button
@@ -780,7 +913,7 @@ function renderAuthScreen() {
           <div class="brand-tagline-pill">Semua Urusan Guru, Cukup Dari Saku</div>
         </div>
 
-        <div class="auth-card">
+        <div class="auth-card" id="auth-card">
           <div class="auth-tabs">
             <button class="auth-tab ${state.authTab === "login" ? "active" : ""}" data-auth-tab="login">Masuk Akun</button>
             <button class="auth-tab ${state.authTab === "register" ? "active" : ""}" data-auth-tab="register">Daftar Guru</button>
@@ -813,11 +946,11 @@ function renderAuthScreen() {
                 <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;cursor:pointer;">
                   <input type="checkbox" name="remember" checked /> Ingat akun saya
                 </label>
-                <button type="button" class="btn btn-sm" style="background:transparent;color:var(--primary);padding:4px 6px;" id="btn-forgot-pw">Lupa sandi?</button>
+                <button type="button" class="btn btn-sm auth-link-btn" style="background:transparent;color:var(--primary);padding:4px 6px;" id="btn-forgot-pw">Lupa sandi?</button>
               </div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">LOGIN</button>
+              <button type="submit" class="btn btn-primary btn-auth-submit auth-btn-shimmer" id="login-submit-btn" style="width:100%;">LOGIN</button>
               <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);text-align:center;">
-                <button type="button" class="btn btn-primary" id="btn-open-exam-qr" style="width:100%;">
+                <button type="button" class="btn btn-primary auth-btn-shimmer auth-btn-exam" id="btn-open-exam-qr" style="width:100%;">
                   🛡️ EXAM GO
                 </button>
                 <div class="muted" style="font-size:11px;margin-top:6px;">Ujian online anti-nyontek (QR Code &amp; semua link soal) tanpa login guru.</div>
@@ -866,17 +999,40 @@ function renderAuthScreen() {
               <div class="field"><label>NIP (Opsional)</label><input class="input" name="nip" placeholder="-" /></div>
               <div class="field"><label>Email</label><input class="input" type="email" name="email" required /></div>
               <div class="field"><label>Kata Sandi (min. 6 karakter)</label><input class="input" type="password" name="password" minlength="6" required /></div>
-              <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Ajukan Pendaftaran</button>
+              <button type="submit" class="btn btn-primary btn-auth-submit auth-btn-shimmer" style="width:100%;margin-top:6px;">Ajukan Pendaftaran</button>
             </form>
           `}
 
         </div>
       </div>
+      ${showIntro ? renderDoorIntroOverlay() : ""}
     </div>
   `;
 }
 
 function bindAuthEvents() {
+  clearAuthIntroTimers();
+  const introOverlay = document.getElementById("door-intro-overlay");
+  const authRoot = document.getElementById("auth-page-root");
+  if (introOverlay && authRoot) {
+    const finishIntro = () => {
+      clearAuthIntroTimers();
+      markDoorIntroDone();
+      authRoot.classList.remove("auth-intro-active");
+      authRoot.classList.add("auth-revealed");
+      introOverlay.classList.add("is-leaving");
+      authIntroTimerIds.push(setTimeout(() => introOverlay.remove(), 420));
+    };
+
+    const caption = document.getElementById("door-intro-caption");
+    if (caption) {
+      authIntroTimerIds.push(setTimeout(() => { caption.textContent = "Membuka Ruang Guru D'SAKU..."; }, 1350));
+      authIntroTimerIds.push(setTimeout(() => { caption.textContent = "Masuk ke Aplikasi..."; }, 2080));
+    }
+    authIntroTimerIds.push(setTimeout(finishIntro, 3380));
+    document.getElementById("door-intro-skip")?.addEventListener("click", finishIntro);
+  }
+
   document.getElementById("auth-download-android-btn")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     const url = btn.dataset.apkUrl;
@@ -962,10 +1118,15 @@ function bindAuthEvents() {
     });
   });
 
-  document.getElementById("toggle-login-pw")?.addEventListener("click", () => {
+  document.getElementById("toggle-login-pw")?.addEventListener("click", (e) => {
     const inp = document.getElementById("login-pw-input");
+    const btn = e.currentTarget;
     if (!inp) return;
     inp.type = inp.type === "password" ? "text" : "password";
+    btn.classList.toggle("is-toggled", inp.type === "text");
+    btn.classList.remove("pw-pop");
+    void btn.offsetWidth;
+    btn.classList.add("pw-pop");
   });
 
   document.getElementById("btn-forgot-pw")?.addEventListener("click", () => {
@@ -977,30 +1138,69 @@ function bindAuthEvents() {
     });
   });
 
+  const triggerAuthShake = () => {
+    const card = document.getElementById("auth-card");
+    if (!card) return;
+    card.classList.remove("auth-shake");
+    void card.offsetWidth;
+    card.classList.add("auth-shake");
+  };
+
   document.getElementById("login-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const submitBtn = document.getElementById("login-submit-btn");
+    const defaultLabel = "LOGIN";
     const fd = new FormData(e.target);
     const email = String(fd.get("email") || "").trim().toLowerCase();
     const password = String(fd.get("password") || "");
     const remember = fd.get("remember") === "on";
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.classList.remove("is-success");
+      submitBtn.classList.add("is-loading");
+      submitBtn.textContent = "Memverifikasi...";
+    }
+
+    const resetSubmitBtn = () => {
+      if (!submitBtn) return;
+      submitBtn.disabled = false;
+      submitBtn.classList.remove("is-loading", "is-success");
+      submitBtn.textContent = defaultLabel;
+    };
+
     try {
       const rows = await sb.select("dsaku_users", { email: `eq.${email}`, limit: 1 });
       const found = Array.isArray(rows) ? rows[0] : null;
       if (!found) {
+        resetSubmitBtn();
+        triggerAuthShake();
         showToast("Email tidak ditemukan di cloud. Pastikan sudah sinkron dari Android atau daftar akun baru.", "error");
         return;
       }
       const ok = await verifyPassword(password, found.password_hash);
       if (!ok) {
+        resetSubmitBtn();
+        triggerAuthShake();
         showToast("Kata sandi salah.", "error");
         return;
       }
       if (found.status_code !== "APPROVED") {
+        resetSubmitBtn();
+        triggerAuthShake();
         showToast(`Status akun Anda: ${found.status_code}. Hubungi Admin untuk persetujuan.`, "error");
         return;
       }
       const safeUser = { ...found };
       delete safeUser.password_hash;
+
+      if (submitBtn) {
+        submitBtn.classList.remove("is-loading");
+        submitBtn.classList.add("is-success");
+        submitBtn.textContent = "✅ Berhasil Masuk!";
+      }
+      await new Promise((r) => setTimeout(r, 380));
+
       clearLoadedData();
       state.activePage = "dashboard";
       state.user = safeUser;
@@ -1009,6 +1209,8 @@ function bindAuthEvents() {
       showToast(`Selamat datang, ${safeUser.full_name}!`, "success");
       await refreshAll();
     } catch (err) {
+      resetSubmitBtn();
+      triggerAuthShake();
       showToast(err.message, "error");
     }
   });

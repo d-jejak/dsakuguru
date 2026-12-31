@@ -1,7 +1,15 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -10,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,10 +93,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -107,10 +118,12 @@ import com.example.model.NpsnHelper
 import com.example.model.RegistrationRoleType
 import com.example.model.UserRole
 import com.example.model.WhatsAppHelper
+import com.example.ui.components.AuthDoorIntroSession
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftGlowingPillButton
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftSegmentedControl
+import com.example.ui.components.TeacherDoorIntroOverlay
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.StatusErrorBg
 import com.example.ui.theme.StatusErrorFg
@@ -183,6 +196,115 @@ fun AuthScreen(
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showSetupAdminDialog by remember { mutableStateOf(false) }
+    var showDoorIntro by remember { mutableStateOf(!AuthDoorIntroSession.hasPlayed) }
+    val formRevealed = !showDoorIntro
+
+    // Staggered entrance values driven right after the teacher door intro opens
+    val topBarAlpha by animateFloatAsState(
+        targetValue = if (formRevealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, delayMillis = 20),
+        label = "auth_topbar_alpha"
+    )
+    val topBarOffsetY by animateFloatAsState(
+        targetValue = if (formRevealed) 0f else -24f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        label = "auth_topbar_y"
+    )
+    val heroAlpha by animateFloatAsState(
+        targetValue = if (formRevealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 420, delayMillis = 80),
+        label = "auth_hero_alpha"
+    )
+    val heroScale by animateFloatAsState(
+        targetValue = if (formRevealed) 1f else 0.90f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "auth_hero_scale"
+    )
+    val tabsAlpha by animateFloatAsState(
+        targetValue = if (formRevealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 380, delayMillis = 160),
+        label = "auth_tabs_alpha"
+    )
+    val tabsOffsetY by animateFloatAsState(
+        targetValue = if (formRevealed) 0f else 22f,
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
+        label = "auth_tabs_y"
+    )
+    val cardAlpha by animateFloatAsState(
+        targetValue = if (formRevealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 460, delayMillis = 220),
+        label = "auth_card_alpha"
+    )
+    val cardOffsetY by animateFloatAsState(
+        targetValue = if (formRevealed) 0f else 38f,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+        label = "auth_card_y"
+    )
+
+    // Ambient living animations inside the Login screen
+    val infiniteTransition = rememberInfiniteTransition(label = "auth_ambient")
+    val orbDrift by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "auth_orb_drift"
+    )
+    val logoFloatY by infiniteTransition.animateFloat(
+        initialValue = -3.5f,
+        targetValue = 3.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "auth_logo_float"
+    )
+    val titleShimmerX by infiniteTransition.animateFloat(
+        initialValue = -220f,
+        targetValue = 680f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "auth_title_shimmer"
+    )
+    val btnShimmerProgress by infiniteTransition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, delayMillis = 700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "auth_btn_shimmer"
+    )
+    val examShimmerProgress by infiniteTransition.animateFloat(
+        initialValue = -0.45f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, delayMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "auth_exam_shimmer"
+    )
+
+    // Horizontal shake feedback on error banner
+    val cardShakeX = remember { Animatable(0f) }
+    LaunchedEffect(bannerMessage, bannerIsError) {
+        if (!bannerMessage.isNullOrBlank() && bannerIsError) {
+            listOf(-18f, 16f, -12f, 10f, -6f, 4f, 0f).forEach { target ->
+                cardShakeX.animateTo(target, animationSpec = tween(durationMillis = 48))
+            }
+        }
+    }
+
+    // Subtle rotation/pop when toggling password visibility
+    val eyeSpin by animateFloatAsState(
+        targetValue = if (passwordVisible) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        label = "auth_eye_spin"
+    )
 
     LaunchedEffect(initialSavedEmail, initialSavedPassword) {
         if (email.isBlank() && initialSavedEmail.isNotBlank()) {
@@ -207,6 +329,30 @@ fun AuthScreen(
             .windowInsetsPadding(WindowInsets.statusBars),
         contentAlignment = Alignment.TopCenter
     ) {
+        // Subtle ambient floating background orbs
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(VioletBright.copy(alpha = if (isDarkTheme) 0.16f else 0.14f), Color.Transparent),
+                    center = Offset(w * (0.14f + orbDrift * 0.08f), h * (0.10f + orbDrift * 0.05f)),
+                    radius = w * 0.52f
+                ),
+                radius = w * 0.52f,
+                center = Offset(w * (0.14f + orbDrift * 0.08f), h * (0.10f + orbDrift * 0.05f))
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(GoldAccent.copy(alpha = if (isDarkTheme) 0.10f else 0.13f), Color.Transparent),
+                    center = Offset(w * (0.86f - orbDrift * 0.07f), h * (0.82f - orbDrift * 0.06f)),
+                    radius = w * 0.48f
+                ),
+                radius = w * 0.48f,
+                center = Offset(w * (0.86f - orbDrift * 0.07f), h * (0.82f - orbDrift * 0.06f))
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -217,7 +363,12 @@ fun AuthScreen(
         ) {
             // Top bar with Guide & Theme Switch
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = topBarAlpha
+                        translationY = topBarOffsetY
+                    },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -257,17 +408,18 @@ fun AuthScreen(
                 )
             }
 
-            // Brand Hero Card with Custom D'SAKU GURU Logo & Signature Gradient Title + Tagline
-            val heroTitleBrush = remember {
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color.White,
-                        Color(0xFFFFF4CC),
-                        GoldAccent,
-                        Color(0xFFFFD54F)
-                    )
-                )
-            }
+            // Brand Hero Card with Custom D'SAKU GURU Logo & Animated Gold Shimmer Title + Tagline
+            val heroTitleBrush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White,
+                    Color(0xFFFFF4CC),
+                    GoldAccent,
+                    Color(0xFFFFF8DC),
+                    Color(0xFFFFD54F)
+                ),
+                start = Offset(titleShimmerX, 0f),
+                end = Offset(titleShimmerX + 260f, 40f)
+            )
             val heroTaglineTextBrush = remember {
                 Brush.horizontalGradient(
                     colors = listOf(
@@ -299,6 +451,11 @@ fun AuthScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = heroAlpha
+                        scaleX = heroScale
+                        scaleY = heroScale
+                    }
                     .shadow(
                         elevation = 16.dp,
                         shape = RoundedCornerShape(28.dp),
@@ -360,7 +517,11 @@ fun AuthScreen(
                         painter = painterResource(id = R.drawable.logo_dsaku_guru),
                         contentDescription = stringResource(id = R.string.app_display_name),
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(116.dp)
+                        modifier = Modifier
+                            .size(116.dp)
+                            .graphicsLayer {
+                                translationY = logoFloatY * density
+                            }
                     )
                     Text(
                         text = stringResource(id = R.string.app_display_name),
@@ -407,7 +568,7 @@ fun AuthScreen(
                     )
                     if (activeTab == AuthTab.REGISTER) {
                         Text(
-                            text = "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP/SMA, nomor WA & NPSN 8 digit.",
+                            text = "Pilih peran (Guru Kelas, Guru Mapel, Guru BK, atau Kepala Sekolah), jenjang SD/SMP/SMA/SMK, nomor WA & NPSN 8 digit.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.9f),
                             textAlign = TextAlign.Center
@@ -417,12 +578,21 @@ fun AuthScreen(
             }
 
             // Unified Login / Register Tabs
-            SoftSegmentedControl(
-                items = AuthTab.entries,
-                selectedItem = activeTab,
-                labelProvider = { it.label },
-                onSelect = { activeTab = it }
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = tabsAlpha
+                        translationY = tabsOffsetY
+                    }
+            ) {
+                SoftSegmentedControl(
+                    items = AuthTab.entries,
+                    selectedItem = activeTab,
+                    labelProvider = { it.label },
+                    onSelect = { activeTab = it }
+                )
+            }
 
             AnimatedVisibility(
                 visible = !bannerMessage.isNullOrBlank(),
@@ -483,7 +653,16 @@ fun AuthScreen(
             }
 
             // Unified Teacher Login / Registration Card (No SD/SMP Split)
-            SoftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+            SoftCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = cardAlpha
+                        translationY = cardOffsetY
+                        translationX = cardShakeX.value
+                    },
+                contentPadding = 20.dp
+            ) {
                 if (activeTab == AuthTab.LOGIN && savedAccounts.isNotEmpty()) {
                     Text(
                         text = "Akun Tersimpan (Masuk 1-Klik)",
@@ -853,7 +1032,10 @@ fun AuthScreen(
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi"
+                                contentDescription = if (passwordVisible) "Sembunyikan sandi" else "Lihat sandi",
+                                modifier = Modifier.graphicsLayer {
+                                    rotationY = eyeSpin
+                                }
                             )
                         }
                     },
@@ -907,49 +1089,99 @@ fun AuthScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                SoftGlowingPillButton(
-                    text = if (activeTab == AuthTab.LOGIN) "LOGIN" else "Ajukan Pendaftaran",
-                    icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
-                    onClick = {
-                        if (activeTab == AuthTab.LOGIN) {
-                            onLogin(email, password, rememberCredentials)
-                        } else {
-                            val resolvedSubjectsForSubmit = RegistrationRoleType.sanitizeSelectedSubjects(
-                                roleType = requestedRoleType,
-                                jenjang = selectedJenjang,
-                                selected = selectedSubjects
-                            )
-                            onRegisterTeacher(
-                                fullName,
-                                email,
-                                password,
-                                nip,
-                                schoolName,
-                                npsn,
-                                requestedRoleType,
-                                selectedJenjang,
-                                resolvedSubjectsForSubmit,
-                                whatsappNumber
-                            )
-                        }
-                    },
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("auth_submit_button")
-                )
+                        .clip(RoundedCornerShape(50))
+                        .drawWithContent {
+                            drawContent()
+                            if (formRevealed && btnShimmerProgress in 0f..1f) {
+                                val bandW = size.width * 0.28f
+                                val x = size.width * btnShimmerProgress - bandW / 2f
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.26f),
+                                            Color.Transparent
+                                        ),
+                                        start = Offset(x, 0f),
+                                        end = Offset(x + bandW, size.height)
+                                    ),
+                                    size = size
+                                )
+                            }
+                        }
+                ) {
+                    SoftGlowingPillButton(
+                        text = if (activeTab == AuthTab.LOGIN) "LOGIN" else "Ajukan Pendaftaran",
+                        icon = if (activeTab == AuthTab.LOGIN) Icons.Rounded.Login else Icons.Rounded.PersonAdd,
+                        onClick = {
+                            if (activeTab == AuthTab.LOGIN) {
+                                onLogin(email, password, rememberCredentials)
+                            } else {
+                                val resolvedSubjectsForSubmit = RegistrationRoleType.sanitizeSelectedSubjects(
+                                    roleType = requestedRoleType,
+                                    jenjang = selectedJenjang,
+                                    selected = selectedSubjects
+                                )
+                                onRegisterTeacher(
+                                    fullName,
+                                    email,
+                                    password,
+                                    nip,
+                                    schoolName,
+                                    npsn,
+                                    requestedRoleType,
+                                    selectedJenjang,
+                                    resolvedSubjectsForSubmit,
+                                    whatsappNumber
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auth_submit_button")
+                    )
+                }
 
                 if (activeTab == AuthTab.LOGIN) {
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                     Spacer(modifier = Modifier.height(12.dp))
-                    SoftGlowingPillButton(
-                        text = "EXAM GO",
-                        icon = Icons.Rounded.QrCodeScanner,
-                        onClick = onOpenExamQr,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("auth_exam_qr_button")
-                    )
+                            .clip(RoundedCornerShape(50))
+                            .drawWithContent {
+                                drawContent()
+                                if (formRevealed && examShimmerProgress in 0f..1f) {
+                                    val bandW = size.width * 0.26f
+                                    val x = size.width * examShimmerProgress - bandW / 2f
+                                    drawRect(
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                GoldAccent.copy(alpha = 0.22f),
+                                                Color.Transparent
+                                            ),
+                                            start = Offset(x, 0f),
+                                            end = Offset(x + bandW, size.height)
+                                        ),
+                                        size = size
+                                    )
+                                }
+                            }
+                    ) {
+                        SoftGlowingPillButton(
+                            text = "EXAM GO",
+                            icon = Icons.Rounded.QrCodeScanner,
+                            onClick = onOpenExamQr,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("auth_exam_qr_button")
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Ujian online anti-nyontek (QR Code & semua link soal) tanpa login guru.",
@@ -988,6 +1220,13 @@ fun AuthScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        if (showDoorIntro) {
+            TeacherDoorIntroOverlay(
+                isDarkTheme = isDarkTheme,
+                onFinished = { showDoorIntro = false }
+            )
         }
     }
 
