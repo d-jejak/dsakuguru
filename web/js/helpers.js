@@ -72,6 +72,37 @@ export function getGreetingId() {
   return "Selamat Malam";
 }
 
+const DAILY_MOTIVATION_ALL_ROLES = [
+  "Setiap langkah kecil yang Anda lakukan hari ini sedang membentuk masa depan hebat generasi bangsa.",
+  "Mendidik dengan hati menyalakan rasa ingin tahu dan kepercayaan diri yang tak mudah padam.",
+  "Ketulusan, kesabaran, dan teladan Anda adalah pelajaran terindah yang selalu dikenang sepanjang masa.",
+  "Hari baru adalah kesempatan baru untuk menghadirkan energi positif, solusi kreatif, dan keberkahan.",
+  "Tidak ada usaha baik di dunia pendidikan yang sia-sia; setiap benih kebaikan akan tumbuh pada waktunya.",
+  "Kolaborasi yang hangat antara pendidik dan sekolah melahirkan lingkungan belajar yang aman dan membahagiakan.",
+  "Kehebatan sebuah sekolah dimulai dari semangat belajar warganya — teruslah menjadi sumber inspirasi hari ini.",
+  "Tetap jaga kesehatan dan syukuri setiap pencapaian kecil hari ini; Anda sedang melakukan pekerjaan mulia."
+];
+
+export function getDailyMotivationQuoteWeb(now = new Date()) {
+  const start = new Date(now.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((now - start) / 86400000);
+  const seed = now.getFullYear() * 366 + dayOfYear;
+  return DAILY_MOTIVATION_ALL_ROLES[Math.abs(seed) % DAILY_MOTIVATION_ALL_ROLES.length];
+}
+
+export function renderDailyMotivationCardHtml(now = new Date()) {
+  const quote = getDailyMotivationQuoteWeb(now);
+  return `
+    <div class="card daily-motivation-strip" style="display:flex;align-items:flex-start;gap:12px;padding:14px 16px;">
+      <div style="width:36px;height:36px;min-width:36px;border-radius:12px;background:linear-gradient(135deg,#7C3AED,#F5B727);display:grid;place-items:center;color:#fff;font-size:17px;box-shadow:0 6px 14px rgba(124,58,237,0.28);">✨</div>
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:11.5px;font-weight:900;color:var(--primary);letter-spacing:0.2px;margin-bottom:2px;">Motivasi Hari Ini</div>
+        <div style="font-size:13px;line-height:1.45;color:var(--text);">“${esc(quote)}”</div>
+      </div>
+    </div>
+  `;
+}
+
 export function getInitials(name) {
   const parts = String(name || "DG").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "DG";

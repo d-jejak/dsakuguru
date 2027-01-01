@@ -3,6 +3,7 @@ import {
   getGreetingId,
   getInitials,
   getLocalProfileExtras,
+  renderDailyMotivationCardHtml,
   resolveEffectiveJenjangWeb
 } from "./helpers.js";
 
@@ -67,28 +68,13 @@ export function renderPrincipalDashboardView(state) {
         <div class="hero-profile-animated-wrap">
           <div class="hero-stage-slot" data-hero-profile-slot="1"></div>
           <div class="hero-profile-meta">
-            <div class="hero-profile-pills">
-              <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                🏫 Kepala Sekolah • ${esc(jenjang)}
-              </span>
-              ${extras.roleConfirmedLocked ? `
-                <span class="pill" style="background:rgba(245,183,39,0.3);color:#FFF5CC;">
-                  🔒 Peran Terkunci
-                </span>
-              ` : ""}
-              <span class="pill" style="background:rgba(255,255,255,0.16);color:#fff;">
-                TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
-              </span>
-            </div>
-            <h2 style="margin:6px 0 2px;font-size:21px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name || "Kepala Sekolah")}</h2>
-            <p>${esc(u.school_name || "Sekolah Anda")}${cleanNpsn.length === 8 ? ` • NPSN ${esc(cleanNpsn)}` : ""}${u.nip && u.nip !== "-" ? ` • NIP ${esc(u.nip)}` : ""}</p>
-            <div class="toolbar-group no-print hero-profile-actions">
-              <button type="button" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-nav="profil">⚙ Profil &amp; Kop</button>
-              <button type="button" class="btn btn-gold" data-nav="asisten_ai">✨ Asisten AI KS</button>
-            </div>
+            <h2 style="margin:4px 0 0;font-size:22px;font-weight:900;">${esc(u.full_name || "Kepala Sekolah")}</h2>
+            <p>${esc(u.school_name || "Sekolah Anda")}</p>
           </div>
         </div>
       </div>
+
+      ${renderDailyMotivationCardHtml()}
 
       <div class="grid-2">
         <div class="card" style="cursor:pointer;" data-nav="arsip">

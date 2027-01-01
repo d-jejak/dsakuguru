@@ -401,8 +401,6 @@ class TeacherSuiteViewModel(
 
             if (!silent) {
                 _statusMessage.value = result.message
-            } else if (result.success && result.totalRecordsRestored > 0) {
-                _statusMessage.value = "Data cloud dipulihkan (${result.totalRecordsRestored} catatan)."
             }
         }
     }
@@ -502,7 +500,7 @@ class TeacherSuiteViewModel(
                     _workspaceDestination.value = TeacherWorkspaceDestination.HUB
                     _authBannerMessage.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
-                    _statusMessage.value = result.message
+                    _statusMessage.value = "${initialGreetingLabel()}, ${result.user.fullName}!"
                 }
                 is AuthResult.PendingApproval -> {
                     _authBannerIsError.value = false
@@ -600,7 +598,7 @@ class TeacherSuiteViewModel(
                     _workspaceDestination.value = TeacherWorkspaceDestination.HUB
                     _authBannerMessage.value = null
                     _sessionState.value = SessionState.SignedIn(result.user)
-                    _statusMessage.value = result.message
+                    _statusMessage.value = "${initialGreetingLabel()}, ${result.user.fullName}!"
                     repository.logUserActivity(
                         user = result.user,
                         type = UserActivityType.LOGIN,
@@ -619,6 +617,16 @@ class TeacherSuiteViewModel(
                     _authBannerMessage.value = result.message
                 }
             }
+        }
+    }
+
+    private fun initialGreetingLabel(): String {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return when {
+            hour < 11 -> "Selamat pagi"
+            hour < 15 -> "Selamat siang"
+            hour < 18 -> "Selamat sore"
+            else -> "Selamat malam"
         }
     }
 

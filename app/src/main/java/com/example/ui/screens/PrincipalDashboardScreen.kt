@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.model.FeatureType
 import com.example.model.JenjangHelper
 import com.example.model.NpsnHelper
@@ -195,99 +196,72 @@ fun PrincipalDashboardScreen(
                     )
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Text(
-                                    text = "Kepala Sekolah • ${effectiveJenjang.code}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
-                            }
-                            if (teacherProfile.roleConfirmedLocked) {
-                                Surface(
-                                    color = GoldAccent.copy(alpha = 0.32f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lock,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(11.dp)
-                                        )
-                                        Text(
-                                            text = "Terkunci",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "$greeting, ${currentUser.fullName}",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            text = currentUser.fullName,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
+                        Text(
+                            text = teacherProfile.namaSekolah.ifBlank { currentUser.schoolName }.ifBlank { "Sekolah belum diisi" },
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
                     }
+                }
+            }
+        }
 
-                    Text(
-                        text = buildString {
-                            append(teacherProfile.namaSekolah.ifBlank { currentUser.schoolName }.ifBlank { "Sekolah belum diisi" })
-                            if (cleanNpsn.length == 8) append(" • NPSN $cleanNpsn")
-                            if (currentUser.nip.isNotBlank() && currentUser.nip != "-") append(" • NIP ${currentUser.nip}")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Daily Motivation Card (shown for Kepala Sekolah matching all other roles)
+        item {
+            val dailyQuote = remember {
+                com.example.util.TeacherMotivationAndScheduleHelper.dailyQuoteForCalendar()
+            }
+            SoftCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("principal_daily_motivation_card"),
+                contentPadding = 14.dp
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(Brush.linearGradient(listOf(VioletPrimary, GoldAccent))),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Button(
-                            onClick = onOpenProfileSettings,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("principal_open_profile_button")
-                        ) {
-                            Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Profil & Kop", fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = onOpenAiAssistant,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("principal_open_ai_hero_button")
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Asisten AI", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = "Motivasi Hari Ini",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Motivasi Hari Ini",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "“$dailyQuote”",
+                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }

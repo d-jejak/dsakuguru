@@ -6,6 +6,7 @@ import {
   allowedSubjectsForRoleWeb,
   esc,
   formatShortDate,
+  getGreetingId,
   getInitials,
   getLocalProfileExtras,
   getSavedLoginAccounts,
@@ -388,7 +389,7 @@ async function safeSelect(table, params) {
   }
 }
 
-async function refreshAll() {
+async function refreshAll({ silent = true } = {}) {
   if (!state.user) return;
   const uid = state.user.id;
   state.online = navigator.onLine !== false;
@@ -397,12 +398,14 @@ async function refreshAll() {
     const loaded = applyOfflineSnapshot(uid);
     state.loading = false;
     render();
-    showToast(
-      loaded
-        ? "Mode Offline — Menampilkan data tersimpan di laptop."
-        : "Mode Offline — Sambungkan internet sekali untuk menyimpan data ke laptop.",
-      "info"
-    );
+    if (!silent) {
+      showToast(
+        loaded
+          ? "Mode Offline — Menampilkan data tersimpan di laptop."
+          : "Mode Offline — Sambungkan internet sekali untuk menyimpan data ke laptop.",
+        "info"
+      );
+    }
     return;
   }
   if (state.pendingSyncCount > 0) {
@@ -649,17 +652,22 @@ async function refreshAll() {
     }
     const savedAt = saveOfflineSnapshot(uid, state);
     if (savedAt) state.lastOfflineSnapshotMs = savedAt;
+    if (!silent) {
+      showToast("Sinkronisasi cloud selesai — data terbaru sudah dimuat.", "success");
+    }
   } catch (err) {
     if (isNetworkError(err)) {
       state.online = navigator.onLine !== false;
       const loaded = applyOfflineSnapshot(state.user?.id);
-      showToast(
-        loaded
-          ? "Koneksi terputus — Menampilkan data tersimpan di laptop."
-          : "Koneksi internet terputus. Coba sinkronkan lagi saat online.",
-        "info"
-      );
-    } else {
+      if (!silent) {
+        showToast(
+          loaded
+            ? "Koneksi terputus — Menampilkan data tersimpan di laptop."
+            : "Koneksi internet terputus. Coba sinkronkan lagi saat online.",
+          "info"
+        );
+      }
+    } else if (!silent) {
       showToast(err.message || "Gagal menyinkronkan data dari Database.", "error");
     }
   } finally {
@@ -2081,8 +2089,8 @@ function bindAuthEvents() {
       state.user = safeUser;
       localStorage.setItem(LS_SESSION_KEY, JSON.stringify(safeUser));
       if (remember) rememberLoginAccount(safeUser.email, safeUser.full_name);
-      showToast(`Selamat datang, ${safeUser.full_name}!`, "success");
-      await refreshAll();
+      showToast(`${getGreetingId()}, ${safeUser.full_name}!`, "success");
+      await refreshAll({ silent: true });
     } catch (err) {
       resetSubmitBtn();
       triggerAuthShake();
@@ -2729,7 +2737,7 @@ function bindShellEvents() {
     el.addEventListener("click", () => {
       const act = el.dataset.action;
       state.menuOpen = false;
-      if (act === "sync") refreshAll();
+      if (act === "sync") refreshAll({ silent: false });
       else if (act === "install-pwa") promptInstallPwa();
       else if (act === "theme") toggleTheme();
       else if (act === "notifs") openNotificationsModal();
@@ -2741,8 +2749,8 @@ function bindShellEvents() {
   });
   document.getElementById("btn-install-pwa")?.addEventListener("click", promptInstallPwa);
   document.getElementById("btn-flush-sync")?.addEventListener("click", async () => {
-    await syncOfflineQueueNow();
-    await refreshAll();
+    await syncOfflineQueueNow({ silent: false });
+    await refreshAll({ silent: false });
   });
 
   document.getElementById("btn-open-monthly-bundle")?.addEventListener("click", () => {
@@ -2903,16 +2911,14 @@ window.addEventListener("hashchange", () => {
     state.online = true;
     render();
     if (state.user) {
-      showToast("Kembali online — Menyinkronkan data...", "success");
-      await syncOfflineQueueNow({ silent: false });
-      await refreshAll();
+      await syncOfflineQueueNow({ silent: true });
+      await refreshAll({ silent: true });
     }
   });
 
   window.addEventListener("offline", () => {
     state.online = false;
     render();
-    showToast("Mode Offline — Perubahan disimpan sementara di laptop.", "info");
   });
 
   window.addEventListener("dsaku-queue-changed", (e) => {

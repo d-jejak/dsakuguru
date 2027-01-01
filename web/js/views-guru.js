@@ -21,6 +21,7 @@ import {
   normalizeWaGroupLink,
   openModal,
   printOfficialDocA4,
+  renderDailyMotivationCardHtml,
   renderPrintSignatureBlock,
   resolveTeacherSubjectsWeb,
   saveWaGroupLink,
@@ -926,23 +927,13 @@ export function renderDashboardView(state) {
         <div class="hero-profile-animated-wrap">
           <div class="hero-stage-slot" data-hero-profile-slot="1"></div>
           <div class="hero-profile-meta">
-            <div class="hero-profile-pills">
-              <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                ${roleBadgeLabel} • ${esc(u.jenjang_code || "SD")}
-              </span>
-              <span class="pill" style="background:rgba(245,183,39,0.28);color:#FFF5CC;">
-                TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
-              </span>
-            </div>
-            <h2 style="margin:6px 0 2px;font-size:22px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name)}</h2>
-            <p>${esc(u.school_name || "Sekolah Anda")} ${cleanNpsn.length === 8 ? "• NPSN " + esc(cleanNpsn) : ""} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Sinkron langsung dengan Android</p>
-            <div class="toolbar-group no-print hero-profile-actions">
-              <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-action="sync">↻ Sinkron Cloud</button>
-              <button class="btn btn-gold" data-nav="profil">⚙ Profil &amp; Pengaturan</button>
-            </div>
+            <h2 style="margin:4px 0 0;font-size:22px;font-weight:900;">${esc(u.full_name)}</h2>
+            <p>${esc(u.school_name || "Sekolah Anda")}</p>
           </div>
         </div>
       </div>
+
+      ${renderDailyMotivationCardHtml()}
 
       ${u.role_code !== "ADMIN" && !extras.roleConfirmedLocked ? `
         <div class="card-soft" style="border:1.5px solid rgba(217,119,6,0.45);background:rgba(245,158,11,0.1);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">

@@ -1045,29 +1045,6 @@ fun WelcomeDashboardScreen(
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = greeting,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.88f)
-                            )
-                            Surface(
-                                color = Color.White.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(50)
-                            ) {
-                                Text(
-                                    text = currentUser.role.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = currentUser.fullName,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
@@ -1076,53 +1053,61 @@ fun WelcomeDashboardScreen(
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = displaySchool,
+                            text = displaySchool.ifBlank { "Sekolah belum diisi" },
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = Color.White.copy(alpha = 0.9f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
-                        if (hasValidNpsn) {
-                            Text(
-                                text = "NPSN: $cleanNpsn",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = GoldAccent,
-                                maxLines = 1
-                            )
-                        } else if (isPrincipal || isBkTeacher) {
-                            Text(
-                                text = "Lengkapi NPSN 8 digit di Profil",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color(0xFFFDE68A),
-                                maxLines = 1
+                    }
+                }
+            }
+
+            // Daily Motivation Card (always shown on Beranda for all user roles: Guru, Guru BK, Admin)
+            item(span = { GridItemSpan(columns) }) {
+                val dailyQuote = remember {
+                    TeacherMotivationAndScheduleHelper.dailyQuoteForCalendar()
+                }
+                SoftCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_daily_motivation_card"),
+                    contentPadding = 14.dp
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Brush.linearGradient(listOf(VioletPrimary, GoldAccent))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Motivasi Hari Ini",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.height(7.dp))
-                        Surface(
-                            color = Color.White.copy(alpha = 0.18f),
-                            shape = RoundedCornerShape(50),
-                            onClick = launchPhotoPicker,
-                            modifier = Modifier.testTag("dashboard_change_photo_chip")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CameraAlt,
-                                    contentDescription = "Ganti Foto Profil",
-                                    tint = GoldAccent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (userPhotoPath != null) "Ganti Foto Profil" else "Pasang Foto Profil",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
-                                )
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Motivasi Hari Ini",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "“$dailyQuote”",
+                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }
