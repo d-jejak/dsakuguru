@@ -58,6 +58,8 @@ import com.example.model.UserRole
 import com.example.ui.components.RoleConfirmationBannerCard
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
+import com.example.ui.components.TeacherHeroStageAnimation
+import com.example.ui.components.UserAvatarCircle
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.StatusSuccessFg
 import com.example.ui.theme.VioletBright
@@ -89,6 +91,7 @@ fun PrincipalDashboardScreen(
     onOpenArchive: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
     onOpenPortfolio: () -> Unit = {},
+    userPhotoPath: String? = null,
     modifier: Modifier = Modifier
 ) {
     if (showBackButton) {
@@ -169,77 +172,80 @@ fun PrincipalDashboardScreen(
                     .background(Brush.linearGradient(listOf(VioletPrimary, VioletBright)))
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.School,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
+                    TeacherHeroStageAnimation(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(132.dp),
+                        stageTestTag = "principal_hero_teacher_stage",
+                        centerContent = { centerSize ->
+                            UserAvatarCircle(
+                                fullName = currentUser.fullName,
+                                photoPath = userPhotoPath,
+                                size = centerSize,
+                                borderColor = GoldAccent.copy(alpha = 0.92f),
+                                showEditBadge = false,
+                                onClick = onOpenProfileSettings,
+                                modifier = Modifier.testTag("principal_user_avatar_button")
                             )
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = Color.White.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(50)
                             ) {
+                                Text(
+                                    text = "Kepala Sekolah • ${effectiveJenjang.code}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                            if (teacherProfile.roleConfirmedLocked) {
                                 Surface(
-                                    color = Color.White.copy(alpha = 0.22f),
+                                    color = GoldAccent.copy(alpha = 0.32f),
                                     shape = RoundedCornerShape(50)
                                 ) {
-                                    Text(
-                                        text = "Kepala Sekolah • ${effectiveJenjang.code}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                                if (teacherProfile.roleConfirmedLocked) {
-                                    Surface(
-                                        color = GoldAccent.copy(alpha = 0.32f),
-                                        shape = RoundedCornerShape(50)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Lock,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(11.dp)
-                                            )
-                                            Text(
-                                                text = "Terkunci",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Text(
+                                            text = "Terkunci",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White
+                                        )
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "$greeting, ${currentUser.fullName}",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$greeting, ${currentUser.fullName}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
                     }
 
                     Text(
@@ -249,7 +255,8 @@ fun PrincipalDashboardScreen(
                             if (currentUser.nip.isNotBlank() && currentUser.nip != "-") append(" • NIP ${currentUser.nip}")
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f)
+                        color = Color.White.copy(alpha = 0.9f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
 
                     Row(

@@ -63,31 +63,29 @@ export function renderPrincipalDashboardView(state) {
         </div>
       ` : ""}
 
-      <div class="hero-card">
-        <div class="row-between" style="position:relative;z-index:1;gap:12px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:16px;min-width:0;">
-            <div class="hero-avatar-box">${esc(getInitials(u.full_name || "KS"))}</div>
-            <div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                  🏫 Kepala Sekolah • ${esc(jenjang)}
+      <div class="hero-card hero-card-animated">
+        <div class="hero-profile-animated-wrap">
+          <div class="hero-stage-slot" data-hero-profile-slot="1"></div>
+          <div class="hero-profile-meta">
+            <div class="hero-profile-pills">
+              <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
+                🏫 Kepala Sekolah • ${esc(jenjang)}
+              </span>
+              ${extras.roleConfirmedLocked ? `
+                <span class="pill" style="background:rgba(245,183,39,0.3);color:#FFF5CC;">
+                  🔒 Peran Terkunci
                 </span>
-                ${extras.roleConfirmedLocked ? `
-                  <span class="pill" style="background:rgba(245,183,39,0.3);color:#FFF5CC;">
-                    🔒 Peran Terkunci
-                  </span>
-                ` : ""}
-                <span class="pill" style="background:rgba(255,255,255,0.16);color:#fff;">
-                  TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
-                </span>
-              </div>
-              <h2 style="margin:8px 0 2px;font-size:22px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name || "Kepala Sekolah")}</h2>
-              <p>${esc(u.school_name || "Sekolah Anda")}${cleanNpsn.length === 8 ? ` • NPSN ${esc(cleanNpsn)}` : ""}${u.nip && u.nip !== "-" ? ` • NIP ${esc(u.nip)}` : ""}</p>
+              ` : ""}
+              <span class="pill" style="background:rgba(255,255,255,0.16);color:#fff;">
+                TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
+              </span>
             </div>
-          </div>
-          <div class="toolbar-group no-print">
-            <button type="button" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-nav="profil">⚙ Profil &amp; Kop</button>
-            <button type="button" class="btn btn-gold" data-nav="asisten_ai">✨ Asisten AI KS</button>
+            <h2 style="margin:6px 0 2px;font-size:21px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name || "Kepala Sekolah")}</h2>
+            <p>${esc(u.school_name || "Sekolah Anda")}${cleanNpsn.length === 8 ? ` • NPSN ${esc(cleanNpsn)}` : ""}${u.nip && u.nip !== "-" ? ` • NIP ${esc(u.nip)}` : ""}</p>
+            <div class="toolbar-group no-print hero-profile-actions">
+              <button type="button" class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-nav="profil">⚙ Profil &amp; Kop</button>
+              <button type="button" class="btn btn-gold" data-nav="asisten_ai">✨ Asisten AI KS</button>
+            </div>
           </div>
         </div>
       </div>

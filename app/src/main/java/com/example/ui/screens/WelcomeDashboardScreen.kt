@@ -133,6 +133,7 @@ import com.example.ui.components.SchoolInternalNoticesDialog
 import com.example.ui.components.SoftCard
 import com.example.ui.components.SoftIconCircleButton
 import com.example.ui.components.SoftRingProgress
+import com.example.ui.components.TeacherHeroStageAnimation
 import com.example.ui.components.TeacherLeaveReportDialog
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.components.clayInnerBevel
@@ -1017,101 +1018,110 @@ fun WelcomeDashboardScreen(
                             indication = androidx.compose.material3.ripple(),
                             onClick = onOpenProfile
                         )
-                        .padding(18.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
                         .testTag("dashboard_user_profile_card")
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        UserAvatarCircle(
-                            fullName = currentUser.fullName,
-                            photoPath = userPhotoPath,
-                            size = 76.dp,
-                            borderColor = Color.White.copy(alpha = 0.85f),
-                            showEditBadge = true,
-                            onClick = launchPhotoPicker,
-                            modifier = Modifier.testTag("dashboard_user_avatar_button")
+                        // Animated cycling teachers & walking students stage with User Profile Photo in the center
+                        TeacherHeroStageAnimation(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(132.dp),
+                            stageTestTag = "dashboard_hero_teacher_stage",
+                            centerContent = { centerSize ->
+                                UserAvatarCircle(
+                                    fullName = currentUser.fullName,
+                                    photoPath = userPhotoPath,
+                                    size = centerSize,
+                                    borderColor = GoldAccent.copy(alpha = 0.92f),
+                                    showEditBadge = true,
+                                    onClick = launchPhotoPicker,
+                                    modifier = Modifier.testTag("dashboard_user_avatar_button")
+                                )
+                            }
                         )
 
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = greeting,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White.copy(alpha = 0.88f)
-                                )
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Text(
-                                        text = currentUser.role.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                text = currentUser.fullName,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = greeting,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.88f)
                             )
-                            Text(
-                                text = displaySchool,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White.copy(alpha = 0.9f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (hasValidNpsn) {
-                                Text(
-                                    text = "NPSN: $cleanNpsn",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = GoldAccent,
-                                    maxLines = 1
-                                )
-                            } else if (isPrincipal || isBkTeacher) {
-                                Text(
-                                    text = "Lengkapi NPSN 8 digit di Profil",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = Color(0xFFFDE68A),
-                                    maxLines = 1
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
                             Surface(
-                                color = Color.White.copy(alpha = 0.18f),
-                                shape = RoundedCornerShape(50),
-                                onClick = launchPhotoPicker,
-                                modifier = Modifier.testTag("dashboard_change_photo_chip")
+                                color = Color.White.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(50)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CameraAlt,
-                                        contentDescription = "Ganti Foto Profil",
-                                        tint = GoldAccent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (userPhotoPath != null) "Ganti Foto Profil" else "Pasang Foto Profil",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                }
+                                Text(
+                                    text = currentUser.role.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = currentUser.fullName,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = displaySchool,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        if (hasValidNpsn) {
+                            Text(
+                                text = "NPSN: $cleanNpsn",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = GoldAccent,
+                                maxLines = 1
+                            )
+                        } else if (isPrincipal || isBkTeacher) {
+                            Text(
+                                text = "Lengkapi NPSN 8 digit di Profil",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color(0xFFFDE68A),
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(7.dp))
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(50),
+                            onClick = launchPhotoPicker,
+                            modifier = Modifier.testTag("dashboard_change_photo_chip")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CameraAlt,
+                                    contentDescription = "Ganti Foto Profil",
+                                    tint = GoldAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (userPhotoPath != null) "Ganti Foto Profil" else "Pasang Foto Profil",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
                             }
                         }
                     }

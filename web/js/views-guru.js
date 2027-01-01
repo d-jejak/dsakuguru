@@ -922,26 +922,24 @@ export function renderDashboardView(state) {
 
   return `
     <div class="stack">
-      <div class="hero-card" ${isBkRole ? `style="background:linear-gradient(135deg,#0EA5E9 0%,#6366F1 55%,#4C1D95 100%);"` : ""}>
-        <div class="row-between" style="position:relative;z-index:1;">
-          <div style="display:flex;align-items:center;gap:16px;min-width:0;">
-            <div class="hero-avatar-box">${esc(getInitials(u.full_name))}</div>
-            <div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
-                  ${roleBadgeLabel} • ${esc(u.jenjang_code || "SD")}
-                </span>
-                <span class="pill" style="background:rgba(245,183,39,0.28);color:#FFF5CC;">
-                  TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
-                </span>
-              </div>
-              <h2 style="margin:8px 0 2px;font-size:23px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name)}</h2>
-              <p>${esc(u.school_name || "Sekolah Anda")} ${cleanNpsn.length === 8 ? "• NPSN " + esc(cleanNpsn) : ""} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Sinkron langsung dengan Android</p>
+      <div class="hero-card hero-card-animated" ${isBkRole ? `style="background:linear-gradient(135deg,#0EA5E9 0%,#6366F1 55%,#4C1D95 100%);"` : ""}>
+        <div class="hero-profile-animated-wrap">
+          <div class="hero-stage-slot" data-hero-profile-slot="1"></div>
+          <div class="hero-profile-meta">
+            <div class="hero-profile-pills">
+              <span class="pill" style="background:rgba(255,255,255,0.22);color:#fff;">
+                ${roleBadgeLabel} • ${esc(u.jenjang_code || "SD")}
+              </span>
+              <span class="pill" style="background:rgba(245,183,39,0.28);color:#FFF5CC;">
+                TA ${esc(extras.academicYear)} • ${esc(extras.semester)}
+              </span>
             </div>
-          </div>
-          <div class="toolbar-group no-print">
-            <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-action="sync">↻ Sinkron Cloud</button>
-            <button class="btn btn-gold" data-nav="profil">⚙ Profil & Pengaturan</button>
+            <h2 style="margin:6px 0 2px;font-size:22px;font-weight:900;">${esc(getGreetingId())}, ${esc(u.full_name)}</h2>
+            <p>${esc(u.school_name || "Sekolah Anda")} ${cleanNpsn.length === 8 ? "• NPSN " + esc(cleanNpsn) : ""} ${u.nip && u.nip !== "-" ? "• NIP " + esc(u.nip) : ""} • Sinkron langsung dengan Android</p>
+            <div class="toolbar-group no-print hero-profile-actions">
+              <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;" data-action="sync">↻ Sinkron Cloud</button>
+              <button class="btn btn-gold" data-nav="profil">⚙ Profil &amp; Pengaturan</button>
+            </div>
           </div>
         </div>
       </div>

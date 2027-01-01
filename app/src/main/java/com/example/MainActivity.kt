@@ -1253,6 +1253,7 @@ private fun SignedInAppShell(
                                         onOpenArchive = { viewModel.selectTab(MainTab.ARCHIVE) },
                                         onOpenCalendar = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.JADWAL) },
                                         onOpenPortfolio = { suiteViewModel.openWorkspace(TeacherWorkspaceDestination.PORTOFOLIO) },
+                                        userPhotoPath = userPhotoPath,
                                         modifier = Modifier.weight(1f)
                                     )
                                 } else {

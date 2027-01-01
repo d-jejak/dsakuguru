@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +64,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -313,7 +315,9 @@ fun TeacherDoorIntroOverlay(
  */
 @Composable
 fun TeacherHeroStageAnimation(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    stageTestTag: String = "auth_hero_teacher_stage",
+    centerContent: (@Composable BoxScope.(centerSize: Dp) -> Unit)? = null
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "hero_teacher_cycle_trio")
     val rawT by infiniteTransition.animateFloat(
@@ -395,7 +399,7 @@ fun TeacherHeroStageAnimation(
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White.copy(alpha = 0.07f))
             .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
-            .testTag("auth_hero_teacher_stage"),
+            .testTag(stageTestTag),
         contentAlignment = Alignment.Center
     ) {
         val wPx = with(density) { maxWidth.toPx() }
@@ -478,39 +482,52 @@ fun TeacherHeroStageAnimation(
             drawSparkleB(Offset(w * 0.78f, h * 0.70f), 4.6f + cos(rawT * 11f + 0.6f) * 1.2f, GoldAccent.copy(alpha = 0.55f))
         }
 
-        // Fixed official D'SAKU GURU logo right in the center
-        Box(
-            modifier = Modifier
-                .size(logoSizeDp)
-                .graphicsLayer {
-                    translationY = logoFloatY
-                }
-                .shadow(
-                    elevation = 16.dp,
-                    shape = RoundedCornerShape(24.dp),
-                    ambientColor = VioletDeep.copy(alpha = 0.45f),
-                    spotColor = GoldAccent.copy(alpha = 0.42f)
-                )
-                .clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f))
+        // Fixed center focal item: user Profile Photo on Beranda or official D'SAKU GURU logo on Login
+        if (centerContent != null) {
+            Box(
+                modifier = Modifier
+                    .size(logoSizeDp)
+                    .graphicsLayer {
+                        translationY = logoFloatY
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                centerContent(logoSizeDp)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(logoSizeDp)
+                    .graphicsLayer {
+                        translationY = logoFloatY
+                    }
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        ambientColor = VioletDeep.copy(alpha = 0.45f),
+                        spotColor = GoldAccent.copy(alpha = 0.42f)
                     )
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f))
+                        )
+                    )
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.linearGradient(listOf(GoldAccent.copy(alpha = 0.9f), Color.White.copy(alpha = 0.85f), GoldAccent.copy(alpha = 0.7f))),
+                        shape = RoundedCornerShape(24.dp)
+                    )
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.logo_dsaku_guru),
+                    contentDescription = stringResource(id = R.string.app_display_name),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
                 )
-                .border(
-                    width = 2.dp,
-                    brush = Brush.linearGradient(listOf(GoldAccent.copy(alpha = 0.9f), Color.White.copy(alpha = 0.85f), GoldAccent.copy(alpha = 0.7f))),
-                    shape = RoundedCornerShape(24.dp)
-                )
-                .padding(8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.logo_dsaku_guru),
-                contentDescription = stringResource(id = R.string.app_display_name),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
+            }
         }
 
         // Foreground rig: Male cyclist (Lap 1) -> Female cyclist (Lap 2) -> SD/SMP/SMA students (Lap 3)

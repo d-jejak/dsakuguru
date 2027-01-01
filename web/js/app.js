@@ -805,9 +805,40 @@ function renderDoorIntroOverlay() {
   `;
 }
 
-function renderHeroTeacherStage() {
+function resolveDashboardProfilePhotoUrl() {
+  const u = state.user;
+  if (!u) return "";
+  if (state.portfolioDraft?.userId === u.id && state.portfolioDraft?.photoDataUrl) {
+    return String(state.portfolioDraft.photoDataUrl);
+  }
+  const settingRow = (state.appSettings || []).find((s) => s.key === `portfolio_user_${u.id}`);
+  if (settingRow?.value) {
+    try {
+      const parsed = JSON.parse(settingRow.value);
+      if (parsed?.photoDataUrl) return String(parsed.photoDataUrl);
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  return "";
+}
+
+function renderHeroTeacherStage(options = {}) {
+  const isProfile = Boolean(options.profileMode);
+  const photoUrl = isProfile ? String(options.photoUrl || "") : "";
+  const initials = isProfile ? String(options.initials || "G") : "";
+  const fullName = isProfile ? String(options.fullName || "Guru") : "";
+  const centerHtml = isProfile
+    ? `<div class="hs-center-avatar-card" title="${esc(fullName)}">${
+        photoUrl
+          ? `<img src="${esc(photoUrl)}" alt="Foto Profil ${esc(fullName)}" />`
+          : `<span class="hs-center-avatar-initials">${esc(initials)}</span>`
+      }</div>`
+    : `<div class="hs-center-logo-card">
+        <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
+      </div>`;
   return `
-    <div class="hero-teacher-stage" id="hero-teacher-stage" aria-hidden="true">
+    <div class="hero-teacher-stage ${isProfile ? "hero-teacher-stage-profile" : ""}" id="hero-teacher-stage" aria-hidden="true">
       <div class="hero-stage-floor"></div>
       <div class="hs-track-line"></div>
       <div class="hs-center-glow"></div>
@@ -816,9 +847,7 @@ function renderHeroTeacherStage() {
       <span class="hs-sparkle hs-3">✦</span>
       <span class="hs-sparkle hs-4">✧</span>
 
-      <div class="hs-center-logo-card">
-        <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
-      </div>
+      ${centerHtml}
 
       <div class="hs-cyclist" id="hs-cyclist">
         <svg viewBox="0 0 150 170" class="cyclist-svg" xmlns="http://www.w3.org/2000/svg">
@@ -2821,11 +2850,23 @@ function render() {
   }
   activePublicSlug = "";
   if (!state.user) {
+    clearHeroStageTimers();
     root.innerHTML = renderAuthScreen();
     bindAuthEvents();
   } else {
+    clearHeroStageTimers();
     root.innerHTML = renderAppShell();
     bindShellEvents();
+    const dashboardStageSlot = document.querySelector("[data-hero-profile-slot]");
+    if (dashboardStageSlot) {
+      dashboardStageSlot.innerHTML = renderHeroTeacherStage({
+        profileMode: true,
+        photoUrl: resolveDashboardProfilePhotoUrl(),
+        initials: getInitials(state.user.full_name || "G"),
+        fullName: state.user.full_name || "Guru"
+      });
+      startHeroCyclistLoop();
+    }
   }
 }
 
