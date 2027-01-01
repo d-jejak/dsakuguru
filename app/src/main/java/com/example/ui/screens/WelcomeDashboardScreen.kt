@@ -1066,53 +1066,6 @@ fun WelcomeDashboardScreen(
                 }
             }
 
-            // Daily Motivation Card (always shown on Beranda for all user roles: Guru, Guru BK, Admin)
-            item(span = { GridItemSpan(columns) }) {
-                val dailyQuote = remember {
-                    TeacherMotivationAndScheduleHelper.dailyQuoteForCalendar()
-                }
-                SoftCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("dashboard_daily_motivation_card"),
-                    contentPadding = 14.dp
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(Brush.linearGradient(listOf(VioletPrimary, GoldAccent))),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Motivasi Hari Ini",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Motivasi Hari Ini",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "“$dailyQuote”",
-                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-
             // School Announcements & Admin Messages Banner (Auto-hides once read; history remains in Notification Bell)
             val unreadAnnouncements = announcements.filter {
                 it.id !in readAnnouncementIds && it.authorUserId != currentUser.id

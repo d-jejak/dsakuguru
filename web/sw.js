@@ -4,7 +4,7 @@
  * - Never caches Supabase API calls or Gemini AI generation requests.
  */
 
-const CACHE_NAME = "dsaku-guru-pwa-v52";
+const CACHE_NAME = "dsaku-guru-pwa-v53";
 
 const PRECACHE_URLS = [
   "./",

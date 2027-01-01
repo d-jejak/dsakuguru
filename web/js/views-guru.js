@@ -21,7 +21,6 @@ import {
   normalizeWaGroupLink,
   openModal,
   printOfficialDocA4,
-  renderDailyMotivationCardHtml,
   renderPrintSignatureBlock,
   resolveTeacherSubjectsWeb,
   saveWaGroupLink,
@@ -932,8 +931,6 @@ export function renderDashboardView(state) {
           </div>
         </div>
       </div>
-
-      ${renderDailyMotivationCardHtml()}
 
       ${u.role_code !== "ADMIN" && !extras.roleConfirmedLocked ? `
         <div class="card-soft" style="border:1.5px solid rgba(217,119,6,0.45);background:rgba(245,158,11,0.1);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
