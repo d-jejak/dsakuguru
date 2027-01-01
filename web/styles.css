@@ -5644,3 +5644,203 @@ tr:last-child td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   ANIMATED INDONESIA USER DISTRIBUTION MAP (SEBARAN)
+   ========================================================================== */
+.indo-map-card {
+  background: linear-gradient(145deg, #140b33 0%, #28125e 52%, #1a1f5a 100%);
+  border: 1.5px solid rgba(245, 183, 39, 0.55);
+  border-radius: 24px;
+  padding: 14px;
+  color: #fff;
+  box-shadow: 0 18px 34px rgba(20, 11, 51, 0.35);
+}
+
+.indo-map-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.indo-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.indo-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+
+.indo-zone-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(245, 183, 39, 0.92);
+  letter-spacing: 0.7px;
+}
+
+.indo-svg-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: rgba(15, 10, 42, 0.38);
+}
+
+.indo-map-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.indo-grid line {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+  stroke-dasharray: 6 9;
+}
+
+.indo-radar-sweep {
+  animation: indoRadarSweep 5s linear infinite;
+}
+
+@keyframes indoRadarSweep {
+  from { transform: translateX(0); }
+  to { transform: translateX(1420px); }
+}
+
+.indo-ambient-dot {
+  fill: #7dd3fc;
+  opacity: 0.35;
+  animation: indoAmbientTwinkle 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes indoAmbientTwinkle {
+  from { opacity: 0.18; }
+  to { opacity: 0.65; }
+}
+
+.indo-arc {
+  fill: none;
+  stroke: rgba(245, 183, 39, 0.68);
+  stroke-width: 2;
+  stroke-dasharray: 8 7;
+  stroke-linecap: round;
+  animation: indoArcFlow 2.2s linear infinite;
+}
+
+@keyframes indoArcFlow {
+  to { stroke-dashoffset: -30; }
+}
+
+.indo-pin-group {
+  cursor: pointer;
+}
+
+.indo-pin-glow {
+  fill: url(#indoPinGlow);
+}
+
+.indo-pin-outer {
+  fill: #fff;
+}
+
+.indo-pin-core {
+  fill: #7c3aed;
+}
+
+.indo-pin-group.is-selected .indo-pin-core {
+  fill: #f5b727;
+}
+
+.indo-pulse-ring {
+  fill: none;
+  stroke: #34d399;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: indoPinPulse 2.2s ease-out infinite;
+}
+
+.indo-pin-group.is-selected .indo-pulse-ring {
+  stroke: #f5b727;
+  stroke-width: 2.5;
+}
+
+@keyframes indoPinPulse {
+  0% { transform: scale(1); opacity: 0.85; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+.indo-legend-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.indo-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.indo-legend-item i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.indo-legend-item i.dot-active {
+  background: #f5b727;
+}
+
+.indo-legend-item i.dot-ready {
+  background: rgba(125, 211, 252, 0.65);
+}
+
+.indo-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.indo-stat-card {
+  text-align: center;
+  padding: 12px 10px;
+}
+
+.indo-stat-ico {
+  font-size: 18px;
+}
+
+.indo-stat-num {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--primary);
+  margin-top: 2px;
+}
+
+.indo-chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+

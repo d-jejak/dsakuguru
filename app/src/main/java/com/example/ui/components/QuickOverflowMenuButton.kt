@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
@@ -61,6 +62,8 @@ fun AppQuickActionsMenuButton(
     onSyncNow: () -> Unit,
     onToggleTheme: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenMessages: (() -> Unit)? = null,
+    messagesLabel: String = "Kirim Pesan",
     onLogout: () -> Unit,
     testTagPrefix: String = "quick_actions",
     modifier: Modifier = Modifier
@@ -216,6 +219,35 @@ fun AppQuickActionsMenuButton(
                 },
                 modifier = Modifier.testTag("${testTagPrefix}_notifications_button")
             )
+
+            if (onOpenMessages != null) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = messagesLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = messagesLabel,
+                            tint = GoldAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onOpenMessages()
+                    },
+                    modifier = Modifier.testTag("${testTagPrefix}_messages_button")
+                )
+            }
 
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 12.dp),

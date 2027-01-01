@@ -61,6 +61,10 @@ import {
   renderUserFeedbackView
 } from "./views-feedback.js";
 import {
+  bindIndonesiaMapEvents,
+  renderIndonesiaMapView
+} from "./views-map.js";
+import {
   bindProfilEvents,
   openPanduanModal,
   openRoleConfirmationModalWeb,
@@ -136,6 +140,8 @@ const state = {
   readAnnouncementIds: new Set(),
   activityLogs: [],
   allUsers: [],
+  publicMapUsers: [],
+  selectedMapProvinceId: "",
   appSettings: []
 };
 
@@ -207,6 +213,8 @@ function clearLoadedData() {
   state.readAnnouncementIds = new Set();
   state.activityLogs = [];
   state.allUsers = [];
+  state.publicMapUsers = [];
+  state.selectedMapProvinceId = "";
   state.appSettings = [];
   clearCloudAiConfigCache();
   state.ai = null;
@@ -429,6 +437,7 @@ async function refreshAll({ silent = true } = {}) {
       documents,
       announcements,
       allUsers,
+      publicMapUsers,
       settings,
       activityLogs,
       ownUserRows
@@ -443,6 +452,7 @@ async function refreshAll({ silent = true } = {}) {
       safeSelect("perangkat_ajar", { ...ownerFilter, order: "created_at_ms.desc", limit: 500 }),
       sb.select("dsaku_announcements", { order: "pinned.desc,created_at_ms.desc", limit: 100 }),
       isAdmin ? sb.select("dsaku_users", { order: "created_at_ms.desc" }) : Promise.resolve([]),
+      !isAdmin ? safeSelect("dsaku_users", { select: "school_name,jenjang_code,role_code,status_code", status_code: "eq.APPROVED", limit: 500 }) : Promise.resolve([]),
       sb.select("dsaku_app_settings"),
       isAdmin ? safeSelect("dsaku_activity_logs", { order: "created_at_ms.desc", limit: 200 }) : Promise.resolve([]),
       safeSelect("dsaku_users", { id: `eq.${uid}`, limit: 1 })
@@ -475,6 +485,7 @@ async function refreshAll({ silent = true } = {}) {
     );
     state.readAnnouncementIds = loadReadAnnouncementIds(uid);
     state.allUsers = Array.isArray(allUsers) ? allUsers : [];
+    state.publicMapUsers = Array.isArray(publicMapUsers) ? publicMapUsers : [];
     state.appSettings = Array.isArray(settings) ? settings : [];
     syncWebAiConfigFromSettings(state.appSettings);
     state.activityLogs = Array.isArray(activityLogs) ? activityLogs : [];
@@ -2383,6 +2394,7 @@ const PAGES_META = {
   admin_users: { title: "Kelola Akun, Kuota AI & Log", sub: "Persetujuan guru, reset sandi, kuota AI & pantau aktivitas" },
   admin_messages: { title: "Kirim Pesan Admin", sub: "Kirim pengumuman & kelola saran masukan pengguna" },
   pesan: { title: "Pesan ke Admin", sub: "Saran, masukan & laporan kendala untuk perbaikan dan pengembangan aplikasi" },
+  sebaran: { title: "Peta Sebaran Indonesia", sub: "Jaringan pendidik terdaftar dari Sabang sampai Merauke" },
   kepala_sekolah: { title: "Monitoring Sekolah", sub: "Total guru, total siswa, jadwal mengajar & kelas kosong (NPSN)" }
 };
 
@@ -2443,17 +2455,18 @@ function renderAppShell() {
     case "profil": pageHtml = renderProfilView(state); break;
     case "panduan": pageHtml = renderPanduanView(); break;
     case "admin_users": pageHtml = isAdmin ? renderAdminUsersView(state) : renderDashboardView(state); break;
+    case "sebaran": pageHtml = renderIndonesiaMapView(state); break;
     case "admin_messages": pageHtml = isAdmin ? renderAdminMessagesView(state) : renderUserFeedbackView(state); break;
     case "pesan": pageHtml = isAdmin ? renderAdminMessagesView(state) : renderUserFeedbackView(state); break;
     default: pageHtml = renderDashboardView(state); break;
   }
 
   const msgPageKey = isAdmin ? "admin_messages" : "pesan";
-  const msgMenuLabel = isAdmin ? "Kirim Pesan" : "Pesan";
+  const msgMenuLabel = isAdmin ? "Kirim Pesan" : "Pesan ke Admin";
   const mainNavItems = [
     { page: "dashboard", icon: "🏠", label: "Beranda" },
     { page: "asisten_ai", icon: "✨", label: "Asisten AI" },
-    { page: msgPageKey, icon: "📨", label: msgMenuLabel, isCenterAccent: true },
+    { page: "sebaran", icon: "🗺️", label: "Sebaran", isCenterAccent: true },
     { page: "arsip", icon: "📁", label: "Arsip" },
     { page: "profil", icon: "👤", label: "Profil" }
   ];
@@ -2619,6 +2632,8 @@ function renderAppShell() {
                   ${bellCount ? `<span class="pill pill-rose">${bellCount}</span>` : ""}
                 </button>
                 <div class="dropdown-sep"></div>
+                <button class="dropdown-item" data-action="messages"><span>📨 ${esc(msgMenuLabel)}</span></button>
+                <div class="dropdown-sep"></div>
                 <button class="dropdown-item" data-action="profil"><span>⚙ Profil & Pengaturan</span></button>
                 ${isAdmin ? `
                   <div class="dropdown-sep"></div>
@@ -2665,8 +2680,8 @@ function renderAppShell() {
         <button type="button" class="mob-nav-btn ${state.activePage === "asisten_ai" ? "active" : ""}" data-nav="asisten_ai">
           <span class="mob-nav-ico">✨</span><span>Asisten AI</span>
         </button>
-        <button type="button" class="mob-nav-btn mob-nav-btn-accent ${state.activePage === msgPageKey ? "active" : ""}" data-nav="${msgPageKey}">
-          <span class="mob-nav-ico mob-nav-ico-circle">📨</span><span>${msgMenuLabel}</span>
+        <button type="button" class="mob-nav-btn mob-nav-btn-accent ${state.activePage === "sebaran" ? "active" : ""}" data-nav="sebaran">
+          <span class="mob-nav-ico mob-nav-ico-circle">🗺️</span><span>Sebaran</span>
         </button>
         <button type="button" class="mob-nav-btn ${state.activePage === "arsip" ? "active" : ""}" data-nav="arsip">
           <span class="mob-nav-ico">📁</span><span>Arsip</span>
@@ -2741,6 +2756,7 @@ function bindShellEvents() {
       else if (act === "install-pwa") promptInstallPwa();
       else if (act === "theme") toggleTheme();
       else if (act === "notifs") openNotificationsModal();
+      else if (act === "messages") actions.navigate(state.user?.role_code === "ADMIN" ? "admin_messages" : "pesan");
       else if (act === "profil") actions.navigate("profil");
       else if (act === "sb-cfg" && state.user?.role_code === "ADMIN") openSupabaseConfigModal();
       else if (act === "ai-cfg" && state.user?.role_code === "ADMIN") openAiConfigModal(state, () => render());
@@ -2812,6 +2828,7 @@ function bindShellEvents() {
     case "kepala_sekolah": bindPrincipalDashboardEvents(state, actions); break;
     case "profil": bindProfilEvents(state, actions); break;
     case "admin_users": bindAdminUsersEvents(state, actions); break;
+    case "sebaran": bindIndonesiaMapEvents(state, actions); break;
     case "admin_messages":
       if (state.user?.role_code === "ADMIN") bindAdminMessagesEvents(state, actions);
       else bindUserFeedbackEvents(state, actions);

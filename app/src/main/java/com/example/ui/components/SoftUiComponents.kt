@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -638,10 +639,10 @@ fun SoftFloatingBottomBar(
                     .testTag("nav_tab_home")
             )
 
-            // Center Claymorphic Messaging Menu between Asisten AI and Arsip for all roles
+            // Center Claymorphic Animated Indonesia Distribution Map Menu between Asisten AI and Arsip
             run {
-                val msgSelected = activeTab == MainTab.ADMIN_MESSAGES
-                val msgLabel = if (isAdmin) "Kirim Pesan" else "Pesan"
+                val mapSelected = activeTab == MainTab.INDONESIA_MAP
+                val mapLabel = "Sebaran"
                 val interactionSource = remember { MutableInteractionSource() }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -655,9 +656,9 @@ fun SoftFloatingBottomBar(
                             interactionSource = interactionSource,
                             indication = androidx.compose.material3.ripple(),
                             role = Role.Tab
-                        ) { onSelectTab(MainTab.ADMIN_MESSAGES) }
+                        ) { onSelectTab(MainTab.INDONESIA_MAP) }
                         .padding(vertical = 4.dp)
-                        .testTag("nav_tab_admin_messages")
+                        .testTag("nav_tab_indonesia_map")
                 ) {
                     Box(
                         modifier = Modifier.height(34.dp),
@@ -668,14 +669,14 @@ fun SoftFloatingBottomBar(
                                 .size(34.dp)
                                 .claymorphicGlow(
                                     cornerRadius = 17.dp,
-                                    glowColor = if (msgSelected) VioletGlow else GoldAccent,
+                                    glowColor = if (mapSelected) VioletGlow else GoldAccent,
                                     darkTheme = darkTheme,
                                     blurRadius = 9.dp,
                                     offsetY = 3.dp
                                 )
                                 .clip(CircleShape)
                                 .background(
-                                    if (msgSelected) {
+                                    if (mapSelected) {
                                         Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))
                                     } else {
                                         Brush.linearGradient(listOf(GoldAccent, GoldDeep))
@@ -691,22 +692,22 @@ fun SoftFloatingBottomBar(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = msgLabel,
+                                imageVector = Icons.Rounded.Public,
+                                contentDescription = mapLabel,
                                 tint = Color.White,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = msgLabel,
+                        text = mapLabel,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 10.sp,
                             lineHeight = 12.sp
                         ),
-                        color = if (msgSelected) activeColor else if (darkTheme) GoldAccent else GoldDeep,
+                        color = if (mapSelected) activeColor else if (darkTheme) GoldAccent else GoldDeep,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis

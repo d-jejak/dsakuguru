@@ -31,10 +31,12 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +98,7 @@ import com.example.ui.screens.ExamLockScreen
 import com.example.ui.screens.ExamScannerScreen
 import com.example.ui.screens.GeneratorScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.IndonesiaMapScreen
 import com.example.ui.screens.JadwalScreen
 import com.example.ui.screens.JurnalScreen
 import com.example.ui.screens.KelasScreen
@@ -1140,6 +1143,10 @@ private fun SignedInAppShell(
                                 suiteViewModel.syncAllDataWithCloud(silent = true)
                                 showGlobalNotificationsDialog = true
                             },
+                            onOpenMessages = {
+                                viewModel.selectTab(MainTab.ADMIN_MESSAGES)
+                            },
+                            messagesLabel = if (isAdmin) "Kirim Pesan" else "Pesan ke Admin",
                             onLogout = suiteViewModel::logout,
                             testTagPrefix = tagPrefix
                         )
@@ -1191,22 +1198,17 @@ private fun SignedInAppShell(
                                         },
                                         label = { Text(stringResource(R.string.nav_home)) }
                                     )
-                                    run {
-                                        val msgNavLabel = stringResource(
-                                            if (isAdmin) R.string.nav_admin_messages else R.string.nav_user_messages
-                                        )
-                                        NavigationRailItem(
-                                            selected = activeTab == MainTab.ADMIN_MESSAGES,
-                                            onClick = { viewModel.selectTab(MainTab.ADMIN_MESSAGES) },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = if (activeTab == MainTab.ADMIN_MESSAGES) Icons.AutoMirrored.Rounded.Send else Icons.AutoMirrored.Outlined.Send,
-                                                    contentDescription = msgNavLabel
-                                                )
-                                            },
-                                            label = { Text(msgNavLabel) }
-                                        )
-                                    }
+                                    NavigationRailItem(
+                                        selected = activeTab == MainTab.INDONESIA_MAP,
+                                        onClick = { viewModel.selectTab(MainTab.INDONESIA_MAP) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (activeTab == MainTab.INDONESIA_MAP) Icons.Rounded.Public else Icons.Outlined.Public,
+                                                contentDescription = "Sebaran"
+                                            )
+                                        },
+                                        label = { Text("Sebaran") }
+                                    )
                                     NavigationRailItem(
                                         selected = activeTab == MainTab.ARCHIVE,
                                         onClick = { viewModel.selectTab(MainTab.ARCHIVE) },
@@ -1329,6 +1331,16 @@ private fun SignedInAppShell(
                                     onQuotaExpired = viewModel::clearExpiredAiQuota,
                                     onUpgradeClick = { showUpgradeDialog = true },
                                     quickActionsMenu = buildQuickActionsMenu("home_quick_actions"),
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                MainTab.INDONESIA_MAP -> IndonesiaMapScreen(
+                                    currentUser = currentUser,
+                                    allUsers = allUsers,
+                                    isAdmin = isAdmin,
+                                    isSyncing = combinedSyncing,
+                                    onRefresh = { suiteViewModel.syncAllDataWithCloud(silent = false) },
+                                    quickActionsMenu = buildQuickActionsMenu("indonesia_map_quick_actions"),
                                     modifier = Modifier.weight(1f)
                                 )
 
