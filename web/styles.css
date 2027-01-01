@@ -5764,10 +5764,24 @@ tr:last-child td {
   fill: #f5b727;
 }
 
+.indo-pin-group.is-real .indo-pin-glow {
+  fill: url(#indoRealPinGlow);
+}
+
+.indo-pin-group.is-real .indo-pin-core {
+  fill: #22c55e;
+}
+
+.indo-select-ring {
+  fill: none;
+  stroke: #f5b727;
+  stroke-width: 2;
+}
+
 .indo-pulse-ring {
   fill: none;
-  stroke: #34d399;
-  stroke-width: 2;
+  stroke: #60a5fa;
+  stroke-width: 1.8;
   transform-box: fill-box;
   transform-origin: center;
   animation: indoPinPulse 2.2s ease-out infinite;
@@ -5775,7 +5789,12 @@ tr:last-child td {
 
 .indo-pin-group.is-selected .indo-pulse-ring {
   stroke: #f5b727;
-  stroke-width: 2.5;
+  stroke-width: 2.4;
+}
+
+.indo-pin-group.is-real .indo-pulse-ring {
+  stroke: #22c55e;
+  stroke-width: 2.4;
 }
 
 @keyframes indoPinPulse {
@@ -5813,6 +5832,14 @@ tr:last-child td {
 
 .indo-legend-item i.dot-ready {
   background: rgba(125, 211, 252, 0.65);
+}
+
+.indo-legend-item i.dot-real {
+  background: #22c55e;
+}
+
+.indo-legend-item i.dot-dummy {
+  background: #60a5fa;
 }
 
 .indo-stats-grid {

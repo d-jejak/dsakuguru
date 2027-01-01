@@ -9,6 +9,13 @@ import { esc } from "./helpers.js";
 
 const SEBARAN_TARGET_TOTAL = 479;
 
+// 9 provinces excluded from dummy data so dummy distribution covers exactly 26 provinces (no Papua dummy data).
+const DUMMY_EXCLUDED_PROVINCE_IDS = new Set([
+  "papbar", "papua", "papsel",
+  "malut", "maluku", "kaltara",
+  "babel", "bengkulu", "sulbar"
+]);
+
 const INDONESIA_PROVINCE_NODES = [
   {
     id: "aceh", name: "Aceh", zone: "WIB", x: 55, y: 120,
@@ -311,6 +318,8 @@ function resolveProvinceAndRegency(u) {
 
 function buildDistribution(realUsers) {
   const regMap = new Map(); // provId -> Map<regName, count>
+  const realRegMap = new Map(); // provId -> Set<regName>
+  const realProvIds = new Set();
   const jenjangMap = new Map(); // provId -> { SD: n, ... }
 
   const addReg = (provId, regName, n) => {
@@ -327,14 +336,18 @@ function buildDistribution(realUsers) {
 
   realUsers.forEach((u) => {
     const { node, regencyName } = resolveProvinceAndRegency(u);
+    realProvIds.add(node.id);
+    if (!realRegMap.has(node.id)) realRegMap.set(node.id, new Set());
+    realRegMap.get(node.id).add(regencyName);
     addReg(node.id, regencyName, 1);
     addJenjang(node.id, String(u?.jenjang_code || "SD").toUpperCase(), 1);
   });
 
   const remaining = Math.max(0, SEBARAN_TARGET_TOTAL - realUsers.length);
   if (remaining > 0) {
+    const dummyNodes = INDONESIA_PROVINCE_NODES.filter((n) => !DUMMY_EXCLUDED_PROVINCE_IDS.has(n.id));
     const slots = [];
-    INDONESIA_PROVINCE_NODES.forEach((node) => {
+    dummyNodes.forEach((node) => {
       node.regencies.forEach((r) => slots.push({ node, regencyName: r.name, weight: r.weight }));
     });
     const totalWeight = Math.max(1, slots.reduce((acc, s) => acc + s.weight, 0));
@@ -370,18 +383,20 @@ function buildDistribution(realUsers) {
   return INDONESIA_PROVINCE_NODES
     .filter((node) => regMap.has(node.id))
     .map((node) => {
+      const realSet = realRegMap.get(node.id) || new Set();
       const regencies = Array.from(regMap.get(node.id).entries())
-        .map(([name, count]) => ({ name, count }))
-        .sort((a, b) => b.count - a.count);
+        .map(([name, count]) => ({ name, count, hasRealUser: realSet.has(name) }))
+        .sort((a, b) => (Number(b.hasRealUser) - Number(a.hasRealUser)) || (b.count - a.count));
       const totalCount = regencies.reduce((acc, r) => acc + r.count, 0);
       return {
         node,
         totalCount,
         regencies,
-        jenjang: jenjangMap.get(node.id) || {}
+        jenjang: jenjangMap.get(node.id) || {},
+        hasRealUser: realProvIds.has(node.id)
       };
     })
-    .sort((a, b) => b.totalCount - a.totalCount);
+    .sort((a, b) => (Number(b.hasRealUser) - Number(a.hasRealUser)) || (b.totalCount - a.totalCount));
 }
 
 export function renderIndonesiaMapView(state) {
@@ -420,13 +435,16 @@ export function renderIndonesiaMapView(state) {
 
   const activePinsHtml = distribution.map((d, idx) => {
     const isSel = d.node.id === selectedId;
-    const showPulse = isSel || idx < 14;
+    const isReal = d.hasRealUser;
+    const showPulse = isSel || isReal || idx < 12;
+    const cls = `indo-pin-group${isSel ? " is-selected" : ""}${isReal ? " is-real" : ""}`;
     return `
-      <g class="indo-pin-group ${isSel ? "is-selected" : ""}" data-map-province="${esc(d.node.id)}" tabindex="0" role="button" aria-label="Provinsi ${esc(d.node.name)} (${d.totalCount} pengguna)">
-        ${showPulse ? `<circle class="indo-pulse-ring" cx="${d.node.x}" cy="${d.node.y}" r="${isSel ? 12 : 8}" style="animation-delay:${((idx % 8) * 0.32).toFixed(2)}s" />` : ""}
-        <circle class="indo-pin-glow" cx="${d.node.x}" cy="${d.node.y}" r="${isSel ? 18 : 11}" />
-        <circle class="indo-pin-outer" cx="${d.node.x}" cy="${d.node.y}" r="${isSel ? 6.8 : 4.6}" />
-        <circle class="indo-pin-core" cx="${d.node.x}" cy="${d.node.y}" r="${isSel ? 4.0 : 2.8}" />
+      <g class="${cls}" data-map-province="${esc(d.node.id)}" tabindex="0" role="button" aria-label="Provinsi ${esc(d.node.name)} (${d.totalCount} pengguna)">
+        ${showPulse ? `<circle class="indo-pulse-ring" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 11 : 7.5}" style="animation-delay:${((idx % 8) * 0.32).toFixed(2)}s" />` : ""}
+        <circle class="indo-pin-glow" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 17 : 10}" />
+        ${isSel ? `<circle class="indo-select-ring" cx="${d.node.x}" cy="${d.node.y}" r="8.8" />` : ""}
+        <circle class="indo-pin-outer" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 6.2 : 4.2}" />
+        <circle class="indo-pin-core" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 4.0 : 2.6}" />
       </g>
     `;
   }).join("");
@@ -437,7 +455,7 @@ export function renderIndonesiaMapView(state) {
         <div class="indo-map-topbar">
           <div class="indo-live-pill">
             <span class="indo-live-dot"></span>
-            <span>Simulasi Sebaran • ${totalUsers} Pengguna</span>
+            <span>Sebaran • ${totalUsers} Pengguna</span>
           </div>
           <div class="indo-zone-label">WIB • WITA • WIT</div>
         </div>
@@ -457,8 +475,12 @@ export function renderIndonesiaMapView(state) {
                 <stop offset="100%" stop-color="rgba(245,183,39,0)" />
               </linearGradient>
               <radialGradient id="indoPinGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#F5B727" stop-opacity="0.72" />
-                <stop offset="100%" stop-color="#F5B727" stop-opacity="0" />
+                <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#60A5FA" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="indoRealPinGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#22C55E" stop-opacity="0.80" />
+                <stop offset="100%" stop-color="#22C55E" stop-opacity="0" />
               </radialGradient>
             </defs>
 
@@ -503,8 +525,8 @@ export function renderIndonesiaMapView(state) {
 
         <div class="indo-legend-row">
           <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-            <span class="indo-legend-item"><i class="dot-active"></i> Wilayah Terpilih</span>
-            <span class="indo-legend-item"><i class="dot-ready" style="background:#34D399;"></i> Sebaran Provinsi</span>
+            <span class="indo-legend-item"><i class="dot-real"></i> Akun Aktif</span>
+            <span class="indo-legend-item"><i class="dot-dummy"></i> Sebaran Provinsi</span>
           </div>
           <span style="color:#F5B727;font-weight:800;font-size:11.5px;">Klik pin wilayah</span>
         </div>
@@ -553,7 +575,10 @@ export function renderIndonesiaMapView(state) {
             <div class="stack" style="gap:6px;">
               ${selected.regencies.map((r) => `
                 <div class="row-between" style="font-size:13px;">
-                  <span style="font-weight:600;">🏙️ ${esc(r.name)}</span>
+                  <span style="font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+                    <span>🏙️ ${esc(r.name)}</span>
+                    ${r.hasRealUser ? `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#22C55E;" title="Wilayah akun aktif"></i>` : ""}
+                  </span>
                   <span class="muted" style="font-size:12px;font-weight:700;">${r.count} pengguna</span>
                 </div>
               `).join("")}
@@ -563,7 +588,7 @@ export function renderIndonesiaMapView(state) {
       ` : ""}
 
       <div class="muted" style="font-size:11.5px;padding:0 4px;">
-        Catatan: Data simulasi berjumlah ${SEBARAN_TARGET_TOTAL} pengguna hanya digunakan pada peta sebaran ini. Data akun dan menu lainnya tetap menggunakan data asli.
+        Catatan: Peta menampilkan ${SEBARAN_TARGET_TOTAL} titik sebaran ilustrasi di 26 provinsi (penanda hijau menandai wilayah akun terdaftar aktif). Data akun dan menu lainnya tetap menggunakan data asli.
       </div>
     </div>
   `;

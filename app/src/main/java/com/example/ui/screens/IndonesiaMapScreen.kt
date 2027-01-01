@@ -86,6 +86,13 @@ import kotlin.math.sin
 
 private const val SEBARAN_TARGET_TOTAL = 479
 
+// 9 provinces excluded from dummy data so dummy distribution covers exactly 26 provinces (no Papua dummy data).
+private val DUMMY_EXCLUDED_PROVINCE_IDS: Set<String> = setOf(
+    "papbar", "papua", "papsel",
+    "malut", "maluku", "kaltara",
+    "babel", "bengkulu", "sulbar"
+)
+
 data class RegencySeed(
     val name: String,
     val weight: Int,
@@ -104,14 +111,16 @@ data class IndonesiaProvinceNode(
 
 data class RegencyCountItem(
     val name: String,
-    val count: Int
+    val count: Int,
+    val hasRealUser: Boolean = false
 )
 
 data class ProvinceDistributionItem(
     val node: IndonesiaProvinceNode,
     val totalCount: Int,
     val regencies: List<RegencyCountItem>,
-    val jenjangCounts: Map<String, Int>
+    val jenjangCounts: Map<String, Int>,
+    val hasRealUser: Boolean = false
 )
 
 private val INDONESIA_PROVINCE_NODES: List<IndonesiaProvinceNode> = listOf(
@@ -437,12 +446,16 @@ private fun buildDistributionWithDummyTotal(
     targetTotal: Int = SEBARAN_TARGET_TOTAL
 ): List<ProvinceDistributionItem> {
     val regencyMapByProv = mutableMapOf<String, MutableMap<String, Int>>()
+    val realRegenciesByProv = mutableMapOf<String, MutableSet<String>>()
+    val realProvIds = mutableSetOf<String>()
     val jenjangMapByProv = mutableMapOf<String, MutableMap<String, Int>>()
     val nodeById = INDONESIA_PROVINCE_NODES.associateBy { it.id }
 
     // 1. Seed real registered accounts mapped strictly to Province + Kabupaten/Kota (NO school names)
     realUsers.forEach { user ->
         val (node, regencyName) = resolveProvinceAndRegency(user)
+        realProvIds.add(node.id)
+        realRegenciesByProv.getOrPut(node.id) { mutableSetOf() }.add(regencyName)
         val rMap = regencyMapByProv.getOrPut(node.id) { mutableMapOf() }
         rMap[regencyName] = (rMap[regencyName] ?: 0) + 1
         val jMap = jenjangMapByProv.getOrPut(node.id) { mutableMapOf() }
@@ -450,10 +463,11 @@ private fun buildDistributionWithDummyTotal(
         jMap[jCode] = (jMap[jCode] ?: 0) + 1
     }
 
-    // 2. Allocate in-memory dummy distribution strictly for the Sebaran map so total == 479
+    // 2. Allocate in-memory dummy distribution across exactly 26 provinces (no Papua) so total == 479
     val remaining = max(0, targetTotal - realUsers.size)
     if (remaining > 0) {
-        val slots = INDONESIA_PROVINCE_NODES.flatMap { node ->
+        val dummyNodes = INDONESIA_PROVINCE_NODES.filter { it.id !in DUMMY_EXCLUDED_PROVINCE_IDS }
+        val slots = dummyNodes.flatMap { node ->
             node.regencies.map { r -> DummySlot(node, r.name, r.weight) }
         }
         val totalWeight = slots.sumOf { it.weight }.coerceAtLeast(1)
@@ -491,18 +505,20 @@ private fun buildDistributionWithDummyTotal(
 
     return regencyMapByProv.mapNotNull { (provId, rMap) ->
         val node = nodeById[provId] ?: return@mapNotNull null
+        val realRegSet = realRegenciesByProv[provId].orEmpty()
         val regencies = rMap.entries
-            .map { RegencyCountItem(it.key, it.value) }
-            .sortedByDescending { it.count }
+            .map { RegencyCountItem(it.key, it.value, hasRealUser = it.key in realRegSet) }
+            .sortedWith(compareByDescending<RegencyCountItem> { it.hasRealUser }.thenByDescending { it.count })
         val totalCount = regencies.sumOf { it.count }
         if (totalCount <= 0) return@mapNotNull null
         ProvinceDistributionItem(
             node = node,
             totalCount = totalCount,
             regencies = regencies,
-            jenjangCounts = jenjangMapByProv[provId]?.toMap().orEmpty()
+            jenjangCounts = jenjangMapByProv[provId]?.toMap().orEmpty(),
+            hasRealUser = provId in realProvIds
         )
-    }.sortedByDescending { it.totalCount }
+    }.sortedWith(compareByDescending<ProvinceDistributionItem> { it.hasRealUser }.thenByDescending { it.totalCount })
 }
 
 @Composable
@@ -672,7 +688,7 @@ fun IndonesiaMapScreen(
                                         .background(Color(0xFF34D399))
                                 )
                                 Text(
-                                    text = "Simulasi Sebaran • $totalUsersCount Pengguna",
+                                    text = "Sebaran • $totalUsersCount Pengguna",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White
                                 )
@@ -791,27 +807,31 @@ fun IndonesiaMapScreen(
                             }
                         }
 
-                        // Glowing animated beacon pins for every province
+                        // Glowing animated beacon pins: GREEN for real active accounts, Sky/Violet for other provinces
                         activeMapItems.forEachIndexed { idx, item ->
                             val c = Offset(item.node.nx * w, item.node.ny * h)
                             val isSelected = item.node.id == selectedItem?.node?.id
+                            val isReal = item.hasRealUser
+                            val realGreen = Color(0xFF22C55E)
+                            val dummySky = Color(0xFF60A5FA)
+                            val beaconColor = if (isReal) realGreen else if (isSelected) GoldAccent else dummySky
                             val phase = (pulseT + idx * 0.17f) % 1f
-                            val ringRadius = (if (isSelected) 10.dp.toPx() else 6.dp.toPx()) + phase * (if (isSelected) 15.dp.toPx() else 10.dp.toPx())
-                            val ringAlpha = (1f - phase) * (if (isSelected) 0.80f else 0.48f)
+                            val ringRadius = (if (isSelected || isReal) 10.dp.toPx() else 6.dp.toPx()) + phase * (if (isSelected || isReal) 15.dp.toPx() else 10.dp.toPx())
+                            val ringAlpha = (1f - phase) * (if (isSelected || isReal) 0.85f else 0.42f)
 
-                            if (isSelected || idx < 14) {
+                            if (isSelected || isReal || idx < 12) {
                                 drawCircle(
-                                    color = (if (isSelected) GoldAccent else Color(0xFF34D399)).copy(alpha = ringAlpha),
+                                    color = beaconColor.copy(alpha = ringAlpha),
                                     radius = ringRadius,
                                     center = c,
-                                    style = Stroke(width = if (isSelected) 2.2.dp.toPx() else 1.3.dp.toPx())
+                                    style = Stroke(width = if (isSelected || isReal) 2.2.dp.toPx() else 1.25.dp.toPx())
                                 )
                             }
-                            val glowR = if (isSelected) 16.dp.toPx() else 9.5.dp.toPx()
+                            val glowR = if (isSelected || isReal) 16.dp.toPx() else 9.dp.toPx()
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        (if (isSelected) GoldAccent else Color(0xFF34D399)).copy(alpha = if (isSelected) 0.72f else 0.50f),
+                                        beaconColor.copy(alpha = if (isSelected || isReal) 0.72f else 0.44f),
                                         Color.Transparent
                                     ),
                                     center = c,
@@ -820,14 +840,22 @@ fun IndonesiaMapScreen(
                                 radius = glowR,
                                 center = c
                             )
+                            if (isSelected) {
+                                drawCircle(
+                                    color = GoldAccent,
+                                    radius = 7.6.dp.toPx(),
+                                    center = c,
+                                    style = Stroke(width = 2.dp.toPx())
+                                )
+                            }
                             drawCircle(
                                 color = Color.White,
-                                radius = if (isSelected) 6.dp.toPx() else 4.dp.toPx(),
+                                radius = if (isSelected || isReal) 5.8.dp.toPx() else 3.9.dp.toPx(),
                                 center = c
                             )
                             drawCircle(
-                                color = if (isSelected) GoldAccent else VioletBright,
-                                radius = if (isSelected) 3.8.dp.toPx() else 2.6.dp.toPx(),
+                                color = if (isReal) realGreen else if (isSelected) GoldAccent else VioletBright,
+                                radius = if (isSelected || isReal) 3.8.dp.toPx() else 2.5.dp.toPx(),
                                 center = c
                             )
                         }
@@ -851,12 +879,12 @@ fun IndonesiaMapScreen(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(GoldAccent)
+                                        .background(Color(0xFF22C55E))
                                 )
                                 Text(
-                                    text = "Wilayah Terpilih",
+                                    text = "Akun Aktif",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.9f)
+                                    color = Color.White.copy(alpha = 0.92f)
                                 )
                             }
                             Row(
@@ -867,7 +895,7 @@ fun IndonesiaMapScreen(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF34D399))
+                                        .background(Color(0xFF60A5FA))
                                 )
                                 Text(
                                     text = "Sebaran Provinsi",
@@ -1055,7 +1083,7 @@ fun IndonesiaMapScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.LocationCity,
                                                 contentDescription = null,
-                                                tint = GoldAccent,
+                                                tint = if (reg.hasRealUser) Color(0xFF22C55E) else GoldAccent,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
@@ -1065,6 +1093,14 @@ fun IndonesiaMapScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            if (reg.hasRealUser) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xFF22C55E))
+                                                )
+                                            }
                                         }
                                         Text(
                                             text = "${reg.count} pengguna",
@@ -1099,7 +1135,13 @@ fun IndonesiaMapScreen(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) GoldAccent else Color(0xFF34D399))
+                            .background(
+                                when {
+                                    item.hasRealUser -> Color(0xFF22C55E)
+                                    isSelected -> GoldAccent
+                                    else -> Color(0xFF60A5FA)
+                                }
+                            )
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -1130,10 +1172,10 @@ fun IndonesiaMapScreen(
             }
         }
 
-        // Subtle note clarifying dummy visualization scope
+        // Subtle note clarifying map illustration scope and green real-user markers
         item {
             Text(
-                text = "Catatan: Data simulasi berjumlah $SEBARAN_TARGET_TOTAL pengguna hanya digunakan pada peta sebaran ini. Data akun dan menu lainnya tetap menggunakan data asli.",
+                text = "Catatan: Peta menampilkan $SEBARAN_TARGET_TOTAL titik sebaran ilustrasi di 26 provinsi (penanda hijau menandai wilayah akun terdaftar aktif). Data akun dan menu lainnya tetap menggunakan data asli.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
