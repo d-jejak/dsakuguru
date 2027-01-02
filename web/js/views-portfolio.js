@@ -554,51 +554,159 @@ async function downloadQrPosterPng(config, shareUrl) {
     ctx.closePath();
   };
 
+  const drawTrackedCenterText = (text, cx, y, trackingPx) => {
+    if ("letterSpacing" in ctx) {
+      ctx.letterSpacing = `${trackingPx}px`;
+      ctx.fillText(text, cx, y);
+      ctx.letterSpacing = "0px";
+      return;
+    }
+    const chars = Array.from(text);
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const totalW = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, chars.length - 1) * trackingPx;
+    let x = cx - totalW / 2;
+    ctx.textAlign = "left";
+    chars.forEach((ch, idx) => {
+      ctx.fillText(ch, x, y);
+      x += widths[idx] + trackingPx;
+    });
+    ctx.textAlign = "center";
+  };
+
+  const measureWrappedHeight = (text, maxWidth, lineHeight, maxLines) => {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    if (words.length === 0) return lineHeight;
+    let line = "";
+    let lines = 1;
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        if (lines >= maxLines) break;
+        lines++;
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    return lines * lineHeight;
+  };
+
+  // 1. Subtle print backdrop
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#F5F3FF");
-  bg.addColorStop(0.5, "#EDE9FE");
-  bg.addColorStop(1, "#FFFDF7");
+  bg.addColorStop(0, "#F5F4FB");
+  bg.addColorStop(0.5, "#ECEAF7");
+  bg.addColorStop(1, "#F8F7FC");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  const headerH = 425;
-  const hg = ctx.createLinearGradient(0, 0, width, headerH);
-  hg.addColorStop(0, "#4C1D95");
-  hg.addColorStop(0.55, "#6D28D9");
-  hg.addColorStop(1, "#7C3AED");
+  // Outer printable credential card frame
+  const cardM = 40;
+  const cardW = width - cardM * 2;
+  const cardH = height - cardM * 2;
+  const cardR = 42;
+
+  ctx.fillStyle = "rgba(30, 17, 69, 0.09)";
+  roundRect(cardM, cardM + 10, cardW, cardH, cardR);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  roundRect(cardM, cardM, cardW, cardH, cardR);
+  ctx.fill();
+
+  // Clip inner card contents cleanly to rounded corners
+  ctx.save();
+  roundRect(cardM, cardM, cardW, cardH, cardR);
+  ctx.clip();
+
+  // Measure identity block dynamically so nothing collides for long names
+  const safeName = String(config.fullName || "Guru D'Saku Guru").trim();
+  const safeSchool = String(config.schoolName || "Satuan Pendidikan").trim();
+  const schoolLine = `${safeSchool}  •  Jenjang ${config.jenjangCode || "SD"}`;
+  const mapelStr = (config.subjectsTaught || []).slice(0, 4).join(" • ") || "Portofolio & Administrasi Pembelajaran";
+
+  ctx.font = "800 44px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const nameH = measureWrappedHeight(safeName, cardW - 120, 52, 2);
+  ctx.font = "500 24px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const schoolH = measureWrappedHeight(schoolLine, cardW - 120, 32, 2);
+  const mapelH = 28;
+
+  const textStartY = 510;
+  const headerBottom = Math.max(648, textStartY + nameH + 2 + schoolH + 10 + 28);
+
+  // 2. Refined Royal Indigo-Violet Header
+  const hg = ctx.createLinearGradient(cardM, cardM, cardM + cardW, headerBottom);
+  hg.addColorStop(0, "#2E1065");
+  hg.addColorStop(0.55, "#4C1D95");
+  hg.addColorStop(1, "#6D28D9");
   ctx.fillStyle = hg;
-  roundRect(0, -40, width, headerH + 40, 54);
+  ctx.fillRect(cardM, cardM, cardW, headerBottom - cardM);
+
+  // Subtle geometric credential rings
+  const avCx = width / 2;
+  const avCy = 308;
+  ctx.strokeStyle = "rgba(255,255,255,0.09)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, 260, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.05)";
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, 370, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  ctx.beginPath();
+  ctx.arc(cardM + cardW - 70, cardM + 60, 180, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(233,196,106,0.06)";
+  ctx.beginPath();
+  ctx.arc(cardM + 80, headerBottom - 30, 160, 0, Math.PI * 2);
   ctx.fill();
 
-  const badgeText = "D'SAKU GURU  •  PORTOFOLIO & ARSIP DIGITAL";
-  ctx.font = "800 22px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const bw = ctx.measureText(badgeText).width + 60;
-  ctx.fillStyle = "#F5C443";
-  roundRect((width - bw) / 2, 40, bw, 50, 25);
-  ctx.fill();
-  ctx.fillStyle = "#3B1676";
+  // Clean Header Title — NO yellow pill shape
   ctx.textAlign = "center";
-  ctx.fillText(badgeText, width / 2, 72);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "800 31px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("KARTU DIGITAL GURU", width / 2, 108, 6);
 
-  let textY = 148;
+  ctx.fillStyle = "#E9C46A";
+  roundRect(width / 2 - 64, 126, 128, 4, 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#DDD6FE";
+  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("D'SAKU GURU", width / 2, 158, 4.2);
+
+  // Large Balanced Circular Portrait (244px diameter — center-cropped!)
+  const avRadius = 122;
+  ctx.fillStyle = "rgba(255,255,255,0.11)";
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, avRadius + 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, avRadius + 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#E9C46A";
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, avRadius + 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  let drewPhoto = false;
   if (config.photoDataUrl && config.photoDataUrl.startsWith("data:image")) {
     await new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        const avSize = 96;
-        const cx = width / 2;
-        const cy = 152;
-        ctx.fillStyle = "#F5C443";
-        ctx.beginPath();
-        ctx.arc(cx, cy, avSize / 2 + 5, 0, Math.PI * 2);
-        ctx.fill();
         ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, cy, avSize / 2, 0, Math.PI * 2);
+        ctx.arc(avCx, avCy, avRadius, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(img, cx - avSize / 2, cy - avSize / 2, avSize, avSize);
+        const iw = img.naturalWidth || img.width || 1;
+        const ih = img.naturalHeight || img.height || 1;
+        const side = Math.min(iw, ih);
+        const sx = (iw - side) / 2;
+        const sy = (ih - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, avCx - avRadius, avCy - avRadius, avRadius * 2, avRadius * 2);
         ctx.restore();
-        textY = 248;
+        drewPhoto = true;
         resolve();
       };
       img.onerror = resolve;
@@ -606,50 +714,80 @@ async function downloadQrPosterPng(config, shareUrl) {
     });
   }
 
+  if (!drewPhoto) {
+    const mg = ctx.createLinearGradient(avCx - avRadius, avCy - avRadius, avCx + avRadius, avCy + avRadius);
+    mg.addColorStop(0, "#5B21B6");
+    mg.addColorStop(1, "#7C3AED");
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(avCx, avCy, avRadius, 0, Math.PI * 2);
+    ctx.fill();
+    const initials = safeName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "G";
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 84px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initials, avCx, avCy + 2);
+    ctx.textBaseline = "alphabetic";
+  }
+
+  // Identity text block
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "900 40px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const nameH = drawWrappedCenterText(ctx, config.fullName || "Guru D'Saku Guru", width / 2, textY, width - 120, 48, 2);
+  ctx.font = "800 44px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, safeName, width / 2, textStartY, cardW - 120, 52, 2);
 
   ctx.fillStyle = "#EDE9FE";
-  ctx.font = "600 26px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const schoolH = drawWrappedCenterText(
-    ctx,
-    `${config.schoolName || "Satuan Pendidikan"} • Jenjang ${config.jenjangCode || "SD"}`,
-    width / 2,
-    textY + nameH + 4,
-    width - 120,
-    34,
-    2
-  );
+  ctx.font = "500 24px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, schoolLine, width / 2, textStartY + nameH + 2, cardW - 120, 32, 2);
 
-  const mapelStr = (config.subjectsTaught || []).slice(0, 4).join(" • ") || "Portofolio & Administrasi Pembelajaran";
   ctx.fillStyle = "#FDE68A";
-  ctx.font = "italic 600 22px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawWrappedCenterText(ctx, mapelStr, width / 2, textY + nameH + schoolH + 6, width - 140, 28, 1);
+  ctx.font = "700 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, mapelStr, width / 2, textStartY + nameH + schoolH + 10, cardW - 140, 28, 1);
 
-  const cardTop = headerH - 18;
-  ctx.fillStyle = "rgba(76, 29, 149, 0.10)";
-  roundRect(90, cardTop + 10, width - 180, 1205 - cardTop, 42);
+  // 3. Thin Champagne-Gold Accent Strip
+  const goldStrip = ctx.createLinearGradient(cardM, headerBottom, cardM + cardW, headerBottom);
+  goldStrip.addColorStop(0, "#D4A94B");
+  goldStrip.addColorStop(0.5, "#F5DF98");
+  goldStrip.addColorStop(1, "#D4A94B");
+  ctx.fillStyle = goldStrip;
+  ctx.fillRect(cardM, headerBottom, cardW, 6);
+
+  // 4. Lower Crisp White Body — Proportional QR + URL Pill + 3-Column Metrics
+  const bodyTop = headerBottom + 6;
+  const cardBottom = cardM + cardH;
+  const footerAreaH = 104;
+  const metricsAreaH = 112;
+  const metricsTop = cardBottom - footerAreaH - metricsAreaH;
+  const availableQrSpace = metricsTop - bodyTop;
+
+  const scanLabelH = 34;
+  const qrFrameSize = 376;
+  const linkPillH = 66;
+  const totalQrGroupH = scanLabelH + 20 + qrFrameSize + 28 + linkPillH;
+  const groupTop = bodyTop + Math.max(34, (availableQrSpace - totalQrGroupH) / 2);
+
+  ctx.fillStyle = "#4C1D95";
+  ctx.font = "800 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("PINDAI QR UNTUK MEMBUKA PORTOFOLIO", width / 2, groupTop + 20, 2.4);
+
+  const qrFrameLeft = (width - qrFrameSize) / 2;
+  const qrFrameTop = groupTop + scanLabelH + 20;
+
+  ctx.fillStyle = "rgba(76, 29, 149, 0.06)";
+  roundRect(qrFrameLeft, qrFrameTop + 6, qrFrameSize, qrFrameSize, 30);
   ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
-  roundRect(90, cardTop, width - 180, 1205 - cardTop, 42);
+  ctx.fillStyle = "#F5F3FF";
+  roundRect(qrFrameLeft, qrFrameTop, qrFrameSize, qrFrameSize, 30);
   ctx.fill();
   ctx.strokeStyle = "#DDD6FE";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  ctx.fillStyle = "#5B21B6";
-  ctx.font = "800 30px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText("Pindai QR untuk Membuka Portofolio", width / 2, cardTop + 66);
-
-  const qrSize = 500;
+  const qrSize = 332;
   const qrLeft = (width - qrSize) / 2;
-  const qrTop = cardTop + 94;
-  ctx.fillStyle = "#F5F3FF";
-  roundRect(qrLeft - 18, qrTop - 18, qrSize + 36, qrSize + 36, 28);
-  ctx.fill();
+  const qrTop = qrFrameTop + (qrFrameSize - qrSize) / 2;
   ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(qrLeft, qrTop, qrSize, qrSize);
+  roundRect(qrLeft, qrTop, qrSize, qrSize, 14);
+  ctx.fill();
 
   const dim = matrix.length;
   const quiet = 4;
@@ -664,37 +802,89 @@ async function downloadQrPosterPng(config, shareUrl) {
     }
   }
 
+  // Clean URL Pill
+  const linkPillW = 680;
+  const linkPillLeft = (width - linkPillW) / 2;
+  const linkPillTop = qrFrameTop + qrFrameSize + 28;
   ctx.fillStyle = "#F5F3FF";
-  roundRect(136, 1045, width - 272, 114, 22);
+  roundRect(linkPillLeft, linkPillTop, linkPillW, linkPillH, 18);
   ctx.fill();
-  ctx.fillStyle = "#4C1D95";
-  ctx.font = "700 23px ui-monospace, SFMono-Regular, monospace";
-  const cleanDisp = shareUrl.replace(/^https?:\/\//, "");
-  drawWrappedCenterText(ctx, cleanDisp, width / 2, 1094, width - 310, 30, 2);
+  ctx.strokeStyle = "#DDD6FE";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  ctx.fillStyle = "#4C1D95";
-  ctx.font = "800 25px 'Plus Jakarta Sans', system-ui, sans-serif";
-  ctx.fillText(
-    `${config.stats?.documentsCount || 0} Administrasi Pembelajaran  •  ${config.workHistory?.length || 0} Riwayat Kerja  •  ${config.awardsAndAchievements?.length || 0} Prestasi`,
-    width / 2,
-    1272
-  );
+  ctx.fillStyle = "#3B1676";
+  ctx.font = "700 25px ui-monospace, SFMono-Regular, monospace";
+  const cleanDisp = shareUrl.replace(/^https?:\/\//, "");
+  ctx.textBaseline = "middle";
+  ctx.fillText(cleanDisp, width / 2, linkPillTop + linkPillH / 2 + 1, linkPillW - 44);
+  ctx.textBaseline = "alphabetic";
+
+  // 5. Balanced 3-Column Metrics Strip
+  ctx.strokeStyle = "#E6E2F3";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(cardM + 68, metricsTop);
+  ctx.lineTo(cardM + cardW - 68, metricsTop);
+  ctx.moveTo(cardM + 68, metricsTop + metricsAreaH);
+  ctx.lineTo(cardM + cardW - 68, metricsTop + metricsAreaH);
+  ctx.stroke();
+
+  const docsCount = config.stats?.documentsCount || 0;
+  const workCount = (config.workHistory || []).length;
+  const awardsCount = (config.awardsAndAchievements || []).length;
+  const colW = (cardW - 136) / 3;
+  const colStart = cardM + 68;
+  const metrics = [
+    { num: docsCount, label: "Administrasi" },
+    { num: workCount || config.stats?.classroomsCount || 0, label: workCount > 0 || !(config.stats?.classroomsCount) ? "Riwayat Kerja" : "Kelas Diampu" },
+    { num: awardsCount || config.stats?.journalsCount || 0, label: awardsCount > 0 || !(config.stats?.journalsCount) ? "Prestasi" : "Jurnal" }
+  ];
+
+  metrics.forEach((m, idx) => {
+    const cx = colStart + colW * idx + colW / 2;
+    ctx.fillStyle = "#2E1065";
+    ctx.font = "800 36px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(String(m.num), cx, metricsTop + 50);
+    ctx.fillStyle = "#64748B";
+    ctx.font = "500 19px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(m.label, cx, metricsTop + 82);
+    if (idx > 0) {
+      const sepX = colStart + colW * idx;
+      ctx.beginPath();
+      ctx.moveTo(sepX, metricsTop + 26);
+      ctx.lineTo(sepX, metricsTop + metricsAreaH - 26);
+      ctx.stroke();
+    }
+  });
+
+  // 6. Clean Minimal Footer
   ctx.fillStyle = "#64748B";
-  ctx.font = "500 22px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "500 19px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.fillText(
     config.accessPinHash
-      ? "🔒 Dilindungi PIN Akses Supervisi"
-      : "🌐 Dapat diakses langsung tanpa login • Cetak A4 & Unduh Word",
+      ? "Dilindungi PIN akses supervisi  •  Siap cetak A4 & unduh Word"
+      : "Dapat diakses langsung tanpa login  •  Siap cetak A4 & unduh Word",
     width / 2,
-    1320
+    cardBottom - 58
   );
-  ctx.fillText("Dibuat otomatis dengan Aplikasi D'SAKU GURU", width / 2, 1366);
+  ctx.fillStyle = "#94A3B8";
+  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("D'SAKU GURU  •  PORTOFOLIO DIGITAL PENDIDIK", width / 2, cardBottom - 26, 2.2);
+
+  ctx.restore(); // end card clip
+
+  // Crisp subtle outer border for print cut edge
+  ctx.strokeStyle = "#DCD7EE";
+  ctx.lineWidth = 2;
+  roundRect(cardM, cardM, cardW, cardH, cardR);
+  ctx.stroke();
 
   const a = document.createElement("a");
   a.href = canvas.toDataURL("image/png");
   a.download = `QR_Portofolio_${config.slug || "guru"}.png`;
   a.click();
-  showToast("Kartu QR Portofolio PNG berhasil diunduh!", "success");
+  showToast("Kartu Digital Guru (PNG) berhasil diunduh!", "success");
 }
 
 /* ==========================================================================

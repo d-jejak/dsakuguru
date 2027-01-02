@@ -76,18 +76,18 @@ object QrCodePosterExporter {
         shareUrl: String
     ): Bitmap {
         val width = 1080
-        val height = 1420
+        val height = 1440
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        // 1. Background gradient
+        // 1. Clean subtle print backdrop
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, width.toFloat(), height.toFloat(),
                 intArrayOf(
-                    Color.parseColor("#F5F3FF"),
-                    Color.parseColor("#EDE9FE"),
-                    Color.parseColor("#FFFDF7")
+                    Color.parseColor("#F5F4FB"),
+                    Color.parseColor("#ECEAF7"),
+                    Color.parseColor("#F8F7FC")
                 ),
                 null,
                 Shader.TileMode.CLAMP
@@ -95,197 +95,389 @@ object QrCodePosterExporter {
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // 2. Curved Violet Header
-        val headerH = 420f
+        // Outer printable card container with soft elevation
+        val cardMargin = 40f
+        val cardRect = RectF(cardMargin, cardMargin, width - cardMargin, height - cardMargin)
+        val cardRadius = 42f
+        canvas.drawRoundRect(
+            RectF(cardRect.left, cardRect.top + 10f, cardRect.right, cardRect.bottom + 10f),
+            cardRadius, cardRadius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(24, 30, 17, 69) }
+        )
+        canvas.drawRoundRect(
+            cardRect,
+            cardRadius, cardRadius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        )
+
+        // Clip everything inside the card so header and body share exact corners
+        val cardClipPath = android.graphics.Path().apply {
+            addRoundRect(cardRect, cardRadius, cardRadius, android.graphics.Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(cardClipPath)
+
+        // Measure dynamic identity text first so header never collides or leaves awkward space
+        val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 44f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.01f
+        }
+        val safeName = config.fullName.trim().ifBlank { "Guru D'Saku Guru" }
+        val nameLayout = buildCenteredLayout(safeName, namePaint, (cardRect.width() - 120f).toInt(), maxLines = 2)
+
+        val schoolPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#EDE9FE")
+            textSize = 24f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+        }
+        val safeSchool = config.schoolName.trim().ifBlank { "Satuan Pendidikan" }
+        val schoolLine = "$safeSchool  •  Jenjang ${config.jenjangCode}"
+        val schoolLayout = buildCenteredLayout(schoolLine, schoolPaint, (cardRect.width() - 120f).toInt(), maxLines = 2)
+
+        val mapelText = config.subjectsTaught.take(4).joinToString(" • ")
+        val headlineLine = mapelText.ifBlank {
+            config.headline.trim().ifBlank { "Portofolio & Administrasi Pembelajaran" }
+        }
+        val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FDE68A")
+            textSize = 21f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.02f
+        }
+        val headlineLayout = buildCenteredLayout(headlineLine, headlinePaint, (cardRect.width() - 140f).toInt(), maxLines = 1)
+
+        val textStartY = 474f
+        val textBlockHeight = nameLayout.height + 10f + schoolLayout.height + 10f + headlineLayout.height
+        val headerBottom = maxOf(628f, textStartY + textBlockHeight + 36f)
+
+        // 2. Refined Royal Indigo-Violet Header
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, 0f, width.toFloat(), headerH,
+                cardRect.left, cardRect.top, cardRect.right, headerBottom,
                 intArrayOf(
+                    Color.parseColor("#2E1065"),
                     Color.parseColor("#4C1D95"),
-                    Color.parseColor("#6D28D9"),
-                    Color.parseColor("#7C3AED")
+                    Color.parseColor("#6D28D9")
                 ),
                 null,
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawRoundRect(RectF(0f, -40f, width.toFloat(), headerH), 54f, 54f, headerPaint)
-        canvas.drawCircle(width - 90f, 70f, 150f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(34, 255, 255, 255) })
-        canvas.drawCircle(110f, headerH - 35f, 115f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 245, 196, 67) })
+        canvas.drawRect(cardRect.left, cardRect.top, cardRect.right, headerBottom, headerPaint)
 
-        // Top Gold Pill
-        val badgeText = "D'SAKU GURU  •  PORTOFOLIO & ARSIP DIGITAL"
-        val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3B1676")
-            textSize = 22f
+        // Subtle executive geometric accent rings (clean, restrained)
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(24, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+        }
+        canvas.drawCircle(width / 2f, 308f, 260f, ringPaint)
+        canvas.drawCircle(width / 2f, 308f, 370f, Paint(ringPaint).apply { color = Color.argb(14, 255, 255, 255) })
+        canvas.drawCircle(cardRect.right - 70f, cardRect.top + 60f, 180f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(18, 255, 255, 255) })
+        canvas.drawCircle(cardRect.left + 80f, headerBottom - 30f, 160f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(16, 233, 196, 106) })
+
+        // Clean Header Title — NO yellow pill shape
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 31f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
+            letterSpacing = 0.20f
         }
-        val badgeW = badgeTextPaint.measureText(badgeText) + 60f
-        val badgeRect = RectF((width - badgeW) / 2f, 40f, (width + badgeW) / 2f, 90f)
-        canvas.drawRoundRect(badgeRect, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5C443") })
-        canvas.drawText(badgeText, width / 2f, badgeRect.centerY() + 8f, badgeTextPaint)
+        canvas.drawText("KARTU DIGITAL GURU", width / 2f, 108f, titlePaint)
 
-        // Optional circular teacher avatar + wrapped Name & School
-        val avatarBmp = ProfilePhotoHelper.decodeDataUrlToBitmap(config.photoDataUrl)
-        var textTop = 114f
-        if (avatarBmp != null) {
-            val avSize = 96f
-            val avLeft = (width - avSize) / 2f
-            val avTop = 104f
-            canvas.drawCircle(width / 2f, avTop + avSize / 2f, avSize / 2f + 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5C443") })
-            val clipPath = android.graphics.Path().apply {
-                addCircle(width / 2f, avTop + avSize / 2f, avSize / 2f, android.graphics.Path.Direction.CW)
-            }
-            canvas.save()
-            canvas.clipPath(clipPath)
-            canvas.drawBitmap(avatarBmp, null, RectF(avLeft, avTop, avLeft + avSize, avTop + avSize), null)
-            canvas.restore()
-            avatarBmp.recycle()
-            textTop = avTop + avSize + 16f
-        }
+        // Thin champagne-gold divider rule
+        canvas.drawRoundRect(
+            RectF(width / 2f - 64f, 126f, width / 2f + 64f, 130f),
+            2f, 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E9C46A") }
+        )
 
-        val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 42f
+        val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#DDD6FE")
+            textSize = 17f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.24f
         }
-        val safeName = config.fullName.trim().ifBlank { "Guru D'Saku Guru" }
-        val nameLayout = buildCenteredLayout(safeName, namePaint, width - 120)
+        canvas.drawText("D'SAKU GURU", width / 2f, 158f, brandSubPaint)
+
+        // Large Balanced Circular Portrait (244px diameter — proportional to QR code!)
+        val avDiameter = 244f
+        val avRadius = avDiameter / 2f
+        val avCx = width / 2f
+        val avCy = 308f
+
+        // Multi-ring credential frame
+        canvas.drawCircle(avCx, avCy, avRadius + 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(26, 255, 255, 255) })
+        canvas.drawCircle(avCx, avCy, avRadius + 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        canvas.drawCircle(avCx, avCy, avRadius + 3.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E9C46A") })
+
+        val avatarBmp = ProfilePhotoHelper.decodeDataUrlToBitmap(config.photoDataUrl)
+        val clipAvatar = android.graphics.Path().apply {
+            addCircle(avCx, avCy, avRadius, android.graphics.Path.Direction.CW)
+        }
         canvas.save()
-        canvas.translate(60f, textTop)
+        canvas.clipPath(clipAvatar)
+        if (avatarBmp != null) {
+            drawCenterCropBitmap(
+                canvas = canvas,
+                bitmap = avatarBmp,
+                dest = RectF(avCx - avRadius, avCy - avRadius, avCx + avRadius, avCy + avRadius)
+            )
+            avatarBmp.recycle()
+        } else {
+            val monoBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    avCx - avRadius, avCy - avRadius, avCx + avRadius, avCy + avRadius,
+                    intArrayOf(Color.parseColor("#5B21B6"), Color.parseColor("#7C3AED")),
+                    null,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawCircle(avCx, avCy, avRadius, monoBg)
+            val initials = safeName.split(Regex("\\s+"))
+                .filter { it.isNotBlank() }
+                .take(2)
+                .joinToString("") { it.first().uppercaseChar().toString() }
+                .ifBlank { "G" }
+            val initPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 86f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val fm = initPaint.fontMetrics
+            canvas.drawText(initials, avCx, avCy - (fm.ascent + fm.descent) / 2f, initPaint)
+        }
+        canvas.restore()
+
+        // Teacher identity text block
+        canvas.save()
+        canvas.translate(cardRect.left + 60f, textStartY)
         nameLayout.draw(canvas)
         canvas.restore()
 
-        val schoolPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EDE9FE")
-            textSize = 26f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        }
-        val safeSchool = config.schoolName.trim().ifBlank { "Satuan Pendidikan" }
-        val schoolLine = "$safeSchool  •  Jenjang ${config.jenjangCode}"
-        val schoolLayout = buildCenteredLayout(schoolLine, schoolPaint, width - 120)
         canvas.save()
-        canvas.translate(60f, textTop + nameLayout.height + 10f)
+        canvas.translate(cardRect.left + 60f, textStartY + nameLayout.height + 10f)
         schoolLayout.draw(canvas)
         canvas.restore()
 
-        val mapelText = config.subjectsTaught.take(4).joinToString(" • ")
-        val headlineLine = mapelText.ifBlank {
-            config.headline.trim().ifBlank { "CV Profesional & Administrasi Pembelajaran" }
-        }
-        val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FDE68A")
-            textSize = 22f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
-        }
-        val headlineLayout = buildCenteredLayout(headlineLine, headlinePaint, width - 140)
         canvas.save()
-        canvas.translate(70f, textTop + nameLayout.height + schoolLayout.height + 18f)
+        canvas.translate(cardRect.left + 70f, textStartY + nameLayout.height + 10f + schoolLayout.height + 10f)
         headlineLayout.draw(canvas)
         canvas.restore()
 
-        // 3. White Center Card with QR Code
-        val cardLeft = 90f
-        val cardTop = headerH - 22f
-        val cardRight = width - 90f
-        val cardBottom = 1175f
-        val cardRect = RectF(cardLeft, cardTop, cardRight, cardBottom)
-        canvas.drawRoundRect(
-            RectF(cardLeft, cardTop + 10f, cardRight, cardBottom + 10f),
-            42f, 42f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(28, 76, 29, 149) }
-        )
-        canvas.drawRoundRect(cardRect, 42f, 42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        canvas.drawRoundRect(
-            cardRect,
-            42f, 42f,
+        // 3. Thin Champagne-Gold Accent Strip
+        canvas.drawRect(
+            cardRect.left,
+            headerBottom,
+            cardRect.right,
+            headerBottom + 6f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#DDD6FE")
-                style = Paint.Style.STROKE
-                strokeWidth = 3f
+                shader = LinearGradient(
+                    cardRect.left, headerBottom, cardRect.right, headerBottom,
+                    intArrayOf(
+                        Color.parseColor("#D4A94B"),
+                        Color.parseColor("#F5DF98"),
+                        Color.parseColor("#D4A94B")
+                    ),
+                    null,
+                    Shader.TileMode.CLAMP
+                )
             }
         )
 
+        // 4. Lower Crisp White Body — Proportional QR + Link + 3-Column Metrics + Footer
+        val bodyTop = headerBottom + 6f
+        val footerAreaH = 104f
+        val metricsAreaH = 112f
+        val metricsTop = cardRect.bottom - footerAreaH - metricsAreaH
+        val availableQrSpace = metricsTop - bodyTop
+
+        // Center scan section nicely inside available vertical space
+        val scanLabelH = 34f
+        val qrFrameSize = 376f
+        val linkPillH = 66f
+        val totalQrGroupH = scanLabelH + 20f + qrFrameSize + 28f + linkPillH
+        val groupTop = bodyTop + maxOf(34f, (availableQrSpace - totalQrGroupH) / 2f)
+
         val scanHintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#5B21B6")
-            textSize = 30f
+            color = Color.parseColor("#4C1D95")
+            textSize = 20f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
+            letterSpacing = 0.12f
         }
-        canvas.drawText("Pindai QR untuk Membuka Portofolio", width / 2f, cardTop + 68f, scanHintPaint)
+        canvas.drawText("PINDAI QR UNTUK MEMBUKA PORTOFOLIO", width / 2f, groupTop + 20f, scanHintPaint)
 
-        val qrBmp = renderQrBitmap(shareUrl, sizePx = 540)
+        val qrFrameLeft = (width - qrFrameSize) / 2f
+        val qrFrameTop = groupTop + scanLabelH + 20f
+        val qrFrameRect = RectF(qrFrameLeft, qrFrameTop, qrFrameLeft + qrFrameSize, qrFrameTop + qrFrameSize)
+
+        canvas.drawRoundRect(
+            RectF(qrFrameRect.left, qrFrameRect.top + 6f, qrFrameRect.right, qrFrameRect.bottom + 6f),
+            30f, 30f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(14, 76, 29, 149) }
+        )
+        canvas.drawRoundRect(
+            qrFrameRect,
+            30f, 30f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5F3FF") }
+        )
+        canvas.drawRoundRect(
+            qrFrameRect,
+            30f, 30f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#DDD6FE")
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+            }
+        )
+
+        val qrBmp = renderQrBitmap(shareUrl, sizePx = 560)
         if (qrBmp != null) {
-            val qrSize = 510f
+            val qrSize = 332f
             val qrLeft = (width - qrSize) / 2f
-            val qrTop = cardTop + 98f
-            val qrFrame = RectF(qrLeft - 18f, qrTop - 18f, qrLeft + qrSize + 18f, qrTop + qrSize + 18f)
+            val qrTop = qrFrameTop + (qrFrameSize - qrSize) / 2f
             canvas.drawRoundRect(
-                qrFrame,
-                28f, 28f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#F5F3FF")
-                }
+                RectF(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize),
+                14f, 14f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
             )
-            canvas.drawBitmap(qrBmp, null, RectF(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize), null)
+            canvas.drawBitmap(qrBmp, null, RectF(qrLeft, qrTop, qrLeft + qrSize, qrTop + qrSize), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             qrBmp.recycle()
         }
 
-        // Link Display Box inside Card
-        val linkBox = RectF(cardLeft + 46f, cardBottom - 160f, cardRight - 46f, cardBottom - 44f)
+        // Clean URL Pill
+        val linkPillW = 680f
+        val linkPillTop = qrFrameRect.bottom + 28f
+        val linkBox = RectF((width - linkPillW) / 2f, linkPillTop, (width + linkPillW) / 2f, linkPillTop + linkPillH)
+        canvas.drawRoundRect(linkBox, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5F3FF") })
         canvas.drawRoundRect(
-            linkBox,
-            22f, 22f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5F3FF") }
+            linkBox, 18f, 18f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#DDD6FE")
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f
+            }
         )
+
         val linkPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#4C1D95")
-            textSize = 26f
+            color = Color.parseColor("#3B1676")
+            textSize = 25f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
         val displayUrl = shareUrl.removePrefix("https://").removePrefix("http://")
-        val linkLayout = buildCenteredLayout(displayUrl, linkPaint, (linkBox.width() - 36f).toInt())
+        val linkLayout = buildCenteredLayout(displayUrl, linkPaint, (linkBox.width() - 40f).toInt(), maxLines = 1)
         canvas.save()
-        canvas.translate(linkBox.left + 18f, linkBox.centerY() - linkLayout.height / 2f)
+        canvas.translate(linkBox.left + 20f, linkBox.centerY() - linkLayout.height / 2f)
         linkLayout.draw(canvas)
         canvas.restore()
 
-        // 4. Footer Info & Summary Pills
-        val statSummary = buildList {
-            if (config.documentsCount > 0) add("${config.documentsCount} Perangkat Ajar")
-            if (config.classroomsCount > 0) add("${config.classroomsCount} Kelas Diampu")
-            if (config.journalsCount > 0) add("${config.journalsCount} Jurnal Mengajar")
-        }.joinToString("  •  ").ifBlank { "CV Pribadi  •  Arsip Perangkat Ajar  •  Siap Supervisi" }
+        // 5. Balanced 3-Column Metrics Strip
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#E6E2F3")
+            strokeWidth = 1.8f
+        }
+        canvas.drawLine(cardRect.left + 68f, metricsTop, cardRect.right - 68f, metricsTop, dividerPaint)
+        canvas.drawLine(cardRect.left + 68f, metricsTop + metricsAreaH, cardRect.right - 68f, metricsTop + metricsAreaH, dividerPaint)
 
-        val statsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#4C1D95")
-            textSize = 27f
+        val colW = (cardRect.width() - 136f) / 3f
+        val colStart = cardRect.left + 68f
+
+        val metric1 = config.documentsCount to "Administrasi"
+        val metric2 = if (config.workHistory.isNotEmpty() || config.classroomsCount == 0) {
+            config.workHistory.size to "Riwayat Kerja"
+        } else {
+            config.classroomsCount to "Kelas Diampu"
+        }
+        val metric3 = if (config.awardsAndAchievements.isNotEmpty() || config.journalsCount == 0) {
+            config.awardsAndAchievements.size to "Prestasi"
+        } else {
+            config.journalsCount to "Jurnal"
+        }
+        val metrics = listOf(metric1, metric2, metric3)
+
+        val metricNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#2E1065")
+            textSize = 36f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(statSummary, width / 2f, 1248f, statsPaint)
-
-        val pinNote = if (config.hasAccessPin) {
-            "🔒 Dilindungi PIN Akses Kepala Sekolah / Pengawas"
-        } else {
-            "🌐 Dapat diakses langsung tanpa login • Siap Cetak A4 & Unduh Word"
-        }
-        val footSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val metricLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#64748B")
-            textSize = 23f
+            textSize = 19f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(pinNote, width / 2f, 1296f, footSubPaint)
-        canvas.drawText(
-            "Dibuat otomatis dengan Aplikasi D'SAKU GURU",
-            width / 2f,
-            1344f,
-            footSubPaint
+        metrics.forEachIndexed { idx, (value, label) ->
+            val cx = colStart + colW * idx + colW / 2f
+            canvas.drawText(value.toString(), cx, metricsTop + 50f, metricNumPaint)
+            canvas.drawText(label, cx, metricsTop + 82f, metricLabelPaint)
+            if (idx > 0) {
+                val sepX = colStart + colW * idx
+                canvas.drawLine(sepX, metricsTop + 26f, sepX, metricsTop + metricsAreaH - 26f, dividerPaint)
+            }
+        }
+
+        // 6. Clean Minimal Footer
+        val pinNote = if (config.hasAccessPin) {
+            "Dilindungi PIN akses supervisi  •  Siap cetak A4 & unduh Word"
+        } else {
+            "Dapat diakses langsung tanpa login  •  Siap cetak A4 & unduh Word"
+        }
+        val footMainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#64748B")
+            textSize = 19f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        val footBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#94A3B8")
+            textSize = 16f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.14f
+        }
+        canvas.drawText(pinNote, width / 2f, cardRect.bottom - 58f, footMainPaint)
+        canvas.drawText("D'SAKU GURU  •  PORTOFOLIO DIGITAL PENDIDIK", width / 2f, cardRect.bottom - 26f, footBrandPaint)
+
+        canvas.restore() // end card clip
+
+        // Crisp subtle outer border around card for clean physical print cut edge
+        canvas.drawRoundRect(
+            cardRect,
+            cardRadius, cardRadius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#DCD7EE")
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+            }
         )
 
         return bmp
+    }
+
+    private fun drawCenterCropBitmap(canvas: Canvas, bitmap: Bitmap, dest: RectF) {
+        val srcW = bitmap.width.toFloat().coerceAtLeast(1f)
+        val srcH = bitmap.height.toFloat().coerceAtLeast(1f)
+        val dstW = dest.width()
+        val dstH = dest.height()
+        val srcRatio = srcW / srcH
+        val dstRatio = dstW / dstH
+        val srcRect = if (srcRatio > dstRatio) {
+            val cropW = srcH * dstRatio
+            val left = (srcW - cropW) / 2f
+            android.graphics.Rect(left.toInt(), 0, (left + cropW).toInt(), bitmap.height)
+        } else {
+            val cropH = srcW / dstRatio
+            val top = (srcH - cropH) / 2f
+            android.graphics.Rect(0, top.toInt(), bitmap.width, (top + cropH).toInt())
+        }
+        canvas.drawBitmap(bitmap, srcRect, dest, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
     fun exportPosterPng(
@@ -354,12 +546,19 @@ object QrCodePosterExporter {
         context.startActivity(chooser)
     }
 
-    private fun buildCenteredLayout(text: String, paint: TextPaint, width: Int): StaticLayout {
+    private fun buildCenteredLayout(
+        text: String,
+        paint: TextPaint,
+        width: Int,
+        maxLines: Int = Int.MAX_VALUE
+    ): StaticLayout {
         return StaticLayout.Builder
             .obtain(text, 0, text.length, paint, width.coerceAtLeast(120))
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setLineSpacing(4f, 1.0f)
             .setIncludePad(false)
+            .setMaxLines(maxLines)
+            .setEllipsize(android.text.TextUtils.TruncateAt.END)
             .build()
     }
 }
