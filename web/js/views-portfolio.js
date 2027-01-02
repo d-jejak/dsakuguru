@@ -749,6 +749,9 @@ async function downloadQrPosterPng(config, shareUrl) {
 
   ctx.restore(); // end header clip
 
+  // Re-establish centered text alignment because ctx.restore() resets it to default "start"
+  ctx.textAlign = "center";
+
   // 3. Thin Champagne-Gold Accent Strip
   const goldStrip = ctx.createLinearGradient(cardM, headerBottom, cardM + cardW, headerBottom);
   goldStrip.addColorStop(0, "#D4A94B");
