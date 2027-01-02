@@ -538,7 +538,7 @@ async function downloadQrPosterPng(config, shareUrl) {
     return;
   }
   const width = 1080;
-  const height = 1440;
+  const height = 1620; // Exact 2:3 portrait ratio — roomy, balanced, print-ready
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -623,16 +623,20 @@ async function downloadQrPosterPng(config, shareUrl) {
   const schoolLine = `${safeSchool}  •  Jenjang ${config.jenjangCode || "SD"}`;
   const mapelStr = (config.subjectsTaught || []).slice(0, 4).join(" • ") || "Portofolio & Administrasi Pembelajaran";
 
-  ctx.font = "800 44px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const nameH = measureWrappedHeight(safeName, cardW - 120, 52, 2);
-  ctx.font = "500 24px 'Plus Jakarta Sans', system-ui, sans-serif";
-  const schoolH = measureWrappedHeight(schoolLine, cardW - 120, 32, 2);
-  const mapelH = 28;
+  ctx.font = "800 46px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const nameH = measureWrappedHeight(safeName, cardW - 120, 54, 2);
+  ctx.font = "500 25px 'Plus Jakarta Sans', system-ui, sans-serif";
+  const schoolH = measureWrappedHeight(schoolLine, cardW - 120, 34, 2);
 
-  const textStartY = 510;
-  const headerBottom = Math.max(648, textStartY + nameH + 2 + schoolH + 10 + 28);
+  const textStartY = 536;
+  const headerBottom = Math.max(674, textStartY + nameH + 2 + schoolH + 12 + 32);
 
-  // 2. Refined Royal Indigo-Violet Header
+  // 2. Refined Royal Indigo-Violet Header (clipped tightly so accents never bleed!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cardM, cardM, cardW, headerBottom - cardM);
+  ctx.clip();
+
   const hg = ctx.createLinearGradient(cardM, cardM, cardM + cardW, headerBottom);
   hg.addColorStop(0, "#2E1065");
   hg.addColorStop(0.55, "#4C1D95");
@@ -640,43 +644,43 @@ async function downloadQrPosterPng(config, shareUrl) {
   ctx.fillStyle = hg;
   ctx.fillRect(cardM, cardM, cardW, headerBottom - cardM);
 
-  // Subtle geometric credential rings
+  // Subtle geometric credential rings strictly inside header
   const avCx = width / 2;
-  const avCy = 308;
+  const avCy = 324;
   ctx.strokeStyle = "rgba(255,255,255,0.09)";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(avCx, avCy, 260, 0, Math.PI * 2);
+  ctx.arc(avCx, avCy, 270, 0, Math.PI * 2);
   ctx.stroke();
   ctx.strokeStyle = "rgba(255,255,255,0.05)";
   ctx.beginPath();
-  ctx.arc(avCx, avCy, 370, 0, Math.PI * 2);
+  ctx.arc(avCx, avCy, 385, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = "rgba(255,255,255,0.07)";
   ctx.beginPath();
-  ctx.arc(cardM + cardW - 70, cardM + 60, 180, 0, Math.PI * 2);
+  ctx.arc(cardM + cardW - 70, cardM + 60, 185, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "rgba(233,196,106,0.06)";
   ctx.beginPath();
-  ctx.arc(cardM + 80, headerBottom - 30, 160, 0, Math.PI * 2);
+  ctx.arc(cardM + 80, headerBottom - 30, 165, 0, Math.PI * 2);
   ctx.fill();
 
   // Clean Header Title — NO yellow pill shape
   ctx.textAlign = "center";
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "800 31px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawTrackedCenterText("KARTU DIGITAL GURU", width / 2, 108, 6);
+  ctx.font = "800 32px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("KARTU DIGITAL GURU", width / 2, 114, 6);
 
   ctx.fillStyle = "#E9C46A";
-  roundRect(width / 2 - 64, 126, 128, 4, 2);
+  roundRect(width / 2 - 66, 134, 132, 4, 2);
   ctx.fill();
 
   ctx.fillStyle = "#DDD6FE";
-  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawTrackedCenterText("D'SAKU GURU", width / 2, 158, 4.2);
+  ctx.font = "700 18px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("D'SAKU GURU", width / 2, 166, 4.4);
 
-  // Large Balanced Circular Portrait (244px diameter — center-cropped!)
-  const avRadius = 122;
+  // Large Balanced Circular Portrait (260px diameter — center-cropped!)
+  const avRadius = 130;
   ctx.fillStyle = "rgba(255,255,255,0.11)";
   ctx.beginPath();
   ctx.arc(avCx, avCy, avRadius + 18, 0, Math.PI * 2);
@@ -724,7 +728,7 @@ async function downloadQrPosterPng(config, shareUrl) {
     ctx.fill();
     const initials = safeName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "G";
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = "800 84px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.font = "800 88px 'Plus Jakarta Sans', system-ui, sans-serif";
     ctx.textBaseline = "middle";
     ctx.fillText(initials, avCx, avCy + 2);
     ctx.textBaseline = "alphabetic";
@@ -732,16 +736,18 @@ async function downloadQrPosterPng(config, shareUrl) {
 
   // Identity text block
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "800 44px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawWrappedCenterText(ctx, safeName, width / 2, textStartY, cardW - 120, 52, 2);
+  ctx.font = "800 46px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, safeName, width / 2, textStartY, cardW - 120, 54, 2);
 
   ctx.fillStyle = "#EDE9FE";
-  ctx.font = "500 24px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawWrappedCenterText(ctx, schoolLine, width / 2, textStartY + nameH + 2, cardW - 120, 32, 2);
+  ctx.font = "500 25px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, schoolLine, width / 2, textStartY + nameH + 2, cardW - 120, 34, 2);
 
   ctx.fillStyle = "#FDE68A";
-  ctx.font = "700 21px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawWrappedCenterText(ctx, mapelStr, width / 2, textStartY + nameH + schoolH + 10, cardW - 140, 28, 1);
+  ctx.font = "700 22px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawWrappedCenterText(ctx, mapelStr, width / 2, textStartY + nameH + schoolH + 12, cardW - 140, 28, 1);
+
+  ctx.restore(); // end header clip
 
   // 3. Thin Champagne-Gold Accent Strip
   const goldStrip = ctx.createLinearGradient(cardM, headerBottom, cardM + cardW, headerBottom);
@@ -751,26 +757,29 @@ async function downloadQrPosterPng(config, shareUrl) {
   ctx.fillStyle = goldStrip;
   ctx.fillRect(cardM, headerBottom, cardW, 6);
 
-  // 4. Lower Crisp White Body — Proportional QR + URL Pill + 3-Column Metrics
+  // 4. Lower Crisp White Body — Guaranteed non-overlapping spacing!
   const bodyTop = headerBottom + 6;
   const cardBottom = cardM + cardH;
-  const footerAreaH = 104;
-  const metricsAreaH = 112;
+  const footerAreaH = 116;
+  const metricsAreaH = 126;
   const metricsTop = cardBottom - footerAreaH - metricsAreaH;
   const availableQrSpace = metricsTop - bodyTop;
 
-  const scanLabelH = 34;
-  const qrFrameSize = 376;
-  const linkPillH = 66;
-  const totalQrGroupH = scanLabelH + 20 + qrFrameSize + 28 + linkPillH;
-  const groupTop = bodyTop + Math.max(34, (availableQrSpace - totalQrGroupH) / 2);
+  // Total group height = label (26) + gap (22) + qrFrame (380) + gap (28) + linkPill (68) = 524px
+  const scanLabelH = 26;
+  const labelToFrameGap = 22;
+  const qrFrameSize = 380;
+  const frameToLinkGap = 28;
+  const linkPillH = 68;
+  const totalQrGroupH = scanLabelH + labelToFrameGap + qrFrameSize + frameToLinkGap + linkPillH;
+  const groupTop = bodyTop + Math.max(16, (availableQrSpace - totalQrGroupH) / 2);
 
   ctx.fillStyle = "#4C1D95";
-  ctx.font = "800 20px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawTrackedCenterText("PINDAI QR UNTUK MEMBUKA PORTOFOLIO", width / 2, groupTop + 20, 2.4);
+  ctx.font = "800 21px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("PINDAI QR UNTUK MEMBUKA PORTOFOLIO", width / 2, groupTop + 21, 2.4);
 
   const qrFrameLeft = (width - qrFrameSize) / 2;
-  const qrFrameTop = groupTop + scanLabelH + 20;
+  const qrFrameTop = groupTop + scanLabelH + labelToFrameGap;
 
   ctx.fillStyle = "rgba(76, 29, 149, 0.06)";
   roundRect(qrFrameLeft, qrFrameTop + 6, qrFrameSize, qrFrameSize, 30);
@@ -782,7 +791,7 @@ async function downloadQrPosterPng(config, shareUrl) {
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  const qrSize = 332;
+  const qrSize = 334;
   const qrLeft = (width - qrSize) / 2;
   const qrTop = qrFrameTop + (qrFrameSize - qrSize) / 2;
   ctx.fillStyle = "#FFFFFF";
@@ -803,9 +812,9 @@ async function downloadQrPosterPng(config, shareUrl) {
   }
 
   // Clean URL Pill
-  const linkPillW = 680;
+  const linkPillW = 690;
   const linkPillLeft = (width - linkPillW) / 2;
-  const linkPillTop = qrFrameTop + qrFrameSize + 28;
+  const linkPillTop = qrFrameTop + qrFrameSize + frameToLinkGap;
   ctx.fillStyle = "#F5F3FF";
   roundRect(linkPillLeft, linkPillTop, linkPillW, linkPillH, 18);
   ctx.fill();
@@ -844,33 +853,33 @@ async function downloadQrPosterPng(config, shareUrl) {
   metrics.forEach((m, idx) => {
     const cx = colStart + colW * idx + colW / 2;
     ctx.fillStyle = "#2E1065";
-    ctx.font = "800 36px 'Plus Jakarta Sans', system-ui, sans-serif";
-    ctx.fillText(String(m.num), cx, metricsTop + 50);
+    ctx.font = "800 40px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(String(m.num), cx, metricsTop + 56);
     ctx.fillStyle = "#64748B";
-    ctx.font = "500 19px 'Plus Jakarta Sans', system-ui, sans-serif";
-    ctx.fillText(m.label, cx, metricsTop + 82);
+    ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
+    ctx.fillText(m.label, cx, metricsTop + 92);
     if (idx > 0) {
       const sepX = colStart + colW * idx;
       ctx.beginPath();
-      ctx.moveTo(sepX, metricsTop + 26);
-      ctx.lineTo(sepX, metricsTop + metricsAreaH - 26);
+      ctx.moveTo(sepX, metricsTop + 28);
+      ctx.lineTo(sepX, metricsTop + metricsAreaH - 28);
       ctx.stroke();
     }
   });
 
   // 6. Clean Minimal Footer
   ctx.fillStyle = "#64748B";
-  ctx.font = "500 19px 'Plus Jakarta Sans', system-ui, sans-serif";
+  ctx.font = "500 20px 'Plus Jakarta Sans', system-ui, sans-serif";
   ctx.fillText(
     config.accessPinHash
       ? "Dilindungi PIN akses supervisi  •  Siap cetak A4 & unduh Word"
       : "Dapat diakses langsung tanpa login  •  Siap cetak A4 & unduh Word",
     width / 2,
-    cardBottom - 58
+    cardBottom - 66
   );
   ctx.fillStyle = "#94A3B8";
-  ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
-  drawTrackedCenterText("D'SAKU GURU  •  PORTOFOLIO DIGITAL PENDIDIK", width / 2, cardBottom - 26, 2.2);
+  ctx.font = "700 17px 'Plus Jakarta Sans', system-ui, sans-serif";
+  drawTrackedCenterText("D'SAKU GURU  •  PORTOFOLIO DIGITAL PENDIDIK", width / 2, cardBottom - 32, 2.2);
 
   ctx.restore(); // end card clip
 

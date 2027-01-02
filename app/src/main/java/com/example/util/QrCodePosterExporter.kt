@@ -76,7 +76,7 @@ object QrCodePosterExporter {
         shareUrl: String
     ): Bitmap {
         val width = 1080
-        val height = 1440
+        val height = 1620 // Exact 2:3 portrait ratio — roomy, balanced, print-ready
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
@@ -117,10 +117,10 @@ object QrCodePosterExporter {
         canvas.save()
         canvas.clipPath(cardClipPath)
 
-        // Measure dynamic identity text first so header never collides or leaves awkward space
+        // Measure dynamic identity text first so header never collides
         val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 44f
+            textSize = 46f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.01f
         }
@@ -129,7 +129,7 @@ object QrCodePosterExporter {
 
         val schoolPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#EDE9FE")
-            textSize = 24f
+            textSize = 25f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
         val safeSchool = config.schoolName.trim().ifBlank { "Satuan Pendidikan" }
@@ -142,17 +142,20 @@ object QrCodePosterExporter {
         }
         val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FDE68A")
-            textSize = 21f
+            textSize = 22f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.02f
         }
         val headlineLayout = buildCenteredLayout(headlineLine, headlinePaint, (cardRect.width() - 140f).toInt(), maxLines = 1)
 
-        val textStartY = 474f
-        val textBlockHeight = nameLayout.height + 10f + schoolLayout.height + 10f + headlineLayout.height
-        val headerBottom = maxOf(628f, textStartY + textBlockHeight + 36f)
+        val textStartY = 496f
+        val textBlockHeight = nameLayout.height + 12f + schoolLayout.height + 12f + headlineLayout.height
+        val headerBottom = maxOf(674f, textStartY + textBlockHeight + 40f)
 
-        // 2. Refined Royal Indigo-Violet Header
+        // 2. Refined Royal Indigo-Violet Header (clipped tightly so accents never bleed into body!)
+        canvas.save()
+        canvas.clipRect(cardRect.left, cardRect.top, cardRect.right, headerBottom)
+
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 cardRect.left, cardRect.top, cardRect.right, headerBottom,
@@ -167,48 +170,48 @@ object QrCodePosterExporter {
         }
         canvas.drawRect(cardRect.left, cardRect.top, cardRect.right, headerBottom, headerPaint)
 
-        // Subtle executive geometric accent rings (clean, restrained)
+        // Subtle executive geometric accent rings strictly inside header
+        val avCx = width / 2f
+        val avCy = 324f
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(24, 255, 255, 255)
             style = Paint.Style.STROKE
             strokeWidth = 2f
         }
-        canvas.drawCircle(width / 2f, 308f, 260f, ringPaint)
-        canvas.drawCircle(width / 2f, 308f, 370f, Paint(ringPaint).apply { color = Color.argb(14, 255, 255, 255) })
-        canvas.drawCircle(cardRect.right - 70f, cardRect.top + 60f, 180f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(18, 255, 255, 255) })
-        canvas.drawCircle(cardRect.left + 80f, headerBottom - 30f, 160f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(16, 233, 196, 106) })
+        canvas.drawCircle(avCx, avCy, 270f, ringPaint)
+        canvas.drawCircle(avCx, avCy, 385f, Paint(ringPaint).apply { color = Color.argb(14, 255, 255, 255) })
+        canvas.drawCircle(cardRect.right - 70f, cardRect.top + 60f, 185f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(18, 255, 255, 255) })
+        canvas.drawCircle(cardRect.left + 80f, headerBottom - 30f, 165f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(16, 233, 196, 106) })
 
         // Clean Header Title — NO yellow pill shape
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 31f
+            textSize = 32f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.20f
         }
-        canvas.drawText("KARTU DIGITAL GURU", width / 2f, 108f, titlePaint)
+        canvas.drawText("KARTU DIGITAL GURU", width / 2f, 114f, titlePaint)
 
         // Thin champagne-gold divider rule
         canvas.drawRoundRect(
-            RectF(width / 2f - 64f, 126f, width / 2f + 64f, 130f),
+            RectF(width / 2f - 66f, 134f, width / 2f + 66f, 138f),
             2f, 2f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E9C46A") }
         )
 
         val brandSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#DDD6FE")
-            textSize = 17f
+            textSize = 18f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.24f
         }
-        canvas.drawText("D'SAKU GURU", width / 2f, 158f, brandSubPaint)
+        canvas.drawText("D'SAKU GURU", width / 2f, 166f, brandSubPaint)
 
-        // Large Balanced Circular Portrait (244px diameter — proportional to QR code!)
-        val avDiameter = 244f
+        // Large Balanced Circular Portrait (260px diameter — proportional to QR code!)
+        val avDiameter = 260f
         val avRadius = avDiameter / 2f
-        val avCx = width / 2f
-        val avCy = 308f
 
         // Multi-ring credential frame
         canvas.drawCircle(avCx, avCy, avRadius + 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(26, 255, 255, 255) })
@@ -245,7 +248,7 @@ object QrCodePosterExporter {
                 .ifBlank { "G" }
             val initPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 86f
+                textSize = 90f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
@@ -261,14 +264,16 @@ object QrCodePosterExporter {
         canvas.restore()
 
         canvas.save()
-        canvas.translate(cardRect.left + 60f, textStartY + nameLayout.height + 10f)
+        canvas.translate(cardRect.left + 60f, textStartY + nameLayout.height + 12f)
         schoolLayout.draw(canvas)
         canvas.restore()
 
         canvas.save()
-        canvas.translate(cardRect.left + 70f, textStartY + nameLayout.height + 10f + schoolLayout.height + 10f)
+        canvas.translate(cardRect.left + 70f, textStartY + nameLayout.height + 12f + schoolLayout.height + 12f)
         headlineLayout.draw(canvas)
         canvas.restore()
+
+        canvas.restore() // end header clip
 
         // 3. Thin Champagne-Gold Accent Strip
         canvas.drawRect(
@@ -290,31 +295,33 @@ object QrCodePosterExporter {
             }
         )
 
-        // 4. Lower Crisp White Body — Proportional QR + Link + 3-Column Metrics + Footer
+        // 4. Lower Crisp White Body — Guaranteed non-overlapping spacing!
         val bodyTop = headerBottom + 6f
-        val footerAreaH = 104f
-        val metricsAreaH = 112f
+        val footerAreaH = 116f
+        val metricsAreaH = 126f
         val metricsTop = cardRect.bottom - footerAreaH - metricsAreaH
         val availableQrSpace = metricsTop - bodyTop
 
-        // Center scan section nicely inside available vertical space
-        val scanLabelH = 34f
-        val qrFrameSize = 376f
-        val linkPillH = 66f
-        val totalQrGroupH = scanLabelH + 20f + qrFrameSize + 28f + linkPillH
-        val groupTop = bodyTop + maxOf(34f, (availableQrSpace - totalQrGroupH) / 2f)
+        // Total group height = label (26) + gap (22) + qrFrame (380) + gap (28) + linkPill (68) = 524px
+        val labelToFrameGap = 22f
+        val scanLabelH = 26f
+        val qrFrameSize = 380f
+        val frameToLinkGap = 28f
+        val linkPillH = 68f
+        val totalQrGroupH = scanLabelH + labelToFrameGap + qrFrameSize + frameToLinkGap + linkPillH
+        val groupTop = bodyTop + ((availableQrSpace - totalQrGroupH) / 2f).coerceAtLeast(16f)
 
         val scanHintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#4C1D95")
-            textSize = 20f
+            textSize = 21f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.12f
         }
-        canvas.drawText("PINDAI QR UNTUK MEMBUKA PORTOFOLIO", width / 2f, groupTop + 20f, scanHintPaint)
+        canvas.drawText("PINDAI QR UNTUK MEMBUKA PORTOFOLIO", width / 2f, groupTop + 21f, scanHintPaint)
 
         val qrFrameLeft = (width - qrFrameSize) / 2f
-        val qrFrameTop = groupTop + scanLabelH + 20f
+        val qrFrameTop = groupTop + scanLabelH + labelToFrameGap
         val qrFrameRect = RectF(qrFrameLeft, qrFrameTop, qrFrameLeft + qrFrameSize, qrFrameTop + qrFrameSize)
 
         canvas.drawRoundRect(
@@ -339,7 +346,7 @@ object QrCodePosterExporter {
 
         val qrBmp = renderQrBitmap(shareUrl, sizePx = 560)
         if (qrBmp != null) {
-            val qrSize = 332f
+            val qrSize = 334f
             val qrLeft = (width - qrSize) / 2f
             val qrTop = qrFrameTop + (qrFrameSize - qrSize) / 2f
             canvas.drawRoundRect(
@@ -352,8 +359,8 @@ object QrCodePosterExporter {
         }
 
         // Clean URL Pill
-        val linkPillW = 680f
-        val linkPillTop = qrFrameRect.bottom + 28f
+        val linkPillW = 690f
+        val linkPillTop = qrFrameRect.bottom + frameToLinkGap
         val linkBox = RectF((width - linkPillW) / 2f, linkPillTop, (width + linkPillW) / 2f, linkPillTop + linkPillH)
         canvas.drawRoundRect(linkBox, 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5F3FF") })
         canvas.drawRoundRect(
@@ -403,23 +410,23 @@ object QrCodePosterExporter {
 
         val metricNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#2E1065")
-            textSize = 36f
+            textSize = 40f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val metricLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#64748B")
-            textSize = 19f
+            textSize = 20f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
         metrics.forEachIndexed { idx, (value, label) ->
             val cx = colStart + colW * idx + colW / 2f
-            canvas.drawText(value.toString(), cx, metricsTop + 50f, metricNumPaint)
-            canvas.drawText(label, cx, metricsTop + 82f, metricLabelPaint)
+            canvas.drawText(value.toString(), cx, metricsTop + 56f, metricNumPaint)
+            canvas.drawText(label, cx, metricsTop + 92f, metricLabelPaint)
             if (idx > 0) {
                 val sepX = colStart + colW * idx
-                canvas.drawLine(sepX, metricsTop + 26f, sepX, metricsTop + metricsAreaH - 26f, dividerPaint)
+                canvas.drawLine(sepX, metricsTop + 28f, sepX, metricsTop + metricsAreaH - 28f, dividerPaint)
             }
         }
 
@@ -431,19 +438,19 @@ object QrCodePosterExporter {
         }
         val footMainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#64748B")
-            textSize = 19f
+            textSize = 20f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
         val footBrandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#94A3B8")
-            textSize = 16f
+            textSize = 17f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.14f
         }
-        canvas.drawText(pinNote, width / 2f, cardRect.bottom - 58f, footMainPaint)
-        canvas.drawText("D'SAKU GURU  •  PORTOFOLIO DIGITAL PENDIDIK", width / 2f, cardRect.bottom - 26f, footBrandPaint)
+        canvas.drawText(pinNote, width / 2f, cardRect.bottom - 66f, footMainPaint)
+        canvas.drawText("D'SAKU GURU  •  PORTOFOLIO DIGITAL PENDIDIK", width / 2f, cardRect.bottom - 32f, footBrandPaint)
 
         canvas.restore() // end card clip
 
