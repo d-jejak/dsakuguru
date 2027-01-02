@@ -2,9 +2,9 @@
   "name": "D'SAKU GURU",
   "short_name": "D'Saku Guru",
   "description": "Semua Urusan Guru, Cukup Dari Saku — Versi Web Laptop sinkron langsung dengan Android.",
-  "id": "./",
-  "scope": "./",
-  "start_url": "./index.html",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/index.html",
   "display": "standalone",
   "background_color": "#E8ECF7",
   "theme_color": "#7C3AED",
@@ -12,13 +12,13 @@
   "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "./assets/logo_dsaku_guru.png",
+      "src": "/assets/logo_dsaku_guru.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/logo_dsaku_guru.png",
+      "src": "/assets/logo_dsaku_guru.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

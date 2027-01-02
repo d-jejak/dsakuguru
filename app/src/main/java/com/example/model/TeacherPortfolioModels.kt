@@ -105,7 +105,7 @@ data class TeacherPortfolioConfig(
             .trimEnd('/')
         val cleanSlug = PortfolioSlugHelper.sanitizeSlug(slug)
         if (base.isBlank() || cleanSlug.isBlank()) return ""
-        return "$base/#p/$cleanSlug"
+        return "$base/$cleanSlug"
     }
 
     fun bestShareableUrl(defaultBaseUrl: String): String {
@@ -260,6 +260,19 @@ object PortfolioSlugHelper {
             .trim('-')
             .ifBlank { fallbackSeed.lowercase(Locale.US).replace(NON_ALNUM, "").take(6).ifBlank { "guru" } }
         return sanitizeSlug("dsakuguru-$cleanedToken")
+    }
+
+    private val RESERVED_SLUGS: Set<String> = setOf(
+        "index", "login", "masuk", "daftar", "register", "beranda", "home", "sebaran",
+        "profil", "profile", "arsip", "jadwal", "jurnal", "kelas", "nilai", "presensi",
+        "admin", "pesan", "messages", "exam", "examgo", "portofolio", "portfolio",
+        "assets", "css", "js", "api", "config", "styles", "manifest", "favicon",
+        "robots", "sitemap", "static", "public", "sw", "app"
+    )
+
+    fun isReservedSlug(raw: String): Boolean {
+        val clean = sanitizeSlug(raw)
+        return clean.isBlank() || clean in RESERVED_SLUGS
     }
 
     fun sanitizeSlug(raw: String): String {

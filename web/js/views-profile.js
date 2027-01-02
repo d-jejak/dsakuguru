@@ -820,7 +820,7 @@ export function renderPanduanBodyHtml() {
   return `
     <div class="stack">
       <div class="card-soft" style="display:flex;align-items:center;gap:14px;">
-        <img src="./assets/logo_dsaku_guru.png" alt="D'SAKU GURU" style="width:52px;height:52px;border-radius:14px;object-fit:contain;background:linear-gradient(135deg,#9F5BFF,#7C3AED);padding:5px;" />
+        <img src="/assets/logo_dsaku_guru.png" alt="D'SAKU GURU" style="width:52px;height:52px;border-radius:14px;object-fit:contain;background:linear-gradient(135deg,#9F5BFF,#7C3AED);padding:5px;" />
         <div>
           <strong style="font-size:15px;">D'SAKU GURU — Semua Urusan Guru, Cukup Dari Saku</strong>
           <div class="muted">Panduan ringkas penggunaan versi Web Laptop yang tersinkron penuh dengan aplikasi Android.</div>

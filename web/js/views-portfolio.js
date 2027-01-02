@@ -50,6 +50,19 @@ export function suggestPortfolioSlug(fullName, fallbackSeed = "guru") {
   return sanitizePortfolioSlug(`dsakuguru-${token || String(fallbackSeed).slice(0, 6) || "guru"}`);
 }
 
+const RESERVED_PORTFOLIO_SLUGS = new Set([
+  "index", "index-html", "login", "masuk", "daftar", "register", "beranda", "home",
+  "sebaran", "profil", "profile", "arsip", "jadwal", "jurnal", "kelas", "nilai",
+  "presensi", "admin", "pesan", "messages", "exam", "examgo", "portofolio", "portfolio",
+  "assets", "css", "js", "api", "config", "styles", "manifest", "favicon",
+  "robots", "sitemap", "static", "public", "sw", "app"
+]);
+
+export function isReservedPortfolioSlug(raw) {
+  const clean = sanitizePortfolioSlug(raw);
+  return !clean || RESERVED_PORTFOLIO_SLUGS.has(clean);
+}
+
 export function extractPublicPortfolioSlugFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search || "");
@@ -57,6 +70,8 @@ export function extractPublicPortfolioSlugFromUrl() {
     if (qSlug && sanitizePortfolioSlug(qSlug).length >= 3) {
       return sanitizePortfolioSlug(qSlug);
     }
+
+    // Legacy hash-based routes (#p/slug, #portofolio/slug, #dsakuguru-slug)
     const rawHash = String(window.location.hash || "").replace(/^#\/?/, "").trim();
     if (rawHash.startsWith("p/")) {
       const s = sanitizePortfolioSlug(rawHash.slice(2).split("?")[0]);
@@ -70,6 +85,28 @@ export function extractPublicPortfolioSlugFromUrl() {
       const s = sanitizePortfolioSlug(rawHash.split("?")[0]);
       if (s.length >= 4) return s;
     }
+
+    // Clean path-based routes: https://dsakuguru.my.id/asari (also supports /p/asari & /portofolio/asari)
+    const segments = String(window.location.pathname || "/")
+      .split("/")
+      .map((seg) => seg.trim())
+      .filter(Boolean);
+
+    if (segments.length === 1) {
+      const first = segments[0];
+      if (!first.includes(".")) {
+        const clean = sanitizePortfolioSlug(first);
+        if (clean.length >= 3 && !isReservedPortfolioSlug(clean)) {
+          return clean;
+        }
+      }
+    } else if (segments.length === 2) {
+      const prefix = segments[0].toLowerCase();
+      if ((prefix === "p" || prefix === "portofolio") && !segments[1].includes(".")) {
+        const clean = sanitizePortfolioSlug(segments[1]);
+        if (clean.length >= 3) return clean;
+      }
+    }
   } catch {
     return "";
   }
@@ -77,10 +114,7 @@ export function extractPublicPortfolioSlugFromUrl() {
 }
 
 export function getWebBaseUrl() {
-  const origin = window.location.origin || "";
-  let pathname = window.location.pathname || "/";
-  if (pathname.endsWith("index.html")) pathname = pathname.slice(0, -10);
-  return (origin + pathname).replace(/\/+$/, "");
+  return String(window.location.origin || "").replace(/\/+$/, "");
 }
 
 export async function sha256HexWeb(raw) {
@@ -792,7 +826,7 @@ function getPortfolioDraft(state) {
 function resolvePortfolioUrlsWeb(draft) {
   const base = (draft.webBaseUrlOverride || getWebBaseUrl()).replace(/\/+$/, "");
   const slug = sanitizePortfolioSlug(draft.slug);
-  const fullUrl = base && slug ? `${base}/#p/${slug}` : "";
+  const fullUrl = base && slug ? `${base}/${slug}` : "";
   const shortClean = String(draft.customShortUrl || "").trim();
   const shareUrl = /^https?:\/\//i.test(shortClean) ? shortClean : fullUrl;
   return { base, slug, fullUrl, shareUrl };
@@ -1412,6 +1446,10 @@ export function bindPortofolioManagerEvents(state, actions) {
       showToast("Nama link khusus minimal 4 karakter.", "error");
       return;
     }
+    if (isReservedPortfolioSlug(cleanSlug)) {
+      showToast(`Nama link "${cleanSlug}" dicadangkan oleh sistem. Pilih nama lain.`, "error");
+      return;
+    }
     try {
       const existing = await sb.select("dsaku_app_settings", { key: `eq.portfolio_slug_${cleanSlug}`, limit: 1 });
       if (Array.isArray(existing) && existing.length > 0) {
@@ -1667,7 +1705,7 @@ function renderPublicHtml() {
   if (publicViewState.loading) {
     return `
       <div class="boot-loader">
-        <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" class="boot-logo" />
+        <img src="/assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" class="boot-logo" />
         <div class="spinner"></div>
         <p>Membuka Portofolio Digital Guru...</p>
       </div>
@@ -1678,7 +1716,7 @@ function renderPublicHtml() {
     return `
       <div class="pf-public-shell">
         <div class="card" style="max-width:520px;margin:48px auto;text-align:center;padding:28px 20px;">
-          <img src="./assets/logo_dsaku_guru.png" alt="Logo" style="width:60px;height:60px;margin-bottom:12px;" />
+          <img src="/assets/logo_dsaku_guru.png" alt="Logo" style="width:60px;height:60px;margin-bottom:12px;" />
           <h2 style="margin:0 0 8px;">Portofolio Tidak Tersedia</h2>
           <p class="muted" style="margin-bottom:20px;">${esc(publicViewState.error || "Halaman tidak ditemukan.")}</p>
           <button type="button" class="btn btn-primary" id="pf-pub-go-app">Masuk ke Aplikasi D'SAKU GURU</button>
@@ -1845,7 +1883,7 @@ function renderPublicHtml() {
 
 function bindPublicEvents(paint, onExitToLogin) {
   document.getElementById("pf-pub-go-app")?.addEventListener("click", () => {
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", "/");
     onExitToLogin();
   });
 

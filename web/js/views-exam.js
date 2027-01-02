@@ -113,7 +113,7 @@ function launchAntiCheatExamOverlay(formUrl) {
   overlay.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:44px;padding:0 8px 0 10px;background:#0f172a;border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0;">
       <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
-        <img src="./assets/logo_dsaku_guru.png" alt="Logo EXAM GO" style="width:22px;height:22px;object-fit:contain;flex-shrink:0;" />
+        <img src="/assets/logo_dsaku_guru.png" alt="Logo EXAM GO" style="width:22px;height:22px;object-fit:contain;flex-shrink:0;" />
         <span style="font-weight:900;font-size:12px;letter-spacing:.6px;white-space:nowrap;">EXAM GO</span>
         <span id="exam-timer" style="font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.12);color:#fff;padding:2px 7px;border-radius:999px;white-space:nowrap;">00:00</span>
         <span id="exam-violation-pill" title="Jumlah pelanggaran pindah layar" style="font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;background:rgba(34,197,94,.2);color:#86efac;padding:2px 6px;border-radius:999px;white-space:nowrap;">🛡 0</span>
@@ -266,7 +266,7 @@ export function openExamScannerModal() {
     const headerHtml = `
       <div class="row-between" style="align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#3b0764,#6d28d9);color:#fff;">
         <div style="display:flex;align-items:center;gap:10px;">
-          ${mode !== "DASHBOARD" ? `<button type="button" id="exam-back-dash" style="background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:999px;width:36px;height:36px;cursor:pointer;font-size:16px;">←</button>` : `<img src="./assets/logo_dsaku_guru.png" alt="Logo EXAM GO D'SAKU GURU" style="width:46px;height:46px;object-fit:contain;flex-shrink:0;" />`}
+          ${mode !== "DASHBOARD" ? `<button type="button" id="exam-back-dash" style="background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:999px;width:36px;height:36px;cursor:pointer;font-size:16px;">←</button>` : `<img src="/assets/logo_dsaku_guru.png" alt="Logo EXAM GO D'SAKU GURU" style="width:46px;height:46px;object-fit:contain;flex-shrink:0;" />`}
           <div style="line-height:1.15;">
             <div style="font-weight:900;font-size:18px;letter-spacing:1.2px;">EXAM GO</div>
             <div style="font-weight:800;font-size:11px;color:#fbbf24;letter-spacing:1.6px;">D'SAKU GURU</div>

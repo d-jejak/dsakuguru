@@ -4,32 +4,32 @@
  * - Never caches Supabase API calls or Gemini AI generation requests.
  */
 
-const CACHE_NAME = "dsaku-guru-pwa-v57";
+const CACHE_NAME = "dsaku-guru-pwa-v58";
 
 const PRECACHE_URLS = [
-  "./",
-  "./index.html",
-  "./styles.css",
-  "./config.js",
-  "./manifest.webmanifest",
-  "./assets/logo_dsaku_guru.png",
-  "./js/ai-service.js",
-  "./js/app.js",
-  "./js/crypto.js",
-  "./js/helpers.js",
-  "./js/monthly-bundle.js",
-  "./js/offline-store.js",
-  "./js/supabase.js",
-  "./js/views-admin.js",
-  "./js/views-ai.js",
-  "./js/views-exam.js",
-  "./js/views-feedback.js",
-  "./js/views-guru.js",
-  "./js/views-map.js",
-  "./js/views-portfolio.js",
-  "./js/views-principal.js",
-  "./js/views-profile.js",
-  "./js/views-upgrade.js"
+  "/",
+  "/index.html",
+  "/styles.css",
+  "/config.js",
+  "/manifest.webmanifest",
+  "/assets/logo_dsaku_guru.png",
+  "/js/ai-service.js",
+  "/js/app.js",
+  "/js/crypto.js",
+  "/js/helpers.js",
+  "/js/monthly-bundle.js",
+  "/js/offline-store.js",
+  "/js/supabase.js",
+  "/js/views-admin.js",
+  "/js/views-ai.js",
+  "/js/views-exam.js",
+  "/js/views-feedback.js",
+  "/js/views-guru.js",
+  "/js/views-map.js",
+  "/js/views-portfolio.js",
+  "/js/views-principal.js",
+  "/js/views-profile.js",
+  "/js/views-upgrade.js"
 ];
 
 function isApiRequest(url) {
@@ -94,11 +94,11 @@ self.addEventListener("fetch", (event) => {
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put("./index.html", copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((c) => c.put("/index.html", copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match("./index.html").then((cached) => cached || caches.match("./")))
+        .catch(() => caches.match("/index.html").then((cached) => cached || caches.match("/")))
     );
     return;
   }

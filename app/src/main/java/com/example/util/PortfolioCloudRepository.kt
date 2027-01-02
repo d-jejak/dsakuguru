@@ -124,6 +124,11 @@ object PortfolioCloudRepository {
                 IllegalArgumentException("Alamat link khusus minimal 4 karakter (huruf, angka, atau tanda hubung).")
             )
         }
+        if (PortfolioSlugHelper.isReservedSlug(cleanSlug)) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Nama link \"$cleanSlug\" dicadangkan oleh sistem. Silakan pilih nama lain.")
+            )
+        }
 
         val now = System.currentTimeMillis()
         val finalConfig = config.copy(

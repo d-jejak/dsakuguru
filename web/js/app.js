@@ -811,7 +811,7 @@ function renderDoorIntroOverlay() {
         <span class="door-sparkle lsp-4" aria-hidden="true">✧</span>
 
         <div class="logo-intro-badge">
-          <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
+          <img src="/assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
         </div>
         <div class="logo-intro-title">D'SAKU GURU</div>
         <div class="logo-intro-tagline">Semua Urusan Guru, Cukup Dari Saku</div>
@@ -854,7 +854,7 @@ function renderHeroTeacherStage(options = {}) {
           : `<span class="hs-center-avatar-initials">${esc(initials)}</span>`
       }</div>`
     : `<div class="hs-center-logo-card">
-        <img src="./assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
+        <img src="/assets/logo_dsaku_guru.png" alt="Logo Resmi D'SAKU GURU" />
       </div>`;
   return `
     <div class="hero-teacher-stage ${isProfile ? "hero-teacher-stage-profile" : ""}" id="hero-teacher-stage" aria-hidden="true">
@@ -2575,7 +2575,7 @@ function renderAppShell() {
       ${state.sidebarOpen ? `<div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>` : ""}
       <aside class="sidebar ${state.sidebarOpen ? "open" : ""}" id="sidebar">
         <div class="sidebar-brand">
-          <img src="./assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" class="sidebar-logo-img" />
+          <img src="/assets/logo_dsaku_guru.png" alt="Logo D'SAKU GURU" class="sidebar-logo-img" />
           <div style="min-width:0;flex:1;">
             <div class="sidebar-title">D'SAKU GURU</div>
             <div class="sidebar-sub">HP • Tablet • Laptop</div>
@@ -2964,7 +2964,7 @@ window.addEventListener("hashchange", () => {
     "serviceWorker" in navigator &&
     (window.location.protocol === "https:" || window.location.protocol === "http:")
   ) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 
   render();
