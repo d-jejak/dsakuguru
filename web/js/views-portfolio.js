@@ -824,11 +824,13 @@ function getPortfolioDraft(state) {
 }
 
 function resolvePortfolioUrlsWeb(draft) {
-  const base = (draft.webBaseUrlOverride || getWebBaseUrl()).replace(/\/+$/, "");
+  const rawOverride = String(draft.webBaseUrlOverride || "").trim();
+  const isLegacyOverride = /\.github\.io\/dsakuguru/i.test(rawOverride);
+  const rawBase = rawOverride && !isLegacyOverride ? rawOverride : getWebBaseUrl();
+  const base = (/\.github\.io\/dsakuguru/i.test(rawBase) ? "https://dsakuguru.my.id" : rawBase).replace(/\/+$/, "");
   const slug = sanitizePortfolioSlug(draft.slug);
   const fullUrl = base && slug ? `${base}/${slug}` : "";
-  const shortClean = String(draft.customShortUrl || "").trim();
-  const shareUrl = /^https?:\/\//i.test(shortClean) ? shortClean : fullUrl;
+  const shareUrl = fullUrl;
   return { base, slug, fullUrl, shareUrl };
 }
 
@@ -939,27 +941,18 @@ export function renderPortofolioManagerView(state) {
         <div class="pf-two-col">
           <div class="card stack" style="gap:12px;">
             <div>
-              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">🔗 Alamat Link Khusus &amp; Link Pendek</h3>
-              <div class="muted">Buat nama link unik Anda sendiri (contoh: <strong>dsakuguru-budi</strong>), lalu perpendek otomatis 1-klik atau tempel link s.id pribadi.</div>
+              <h3 style="margin:0 0 4px;font-size:16px;font-weight:900;">🔗 Alamat Link Khusus</h3>
+              <div class="muted">Buat nama link pribadi Anda (contoh: <strong>nama-anda</strong>). Kepala sekolah atau pengawas cukup klik link ini tanpa login.</div>
             </div>
 
             <div class="field" style="margin:0;">
               <label>Nama Link Khusus (Slug)</label>
-              <input class="input" id="pf-slug-input" value="${esc(draft.slug)}" placeholder="dsakuguru-budi" />
+              <input class="input" id="pf-slug-input" value="${esc(draft.slug)}" placeholder="nama-anda" />
             </div>
 
             <div class="pf-url-box">
               <div class="muted" style="font-size:11.5px;font-weight:800;color:var(--primary);">Link Lengkap Portofolio:</div>
               <div class="pf-url-mono" id="pf-full-url-preview">${esc(fullUrl || "-")}</div>
-            </div>
-
-            <div class="toolbar-group">
-              <button type="button" class="btn btn-primary" id="pf-shorten-btn">⚡ Buat Link Pendek Otomatis (Gratis)</button>
-            </div>
-
-            <div class="field" style="margin:0;">
-              <label>Link Pendek Aktif (is.gd / s.id opsional)</label>
-              <input class="input" id="pf-shorturl-input" value="${esc(draft.customShortUrl)}" placeholder="https://is.gd/dsakuguru_budi atau https://s.id/budisantoso" />
             </div>
 
             <div class="toolbar-group">
@@ -1243,34 +1236,6 @@ export function bindPortofolioManagerEvents(state, actions) {
     if (c && urls.shareUrl) drawQrOnCanvas(c, urls.shareUrl);
   });
 
-  document.getElementById("pf-shorturl-input")?.addEventListener("input", (e) => {
-    draft.customShortUrl = e.target.value.trim();
-    const urls = resolvePortfolioUrlsWeb(draft);
-    const c = document.getElementById("pf-qr-canvas");
-    if (c && urls.shareUrl) drawQrOnCanvas(c, urls.shareUrl);
-  });
-
-  document.getElementById("pf-shorten-btn")?.addEventListener("click", async (e) => {
-    const urls = resolvePortfolioUrlsWeb(draft);
-    if (!urls.fullUrl) {
-      showToast("Isi nama link khusus terlebih dahulu.", "error");
-      return;
-    }
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = "⏳ Memproses link pendek...";
-    const res = await generateShortLinkWeb(urls.fullUrl, urls.slug);
-    btn.disabled = false;
-    btn.textContent = "⚡ Buat Link Pendek Otomatis (Gratis)";
-    if (res.ok) {
-      draft.customShortUrl = res.shortUrl;
-      showToast(`Link pendek siap: ${res.shortUrl}. Klik Simpan agar tersinkron!`, "success");
-      actions.render();
-    } else {
-      showToast(res.error || "Gagal membuat link pendek.", "error");
-    }
-  });
-
   document.getElementById("pf-copy-btn")?.addEventListener("click", async () => {
     const urls = resolvePortfolioUrlsWeb(draft);
     if (!urls.shareUrl) return;
@@ -1491,7 +1456,7 @@ export function bindPortofolioManagerEvents(state, actions) {
         showTeachingStats: Boolean(draft.showTeachingStats),
         showScheduleSummary: Boolean(draft.showScheduleSummary),
         accessPinHash: draft.accessPinHash || "",
-        customShortUrl: draft.customShortUrl || "",
+        customShortUrl: "",
         webBaseUrlOverride: draft.webBaseUrlOverride || "",
         stats: draft.stats,
         scheduleSummary: draft.scheduleSummary || [],

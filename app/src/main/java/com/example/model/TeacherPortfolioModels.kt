@@ -101,18 +101,18 @@ data class TeacherPortfolioConfig(
     val hasAccessPin: Boolean get() = accessPinHash.isNotBlank()
 
     fun resolvedFullUrl(defaultBaseUrl: String): String {
-        val base = (webBaseUrlOverride.trim().ifBlank { defaultBaseUrl.trim() })
-            .trimEnd('/')
+        val rawOverride = webBaseUrlOverride.trim()
+        val base = if (rawOverride.isNotBlank() && !PortfolioSlugHelper.isLegacyGithubPagesUrl(rawOverride)) {
+            PortfolioSlugHelper.normalizeWebBaseUrl(rawOverride)
+        } else {
+            PortfolioSlugHelper.normalizeWebBaseUrl(defaultBaseUrl)
+        }
         val cleanSlug = PortfolioSlugHelper.sanitizeSlug(slug)
         if (base.isBlank() || cleanSlug.isBlank()) return ""
         return "$base/$cleanSlug"
     }
 
     fun bestShareableUrl(defaultBaseUrl: String): String {
-        val shortClean = customShortUrl.trim()
-        if (shortClean.startsWith("http://") || shortClean.startsWith("https://")) {
-            return shortClean
-        }
         return resolvedFullUrl(defaultBaseUrl)
     }
 
@@ -240,6 +240,7 @@ data class TeacherPortfolioConfig(
 }
 
 object PortfolioSlugHelper {
+    const val DEFAULT_WEB_BASE_URL = "https://dsakuguru.my.id"
     private val NON_ALNUM = Regex("[^a-z0-9]+")
     private val MULTI_DASH = Regex("-{2,}")
 
@@ -292,23 +293,26 @@ object PortfolioSlugHelper {
             .trim('_')
     }
 
+    fun isLegacyGithubPagesUrl(raw: String): Boolean {
+        val lower = raw.trim().lowercase(Locale.US)
+        return lower.contains("d-jejak.github.io/dsakuguru") ||
+            lower.contains(".github.io/dsakuguru")
+    }
+
+    fun normalizeWebBaseUrl(raw: String): String {
+        val clean = raw.trim().trimEnd('/')
+        if (clean.isBlank() || isLegacyGithubPagesUrl(clean)) {
+            return DEFAULT_WEB_BASE_URL
+        }
+        return if (clean.startsWith("http://") || clean.startsWith("https://")) {
+            clean
+        } else {
+            DEFAULT_WEB_BASE_URL
+        }
+    }
+
     fun deriveWebBaseUrlFromGithubRepo(githubRepo: String, globalOverride: String = ""): String {
-        val override = globalOverride.trim().trimEnd('/')
-        if (override.startsWith("http://") || override.startsWith("https://")) {
-            return override
-        }
-        val clean = githubRepo.trim().removePrefix("https://github.com/").removePrefix("http://github.com/").trim('/')
-        val parts = clean.split("/").filter { it.isNotBlank() }
-        if (parts.size >= 2) {
-            val owner = parts[0].lowercase(Locale.US)
-            val repo = parts[1]
-            return if (repo.equals("$owner.github.io", ignoreCase = true)) {
-                "https://$owner.github.io"
-            } else {
-                "https://$owner.github.io/$repo"
-            }
-        }
-        return ""
+        return normalizeWebBaseUrl(globalOverride)
     }
 
     fun sha256Hex(raw: String): String {

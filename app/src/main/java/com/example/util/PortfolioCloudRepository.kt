@@ -51,16 +51,17 @@ object PortfolioCloudRepository {
     }
 
     fun loadCachedGlobalWebBaseUrl(context: Context): String {
-        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getString(KEY_GLOBAL_WEB_BASE, "")
             .orEmpty()
+        return PortfolioSlugHelper.normalizeWebBaseUrl(raw)
     }
 
     private fun saveCachedGlobalWebBaseUrl(context: Context, url: String) {
-        if (url.isBlank()) return
+        val normalized = PortfolioSlugHelper.normalizeWebBaseUrl(url)
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_GLOBAL_WEB_BASE, url.trim())
+            .putString(KEY_GLOBAL_WEB_BASE, normalized)
             .apply()
     }
 
@@ -84,8 +85,9 @@ object PortfolioCloudRepository {
             if (baseResp.isSuccessful) {
                 val remoteBase = baseResp.body().orEmpty().firstOrNull()?.value?.trim().orEmpty()
                 if (remoteBase.startsWith("http://") || remoteBase.startsWith("https://")) {
-                    globalBase = remoteBase
-                    saveCachedGlobalWebBaseUrl(context, remoteBase)
+                    val normalizedBase = PortfolioSlugHelper.normalizeWebBaseUrl(remoteBase)
+                    globalBase = normalizedBase
+                    saveCachedGlobalWebBaseUrl(context, normalizedBase)
                 }
             }
 

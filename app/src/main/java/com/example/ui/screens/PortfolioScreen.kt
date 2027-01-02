@@ -42,7 +42,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
@@ -146,7 +145,6 @@ fun PortfolioScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Link & QR, 1 = Biodata & CV, 2 = Administrasi
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
-    var isShortening by remember { mutableStateOf(false) }
     var isExportingQr by remember { mutableStateOf(false) }
     var isPrintingPdf by remember { mutableStateOf(false) }
 
@@ -258,10 +256,11 @@ fun PortfolioScreen(
         } else {
             config.selectedDocumentIds.count { id -> savedDocuments.any { it.id == id } }
         },
+        customShortUrl = "",
         scheduleSummary = scheduleSummaryLines
     )
     val fullUrl = liveConfig.resolvedFullUrl(defaultBaseUrl)
-    val shareableUrl = liveConfig.bestShareableUrl(defaultBaseUrl)
+    val shareableUrl = fullUrl
 
     val qrPreviewBitmap = remember(shareableUrl) {
         if (shareableUrl.startsWith("http")) {
@@ -438,7 +437,7 @@ fun PortfolioScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Atur nama link pribadi Anda (misal: dsakuguru-budi). Kepala sekolah atau pengawas cukup klik link ini tanpa login.",
+                                text = "Atur nama link pribadi Anda (misal: nama-anda). Kepala sekolah atau pengawas cukup klik link ini tanpa login.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -448,7 +447,7 @@ fun PortfolioScreen(
                                 value = slugInput,
                                 onValueChange = { slugInput = it.lowercase() },
                                 label = { Text("Nama Link Khusus (Slug)") },
-                                placeholder = { Text("dsakuguru-budi") },
+                                placeholder = { Text("nama-anda") },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -475,67 +474,6 @@ fun PortfolioScreen(
                                     )
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "Perpendek Link (Otomatis / s.id)",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            FilledTonalButton(
-                                onClick = {
-                                    if (fullUrl.isBlank()) {
-                                        onNotify("Alamat Web Dasar belum terisi.")
-                                        return@FilledTonalButton
-                                    }
-                                    scope.launch {
-                                        isShortening = true
-                                        val res = PortfolioCloudRepository.generateShortLink(fullUrl, sanitizedSlug)
-                                        res.onSuccess { s ->
-                                            config = config.copy(customShortUrl = s.shortUrl)
-                                            val extra = if (s.usedCustomAlias) "dengan nama kustom" else "otomatis"
-                                            onNotify("Link pendek dibuat ($extra): ${s.shortUrl}. Klik Simpan agar tersinkron!")
-                                        }.onFailure { err ->
-                                            onNotify(err.message ?: "Gagal memperpendek link.")
-                                        }
-                                        isShortening = false
-                                    }
-                                },
-                                enabled = !isShortening && fullUrl.isNotBlank(),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("portfolio_shorten_button")
-                            ) {
-                                if (isShortening) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Membuat link pendek...")
-                                } else {
-                                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Buat Link Pendek Otomatis (Gratis)",
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = config.customShortUrl,
-                                onValueChange = { config = config.copy(customShortUrl = it.trim()) },
-                                label = { Text("Link Pendek Aktif (is.gd / s.id)") },
-                                placeholder = { Text("https://is.gd/dsakuguru_budi atau https://s.id/...") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("portfolio_shorturl_input")
-                            )
 
                             Spacer(modifier = Modifier.height(12.dp))
 
@@ -942,7 +880,7 @@ fun PortfolioScreen(
                                 value = config.webBaseUrlOverride,
                                 onValueChange = { config = config.copy(webBaseUrlOverride = it.trim()) },
                                 label = { Text("Override URL Web Dasar (Opsional)") },
-                                placeholder = { Text(defaultBaseUrl.ifBlank { "https://username.github.io/dsakuguru" }) },
+                                placeholder = { Text(defaultBaseUrl.ifBlank { PortfolioSlugHelper.DEFAULT_WEB_BASE_URL }) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
