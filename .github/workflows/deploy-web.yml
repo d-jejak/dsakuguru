@@ -52,6 +52,12 @@ jobs:
             console.log("GEMINI_API_KEY:", cfg.GEMINI_API_KEY ? "TERPASANG" : "OPSIONAL (bisa diisi di browser)");
           '
 
+      - name: Sinkronkan 404.html untuk rute bersih portofolio (mis. /asari)
+        shell: bash
+        run: |
+          cp web/index.html web/404.html
+          touch web/.nojekyll
+
       - name: Konfigurasi GitHub Pages
         uses: actions/configure-pages@v5
 

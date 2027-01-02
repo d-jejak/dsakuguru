@@ -2903,6 +2903,14 @@ window.addEventListener("hashchange", () => {
   }
 });
 
+window.addEventListener("popstate", () => {
+  const nextSlug = extractPublicPortfolioSlugFromUrl();
+  if (nextSlug || activePublicSlug) {
+    activePublicSlug = "";
+    render();
+  }
+});
+
 // Boot
 (function init() {
   state.isStandalone =
