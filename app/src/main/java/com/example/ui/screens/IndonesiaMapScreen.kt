@@ -1,14 +1,18 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,17 +39,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -546,18 +554,28 @@ fun IndonesiaMapScreen(
     val totalProvincesCount = distribution.size
     val totalRegenciesCount = remember(distribution) { distribution.sumOf { it.regencies.size } }
 
-    var selectedProvinceId by remember(distribution) {
-        mutableStateOf(distribution.firstOrNull()?.node?.id)
-    }
+    // Start unselected so the province detail card appears ONLY after tapping a pin on the map
+    var selectedProvinceId by remember { mutableStateOf<String?>(null) }
     val selectedItem = distribution.firstOrNull { it.node.id == selectedProvinceId }
-        ?: distribution.firstOrNull()
+
+    // Expanding shockwave animation triggered on every pin tap
+    val shockwave = remember { Animatable(1f) }
+    LaunchedEffect(selectedProvinceId) {
+        if (selectedProvinceId != null) {
+            shockwave.snapTo(0f)
+            shockwave.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing)
+            )
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "indonesia_map_anim")
     val radarT by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4800, easing = LinearEasing),
+            animation = tween(durationMillis = 4600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "radar_sweep"
@@ -566,10 +584,19 @@ fun IndonesiaMapScreen(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 2000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "pin_pulse"
+    )
+    val cometT by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "arc_comet"
     )
 
     LazyColumn(
@@ -580,17 +607,17 @@ fun IndonesiaMapScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header
+        // Header — wraps cleanly so the title never clips on narrow screens
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(13.dp))
                         .background(Brush.linearGradient(listOf(VioletBright, VioletPrimary, VioletDeep))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -598,23 +625,25 @@ fun IndonesiaMapScreen(
                         imageVector = Icons.Rounded.Public,
                         contentDescription = "Sebaran Pengguna Indonesia",
                         tint = GoldAccent,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Peta Sebaran Indonesia",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.5.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
                         color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                     Text(
-                        text = "Sebaran per kabupaten/kota & provinsi se-Indonesia",
+                        text = "Sebaran kab./kota & provinsi",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                 }
                 if (isSyncing) {
@@ -645,9 +674,9 @@ fun IndonesiaMapScreen(
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                Color(0xFF140B33),
-                                Color(0xFF28125E),
-                                Color(0xFF1A1F5A)
+                                Color(0xFF0F082A),
+                                Color(0xFF241059),
+                                Color(0xFF141E54)
                             )
                         )
                     )
@@ -655,9 +684,9 @@ fun IndonesiaMapScreen(
                         width = 1.5.dp,
                         brush = Brush.linearGradient(
                             listOf(
-                                GoldAccent.copy(alpha = 0.65f),
-                                VioletBright.copy(alpha = 0.45f),
-                                Color(0xFF38BDF8).copy(alpha = 0.45f)
+                                GoldAccent.copy(alpha = 0.70f),
+                                VioletBright.copy(alpha = 0.50f),
+                                Color(0xFF38BDF8).copy(alpha = 0.55f)
                             )
                         ),
                         shape = RoundedCornerShape(26.dp)
@@ -685,7 +714,7 @@ fun IndonesiaMapScreen(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF34D399))
+                                        .background(Color(0xFF22C55E))
                                 )
                                 Text(
                                     text = "Sebaran • $totalUsersCount Pengguna",
@@ -700,164 +729,272 @@ fun IndonesiaMapScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.6.sp
                             ),
-                            color = GoldAccent.copy(alpha = 0.9f)
+                            color = GoldAccent.copy(alpha = 0.92f)
                         )
                     }
 
-                    // Interactive Animated Map Canvas
+                    // Interactive Animated Map Canvas + floating callout overlay
                     val activeMapItems = distribution
-                    Canvas(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1.92f)
                             .clip(RoundedCornerShape(18.dp))
-                            .pointerInput(activeMapItems) {
-                                detectTapGestures { tapOffset ->
-                                    val w = size.width.toFloat()
-                                    val h = size.height.toFloat()
-                                    var closest: ProvinceDistributionItem? = null
-                                    var bestDist = 42.dp.toPx()
-                                    for (item in activeMapItems) {
-                                        val px = item.node.nx * w
-                                        val py = item.node.ny * h
-                                        val d = hypot(tapOffset.x - px, tapOffset.y - py)
-                                        if (d < bestDist) {
-                                            bestDist = d
-                                            closest = item
-                                        }
-                                    }
-                                    if (closest != null) {
-                                        selectedProvinceId = closest.node.id
-                                    }
-                                }
-                            }
+                            .background(Color(0xFF0A0620).copy(alpha = 0.45f))
                     ) {
-                        val w = size.width
-                        val h = size.height
-
-                        // Ocean grid
-                        for (i in 1..5) {
-                            val gx = w * (i / 6f)
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.06f),
-                                start = Offset(gx, 0f),
-                                end = Offset(gx, h),
-                                strokeWidth = 1.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f), 0f)
-                            )
-                        }
-                        for (j in 1..3) {
-                            val gy = h * (j / 4f)
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.06f),
-                                start = Offset(0f, gy),
-                                end = Offset(w, gy),
-                                strokeWidth = 1.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f), 0f)
-                            )
-                        }
-
-                        // Sweeping aurora radar wave from Sabang to Merauke
-                        val sweepX = (-0.18f + radarT * 1.36f) * w
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color(0xFF38BDF8).copy(alpha = 0.14f),
-                                    GoldAccent.copy(alpha = 0.12f),
-                                    Color.Transparent
-                                ),
-                                startX = sweepX - w * 0.14f,
-                                endX = sweepX + w * 0.14f
-                            ),
-                            topLeft = Offset.Zero,
-                            size = Size(w, h)
-                        )
-
-                        // Indonesia Archipelago islands
-                        drawIndonesiaIslands(w, h)
-
-                        // Constellation arcs from top hub to major regional hubs
-                        if (activeMapItems.size >= 2) {
-                            val hub = activeMapItems.first()
-                            val start = Offset(hub.node.nx * w, hub.node.ny * h)
-                            val arcTargets = activeMapItems.drop(1).take(12)
-                            arcTargets.forEachIndexed { idx, dest ->
-                                val end = Offset(dest.node.nx * w, dest.node.ny * h)
-                                val ctrl = Offset(
-                                    (start.x + end.x) / 2f,
-                                    minOf(start.y, end.y) - (16.dp.toPx() + (idx % 3) * 8.dp.toPx())
-                                )
-                                val arcPath = Path().apply {
-                                    moveTo(start.x, start.y)
-                                    quadraticTo(ctrl.x, ctrl.y, end.x, end.y)
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(activeMapItems) {
+                                    detectTapGestures { tapOffset ->
+                                        val w = size.width.toFloat()
+                                        val h = size.height.toFloat()
+                                        var closest: ProvinceDistributionItem? = null
+                                        var bestDist = 46.dp.toPx()
+                                        for (item in activeMapItems) {
+                                            val px = item.node.nx * w
+                                            val py = item.node.ny * h
+                                            val d = hypot(tapOffset.x - px, tapOffset.y - py)
+                                            if (d < bestDist) {
+                                                bestDist = d
+                                                closest = item
+                                            }
+                                        }
+                                        selectedProvinceId = closest?.node?.id
+                                    }
                                 }
-                                drawPath(
-                                    path = arcPath,
-                                    color = GoldAccent.copy(alpha = 0.42f),
-                                    style = Stroke(
-                                        width = 1.35.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                        pathEffect = PathEffect.dashPathEffect(
-                                            floatArrayOf(9f, 8f),
-                                            -(radarT * 120f)
-                                        )
-                                    )
+                        ) {
+                            val w = size.width
+                            val h = size.height
+
+                            // Ocean graticule grid
+                            for (i in 1..5) {
+                                val gx = w * (i / 6f)
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.06f),
+                                    start = Offset(gx, 0f),
+                                    end = Offset(gx, h),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f), 0f)
                                 )
                             }
-                        }
+                            for (j in 1..3) {
+                                val gy = h * (j / 4f)
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.06f),
+                                    start = Offset(0f, gy),
+                                    end = Offset(w, gy),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f), 0f)
+                                )
+                            }
 
-                        // Glowing animated beacon pins: GREEN for real active accounts, Sky/Violet for other provinces
-                        activeMapItems.forEachIndexed { idx, item ->
-                            val c = Offset(item.node.nx * w, item.node.ny * h)
-                            val isSelected = item.node.id == selectedItem?.node?.id
-                            val isReal = item.hasRealUser
-                            val realGreen = Color(0xFF22C55E)
-                            val dummySky = Color(0xFF60A5FA)
-                            val beaconColor = if (isReal) realGreen else if (isSelected) GoldAccent else dummySky
-                            val phase = (pulseT + idx * 0.17f) % 1f
-                            val ringRadius = (if (isSelected || isReal) 10.dp.toPx() else 6.dp.toPx()) + phase * (if (isSelected || isReal) 15.dp.toPx() else 10.dp.toPx())
-                            val ringAlpha = (1f - phase) * (if (isSelected || isReal) 0.85f else 0.42f)
+                            // Subtle WIB / WITA / WIT timezone meridian dividers
+                            listOf(0.445f, 0.680f).forEach { mx ->
+                                drawLine(
+                                    color = Color(0xFF38BDF8).copy(alpha = 0.24f),
+                                    start = Offset(mx * w, 0f),
+                                    end = Offset(mx * w, h),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f), 0f)
+                                )
+                            }
 
-                            if (isSelected || isReal || idx < 12) {
+                            // Twinkling deep-space ocean particles
+                            MAP_STAR_POINTS.forEachIndexed { i, (sx, sy) ->
+                                val twinkle = 0.22f + 0.58f * ((sin((radarT * 2f + i * 0.41f) * 2f * PI.toFloat()) + 1f) / 2f)
                                 drawCircle(
-                                    color = beaconColor.copy(alpha = ringAlpha),
-                                    radius = ringRadius,
-                                    center = c,
-                                    style = Stroke(width = if (isSelected || isReal) 2.2.dp.toPx() else 1.25.dp.toPx())
+                                    color = (if (i % 3 == 0) GoldAccent else Color(0xFF7DD3FC)).copy(alpha = twinkle),
+                                    radius = if (i % 4 == 0) 1.8.dp.toPx() else 1.2.dp.toPx(),
+                                    center = Offset(sx * w, sy * h)
                                 )
                             }
-                            val glowR = if (isSelected || isReal) 16.dp.toPx() else 9.dp.toPx()
-                            drawCircle(
-                                brush = Brush.radialGradient(
+
+                            // Dual sweeping aurora radar beam + crisp laser leading edge
+                            val sweepX = (-0.18f + radarT * 1.36f) * w
+                            drawRect(
+                                brush = Brush.horizontalGradient(
                                     colors = listOf(
-                                        beaconColor.copy(alpha = if (isSelected || isReal) 0.72f else 0.44f),
+                                        Color.Transparent,
+                                        Color(0xFF38BDF8).copy(alpha = 0.10f),
+                                        VioletBright.copy(alpha = 0.15f),
+                                        GoldAccent.copy(alpha = 0.16f),
                                         Color.Transparent
                                     ),
-                                    center = c,
-                                    radius = glowR
+                                    startX = sweepX - w * 0.16f,
+                                    endX = sweepX + w * 0.04f
                                 ),
-                                radius = glowR,
-                                center = c
+                                topLeft = Offset.Zero,
+                                size = Size(w, h)
                             )
-                            if (isSelected) {
+                            drawLine(
+                                color = Color(0xFF38BDF8).copy(alpha = 0.35f),
+                                start = Offset(sweepX, 0f),
+                                end = Offset(sweepX, h),
+                                strokeWidth = 1.2.dp.toPx()
+                            )
+
+                            // Indonesia Archipelago islands with subtle breathing aura
+                            drawIndonesiaIslands(w, h)
+
+                            // Dynamic constellation arcs + travelling comet orbs from selected pin (or top hub)
+                            val hub = selectedItem ?: activeMapItems.firstOrNull()
+                            if (hub != null && activeMapItems.size >= 2) {
+                                val start = Offset(hub.node.nx * w, hub.node.ny * h)
+                                val arcTargets = activeMapItems
+                                    .filter { it.node.id != hub.node.id }
+                                    .take(10)
+                                arcTargets.forEachIndexed { idx, dest ->
+                                    val end = Offset(dest.node.nx * w, dest.node.ny * h)
+                                    val ctrl = Offset(
+                                        (start.x + end.x) / 2f,
+                                        minOf(start.y, end.y) - (16.dp.toPx() + (idx % 3) * 8.dp.toPx())
+                                    )
+                                    val arcPath = Path().apply {
+                                        moveTo(start.x, start.y)
+                                        quadraticTo(ctrl.x, ctrl.y, end.x, end.y)
+                                    }
+                                    val arcColor = if (hub.hasRealUser) Color(0xFF4ADE80) else GoldAccent
+                                    drawPath(
+                                        path = arcPath,
+                                        color = arcColor.copy(alpha = 0.42f),
+                                        style = Stroke(
+                                            width = 1.3.dp.toPx(),
+                                            cap = StrokeCap.Round,
+                                            pathEffect = PathEffect.dashPathEffect(
+                                                floatArrayOf(9f, 8f),
+                                                -(radarT * 130f)
+                                            )
+                                        )
+                                    )
+
+                                    // Glowing comet orb riding along the quadratic Bezier curve
+                                    val ct = (cometT + idx * 0.19f) % 1f
+                                    val inv = 1f - ct
+                                    val cx = inv * inv * start.x + 2f * inv * ct * ctrl.x + ct * ct * end.x
+                                    val cy = inv * inv * start.y + 2f * inv * ct * ctrl.y + ct * ct * end.y
+                                    val orbCenter = Offset(cx, cy)
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(Color.White, arcColor.copy(alpha = 0.7f), Color.Transparent),
+                                            center = orbCenter,
+                                            radius = 6.dp.toPx()
+                                        ),
+                                        radius = 6.dp.toPx(),
+                                        center = orbCenter
+                                    )
+                                    drawCircle(
+                                        color = Color.White,
+                                        radius = 1.9.dp.toPx(),
+                                        center = orbCenter
+                                    )
+                                }
+                            }
+
+                            // Expanding shockwave ring on tap
+                            if (selectedItem != null && shockwave.value < 1f) {
+                                val sc = Offset(selectedItem.node.nx * w, selectedItem.node.ny * h)
+                                val swColor = if (selectedItem.hasRealUser) Color(0xFF22C55E) else GoldAccent
+                                val swR = 6.dp.toPx() + shockwave.value * 44.dp.toPx()
                                 drawCircle(
-                                    color = GoldAccent,
-                                    radius = 7.6.dp.toPx(),
-                                    center = c,
-                                    style = Stroke(width = 2.dp.toPx())
+                                    color = swColor.copy(alpha = (1f - shockwave.value) * 0.85f),
+                                    radius = swR,
+                                    center = sc,
+                                    style = Stroke(width = (1f - shockwave.value) * 3.dp.toPx() + 0.8.dp.toPx())
                                 )
                             }
-                            drawCircle(
-                                color = Color.White,
-                                radius = if (isSelected || isReal) 5.8.dp.toPx() else 3.9.dp.toPx(),
-                                center = c
-                            )
-                            drawCircle(
-                                color = if (isReal) realGreen else if (isSelected) GoldAccent else VioletBright,
-                                radius = if (isSelected || isReal) 3.8.dp.toPx() else 2.5.dp.toPx(),
-                                center = c
-                            )
+
+                            // Glowing animated beacon pins: GREEN for real active accounts, Sky/Violet for others
+                            activeMapItems.forEachIndexed { idx, item ->
+                                val c = Offset(item.node.nx * w, item.node.ny * h)
+                                val isSelected = item.node.id == selectedItem?.node?.id
+                                val isReal = item.hasRealUser
+                                val realGreen = Color(0xFF22C55E)
+                                val dummySky = Color(0xFF60A5FA)
+                                val beaconColor = if (isReal) realGreen else if (isSelected) GoldAccent else dummySky
+                                val phase = (pulseT + idx * 0.17f) % 1f
+                                val ringRadius = (if (isSelected || isReal) 9.dp.toPx() else 5.5.dp.toPx()) + phase * (if (isSelected || isReal) 16.dp.toPx() else 10.dp.toPx())
+                                val ringAlpha = (1f - phase) * (if (isSelected || isReal) 0.88f else 0.45f)
+
+                                if (isSelected || isReal || idx < 12) {
+                                    drawCircle(
+                                        color = beaconColor.copy(alpha = ringAlpha),
+                                        radius = ringRadius,
+                                        center = c,
+                                        style = Stroke(width = if (isSelected || isReal) 2.2.dp.toPx() else 1.25.dp.toPx())
+                                    )
+                                }
+                                val glowR = if (isSelected || isReal) 17.dp.toPx() else 9.5.dp.toPx()
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            beaconColor.copy(alpha = if (isSelected || isReal) 0.78f else 0.46f),
+                                            Color.Transparent
+                                        ),
+                                        center = c,
+                                        radius = glowR
+                                    ),
+                                    radius = glowR,
+                                    center = c
+                                )
+                                if (isSelected) {
+                                    drawCircle(
+                                        color = GoldAccent,
+                                        radius = 7.8.dp.toPx(),
+                                        center = c,
+                                        style = Stroke(width = 2.dp.toPx())
+                                    )
+                                }
+                                drawCircle(
+                                    color = Color.White,
+                                    radius = if (isSelected || isReal) 5.8.dp.toPx() else 3.9.dp.toPx(),
+                                    center = c
+                                )
+                                drawCircle(
+                                    color = if (isReal) realGreen else if (isSelected) GoldAccent else VioletBright,
+                                    radius = if (isSelected || isReal) 3.8.dp.toPx() else 2.5.dp.toPx(),
+                                    center = c
+                                )
+                            }
+                        }
+
+                        // Subtle floating pill callout inside map when a pin is tapped
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = selectedItem != null,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp)
+                        ) {
+                            selectedItem?.let { sel ->
+                                Surface(
+                                    color = Color(0xFF140B33).copy(alpha = 0.86f),
+                                    shape = RoundedCornerShape(50),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        if (sel.hasRealUser) Color(0xFF22C55E).copy(alpha = 0.75f) else GoldAccent.copy(alpha = 0.7f)
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(if (sel.hasRealUser) Color(0xFF22C55E) else GoldAccent)
+                                        )
+                                        Text(
+                                            text = "${sel.node.name} • ${sel.totalCount} pengguna",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -905,7 +1042,7 @@ fun IndonesiaMapScreen(
                             }
                         }
                         Text(
-                            text = "Ketuk pin",
+                            text = "Ketuk titik",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = GoldAccent
                         )
@@ -944,64 +1081,54 @@ fun IndonesiaMapScreen(
             }
         }
 
-        // Active province filter chips
-        if (distribution.isNotEmpty()) {
-            item {
-                Row(
+        // Tap-to-reveal prompt OR selected province detail card (chips, list & footer note removed)
+        item {
+            AnimatedVisibility(
+                visible = selectedItem == null,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                SoftCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .testTag("map_tap_hint_card"),
+                    contentPadding = 14.dp
                 ) {
-                    distribution.forEach { item ->
-                        val isSelected = item.node.id == selectedItem?.node?.id
-                        Surface(
-                            onClick = { selectedProvinceId = item.node.id },
-                            shape = RoundedCornerShape(50),
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            border = if (isSelected) null else androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant
-                            ),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("province_chip_${item.node.id}")
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocationOn,
-                                    contentDescription = null,
-                                    tint = if (isSelected) GoldAccent else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "${item.node.name} (${item.totalCount})",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.TouchApp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
+                        Text(
+                            text = "Ketuk titik lokasi bercahaya di peta untuk melihat daftar kabupaten/kota dan provinsi.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
-        }
 
-        // Selected Province Details Card — Strictly Kabupaten/Kota & Provinsi (NO School Names)
-        if (selectedItem != null) {
-            item {
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
+            AnimatedVisibility(
+                visible = selectedItem != null,
+                enter = fadeIn(tween(240)) + expandVertically(tween(280)),
+                exit = fadeOut(tween(180)) + shrinkVertically(tween(220))
+            ) {
+                selectedItem?.let { sel ->
                     SoftCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1018,7 +1145,13 @@ fun IndonesiaMapScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Brush.linearGradient(listOf(VioletPrimary, GoldAccent))),
+                                        .background(
+                                            if (sel.hasRealUser) {
+                                                Brush.linearGradient(listOf(Color(0xFF16A34A), Color(0xFF22C55E)))
+                                            } else {
+                                                Brush.linearGradient(listOf(VioletPrimary, GoldAccent))
+                                            }
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -1030,24 +1163,34 @@ fun IndonesiaMapScreen(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Provinsi ${selectedItem.node.name}",
+                                        text = "Provinsi ${sel.node.name}",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Zona ${selectedItem.node.zone} • ${selectedItem.totalCount} pengguna • ${selectedItem.regencies.size} kabupaten/kota",
+                                        text = "Zona ${sel.node.zone} • ${sel.totalCount} pengguna • ${sel.regencies.size} kab./kota",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                IconButton(
+                                    onClick = { selectedProvinceId = null },
+                                    modifier = Modifier.testTag("close_province_detail_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Tutup detail provinsi",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
 
-                            if (selectedItem.jenjangCounts.isNotEmpty()) {
+                            if (sel.jenjangCounts.isNotEmpty()) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.horizontalScroll(rememberScrollState())
                                 ) {
-                                    selectedItem.jenjangCounts.forEach { (jenjang, count) ->
+                                    sel.jenjangCounts.forEach { (jenjang, count) ->
                                         Surface(
                                             shape = RoundedCornerShape(50),
                                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
@@ -1069,7 +1212,7 @@ fun IndonesiaMapScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                selectedItem.regencies.forEach { reg ->
+                                sel.regencies.forEach { reg ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1114,76 +1257,18 @@ fun IndonesiaMapScreen(
                     }
                 }
             }
-        }
-
-        // Full province breakdown list
-        items(distribution, key = { it.node.id }) { item ->
-            val isSelected = item.node.id == selectedItem?.node?.id
-            SoftCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { selectedProvinceId = item.node.id }
-                    .testTag("province_row_${item.node.id}"),
-                contentPadding = 12.dp
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    item.hasRealUser -> Color(0xFF22C55E)
-                                    isSelected -> GoldAccent
-                                    else -> Color(0xFF60A5FA)
-                                }
-                            )
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.node.name,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = item.regencies.joinToString(", ") { it.name },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(
-                            text = "${item.totalCount} pengguna",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Subtle note clarifying map illustration scope and green real-user markers
-        item {
-            Text(
-                text = "Catatan: Peta menampilkan $SEBARAN_TARGET_TOTAL titik sebaran ilustrasi di 26 provinsi (penanda hijau menandai wilayah akun terdaftar aktif). Data akun dan menu lainnya tetap menggunakan data asli.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-            )
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }
+
+private val MAP_STAR_POINTS: List<Pair<Float, Float>> = listOf(
+    0.06f to 0.10f, 0.14f to 0.16f, 0.28f to 0.12f, 0.37f to 0.18f,
+    0.53f to 0.11f, 0.61f to 0.14f, 0.74f to 0.13f, 0.87f to 0.15f,
+    0.94f to 0.22f, 0.08f to 0.72f, 0.15f to 0.84f, 0.31f to 0.64f,
+    0.66f to 0.78f, 0.79f to 0.82f, 0.88f to 0.86f, 0.50f to 0.76f,
+    0.22f to 0.22f, 0.72f to 0.26f, 0.44f to 0.09f, 0.82f to 0.09f
+)
 
 @Composable
 private fun MapStatPillCard(

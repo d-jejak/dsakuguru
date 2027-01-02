@@ -399,6 +399,12 @@ function buildDistribution(realUsers) {
     .sort((a, b) => (Number(b.hasRealUser) - Number(a.hasRealUser)) || (b.totalCount - a.totalCount));
 }
 
+const MAP_STAR_POINTS = [
+  [60, 50], [140, 80], [280, 60], [370, 90], [530, 55], [610, 70], [740, 65], [870, 75],
+  [940, 110], [80, 360], [150, 420], [310, 320], [660, 390], [790, 410], [880, 430], [500, 380],
+  [220, 110], [720, 130], [440, 45], [820, 45]
+];
+
 export function renderIndonesiaMapView(state) {
   const isAdmin = state.user?.role_code === "ADMIN";
   const rawList = isAdmin && Array.isArray(state.allUsers) && state.allUsers.length > 0
@@ -413,24 +419,44 @@ export function renderIndonesiaMapView(state) {
 
   const distribution = buildDistribution(usersFinal);
   const activeIds = new Set(distribution.map((d) => d.node.id));
-  const selectedId = activeIds.has(state.selectedMapProvinceId)
-    ? state.selectedMapProvinceId
-    : distribution[0]?.node?.id || "";
-  const selected = distribution.find((d) => d.node.id === selectedId) || distribution[0] || null;
+  // Show detail card ONLY when the user clicks a point on the map
+  const selectedId = activeIds.has(state.selectedMapProvinceId) ? state.selectedMapProvinceId : "";
+  const selected = selectedId ? distribution.find((d) => d.node.id === selectedId) || null : null;
 
   const totalUsers = distribution.reduce((acc, d) => acc + d.totalCount, 0);
   const totalProvinces = distribution.length;
   const totalRegencies = distribution.reduce((acc, d) => acc + d.regencies.length, 0);
 
-  // Clean constellation arcs from top hub to top 12 regional hubs
+  // Twinkling starfield particles
+  const starsHtml = MAP_STAR_POINTS.map(([sx, sy], i) => {
+    const color = i % 3 === 0 ? "#F5B727" : "#7DD3FC";
+    const r = i % 4 === 0 ? 2.6 : 1.7;
+    const delay = ((i % 7) * 0.38).toFixed(2);
+    return `<circle class="indo-star" cx="${sx}" cy="${sy}" r="${r}" fill="${color}" style="animation-delay:${delay}s" />`;
+  }).join("");
+
+  // Dynamic constellation arcs + travelling comet orbs from selected pin (or top hub)
   let arcsHtml = "";
-  if (distribution.length >= 2) {
-    const hub = distribution[0].node;
-    arcsHtml = distribution.slice(1, 13).map((d, idx) => {
-      const mx = (hub.x + d.node.x) / 2;
-      const my = Math.min(hub.y, d.node.y) - (50 + (idx % 3) * 22);
-      return `<path class="indo-arc" d="M ${hub.x} ${hub.y} Q ${mx} ${my} ${d.node.x} ${d.node.y}" />`;
-    }).join("");
+  const hubEntry = selected || distribution[0] || null;
+  if (hubEntry && distribution.length >= 2) {
+    const hub = hubEntry.node;
+    const arcColor = hubEntry.hasRealUser ? "#4ADE80" : "#F5B727";
+    arcsHtml = distribution
+      .filter((d) => d.node.id !== hub.id)
+      .slice(0, 10)
+      .map((d, idx) => {
+        const mx = (hub.x + d.node.x) / 2;
+        const my = Math.min(hub.y, d.node.y) - (46 + (idx % 3) * 20);
+        const pathD = `M ${hub.x} ${hub.y} Q ${mx} ${my} ${d.node.x} ${d.node.y}`;
+        const dur = (2.1 + (idx % 4) * 0.45).toFixed(2);
+        const begin = ((idx % 5) * 0.35).toFixed(2);
+        return `
+          <path class="indo-arc" d="${pathD}" style="stroke:${arcColor};opacity:0.62;" />
+          <circle r="3.4" fill="#FFFFFF" filter="url(#indoCometGlow)">
+            <animateMotion dur="${dur}s" repeatCount="indefinite" begin="${begin}s" path="${pathD}" />
+          </circle>
+        `;
+      }).join("");
   }
 
   const activePinsHtml = distribution.map((d, idx) => {
@@ -440,11 +466,13 @@ export function renderIndonesiaMapView(state) {
     const cls = `indo-pin-group${isSel ? " is-selected" : ""}${isReal ? " is-real" : ""}`;
     return `
       <g class="${cls}" data-map-province="${esc(d.node.id)}" tabindex="0" role="button" aria-label="Provinsi ${esc(d.node.name)} (${d.totalCount} pengguna)">
+        ${isSel ? `<circle class="indo-shockwave" cx="${d.node.x}" cy="${d.node.y}" r="8" />` : ""}
         ${showPulse ? `<circle class="indo-pulse-ring" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 11 : 7.5}" style="animation-delay:${((idx % 8) * 0.32).toFixed(2)}s" />` : ""}
         <circle class="indo-pin-glow" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 17 : 10}" />
-        ${isSel ? `<circle class="indo-select-ring" cx="${d.node.x}" cy="${d.node.y}" r="8.8" />` : ""}
+        ${isSel ? `<circle class="indo-select-ring" cx="${d.node.x}" cy="${d.node.y}" r="9.2" />` : ""}
         <circle class="indo-pin-outer" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 6.2 : 4.2}" />
         <circle class="indo-pin-core" cx="${d.node.x}" cy="${d.node.y}" r="${isSel || isReal ? 4.0 : 2.6}" />
+        <circle class="indo-pin-hit" cx="${d.node.x}" cy="${d.node.y}" r="22" fill="transparent" />
       </g>
     `;
   }).join("");
@@ -460,28 +488,41 @@ export function renderIndonesiaMapView(state) {
           <div class="indo-zone-label">WIB • WITA • WIT</div>
         </div>
 
-        <div class="indo-svg-wrap">
+        <div class="indo-svg-wrap" style="position:relative;">
+          ${selected ? `
+            <div class="indo-map-callout ${selected.hasRealUser ? "is-real" : ""}">
+              <i class="callout-dot"></i>
+              <span>${esc(selected.node.name)} • ${selected.totalCount} pengguna</span>
+            </div>
+          ` : ""}
           <svg viewBox="0 0 1000 500" class="indo-map-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Peta Sebaran Pengguna D'SAKU GURU di Indonesia">
             <defs>
               <linearGradient id="indoIslandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#4F46E5" stop-opacity="0.62" />
-                <stop offset="50%" stop-color="#7C3AED" stop-opacity="0.56" />
-                <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.48" />
+                <stop offset="0%" stop-color="#4F46E5" stop-opacity="0.65" />
+                <stop offset="50%" stop-color="#7C3AED" stop-opacity="0.58" />
+                <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.52" />
               </linearGradient>
               <linearGradient id="indoSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stop-color="rgba(56,189,248,0)" />
-                <stop offset="50%" stop-color="rgba(56,189,248,0.18)" />
-                <stop offset="75%" stop-color="rgba(245,183,39,0.14)" />
-                <stop offset="100%" stop-color="rgba(245,183,39,0)" />
+                <stop offset="50%" stop-color="rgba(124,58,237,0.16)" />
+                <stop offset="82%" stop-color="rgba(245,183,39,0.18)" />
+                <stop offset="100%" stop-color="rgba(56,189,248,0)" />
               </linearGradient>
               <radialGradient id="indoPinGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.65" />
+                <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.70" />
                 <stop offset="100%" stop-color="#60A5FA" stop-opacity="0" />
               </radialGradient>
               <radialGradient id="indoRealPinGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#22C55E" stop-opacity="0.80" />
+                <stop offset="0%" stop-color="#22C55E" stop-opacity="0.85" />
                 <stop offset="100%" stop-color="#22C55E" stop-opacity="0" />
               </radialGradient>
+              <filter id="indoCometGlow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="2.6" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
             </defs>
 
             <!-- Graticule Grid -->
@@ -496,11 +537,23 @@ export function renderIndonesiaMapView(state) {
               <line x1="0" y1="375" x2="1000" y2="375" />
             </g>
 
-            <!-- Sweeping Aurora Radar -->
-            <rect class="indo-radar-sweep" x="-220" y="0" width="220" height="500" fill="url(#indoSweepGrad)" />
+            <!-- Timezone Meridian Dividers -->
+            <g class="indo-zone-lines">
+              <line x1="445" y1="0" x2="445" y2="500" />
+              <line x1="680" y1="0" x2="680" y2="500" />
+            </g>
+
+            <!-- Twinkling Starfield Particles -->
+            ${starsHtml}
+
+            <!-- Sweeping Aurora Radar + Leading Laser -->
+            <g class="indo-radar-sweep">
+              <rect x="-240" y="0" width="240" height="500" fill="url(#indoSweepGrad)" />
+              <line x1="-2" y1="0" x2="-2" y2="500" stroke="rgba(56,189,248,0.42)" stroke-width="2" />
+            </g>
 
             <!-- Stylized Indonesia Archipelago -->
-            <g class="indo-islands" fill="url(#indoIslandGrad)" stroke="rgba(165,180,252,0.72)" stroke-width="2" stroke-linejoin="round">
+            <g class="indo-islands" fill="url(#indoIslandGrad)" stroke="rgba(165,180,252,0.78)" stroke-width="2" stroke-linejoin="round">
               <polygon points="30,105 80,120 140,175 200,235 250,300 270,370 240,385 190,340 130,275 70,190 20,125" />
               <polygon points="245,270 275,275 280,300 250,295" />
               <polygon points="255,395 310,390 380,400 450,410 460,430 400,435 330,430 260,415" />
@@ -515,7 +568,7 @@ export function renderIndonesiaMapView(state) {
               <polygon points="780,230 830,220 860,245 900,245 960,265 965,380 920,390 880,340 840,300 800,280 775,260" />
             </g>
 
-            <!-- Constellation Arcs -->
+            <!-- Dynamic Constellation Arcs + Travelling Comets -->
             ${arcsHtml}
 
             <!-- Province Beacons -->
@@ -528,7 +581,7 @@ export function renderIndonesiaMapView(state) {
             <span class="indo-legend-item"><i class="dot-real"></i> Akun Aktif</span>
             <span class="indo-legend-item"><i class="dot-dummy"></i> Sebaran Provinsi</span>
           </div>
-          <span style="color:#F5B727;font-weight:800;font-size:11.5px;">Klik pin wilayah</span>
+          <span style="color:#F5B727;font-weight:800;font-size:11.5px;">Klik titik</span>
         </div>
       </div>
 
@@ -550,26 +603,18 @@ export function renderIndonesiaMapView(state) {
         </div>
       </div>
 
-      <div class="indo-chip-row">
-        ${distribution.map((d) => `
-          <button type="button" class="btn btn-sm ${d.node.id === selectedId ? "btn-primary" : "btn-outline"}" data-map-province="${esc(d.node.id)}">
-            📍 ${esc(d.node.name)} (${d.totalCount})
-          </button>
-        `).join("")}
-      </div>
-
       ${selected ? `
-        <div class="card">
-          <div class="row-between" style="gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div class="card indo-detail-reveal">
+          <div class="row-between" style="gap:10px;align-items:flex-start;margin-bottom:10px;">
             <div>
               <h3 style="margin:0;font-size:17px;font-weight:900;">Provinsi ${esc(selected.node.name)}</h3>
-              <div class="muted" style="font-size:12.5px;">Zona ${esc(selected.node.zone)} • ${selected.totalCount} pengguna • ${selected.regencies.length} kabupaten/kota</div>
+              <div class="muted" style="font-size:12.5px;">Zona ${esc(selected.node.zone)} • ${selected.totalCount} pengguna • ${selected.regencies.length} kab./kota</div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${Object.entries(selected.jenjang).map(([j, c]) => `<span class="pill pill-primary">${esc(j)}: ${c}</span>`).join("")}
-            </div>
+            <button type="button" class="btn btn-sm btn-outline" data-map-close="1" aria-label="Tutup detail provinsi" style="min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;">✕</button>
           </div>
-
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${Object.entries(selected.jenjang).map(([j, c]) => `<span class="pill pill-primary">${esc(j)}: ${c}</span>`).join("")}
+          </div>
           <div>
             <div style="font-size:12px;font-weight:800;color:var(--primary);margin-bottom:6px;">Sebaran Kabupaten / Kota</div>
             <div class="stack" style="gap:6px;">
@@ -585,11 +630,12 @@ export function renderIndonesiaMapView(state) {
             </div>
           </div>
         </div>
-      ` : ""}
-
-      <div class="muted" style="font-size:11.5px;padding:0 4px;">
-        Catatan: Peta menampilkan ${SEBARAN_TARGET_TOTAL} titik sebaran ilustrasi di 26 provinsi (penanda hijau menandai wilayah akun terdaftar aktif). Data akun dan menu lainnya tetap menggunakan data asli.
-      </div>
+      ` : `
+        <div class="card" style="padding:13px 15px;display:flex;align-items:center;gap:10px;">
+          <span style="font-size:20px;">👆</span>
+          <div class="muted" style="font-size:13px;font-weight:600;">Ketuk titik lokasi bercahaya di peta untuk menampilkan daftar kabupaten/kota dan provinsi.</div>
+        </div>
+      `}
     </div>
   `;
 }
@@ -598,10 +644,8 @@ export function bindIndonesiaMapEvents(state, actions) {
   document.querySelectorAll("[data-map-province]").forEach((el) => {
     const select = () => {
       const id = el.dataset.mapProvince;
-      if (id && state.selectedMapProvinceId !== id) {
-        state.selectedMapProvinceId = id;
-        actions.render();
-      }
+      state.selectedMapProvinceId = state.selectedMapProvinceId === id ? "" : id;
+      actions.render();
     };
     el.addEventListener("click", select);
     el.addEventListener("keydown", (e) => {
@@ -609,6 +653,12 @@ export function bindIndonesiaMapEvents(state, actions) {
         e.preventDefault();
         select();
       }
+    });
+  });
+  document.querySelectorAll("[data-map-close]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedMapProvinceId = "";
+      actions.render();
     });
   });
 }
